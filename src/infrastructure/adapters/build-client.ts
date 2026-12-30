@@ -57,7 +57,7 @@ export async function buildClient(
   const mainEntry = join(skillRoot, "src/infrastructure/web-ui/main.tsx");
   const hyperClientEntry = join(
     skillRoot,
-    "src/playbooks/hyperagentic/client.tsx",
+    "src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx",
   );
   const hyperIdEntry = join(
     skillRoot,

@@ -10,7 +10,7 @@ import { AgentActivityBar } from "../src/infrastructure/web-ui/signals/AgentActi
 import { InboxItem } from "../src/infrastructure/web-ui/signals/InboxItem.tsx";
 import type { InboxEntry, Page, Signal } from "../src/model/index.ts";
 import { HYPERAGENTIC_PLAYBOOK } from "../src/playbooks/hyperagentic/application/playbook/index.ts";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
+import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import { HYPERAGENTIC_COLLECTIONS } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
 
 function baseSnapshot(overrides: Partial<ClientSnapshot> = {}): ClientSnapshot {

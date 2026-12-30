@@ -9,7 +9,7 @@ import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
+import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 

@@ -15,8 +15,8 @@ import {
   emitSignal,
   useWarnBeforeLeaving,
   WithAgentChoice,
-} from "../../client.ts";
-import type { CollectionRecordsMap } from "../../model/index.ts";
+} from "../../../../../client.ts";
+import type { CollectionRecordsMap } from "../../../../../model/index.ts";
 import {
   CHECK_MEASURES_ACTION,
   type ImpactOutcome,
@@ -24,8 +24,8 @@ import {
   type PlanMeasure,
   RECORD_MEASURES_INSTRUCTIONS,
   type RecordedMeasure,
-} from "./model/plans/index.ts";
-import { PLAYBOOK_ID } from "./model/playbook/index.ts";
+} from "../../../model/plans/index.ts";
+import { PLAYBOOK } from "../shared/contributor.ts";
 
 type MeasureHint = Pick<PlanMeasure, "dataSource" | "extractionTool">;
 
@@ -352,21 +352,18 @@ export function MeasureEditor({
     setSaving(true);
     setSaveError(null);
     try {
-      const response = await fetch(
-        contributorUrl({ playbook: PLAYBOOK_ID }, "impact"),
-        {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            summary: summary.trim(),
-            ...(ownOutcome === "auto" ? {} : { outcome: ownOutcome }),
-            measures: draftMeasures.filter(
-              (m) => m.name.trim() && m.target.trim(),
-            ),
-            revisions,
-          }),
-        },
-      );
+      const response = await fetch(contributorUrl(PLAYBOOK, "impact"), {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          summary: summary.trim(),
+          ...(ownOutcome === "auto" ? {} : { outcome: ownOutcome }),
+          measures: draftMeasures.filter(
+            (m) => m.name.trim() && m.target.trim(),
+          ),
+          revisions,
+        }),
+      });
       if (!response.ok) {
         const { error } = (await response.json()) as { error: string };
         throw new Error(error);

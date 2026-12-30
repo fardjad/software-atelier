@@ -9,9 +9,13 @@ import {
   type SidebarViewRenderProps,
   upsertRecord,
   WithAgentChoice,
-} from "../../client.ts";
-import { isTaskFinal, type Page, recordAnchor } from "../../model/index.ts";
-import { questionPath } from "./application/chains/index.ts";
+} from "../../../../../client.ts";
+import {
+  isTaskFinal,
+  type Page,
+  recordAnchor,
+} from "../../../../../model/index.ts";
+import { questionPath } from "../../../application/chains/index.ts";
 import {
   CHAIN_GAP_ORIGIN,
   CHAIN_PARTS,
@@ -26,10 +30,8 @@ import {
   type ProblemChain,
   partText,
   stepAnchor,
-} from "./model/chains/index.ts";
-import { PLAYBOOK_ID } from "./model/playbook/index.ts";
-
-const PLAYBOOK = { playbook: PLAYBOOK_ID } as const;
+} from "../../../model/chains/index.ts";
+import { PLAYBOOK } from "../shared/contributor.ts";
 
 const STATE_ICONS = {
   done: Check,

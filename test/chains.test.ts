@@ -16,7 +16,7 @@ import {
   derivePageGrouping,
   type Page,
 } from "../src/model/index.ts";
-import { DecisionProblems } from "../src/playbooks/hyperagentic/decision-problems.tsx";
+import { DecisionProblems } from "../src/playbooks/hyperagentic/infrastructure/web-ui/decisions/decision-problems.tsx";
 import type { Decision } from "../src/playbooks/hyperagentic/model/decisions/index.ts";
 import {
   allOpenQuestions,

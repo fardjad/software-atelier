@@ -5,9 +5,12 @@ import {
   type CollectionRecordsMap,
   type Iteration,
   listIterationPages,
-} from "../../model/index.ts";
-import { type ArchivedChain, artifactsOf } from "./model/chains/index.ts";
-import type { Decision } from "./model/decisions/index.ts";
+} from "../../../../../model/index.ts";
+import {
+  type ArchivedChain,
+  artifactsOf,
+} from "../../../model/chains/index.ts";
+import type { Decision } from "../../../model/decisions/index.ts";
 
 /** The diagrams and questions that the copies of an iteration show. */
 export function savedRecordsOf(iteration: Iteration): CollectionRecordsMap {

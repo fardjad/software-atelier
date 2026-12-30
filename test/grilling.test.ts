@@ -13,11 +13,11 @@ import {
 } from "../src/infrastructure/web-ui/components/PhaseOutline.tsx";
 import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
 import { driftToReconcile, inboxKindOf } from "../src/model/index.ts";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
+import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import {
   GrillingStatus,
   grillingSectionMarks,
-} from "../src/playbooks/hyperagentic/grilling-status.tsx";
+} from "../src/playbooks/hyperagentic/infrastructure/web-ui/grilling/grilling-status.tsx";
 import {
   changesOf,
   GRILLING_MARK,

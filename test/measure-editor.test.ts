@@ -9,7 +9,7 @@ import { FilesystemRepository } from "../src/infrastructure/adapters/persistence
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import { PhaseOutline } from "../src/infrastructure/web-ui/components/PhaseOutline.tsx";
 import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
+import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 

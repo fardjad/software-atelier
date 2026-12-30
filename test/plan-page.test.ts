@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { BlockRenderProps, ClientSnapshot } from "../src/client.ts";
 import { type Page, roleCatalogOf } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_ID } from "../src/playbooks/hyperagentic/application/playbook/index.ts";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
+import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import {
   lacksReview,
   planSchema,

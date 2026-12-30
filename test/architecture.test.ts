@@ -231,12 +231,30 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
 
     for (const path of await listTsFilesRecursive(root)) {
       if (/\.test\.tsx?$/.test(path)) continue;
-      const [layer, area = "", useCase] = relative(root, path).split("/");
+      const [layer, area = "", useCase, ...rest] = relative(root, path).split(
+        "/",
+      );
       const inner = layer === "model" || layer === "application";
       const rank = areas.indexOf(area);
       const text = await Bun.file(path).text();
-      if (!inner && layer !== "infrastructure" && !path.endsWith(".tsx")) {
-        violations.push(`${path}: rule outside model/ or application/`);
+      if (!inner && layer !== "infrastructure" && layer !== "index.ts") {
+        violations.push(`${path}: not in a Playbook layer or entry point`);
+      }
+      if (layer === "infrastructure") {
+        const entry =
+          rest.length === 0 &&
+          (area === "web-ui"
+            ? useCase === "client.tsx"
+            : useCase === "server.ts" || useCase === "playbook.ts");
+        const inArea =
+          rest.length > 0 &&
+          (useCase === "shared" || areas.includes(useCase ?? ""));
+        if (
+          (area !== "web-ui" && area !== "web-server") ||
+          !(entry || inArea)
+        ) {
+          violations.push(`${path}: not in a Playbook program entry or area`);
+        }
       }
       if (inner && text.trimEnd().split("\n").length >= 800) {
         violations.push(`${path}: must have fewer than 800 lines`);
@@ -297,6 +315,9 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
             otherLayer !== "model" &&
             (layer !== "application" || otherLayer !== "application")) ||
           (inner && otherRank > rank) ||
+          (layer === "infrastructure" &&
+            otherLayer === "infrastructure" &&
+            !sameArea) ||
           (otherRank >= 0 && !sameArea && rest.join("/") !== "index.ts") ||
           (rest.includes("ports") && (!sameArea || rest[0] !== useCase))
         ) {
@@ -310,8 +331,10 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
 
   test("browser code does not reach Node built-ins through local modules", async () => {
     const playbookScreens = (
-      await listTsFilesRecursive("src/playbooks/hyperagentic")
-    ).filter((path) => path.endsWith(".tsx") && !path.endsWith(".test.tsx"));
+      await listTsFilesRecursive(
+        "src/playbooks/hyperagentic/infrastructure/web-ui",
+      )
+    ).filter((path) => !/\.test\.tsx?$/.test(path));
     const pending = new Set([
       "src/client.ts",
       "src/infrastructure/web-ui/main.tsx",

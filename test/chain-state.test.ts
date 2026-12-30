@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { BlockRenderProps, ClientSnapshot } from "../src/client.ts";
 import type { Iteration, Page } from "../src/model/index.ts";
-import { HyperagenticGrillingTreeBlock } from "../src/playbooks/hyperagentic/grilling-tree.tsx";
+import { HyperagenticGrillingTreeBlock } from "../src/playbooks/hyperagentic/infrastructure/web-ui/grilling/grilling-tree.tsx";
 import {
   type ChainState,
   chainsOf,

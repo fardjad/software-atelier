@@ -8,16 +8,9 @@ import {
   isStaticReadOnlyMode,
   PhaseCommentsChart,
   useDraft,
-} from "../../client.ts";
-import type { EvaluatedImpact } from "../../model/index.ts";
-import {
-  CheckMeasuresButton,
-  MeasureEditor,
-  MeasureList,
-  MeasureScore,
-  OutcomeBadge,
-} from "./MeasureParts.tsx";
-import type { Decision } from "./model/decisions/index.ts";
+} from "../../../../../client.ts";
+import type { EvaluatedImpact } from "../../../../../model/index.ts";
+import type { Decision } from "../../../model/decisions/index.ts";
 import {
   assessmentOf,
   deriveOutcome,
@@ -26,7 +19,14 @@ import {
   type PlanMeasure,
   scoreOf,
   workMeasures,
-} from "./model/plans/index.ts";
+} from "../../../model/plans/index.ts";
+import {
+  CheckMeasuresButton,
+  MeasureEditor,
+  MeasureList,
+  MeasureScore,
+  OutcomeBadge,
+} from "./MeasureParts.tsx";
 
 export function impactBadge(snapshot: ClientSnapshot) {
   const values = [

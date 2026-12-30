@@ -20,12 +20,13 @@ import type { Page, PlaybookBundle, Task } from "../src/model/index.ts";
 import {
   ChainList,
   gapPath,
-} from "../src/playbooks/hyperagentic/chain-list.tsx";
+} from "../src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-list.tsx";
 import {
   CarriesOut,
   ChainStrip,
-} from "../src/playbooks/hyperagentic/chain-strip.tsx";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
+} from "../src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-strip.tsx";
+import { StartPage } from "../src/playbooks/hyperagentic/infrastructure/web-ui/chains/StartPage.tsx";
+import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import {
   CHAIN_GAPS,
   type ChainGapKind,
@@ -34,7 +35,6 @@ import {
   gapTaskLabel,
   type ProblemChain,
 } from "../src/playbooks/hyperagentic/model/chains/index.ts";
-import { StartPage } from "../src/playbooks/hyperagentic/StartPage.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 

@@ -1070,7 +1070,9 @@
         "id": "align-playbook-screens",
         "title": "Divide the Playbook's screens and routes by area",
         "description": "Move `client.tsx` and the other `.tsx` files, `server.ts`, and the part of `playbook.ts` that adds its routes to `infrastructure/` of the Playbook, divided like Core's (`web-ui/`, `web-server/`, only what it has code for), with the areas inside. Divide `client.tsx` (about 4,100 lines) by area into modules with narrow interfaces; screens and routes behave as before. The folder of the Playbook keeps only entry files at its top. Update the paths that the build, `package.json`, and documentation name, and describe the Playbook's layout in `code-organization.md`.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-30T00:13:32.088Z",
+        "note": "The Playbook's screens and routes are under infrastructure/ by area. Public exports, route URLs, and data versions are unchanged. A browser comparison of 12 screens on an upgraded copy found the same controls and styles; the archived impact summary sits in another place than before.",
         "role": "engineer",
         "contextGroup": "playbook",
         "dependsOn": [
@@ -1084,7 +1086,66 @@
           "Screens and routes behave as before, shown by the screen and route tests.",
           "`bun run check:binary` and `bun run export:pages` on an upgraded copy of this workspace pass.",
           "`bun run typecheck`, `bun run check`, and the tests of what changed pass."
-        ]
+        ],
+        "result": {
+          "next": "The client builder loads infrastructure/web-ui/client.tsx. The areas review should check the placement of the archived impact summary.",
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "src/infrastructure/adapters/build-client.ts",
+              "src/playbooks/hyperagentic/AtelierImpactView.tsx",
+              "src/playbooks/hyperagentic/MeasureParts.tsx",
+              "src/playbooks/hyperagentic/StartPage.tsx",
+              "src/playbooks/hyperagentic/chain-list.tsx",
+              "src/playbooks/hyperagentic/chain-strip.tsx",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/decision-problems.tsx",
+              "src/playbooks/hyperagentic/grilling-status.tsx",
+              "src/playbooks/hyperagentic/grilling-tree.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-server/chains/routes.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-server/decisions/routes.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-server/grilling/routes.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-server/plans/routes.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-server/server.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-server/shared/respond.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/StartPage.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-list.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-strip.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-views.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/diagrams.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/glossary-view.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/iteration-chains.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/iteration-phase-extras.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/sources-view.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/decisions/archived-decisions.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/decisions/decision-problems.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/decisions/decisions-view.tsx"
+            ],
+            "fileCount": 56,
+            "artifacts": [],
+            "size": 569509
+          },
+          "checks": [
+            {
+              "check": "No rule, screen, or route is in a file at the top of `src/playbooks/hyperagentic/`, and a screen, rule, or route of one area is in that area's folder.",
+              "result": "passed"
+            },
+            {
+              "check": "Screens and routes behave as before, shown by the screen and route tests.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run check:binary` and `bun run export:pages` on an upgraded copy of this workspace pass.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run typecheck`, `bun run check`, and the tests of what changed pass.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.6"
+        }
       },
       {
         "id": "align-review-areas",
@@ -1790,7 +1851,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-30T00:01:26.581Z"
+    "updatedAt": "2026-12-30T00:13:32.088Z"
   },
-  "updatedAt": "2026-12-30T00:01:26.716Z"
+  "updatedAt": "2026-12-30T00:13:32.206Z"
 }

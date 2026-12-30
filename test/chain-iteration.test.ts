@@ -22,8 +22,8 @@ import {
   listIterationPages,
   suggestIteration,
 } from "../src/model/index.ts";
-import { ChainList } from "../src/playbooks/hyperagentic/chain-list.tsx";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
+import { ChainList } from "../src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-list.tsx";
+import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import {
   artifactsOf,
   chainPages,

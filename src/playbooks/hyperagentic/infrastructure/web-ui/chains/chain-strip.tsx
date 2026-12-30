@@ -1,8 +1,7 @@
 /** The line at the top of a page that shows its chain, and the pages of a plan step. */
 import { ChevronRight } from "lucide-react";
-import { type ClientSnapshot, InitiativeLink } from "../../client.ts";
-import { listIterationPages, type Page } from "../../model/index.ts";
-import { gapPath, PartIcon } from "./chain-list.tsx";
+import { type ClientSnapshot, InitiativeLink } from "../../../../../client.ts";
+import { listIterationPages, type Page } from "../../../../../model/index.ts";
 import {
   CHAIN_PARTS,
   type ChainPart,
@@ -13,8 +12,9 @@ import {
   type ProblemChain,
   partText,
   stepAnchor,
-} from "./model/chains/index.ts";
-import type { PlanStep } from "./model/plans/index.ts";
+} from "../../../model/chains/index.ts";
+import type { PlanStep } from "../../../model/plans/index.ts";
+import { gapPath, PartIcon } from "./chain-list.tsx";
 
 const LIST_PATH = "/views/chains";
 const LINK = "underline-offset-2 hover:underline";

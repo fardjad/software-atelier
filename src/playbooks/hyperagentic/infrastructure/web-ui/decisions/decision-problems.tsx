@@ -1,5 +1,5 @@
-import { type ClientSnapshot, InitiativeLink } from "../../client.ts";
-import type { Decision } from "./model/decisions/index.ts";
+import { type ClientSnapshot, InitiativeLink } from "../../../../../client.ts";
+import type { Decision } from "../../../model/decisions/index.ts";
 
 /** The problems that a decision is about, and whether it ends the work on them. */
 export function DecisionProblems({

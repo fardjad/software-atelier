@@ -26,14 +26,14 @@ import {
   MarkdownViewer,
   type PlaybookPageStatusProps,
   sectionElementId,
-} from "../../client.ts";
+} from "../../../../../client.ts";
 import {
   type Page,
   type PhaseId,
   recordAnchor,
   recordArtifactId,
-} from "../../model/index.ts";
-import { stepAnchor } from "./model/chains/index.ts";
+} from "../../../../../model/index.ts";
+import { stepAnchor } from "../../../model/chains/index.ts";
 import {
   allOpenQuestions,
   changesOf,
@@ -51,16 +51,14 @@ import {
   openQuestions,
   pointsAnchor,
   sectionsOf,
-} from "./model/grilling/index.ts";
+} from "../../../model/grilling/index.ts";
 import {
   actionableStepsOf,
   type ExecutablePlan,
   openStepTasks,
   PLAN,
-} from "./model/plans/index.ts";
-import { PLAYBOOK_ID } from "./model/playbook/index.ts";
-
-const PLAYBOOK = { playbook: PLAYBOOK_ID };
+} from "../../../model/plans/index.ts";
+import { PLAYBOOK } from "../shared/contributor.ts";
 
 /** Returns what went wrong, or null. */
 async function post(path: string, body: object = {}): Promise<string | null> {

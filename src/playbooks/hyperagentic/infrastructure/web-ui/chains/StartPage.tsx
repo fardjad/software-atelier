@@ -1,17 +1,24 @@
 import { ArrowRight, BarChart3, FileText, Folder } from "lucide-react";
-import { InitiativeLink, type PlaybookViewsSpec } from "../../client.ts";
+import {
+  InitiativeLink,
+  type PlaybookViewsSpec,
+} from "../../../../../client.ts";
 import {
   driftToReconcile,
   evaluatePhaseCompletion,
-} from "../../model/index.ts";
+} from "../../../../../model/index.ts";
 import {
   lastIteration,
   pagesByPhase,
   planInProgress,
   whatWaits,
-} from "./application/chains/index.ts";
-import { chainsOf } from "./model/chains/index.ts";
-import { measuresOf, scoreOf, workMeasures } from "./model/plans/index.ts";
+} from "../../../application/chains/index.ts";
+import { chainsOf } from "../../../model/chains/index.ts";
+import {
+  measuresOf,
+  scoreOf,
+  workMeasures,
+} from "../../../model/plans/index.ts";
 
 const HEADING =
   "at-text-muted mb-2.5 font-mono text-[10px] font-bold tracking-wider uppercase";

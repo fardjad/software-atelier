@@ -100,7 +100,16 @@ An area may import only the areas above it in this table: `extending/` may impor
 | `chains/`    | Problems, chains, sources, page states  | `list-chains`, `close-gap`, `close-iteration`, `read-start-page`             |
 | `playbook/`  | Combines the areas' contributions       | Assembles the Playbook; no use cases of its own                              |
 
-Use cases declare their own ports, as in Core. A lower area that needs a higher one takes it through a port or as input. For example, answering a question lets grilling resume a round, and the plan's record checks use what chains kept in past iterations. These two layers import Core only through `software-atelier/model` and `software-atelier/application`; the latter is types only. Hono routes and server bundle registration are in `infrastructure/web-server/`.
+Use cases declare their own ports, as in Core. A lower area that needs a higher one takes it through a port or as input. For example, answering a question lets grilling resume a round, and the plan's record checks use what chains kept in past iterations. These two layers import Core only through `software-atelier/model` and `software-atelier/application`; the latter is types only.
+
+The embedded Playbook has two infrastructure programs. Neither imports the other. The top of the Playbook holds only its layers and any entry files.
+
+| Program                      | Entry and area code                                                                                                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `infrastructure/web-ui/`     | The client build loads `client.tsx`, which registers blocks, placeholders, and views from their areas. For example, questions are in `decisions/`, and the executable plan and Atelier Impact are in `plans/`. |
+| `infrastructure/web-server/` | `playbook.ts` attaches `server.ts` to the server bundle. Each area's Hono routes call the Playbook's use cases. `server.ts` wires the ports that connect those use cases across areas.                         |
+
+Inside a program, use `playbook/` for screens or adapters that compose areas and `shared/` for code used by several areas that belongs to none of them.
 
 ## Public entry points
 
