@@ -15,29 +15,37 @@ export interface AppLink {
 }
 
 export function linkToApp(options: {
-  readonly url: string;
+  readonly url: string | (() => Promise<string | null>);
   readonly initiativeId: string;
   readonly controllerId: string;
   readonly code?: string;
   readonly hear: (name: string, data: unknown) => void;
-  readonly onConnection: (connected: boolean) => void;
+  readonly onConnection: (connected: boolean, url: string) => void;
   /** The web app does not want this controller, and asking again does not help. */
-  readonly onRefused: (reason: string) => void;
+  readonly onRefused: (reason: string, url: string) => void;
 }): AppLink {
-  const url = new URL(
-    `/api/initiatives/${encodeURIComponent(options.initiativeId)}/controller`,
-    options.url,
-  );
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  url.searchParams.set("controller", options.controllerId);
-  if (options.code) url.searchParams.set("code", options.code);
   let peer: Peer | undefined;
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let delay = FIRST_RETRY_MS;
   let closed = false;
 
-  const connect = () => {
+  const later = () => {
+    retry = setTimeout(() => void connect(), delay);
+    delay = Math.min(delay * 2, MAX_RETRY_MS);
+  };
+  const connect = async () => {
+    const address =
+      typeof options.url === "string" ? options.url : await options.url();
+    if (closed) return;
+    if (!address) return later();
+    const url = new URL(
+      `/api/initiatives/${encodeURIComponent(options.initiativeId)}/controller`,
+      address,
+    );
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    url.searchParams.set("controller", options.controllerId);
+    if (options.code) url.searchParams.set("code", options.code);
     const ws = new WebSocket(url);
     socket = ws;
     const own = createPeer({
@@ -47,7 +55,7 @@ export function linkToApp(options: {
         if (peer !== own) {
           peer = own;
           delay = FIRST_RETRY_MS;
-          options.onConnection(true);
+          options.onConnection(true, address);
         }
         options.hear(name, data);
       },
@@ -60,15 +68,14 @@ export function linkToApp(options: {
       if (closed) return;
       if (event.code === REFUSED) {
         closed = true;
-        options.onRefused(event.reason);
+        options.onRefused(event.reason, address);
         return;
       }
-      if (before) options.onConnection(false);
-      retry = setTimeout(connect, delay);
-      delay = Math.min(delay * 2, MAX_RETRY_MS);
+      if (before) options.onConnection(false, address);
+      later();
     };
   };
-  connect();
+  void connect();
 
   return {
     connected: () => peer !== undefined,

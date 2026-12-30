@@ -165,13 +165,13 @@ export async function setUpAgents(
   let port = 0;
   let close = async () => {};
   let webUseCases: UseCases;
-  const startWeb = async () => {
+  const startWeb = async (bindPort = port) => {
     const browser = open("browser");
     webUseCases = browser.useCases;
     const web = await startAtelierServer({
       ...browser,
       workspaceDir: dir,
-      port,
+      port: bindPort,
       selfDev: false,
       ...(options.extensions ? { extensions: options.extensions } : {}),
     });

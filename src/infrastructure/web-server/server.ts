@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { watch } from "node:fs";
-import { mkdir, realpath } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { type Context, Hono } from "hono";
@@ -37,11 +37,13 @@ import {
   registerExtensionPlaybooks,
 } from "../adapters/extensions/workspace-extensions.ts";
 import type { SavedKeys } from "../protocol/saved-keys.ts";
+import { WEB_APP_PATH } from "../protocol/web-app.ts";
 import {
   type AtelierInputs,
   resolveUseCases,
   type UseCases,
 } from "../shared/atelier.ts";
+import { captureAtelierCode } from "../shared/code-version.ts";
 import { parseAddress } from "../shared/navigation.ts";
 import {
   type ClientAssets,
@@ -60,6 +62,8 @@ import {
   openEvents,
 } from "./live-events.ts";
 import { LOCAL_ADDRESS, rejectNonLocalRequest } from "./local-only.ts";
+import { trackWebAppCode } from "./web-app-code.ts";
+import { bindWebApp, registerWebApp } from "./web-app-registration.ts";
 
 const phaseSchema = z.string().min(1);
 
@@ -174,7 +178,7 @@ const signalEmitSchema = z.object({
 interface ServerConfig {
   readonly events: EventBus;
   readonly workspaceDir: string;
-  readonly port: number;
+  readonly port?: number;
   readonly selfDev: boolean;
   readonly assetsDir?: string;
   readonly standaloneExtensions?: StandaloneExtensionBundle | null;
@@ -767,7 +771,11 @@ function watchWorkspace(
     // Skip the write lock and the temporary halves of atomic saves.
     if (file && /(\.tmp|write\.lock(-\w+)?)$/.test(String(file))) return;
     const [top, second, third] = String(file ?? "").split(/[\\/]/);
-    if (top === ".local" && second === "client-cache") return;
+    if (
+      top === ".local" &&
+      (second === "client-cache" || second?.startsWith("web-app."))
+    )
+      return;
     // The web app writes the other files there itself, and often.
     if (top === ".local" && second === "agents" && third !== "personal.json")
       return;
@@ -863,76 +871,120 @@ export async function startAtelierServer(options: ServerInput): Promise<{
   readonly loadedExtensions: readonly string[];
   readonly close: () => Promise<void>;
 }> {
-  // A new workspace has no folder yet, and nothing could be watched.
-  await mkdir(options.workspaceDir, { recursive: true });
-  const useCases = resolveUseCases(options);
-  // An initiative can use the Playbook of an extension, so load them before opening it.
-  const extensions =
-    options.extensions ?? (await loadWorkspaceExtensions(options.workspaceDir));
-  registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
-  const client = await createLiveClientAssets(options, options.events);
-  const { app, loadedExtensions } = await createAtelierAppWithExtensions({
-    ...options,
-    useCases,
-    extensions,
-    clientAssets: client.assets,
-  });
-  const agents = createAgentHub({ ...options, useCases, extensions });
-  // Only the agents code gets the sockets that it opened itself.
-  const ofAgents = (ws: ServerWebSocket<SocketData>) =>
-    ws as ServerWebSocket<AgentsSocketData>;
-  const server = Bun.serve<SocketData>({
-    hostname: LOCAL_ADDRESS,
-    port: options.port,
-    fetch: (request, bunServer) => {
-      const rejected = rejectNonLocalRequest(request);
-      if (rejected) return rejected;
-      if (new URL(request.url).pathname === EVENTS_PATH) {
-        return bunServer.upgrade(request, { data: { kind: "events" } })
-          ? undefined
-          : new Response("Expected a WebSocket", { status: 426 });
+  const registration = await registerWebApp(options.workspaceDir);
+  const cleanup: (() => void | Promise<void>)[] = [];
+  let closing: Promise<void> | undefined;
+  const close = () =>
+    (closing ??= (async () => {
+      try {
+        // The watchers stop first, and the workspace stays reserved until the server has closed.
+        for (const stop of cleanup.reverse()) await stop();
+      } finally {
+        await registration.close();
       }
-      const upgraded = agents.upgrade(
-        request,
-        bunServer as Bun.Server<AgentsSocketData>,
-      );
-      return upgraded === null ? app.fetch(request, bunServer) : upgraded;
-    },
-    websocket: {
-      maxPayloadLength: agents.websocket.maxPayloadLength,
-      open: (ws) => {
-        if (isEvents(ws)) openEvents(ws, options.events, client.assets.version);
-        else void agents.websocket.open?.(ofAgents(ws));
-      },
-      message: (ws, message) => {
-        if (!isEvents(ws))
-          void agents.websocket.message?.(ofAgents(ws), message);
-      },
-      close: (ws, code, reason) => {
-        if (isEvents(ws)) ws.data.unsubscribe?.();
-        else void agents.websocket.close?.(ofAgents(ws), code, reason);
-      },
-    },
-    idleTimeout: 120,
-  });
-  const stopWatching = watchWorkspace(
-    options.workspaceDir,
-    options.events,
-    client.rebuild,
-    watchVersions(useCases, agents.stopControllers),
-  );
-  const stopAgentWatch = watchExternalAgents(useCases, options.events);
-  return {
-    app,
-    server,
-    loadedExtensions,
-    close: async () => {
-      stopWatching();
-      stopAgentWatch();
-      client.close();
+    })());
+  try {
+    return await start();
+  } catch (error) {
+    await close();
+    throw error;
+  }
+
+  async function start() {
+    const core = captureAtelierCode();
+    const code = trackWebAppCode(registration.workspace, core);
+    const useCases = resolveUseCases(options);
+    // An initiative can use the Playbook of an extension, so load them before opening it.
+    const extensions =
+      options.extensions ??
+      (await loadWorkspaceExtensions(options.workspaceDir));
+    code.captureImports();
+    registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
+    const client = await createLiveClientAssets(options, options.events);
+    cleanup.push(client.close);
+    const { app, loadedExtensions } = await createAtelierAppWithExtensions({
+      ...options,
+      useCases,
+      extensions,
+      clientAssets: client.assets,
+    });
+    code.captureImports();
+    const agents = createAgentHub({
+      ...options,
+      useCases,
+      extensions,
+      code: core.fingerprint,
+    });
+    cleanup.push(agents.close);
+    // Only the agents code gets the sockets that it opened itself.
+    const ofAgents = (ws: ServerWebSocket<SocketData>) =>
+      ws as ServerWebSocket<AgentsSocketData>;
+    const server = bindWebApp(options.port, (port) =>
+      Bun.serve<SocketData>({
+        hostname: LOCAL_ADDRESS,
+        port,
+        fetch: (request, bunServer) => {
+          const rejected = rejectNonLocalRequest(request);
+          if (rejected) return rejected;
+          const { pathname } = new URL(request.url);
+          if (request.method === "GET" && pathname === WEB_APP_PATH) {
+            code.captureImports();
+            return Response.json(
+              { workspace: registration.workspace, code: code.status() },
+              {
+                headers: { "Cache-Control": "no-store" },
+              },
+            );
+          }
+          if (pathname === EVENTS_PATH) {
+            return bunServer.upgrade(request, { data: { kind: "events" } })
+              ? undefined
+              : new Response("Expected a WebSocket", { status: 426 });
+          }
+          const upgraded = agents.upgrade(
+            request,
+            bunServer as Bun.Server<AgentsSocketData>,
+          );
+          if (upgraded !== null) return upgraded;
+          const response = app.fetch(request, bunServer);
+          // A route may import a module the first time it runs. Remember it before reporting
+          // changes rather than establishing its baseline at the next discovery request.
+          if (!pathname.startsWith("/api/")) return response;
+          return Promise.resolve(response).finally(code.captureImports);
+        },
+        websocket: {
+          maxPayloadLength: agents.websocket.maxPayloadLength,
+          open: (ws) => {
+            if (isEvents(ws))
+              openEvents(ws, options.events, client.assets.version);
+            else void agents.websocket.open?.(ofAgents(ws));
+          },
+          message: (ws, message) => {
+            if (!isEvents(ws))
+              void agents.websocket.message?.(ofAgents(ws), message);
+          },
+          close: (ws, code, reason) => {
+            if (isEvents(ws)) ws.data.unsubscribe?.();
+            else void agents.websocket.close?.(ofAgents(ws), code, reason);
+          },
+        },
+        idleTimeout: 120,
+      }),
+    );
+    cleanup.push(async () => {
       agents.beginClose();
       await server.stop(true);
-      await agents.close();
-    },
-  };
+    });
+    await registration.publish(server.url.origin);
+    cleanup.push(
+      watchWorkspace(
+        options.workspaceDir,
+        options.events,
+        client.rebuild,
+        watchVersions(useCases, agents.stopControllers),
+      ),
+    );
+    cleanup.push(watchExternalAgents(useCases, options.events));
+    return { app, server, loadedExtensions, close };
+  }
 }

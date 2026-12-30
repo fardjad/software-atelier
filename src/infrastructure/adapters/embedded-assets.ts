@@ -1,6 +1,7 @@
 export interface EmbeddedAssets {
   readonly name: string;
   readonly version: string;
+  readonly atelierFiles: Readonly<Record<string, string>>;
   readonly skillMd: string;
   readonly thirdPartyLicensesMd: string;
   readonly clientJs: string;

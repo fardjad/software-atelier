@@ -11,6 +11,8 @@ You can still use your own coding agent, also together with the built-in ones. S
 3. Open **Agents > Connections** and enter your key. OpenRouter has a separate address for the EU. Atelier keeps the key in the password store of your system.
 4. Open **Agents > Settings** and choose a model for each role that you want to use. The list shows the price for a million tokens of input and output, and the score for intelligence. Below your choice, you also see the price for large requests, and whether the service keeps prompts. A role without a model does nothing, and its tasks wait. **Agents > Instances** says so too.
 
+The controller finds the web app for its workspace, even if Atelier is also running in another project or Git worktree. If you selected a workspace with `atelier serve --workspace <dir>`, pass the same `--workspace <dir>` to `atelier controller`. The controller waits if the web app is not running. Use `--port <n>` only to connect to a specific local port instead of looking up the workspace's web app.
+
 Then write a comment on a page and send it. Under **Agents**, you see who works on it, and the result appears at your comment. If you press Ctrl+C in the terminal of the controller, unfinished tasks are available again.
 
 ## Choose a role or an agent

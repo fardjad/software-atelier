@@ -10,6 +10,7 @@ Usage: atelier <command> [options]
 
 Work with the browser and with agents:
   serve [--port <n>] [--self-dev]
+    Without --port, starts on the first free port from 4173 and prints the address.
   listen --agent <id> --initiative <id> [--name <text>] [--role <role>]... [--target workspace|self-dev] [--once]
          [--claim-for <minutes>]
     --agent: who listens, such as claude-code. The user can choose this agent for a task.
@@ -38,8 +39,9 @@ Finishing a change after a crash:
     --force: you stopped everything yourself, on a system where Atelier cannot check that.
 
 Built-in agents:
-  controller --initiative <id> [--port <n>]
-    Runs the agents of one initiative until you press Ctrl+C. The web app has to run on this port.
+  controller --initiative <id> [--workspace <dir>] [--port <n>]
+    Runs the agents of one initiative until you press Ctrl+C. Finds the web app of the workspace
+    unless you give it a port.
   role list
   role tools [<role>,...|all]
   role set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...]

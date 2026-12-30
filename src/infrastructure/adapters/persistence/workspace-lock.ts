@@ -9,9 +9,23 @@ function isBusy(err: unknown): boolean {
 }
 
 /**
- * Cross-process write lock backed by a SQLite write transaction on an otherwise empty file.
- * The operating system releases it when the holder exits, so a crash cannot leave it stuck.
+ * Takes a SQLite write lock without blocking. The OS releases it if the process exits.
+ * Keep the file in place: deleting it would let another process lock a different inode.
  */
+export function tryFileLock(path: string): (() => void) | null {
+  const db = new Database(path, { create: true });
+  try {
+    db.run("PRAGMA busy_timeout = 0");
+    db.run("BEGIN IMMEDIATE");
+    return () => db.close();
+  } catch (err) {
+    db.close();
+    if (!isBusy(err)) throw err;
+    return null;
+  }
+}
+
+/** Cross-process workspace write lock, reentrant for work in the same async context. */
 export class WorkspaceLock {
   readonly #path: string;
   readonly #timeoutMs: number;
@@ -38,7 +52,7 @@ export class WorkspaceLock {
     // `active` guards against work that outlives the lock but inherited its async context.
     if (this.isHeld) return fn();
 
-    const db = await this.#acquire();
+    const release = await this.#acquire();
     const holder = { active: true };
     try {
       return await this.#held.run(holder, async () => {
@@ -47,27 +61,19 @@ export class WorkspaceLock {
       });
     } finally {
       holder.active = false;
-      db.close();
+      release();
     }
   }
 
-  async #acquire(): Promise<Database> {
+  async #acquire(): Promise<() => void> {
     const deadline = Date.now() + this.#timeoutMs;
     for (;;) {
-      const db = new Database(this.#path, { create: true });
-      try {
-        // Never block the event loop: the current holder may live in this process.
-        db.run("PRAGMA busy_timeout = 0");
-        db.run("BEGIN IMMEDIATE");
-        return db;
-      } catch (err) {
-        db.close();
-        if (!isBusy(err)) throw err;
-        if (Date.now() >= deadline) {
-          throw new Error(
-            `Timed out after ${this.#timeoutMs} ms waiting for another Atelier process to finish writing.`,
-          );
-        }
+      const release = tryFileLock(this.#path);
+      if (release) return release;
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `Timed out after ${this.#timeoutMs} ms waiting for another Atelier process to finish writing.`,
+        );
       }
       await Bun.sleep(5 + Math.random() * 15);
     }

@@ -35,7 +35,7 @@ type Body = Record<string, unknown>;
 const dataOf = (body: Body): Body =>
   body.data && typeof body.data === "object" ? (body.data as Body) : body;
 
-export function addContributorRoutes(
+function addContributorRoutes(
   router: Hono,
   useCases: UseCases,
   contributor: Contributor,
@@ -115,12 +115,34 @@ export function addContributorRoutes(
     const ok = result.conflicts.length === 0;
     return c.json({ ok, ...result }, ok ? 200 : 409);
   });
+}
 
-  router.get("/templates", (c) => c.json({ templates: contributor.templates }));
+function addMetadataRoutes(
+  router: Hono,
+  useCases: UseCases,
+  contributor: Contributor,
+): void {
+  const current = async () => {
+    const next = (await useCases.listContributions.listContributors()).find(
+      ({ id, kind }) => id === contributor.id && kind === contributor.kind,
+    );
+    if (next) await useCases.listContributions.checkContributor(next);
+    return next;
+  };
 
-  router.get("/phases", (c) =>
-    c.json({ phases: describePhases(contributor.phases) }),
-  );
+  router.get("/templates", async (c) => {
+    const next = await current();
+    return next
+      ? c.json({ templates: next.templates })
+      : c.json({ error: "There is no such Playbook or extension." }, 404);
+  });
+
+  router.get("/phases", async (c) => {
+    const next = await current();
+    return next
+      ? c.json({ phases: describePhases(next.phases) })
+      : c.json({ error: "There is no such Playbook or extension." }, 404);
+  });
 }
 
 /** The routes of an initiative. The parameter is not `:id`, so that other routes can use that. */
@@ -158,6 +180,8 @@ export async function mountContributorRoutes(
     const basePath = `${INITIATIVE_ROUTE}/${contributorPath(contributor)}`;
 
     const router = new Hono();
+    // The metadata routes check the current declaration, not the startup copy below.
+    addMetadataRoutes(router, useCases, contributor);
     router.use("*", async (_c, next) => {
       await useCases.listContributions.checkContributor(contributor);
       await next();

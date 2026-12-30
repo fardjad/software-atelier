@@ -28,7 +28,7 @@ Start the web app in the folder of your project, and leave it running:
 atelier serve
 ```
 
-Open `http://localhost:4173`. The workspace is empty, so Atelier asks for your first initiative, which is one larger effort such as a new product or feature. Enter a title, for example "Payment retries", and press **Create initiative**.
+Open the address printed by `atelier serve`, usually `http://localhost:4173`. The workspace is empty, so Atelier asks for your first initiative, which is one larger effort such as a new product or feature. Enter a title, for example "Payment retries", and press **Create initiative**.
 
 Atelier makes the id `payment-retries` from the title. It is the name of the folder in `.atelier/initiatives/`, and commands use it. You can change it in the dialog, but not later.
 

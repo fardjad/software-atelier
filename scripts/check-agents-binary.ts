@@ -12,6 +12,14 @@ import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import type { ClientSnapshot } from "../src/client.ts";
 import {
+  captureAtelierCode,
+  compareWebAppCode,
+} from "../src/infrastructure/shared/code-version.ts";
+import {
+  findWebApp,
+  webAppAddressFile,
+} from "../src/infrastructure/shared/web-app.ts";
+import {
   showScreens,
   showWithExtension,
   writeExtension,
@@ -198,7 +206,26 @@ try {
     throw new Error("The workspace could not be created.");
   }
 
-  await writeExtension(join(project, ".atelier"));
+  const workspace = join(project, ".atelier");
+  await writeExtension(workspace);
+  const extension = join(workspace, "extensions", "review-folder");
+  const entry = join(extension, "server.ts");
+  const dependency = join(
+    extension,
+    "node_modules",
+    "probe-package",
+    "index.js",
+  );
+  const probe = 'export const value = "original";';
+  await Bun.write(
+    join(dependency, "../package.json"),
+    '{"name":"probe-package","main":"index.js"}',
+  );
+  await Bun.write(dependency, probe);
+  await Bun.write(
+    entry,
+    `${await Bun.file(entry).text()}\nimport "probe-package";\n`,
+  );
 
   // The program has to bring the instructions for an upgrade as well.
   const versions = join(project, ".atelier/workspace.json");
@@ -224,7 +251,23 @@ try {
   const port = String(free.port);
   await free.stop(true);
   const url = `http://localhost:${port}`;
-  start({}, "serve", "--port", port);
+  const serving = start({}, "serve", "--port", port);
+  const found = await until(
+    "a discoverable web app",
+    async () => (await findWebApp(workspace)) ?? undefined,
+  );
+  const compatibility = compareWebAppCode(found.code, captureAtelierCode());
+  if (compatibility.older !== null) throw new Error(compatibility.message);
+  await Bun.write(dependency, 'export const value = "changed";');
+  if (!(await findWebApp(workspace))?.code.changed) {
+    throw new Error(
+      "The running binary did not detect the changed extension dependency",
+    );
+  }
+  await Bun.write(dependency, probe);
+  console.log(
+    "Passed: The binary matches the source installation and detects changed extension dependencies",
+  );
   const snapshot = async () => {
     const res = await fetch(`${url}/api/initiatives/check`).catch(() => null);
     return res?.ok ? ((await res.json()) as Snapshot) : undefined;
@@ -297,14 +340,7 @@ try {
     },
     personal: { extensionsOn: ["rewrite.ts"] },
   });
-  const controller = start(
-    {},
-    "controller",
-    "--initiative",
-    id,
-    "--port",
-    port,
-  );
+  const controller = start({}, "controller", "--initiative", id);
   await api("POST", "comments", {
     phase: "discover",
     target: { kind: "page", id: "goals" },
@@ -361,6 +397,13 @@ try {
 
   controller.kill("SIGINT");
   await controller.exited;
+  serving.kill("SIGTERM");
+  if (
+    (await serving.exited) !== 0 ||
+    (await Bun.file(webAppAddressFile(workspace)).exists())
+  ) {
+    throw new Error("The binary did not remove its address when it stopped");
+  }
   const { size } = await stat(binary);
   console.log(`The program has ${(size / 1e6).toFixed(0)} MB: ${binary}`);
   if (wrapper.length === 0) {

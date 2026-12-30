@@ -38,7 +38,7 @@ import {
 import type { ControllerSetup, UsageEntry } from "../protocol/controller.ts";
 import { REFUSED } from "../protocol/hub-codes.ts";
 import type { UseCases } from "../shared/atelier.ts";
-import { codeVersion, sourceFolder } from "../shared/code-version.ts";
+import { sourceFolder } from "../shared/code-version.ts";
 import { getErrorMessage } from "../shared/errors.ts";
 import { createPeer, type Peer } from "../shared/peer.ts";
 import {
@@ -229,8 +229,9 @@ export function createAgentHub(options: {
   readonly useCases: UseCases;
   readonly events: EventBus;
   readonly extensions: readonly LoadedWorkspaceExtension[];
+  readonly code: string;
 }): AgentHub {
-  const { useCases, events, workspaceDir } = options;
+  const { useCases, events, workspaceDir, code } = options;
   const cwd = dirname(workspaceDir);
   const keyExtensions = options.extensions.flatMap((x) =>
     x.path && x.module.modelKeys ? [{ name: x.id, module: x.path }] : [],
@@ -263,8 +264,6 @@ export function createAgentHub(options: {
   const history = createRunHistory(workspaceDir, mayWrite);
   const usageLog = createUsageLog(workspaceDir, mayWrite);
   const outputs = createSavedOutputs(workspaceDir, mayWrite);
-  // Read once, because this process keeps the code that it started with.
-  const code = codeVersion();
   const sourceDir = sourceFolder();
 
   /** Why no new task may start today, if that is so. */

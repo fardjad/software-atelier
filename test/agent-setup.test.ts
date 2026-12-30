@@ -8,7 +8,7 @@ import {
   BUN_OPTIONS,
   bunOptionsProblem,
 } from "../src/infrastructure/controller/bun-options.ts";
-import { codeVersion } from "../src/infrastructure/shared/code-version.ts";
+import { captureAtelierCode } from "../src/infrastructure/shared/code-version.ts";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,
@@ -360,7 +360,9 @@ describe("the project and the code", () => {
     await old.controller.stop();
     old.app.close();
     await until("gone", () => !tab.state().connected);
-    web.connect({}, undefined, undefined, { code: codeVersion() });
+    web.connect({}, undefined, undefined, {
+      code: captureAtelierCode().fingerprint,
+    });
     await until("connected", () => tab.state().connected);
     expect(tab.state().outdated).toBe(false);
   });

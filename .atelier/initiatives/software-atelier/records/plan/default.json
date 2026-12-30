@@ -1140,7 +1140,9 @@
         "id": "align-web-app",
         "title": "Let commands find the web app and tell which code it runs",
         "description": "Section \"Commands and the web app\" of `areas-use-cases-and-boundaries`, decision `serve-takes-the-next-free-port`. Without `--port`, `serve` takes the next free port and says which. The web app writes its address to `.atelier/.local/web-app.json` and removes it when it ends; a second web app for a workspace does not start. It keeps a content hash of each file that it loaded (Atelier, Playbooks, extensions, the packages they import, also those of `runCli`; check that this works in the standalone program, which has the hashes of Atelier from its build), and answers with its workspace, version, and whether those files changed. A function in `shared/` compares this with the code of the caller and says which is older, as the table of the model says. The routes of Playbooks and extensions read templates and phases again. The controller finds the web app through the file, unless it gets `--port`. This replaces `codeVersion` where the model says so. Commands do not use it yet. Update `cli.md` and `run-agents.md`.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-30T00:51:02.190Z",
+        "note": "serve records its address for the workspace, holds it against a second web app, and takes the next free port unless --port is given. Controllers find the web app of their workspace and reconnect when its port changes. The web app tells which release and code it runs.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -1154,7 +1156,66 @@
           "The same release installed twice does not count as other code, and the standalone program reports the same.",
           "The controller connects to the web app of its workspace while another one runs.",
           "`bun run check:binary`, `bun run typecheck`, `bun run check`, and the tests of the web server and controller pass."
-        ]
+        ],
+        "result": {
+          "next": "Commands and the listener still go their old way. Use findWebApp, captureAtelierCode and compareWebAppCode for the switch to remote commands.",
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/how-to/run-agents.md",
+              "docs/user/reference/cli.md",
+              "docs/user/tutorials/getting-started.md",
+              "scripts/check-agents-binary.ts",
+              "scripts/standalone-entries.ts",
+              "src/application/agents/index.ts",
+              "src/application/extending/index.ts",
+              "src/application/extending/read-snapshot/ports/store.ts",
+              "src/application/extending/read-snapshot/read-snapshot.ts",
+              "src/application/extending/read-snapshot/snapshot.ts",
+              "src/application/signals/index.ts",
+              "src/application/signals/read-signals/read-signals.ts",
+              "src/application/workspace/check-versions/check-versions.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/check-versions/ports/store.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/read-impact/ports/content.ts",
+              "src/application/workspace/read-impact/read-impact.ts",
+              "src/infrastructure/adapters/changes/git-change-tracker.ts",
+              "src/infrastructure/adapters/embedded-assets.ts",
+              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
+              "src/infrastructure/adapters/persistence/workspace-lock.ts",
+              "src/infrastructure/commands/run.ts",
+              "src/infrastructure/composition/cli.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/controller/app-link.ts",
+              "src/infrastructure/controller/controller-command.ts",
+              "src/infrastructure/protocol/web-app.ts",
+              "src/infrastructure/shared/atelier.ts"
+            ],
+            "fileCount": 47,
+            "artifacts": [],
+            "size": 110481
+          },
+          "checks": [
+            {
+              "check": "Tests show: the next free port, no second web app, a stale or copied address file does no harm, and each row of the table for other code, including a changed extension and a changed package that an extension imports.",
+              "result": "passed"
+            },
+            {
+              "check": "The same release installed twice does not count as other code, and the standalone program reports the same.",
+              "result": "passed"
+            },
+            {
+              "check": "The controller connects to the web app of its workspace while another one runs.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run check:binary`, `bun run typecheck`, `bun run check`, and the tests of the web server and controller pass.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.8"
+        }
       },
       {
         "id": "align-commands",
@@ -1818,7 +1879,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-30T00:37:42.233Z"
+    "updatedAt": "2026-12-30T00:51:02.190Z"
   },
-  "updatedAt": "2026-12-30T00:37:42.373Z"
+  "updatedAt": "2026-12-30T00:51:02.306Z"
 }

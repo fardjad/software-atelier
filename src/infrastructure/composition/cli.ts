@@ -24,8 +24,6 @@ import { OPTIONS, type Values } from "../shared/options.ts";
 import { resultOptionsOf } from "../shared/result-fields.ts";
 import { helpText } from "./help.ts";
 
-const DEFAULT_PORT = 4173;
-
 /** Commands that concern the whole workspace instead of one initiative. */
 const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
   "serve",
@@ -133,7 +131,7 @@ export async function runCli(
   if (command === "controller") {
     if (!values.initiative || args.length > 0) {
       throw new Error(
-        "Usage: atelier controller --initiative <id> [--port <n>]",
+        "Usage: atelier controller --initiative <id> [--workspace <dir>] [--port <n>]",
       );
     }
     // Loaded only here, because nothing else needs it.
@@ -142,7 +140,10 @@ export async function runCli(
     );
     await runController({
       initiativeId: values.initiative,
-      url: `http://localhost:${values.port ?? DEFAULT_PORT}`,
+      workspaceDir: resolveWorkspaceDir(values.workspace),
+      ...(values.port === undefined
+        ? {}
+        : { url: `http://localhost:${values.port}` }),
     });
     return;
   }
@@ -212,7 +213,7 @@ export async function runCli(
   }
 
   async function serve(): Promise<void> {
-    const port = Number(values.port ?? DEFAULT_PORT);
+    const port = values.port === undefined ? undefined : Number(values.port);
     const selfDev = Boolean(values["self-dev"]);
     // A web app that reloads itself starts while programs from before the change still run.
     if (!selfDev && !process.execArgv.includes("--watch")) {
@@ -220,18 +221,29 @@ export async function runCli(
       if (hint) console.log(`[atelier] ${hint}`);
     }
     const { startAtelierServer } = await import("../web-server/server.ts");
-    const { server } = await startAtelierServer({
-      useCases,
-      events,
-      workspaceDir,
-      port,
-      selfDev,
-      extensions,
-    });
-    console.log(
-      `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,
-    );
-    await new Promise(() => {});
+    const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+    const { promise: stopped, resolve: stop } = Promise.withResolvers<void>();
+    for (const signal of signals) process.on(signal, stop);
+    try {
+      const { server, close } = await startAtelierServer({
+        useCases,
+        events,
+        workspaceDir,
+        ...(port === undefined ? {} : { port }),
+        selfDev,
+        extensions,
+      });
+      console.log(
+        `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,
+      );
+      try {
+        await stopped;
+      } finally {
+        await close();
+      }
+    } finally {
+      for (const signal of signals) process.off(signal, stop);
+    }
   }
 
   async function listen(): Promise<void> {

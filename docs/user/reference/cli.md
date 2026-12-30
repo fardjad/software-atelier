@@ -87,6 +87,8 @@ These work with every Playbook.
 
 `serve` is for local use only. It has no login, listens on `127.0.0.1`, and rejects requests from other websites. See [Local use only](../../../SECURITY.md#local-use-only). With `--self-dev`, it builds the browser code from the source of Atelier, and saving a file under `src/` rebuilds it and reloads open tabs.
 
+`serve` prints its browser address. Without `--port`, it tries port 4173, then the next available port. With `--port`, it fails if the requested port is taken. Only one web app can serve a workspace at a time.
+
 `listen` has these options:
 
 - `--agent` says who listens, for example `claude-code`. The id has lowercase letters, digits, dots, and hyphens, and it cannot be the name of a role.

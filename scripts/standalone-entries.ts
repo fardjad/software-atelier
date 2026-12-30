@@ -4,6 +4,7 @@
  */
 import { mkdir, rm } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
+import { atelierFileHashes } from "../src/infrastructure/shared/code-version.ts";
 
 const PI = "node_modules/@earendil-works/pi-coding-agent";
 
@@ -88,6 +89,7 @@ export async function writeStandaloneEntries(
     `setEmbeddedAssets({`,
     `  name: pkg.name ?? "software-atelier",`,
     `  version: pkg.version ?? "0.0.0",`,
+    `  atelierFiles: ${JSON.stringify(atelierFileHashes(repoRoot))},`,
     `  skillMd, thirdPartyLicensesMd, clientJs, clientSourceMap,`,
     `  stylesCss, tailwindThemeCss, tailwindUtilitiesCss,`,
     `  piFiles: {`,

@@ -345,27 +345,52 @@ describe("controller", () => {
     },
   );
 
-  test("the command connects, reports a refusal, and stops with Ctrl+C", async () => {
-    const { user, watch, url, initiativeId } = await setUp();
+  test("the command connects to its workspace, reports a refusal, and stops with Ctrl+C", async () => {
+    const { user, watch, dir, initiativeId, url, stopWeb, startWeb } =
+      await setUp();
+    const other = await setUp();
     const tab = await watch();
+    const otherTab = await other.watch();
     const args = [
       "controller",
       "--initiative",
       initiativeId,
-      "--port",
-      new URL(url()).port,
+      "--workspace",
+      dir,
     ];
     const first = runProgram(args);
     await until("connected", () => tab.state().connected);
+    expect(otherTab.state().connected).toBe(false);
     const second = runProgram(args);
     expect(await second.child.exited).toBe(1);
     expect(second.output()).toContain("already runs");
+
+    const port = Number(new URL(url()).port);
+    await stopWeb();
+    const occupied = Bun.serve({
+      hostname: "127.0.0.1",
+      port,
+      fetch: () => new Response(null, { status: 404 }),
+    });
+    try {
+      await startWeb(0);
+      const reopened = await watch();
+      await until(
+        "reconnected on the new port",
+        () => reopened.state().connected,
+      );
+      expect(otherTab.state().connected).toBe(false);
+    } finally {
+      await occupied.stop(true);
+    }
+
     first.child.kill("SIGINT");
     // The same press can arrive twice, and must not end it before it cleaned up.
     await until("stopping", () => first.output().includes("Stopping"));
     first.child.kill("SIGINT");
     expect(await first.child.exited).toBe(0);
-    await until("gone", () => !tab.state().connected);
+    const gone = await watch();
+    expect(gone.state().connected).toBe(false);
     // Nothing is left that would keep tasks away from the external agent.
     await until(
       "inactive",
