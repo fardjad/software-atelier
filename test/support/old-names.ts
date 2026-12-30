@@ -71,7 +71,7 @@ export const OLD_NAMES: readonly OldName[] = [
       /\/api\/(config|snapshot)\b|(?<!\.atelier\/)\bworkspace\.json\b(?! +# version)/g,
     keep: [
       {
-        files: /\/filesystem-repository\.ts$/,
+        files: /\/(filesystem-repository|command-client\.test)\.ts$/,
         text: /"workspace\.json"/g,
         why: "The file with the version of the data, and what the one of an initiative was called",
       },
@@ -157,7 +157,7 @@ export const OLD_NAMES: readonly OldName[] = [
       },
       {
         files:
-          /^src\/infrastructure\/(controller|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|local|hub|atelier-tools|usage-log|run-history|saved-outputs)|web-ui\/(agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents)\.md$/,
+          /^src\/infrastructure\/(controller|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|local|hub|atelier-tools|usage-log|run-history|saved-outputs|command-route)|web-ui\/(agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents)\.md$/,
         why: "A request to a web server or a model",
       },
       {

@@ -10,9 +10,11 @@ import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/i
 
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -138,6 +140,7 @@ test("an iteration lists the steps that were archived before, but only once", as
 
 test("the command keeps the pages that it is told to keep", async () => {
   const { dir, slugs } = await setup();
+  await webAppFor(dir);
   const run = async (...args: string[]) => {
     const child = Bun.spawn(
       [

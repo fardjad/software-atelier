@@ -15,6 +15,8 @@ export const webAppCodeSchema = z.object({
 export const webAppStatusSchema = z.object({
   workspace: z.string(),
   code: webAppCodeSchema,
+  commandSession: z.string().optional(),
 });
 
 export type WebAppCode = z.infer<typeof webAppCodeSchema>;
+export type WebAppStatus = z.infer<typeof webAppStatusSchema>;

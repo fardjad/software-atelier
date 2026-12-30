@@ -16,9 +16,11 @@ import {
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -51,6 +53,7 @@ const translator = {
   systemInstructions: "Translate.",
 };
 async function cli(dir: string, ...args: string[]) {
+  await webAppFor(dir);
   const run = Bun.spawn(
     [
       "bun",

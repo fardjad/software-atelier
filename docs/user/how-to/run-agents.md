@@ -47,7 +47,7 @@ The prompt tells it to read the instructions of Atelier and to start a listener:
 atelier listen --agent claude-code --name "Claude Code" --initiative <id> --once
 ```
 
-It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
+The agent also runs commands, which work through the web app, so keep `atelier serve` running. It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
 
 The pencil next to an agent changes its name and its roles. This applies at once, and the agent does not have to connect again.
 
@@ -60,6 +60,24 @@ atelier listen --agent critic --role reviewer --role researcher --initiative <id
 ```
 
 With **Auto**, Atelier uses a role that runs first, and your own agents get the rest. To give your own agent more, choose it when you send something. Atelier does not know the model or the cost of your own agents.
+
+## Let `atelier` through a sandbox
+
+The commands that your agent runs connect to the web app on `localhost`. Some agents run commands in a sandbox that blocks this. The command then says that it cannot connect, although the web app runs.
+
+- Codex allows no connection in its `workspace-write` sandbox. Add this to its rules:
+
+  ```python
+  prefix_rule(pattern = ["atelier"], decision = "allow")
+  ```
+
+- Claude Code with sandboxing on gives a command its own `localhost` on Linux, and does not let it connect on macOS. Add `atelier *` to `sandbox.excludedCommands` in its settings.
+
+Such a rule lets every `atelier` command run outside the sandbox. Write it for the way your agent calls Atelier: `bunx software-atelier` and `bun run atelier` need rules of their own. The rule does not match a call with a redirection, a heredoc, or a substitution, or one that also runs a command that no rule covers, such as `| tee`. The instructions for agents therefore say to run `atelier` on its own.
+
+Instead of a rule, you can let the sandbox connect, with `network_access = true` in Codex, or with `sandbox.network.allowLocalBinding` in Claude Code on macOS. The command then stays in the sandbox, but this opens more than Atelier.
+
+An agent in a container or a virtual machine that has its own `localhost` cannot reach the web app, and no rule changes that. The web app listens only on `127.0.0.1`, and only accepts requests addressed to `localhost`. Run the agent where the web app runs, or let the two share `localhost`.
 
 ## Work with an agent
 

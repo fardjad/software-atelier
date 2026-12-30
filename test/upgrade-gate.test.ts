@@ -18,9 +18,11 @@ import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import { localNameOf } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -204,6 +206,7 @@ describe("an older workspace", () => {
 
     await setVersions(dir, prompt ?? "");
     expect(await gateOf(dir)).toBeNull();
+    await webAppFor(dir);
     const after = await cli(dir, "page", "get", "spec", "--initiative", a);
     expect(after.stdout).toContain("Text");
   }, 20_000);
@@ -298,6 +301,7 @@ describe("data in Git and on this machine", () => {
     // Atelier and a listener create these before there is any data.
     await write(join(dir, ".local", "agents", "external.json"), []);
     await Bun.write(join(dir, ".local", ".gitignore"), "*\n");
+    await webAppFor(dir);
     const { code } = await cli(
       dir,
       "initiative",
@@ -667,6 +671,7 @@ describe("Playbooks", () => {
       "server.js": 'throw new Error("agents is not there any more");',
     });
     // While the versions match, only its work waits.
+    await webAppFor(dir);
     expect((await cli(dir, "outline")).code).toBe(0);
     await ageGit(dir);
     const { code, stderr } = await cli(dir, "outline");

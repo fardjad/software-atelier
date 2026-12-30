@@ -76,6 +76,8 @@ Import `Atelier` and `InitiativeSnapshot` as types from `software-atelier/applic
 
 ## Operations (`server.ts`)
 
+Operations run in the web app, also if a command starts them. They have the folder and the environment of `atelier serve`, and what they print appears in its terminal. A relative path in their input means the folder of the web app.
+
 An operation lets an agent do a complete piece of work with one command, instead of assembling it from small ones. Export a list named `operations` from `server.ts`:
 
 ```ts
@@ -189,7 +191,7 @@ A record drifts when something that it builds on changes, and Reconcile confirms
 
 Agents see each record as one line in the lists that they read, with the title from `summarize`. To show more, such as the owner of an action, give the collection a `line` function that returns that text. Atelier adds the id and the revision.
 
-Core does the rest. It saves each record in a file of its own, and adds commands, routes, search, and drift:
+Core does the rest. It saves each record in a file of its own, and adds commands, routes, search, and drift. Commands work through the web app, so keep `atelier serve` running for these:
 
 ```bash
 atelier initiative create --title "Outage in May" --playbook incidents
@@ -581,7 +583,7 @@ export default extension;
 
 Your code can import `react`, `react/jsx-runtime`, `software-atelier/client`, and `software-atelier/model`, and everything that these export. This also works in the standalone program, which has no npm packages.
 
-While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`. A running `atelier listen` does not need a restart if it is holding back work because a Playbook failed to load. It starts again by itself when a file in `extensions/` changes.
+While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`, something that it imports, or adding a `server.ts`. Until then, every command that needs the web app stops and says so. A change of `playbook.yaml` or of the templates needs no restart. A running `atelier listen` does not need a restart if it is holding back work because a Playbook failed to load. It starts again by itself when a file in `extensions/` changes.
 
 ## Share an extension as a package
 

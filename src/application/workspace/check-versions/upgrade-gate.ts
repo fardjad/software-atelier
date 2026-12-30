@@ -435,7 +435,7 @@ function prepare(
         oldInGit
           ? "make a second copy like the first one,"
           : "take the commit of the project from before the upgrade in a separate folder, for example with `git worktree add`, and put a copy of the `.local/` of this machine into its workspace folder,",
-        `and run \`bunx software-atelier@<version> drift --initiative <id> --workspace <copy>\` there for ${named(drifting)}. If the version is a commit, run \`bun src/bin.ts drift\` with the same options in a clone of the repository at that commit. Write down the ids. A very long list is a sign of the wrong version.`,
+        `and run \`bunx software-atelier@<version> drift --initiative <id> --workspace <copy>\` there for ${named(drifting)}. If it says that it cannot connect to a web app, run \`bunx software-atelier@<version> serve --workspace <copy>\` in the background with the same version, and stop it afterwards. If the version is a commit, run \`bun src/bin.ts drift\` with the same options in a clone of the repository at that commit. Write down the ids. A very long list is a sign of the wrong version.`,
       ].join(" "),
     );
   }
@@ -512,6 +512,9 @@ function finish(
       "From here on, use the new id of each initiative wherever a command needs one.",
     );
   }
+  steps.push(
+    `Start the web app with \`atelier serve --workspace ${stored.dir}\` in the background, because the commands below need it. Stop it when you are done.`,
+  );
   steps.push(
     `Run \`atelier validate --strict --workspace ${stored.dir}\`. ${stored.initiatives.length > 1 ? "It checks the open initiative, so run it once more for each other one, with `--initiative <id>`. " : ""}If it shows a text like this one again, follow it for what is left. If it shows other problems, such as a diagram that does not exist, they can be from before the upgrade. Compare them with the copy, correct only what the upgrade broke, and tell the user about the rest.`,
   );

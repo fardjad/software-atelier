@@ -3,36 +3,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   allOperationsOf,
-  PlaybookRegistry,
+  type PlaybookRegistry,
 } from "../../application/extending/index.ts";
-import type { Operation, PlaybookBundle } from "../../model/index.ts";
+import type { Operation } from "../../model/index.ts";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
-import {
-  loadWorkspaceExtensions,
-  registerExtensionPlaybooks,
-} from "../adapters/extensions/workspace-extensions.ts";
-import { resolveWorkspaceDir } from "../shared/command-line.ts";
 
 const PACKAGE_ROOT = dirname(
   dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
 );
 
-/** Prints the instructions for agents. With a workspace, they include what its extensions add. */
-export async function printSkill(
-  playbooks: readonly PlaybookBundle[],
-  workspaceFlag: string | undefined,
-): Promise<void> {
-  const registry = new PlaybookRegistry(playbooks);
-  if (workspaceFlag !== undefined) {
-    registerExtensionPlaybooks(
-      {
-        registerPlaybookBundle: (bundle) => registry.register(bundle),
-        registerOperations: (owner, operations) =>
-          registry.registerOperations(owner, operations),
-      },
-      await loadWorkspaceExtensions(resolveWorkspaceDir(workspaceFlag)),
-    );
-  }
+/** The instructions for agents, with the operations and fragments already loaded by the caller. */
+export async function skillText(registry: PlaybookRegistry): Promise<string> {
   const embedded = getEmbeddedAssets();
   let baseContent = "";
   if (embedded) {
@@ -48,13 +29,11 @@ export async function printSkill(
     formatOperations(registry),
     ...registry.list().map((b) => b.manifest.skillFragment?.trim()),
   ].filter((f): f is string => Boolean(f));
-  const full =
-    fragments.length > 0
-      ? `${baseContent.trimEnd()}\n\n${fragments.join("\n\n")}\n`
-      : baseContent.endsWith("\n")
-        ? baseContent
-        : `${baseContent}\n`;
-  process.stdout.write(full);
+  return fragments.length > 0
+    ? `${baseContent.trimEnd()}\n\n${fragments.join("\n\n")}\n`
+    : baseContent.endsWith("\n")
+      ? baseContent
+      : `${baseContent}\n`;
 }
 
 function formatOperations(registry: PlaybookRegistry): string {

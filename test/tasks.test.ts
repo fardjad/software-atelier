@@ -13,9 +13,11 @@ import { registerHyperagenticServerRoutes } from "../src/playbooks/hyperagentic/
 
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -450,6 +452,7 @@ test("a failed comment is sent again, also without its old task", async () => {
 });
 
 async function cli(dir: string, ...args: readonly string[]) {
+  await webAppFor(dir);
   const proc = Bun.spawn(
     [
       ...[process.execPath, "src/bin.ts", ...args],
@@ -841,6 +844,7 @@ test("finish takes the result flag of each task's Playbook", async () => {
   const jobs = await start("jobs");
   const elsewhere = await start("elsewhere");
 
+  await webAppFor(dir, playbooks);
   await runCli([...jobs, "--owner", "Sam"], { playbooks });
   await expect(
     runCli([...elsewhere, "--owner", "Sam"], { playbooks }),

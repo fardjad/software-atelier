@@ -32,10 +32,12 @@ import {
   type StandaloneExtensionBundle,
 } from "../adapters/extensions/standalone-extension-builder.ts";
 import {
+  extensionFailureText,
   type LoadedWorkspaceExtension,
   loadWorkspaceExtensions,
   registerExtensionPlaybooks,
 } from "../adapters/extensions/workspace-extensions.ts";
+import { COMMAND_PATH } from "../protocol/commands.ts";
 import type { SavedKeys } from "../protocol/saved-keys.ts";
 import { WEB_APP_PATH } from "../protocol/web-app.ts";
 import {
@@ -50,6 +52,7 @@ import {
   createLiveClientAssets,
   defaultClientAssetsDir,
 } from "./client-assets.ts";
+import { commandRoute } from "./command-route.ts";
 import {
   INITIATIVE_ROUTE,
   ifMatch,
@@ -182,6 +185,8 @@ interface ServerConfig {
   readonly selfDev: boolean;
   readonly assetsDir?: string;
   readonly standaloneExtensions?: StandaloneExtensionBundle | null;
+  /** What could not be loaded of `extensions`, which every command says again. */
+  readonly extensionFailures?: readonly string[];
   /** Extensions that are already loaded. Without this, the server loads them itself. */
   readonly extensions?: readonly LoadedWorkspaceExtension[];
   /** Replaces `assetsDir` and `standaloneExtensions` with values that rebuilds can change. */
@@ -732,6 +737,18 @@ export async function createAtelierAppWithExtensions(
   readonly loadedExtensions: readonly string[];
 }> {
   const useCases = resolveUseCases(options);
+  const extensions =
+    options.extensions ?? (await loadWorkspaceExtensions(options.workspaceDir));
+  registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
+  return createAppWithRoutes(options, useCases, extensions);
+}
+
+async function createAppWithRoutes(
+  options: ServerInput,
+  useCases: UseCases,
+  extensions: readonly LoadedWorkspaceExtension[],
+  reportFailure?: (name: string, err: unknown) => void,
+) {
   const embedded = getEmbeddedAssets();
   const standaloneExtensions =
     options.standaloneExtensions ??
@@ -743,15 +760,13 @@ export async function createAtelierAppWithExtensions(
           production: true,
         }).catch(() => null)
       : null);
-  const extensions =
-    options.extensions ?? (await loadWorkspaceExtensions(options.workspaceDir));
-  registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
   const app = createAtelierApp({ ...options, useCases, standaloneExtensions });
   const loadedExtensions = await mountContributorRoutes({
     app,
     useCases,
     events: options.events,
     extensions,
+    ...(reportFailure ? { reportFailure } : {}),
   });
   return { app, loadedExtensions };
 }
@@ -894,21 +909,39 @@ export async function startAtelierServer(options: ServerInput): Promise<{
     const core = captureAtelierCode();
     const code = trackWebAppCode(registration.workspace, core);
     const useCases = resolveUseCases(options);
+    const extensionFailures = [...(options.extensionFailures ?? [])];
+    const reportFailure = (name: string, error: unknown) => {
+      const text = extensionFailureText(name, error);
+      extensionFailures.push(text);
+      console.error(text);
+    };
     // An initiative can use the Playbook of an extension, so load them before opening it.
     const extensions =
       options.extensions ??
-      (await loadWorkspaceExtensions(options.workspaceDir));
+      (await loadWorkspaceExtensions(options.workspaceDir, reportFailure));
     code.captureImports();
-    registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
+    registerExtensionPlaybooks(
+      useCases.loadPlaybooks,
+      extensions,
+      reportFailure,
+    );
     const client = await createLiveClientAssets(options, options.events);
     cleanup.push(client.close);
-    const { app, loadedExtensions } = await createAtelierAppWithExtensions({
-      ...options,
+    const { app, loadedExtensions } = await createAppWithRoutes(
+      { ...options, clientAssets: client.assets },
       useCases,
       extensions,
-      clientAssets: client.assets,
-    });
+      reportFailure,
+    );
     code.captureImports();
+    const commandSession = crypto.randomUUID();
+    const handleCommand = commandRoute({
+      workspaceDir: registration.workspace,
+      useCases,
+      session: commandSession,
+      codeChanged: () => code.status().changed,
+      extensionFailures,
+    });
     const agents = createAgentHub({
       ...options,
       useCases,
@@ -930,11 +963,20 @@ export async function startAtelierServer(options: ServerInput): Promise<{
           if (request.method === "GET" && pathname === WEB_APP_PATH) {
             code.captureImports();
             return Response.json(
-              { workspace: registration.workspace, code: code.status() },
+              {
+                workspace: registration.workspace,
+                code: code.status(),
+                commandSession,
+              },
               {
                 headers: { "Cache-Control": "no-store" },
               },
             );
+          }
+          if (request.method === "POST" && pathname === COMMAND_PATH) {
+            // An operation can take longer than a connection may be idle.
+            bunServer.timeout(request, 0);
+            return handleCommand(request).finally(code.captureImports);
           }
           if (pathname === EVENTS_PATH) {
             return bunServer.upgrade(request, { data: { kind: "events" } })

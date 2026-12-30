@@ -9,9 +9,14 @@ import {
 
 /** Bun's cache exposes interpreted modules, including dynamic imports from a compiled executable. */
 export function trackWebAppCode(workspace: string, core: AtelierCode) {
+  // Only server code is read at startup. The rest of an extension is read again while running.
   const inventory = () =>
-    JSON.stringify(discoverWorkspaceExtensions(workspace).entries);
-  const initialInventory = inventory();
+    discoverWorkspaceExtensions(workspace).entries.flatMap(
+      ({ folder, serverModule }) =>
+        serverModule ? [{ folder, serverModule }] : [],
+    );
+  const initialEntries = inventory();
+  const initialInventory = JSON.stringify(initialEntries);
   const external = new Map<string, string>();
   const seen = new Set<string>();
   const loadedCore: Record<string, string> = {};
@@ -37,6 +42,8 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
 
   // In an interpreted process, Bun lists imports but omits the entry script (also for runCli).
   if (!compiled) record(Bun.main);
+  // A module with a syntax error might never enter the import cache.
+  for (const { serverModule } of initialEntries) record(serverModule);
   const captureImports = () => {
     for (const path of Object.keys(require.cache)) record(path);
   };
@@ -45,7 +52,7 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
   function status(): WebAppCode {
     const files = compiled ? core.files : loadedCore;
     let changed =
-      inventory() !== initialInventory ||
+      JSON.stringify(inventory()) !== initialInventory ||
       (!compiled && core.changed(Object.keys(files)));
     if (!changed) {
       for (const [path, hash] of external) {

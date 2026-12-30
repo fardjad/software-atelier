@@ -1,5 +1,4 @@
-/** The commands that do one thing with the workspace and exit. */
-import { resolve } from "node:path";
+/** Runs the commands of the command line with the same use cases as the browser. */
 import {
   allOperationsOf,
   type Contributor,
@@ -11,10 +10,7 @@ import {
   relatedOrigins,
   resultText,
 } from "../../application/signals/index.ts";
-import {
-  InitiativeIdError,
-  RecordIdError,
-} from "../../application/workspace/index.ts";
+import { RecordIdError } from "../../application/workspace/index.ts";
 import {
   computePageRevision,
   type MarkdownPatchHunk,
@@ -30,8 +26,6 @@ import {
   waitingFor,
 } from "../../model/index.ts";
 import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
-import { handOff } from "../adapters/handoff/cutover.ts";
-import type { FilesystemRepository } from "../adapters/persistence/filesystem-repository.ts";
 import {
   driftedOf,
   outlineText,
@@ -44,6 +38,11 @@ import {
   parseClaimForMs,
   unknownCommand,
 } from "../shared/command-line.ts";
+import {
+  createdText,
+  createInitiativeFrom,
+  initWorkspace,
+} from "../shared/create-initiative.ts";
 import type { Values } from "../shared/options.ts";
 import { resultFieldsIn } from "../shared/result-fields.ts";
 import {
@@ -69,14 +68,19 @@ import {
   runContributorCommand,
 } from "./contributor-command.ts";
 import { listExternalAgentsText, runRoleCommand } from "./role-command.ts";
-import { exportStaticSite } from "./static-export.ts";
 
 /** How many places of a search are shown, if nothing else is asked for. */
 const SEARCH_COUNT = 40;
 
+export interface CommandOutput {
+  log(text: string): void;
+  error(text: string): void;
+  fail(): void;
+}
+
 export interface CommandContext {
   readonly useCases: UseCases;
-  readonly repo: FilesystemRepository;
+  readonly output: CommandOutput;
   readonly workspaceDir: string;
   /** The command, such as `page` of `page list`. */
   readonly command: string;
@@ -106,18 +110,6 @@ function parseRecordRef(value: string): RecordRef {
   return { collection, id };
 }
 
-async function readJsonArg(value: string): Promise<unknown> {
-  const trimmed = value.trim();
-  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-    return JSON.parse(trimmed);
-  }
-  const file = Bun.file(value);
-  if (await file.exists()) {
-    return file.json();
-  }
-  return JSON.parse(value);
-}
-
 function parseNonEmptyList(raw: string, option: string): string[] {
   const items = raw
     .split(",")
@@ -130,14 +122,14 @@ function parseNonEmptyList(raw: string, option: string): string[] {
 }
 
 /** What the command line says about how to print. */
-function outputOf({ values }: CommandContext) {
+function outputOf({ values, output }: CommandContext) {
   const asJson = values.format === "json";
   const view = listView(values.from, values["no-limit"]);
   /** What a script gets, or else what a person or a model reads. */
   const print = async (
     json: () => string,
     text: () => string | Promise<string>,
-  ) => console.log(asJson ? json() : await text());
+  ) => output.log(asJson ? json() : await text());
   return { asJson, view, print };
 }
 
@@ -146,7 +138,7 @@ export async function runContributor(
   context: CommandContext,
   contributor: Contributor,
 ): Promise<void> {
-  const { useCases, command, args, values } = context;
+  const { useCases, command, args, values, output } = context;
   const { asJson, view } = outputOf(context);
   const verbose = Boolean(values.verbose);
   const ifRevision = values["if-revision"];
@@ -163,15 +155,15 @@ export async function runContributor(
     json: asJson,
     view,
     match: values.match,
-    readJson: async () => (json === undefined ? undefined : readJsonArg(json)),
+    readJson: async () => (json === undefined ? undefined : JSON.parse(json)),
   }).catch((err: unknown) => {
     if (!(err instanceof RecordIdError)) throw err;
     throw new Error(`${err.message} Set it with --id.`);
   });
   if (!result) throw unknownCommand([command, ...args.slice(0, 2)]);
-  if (result.error) console.error(result.text);
-  else console.log(result.text);
-  if (result.failed) process.exitCode = 1;
+  if (result.error) output.error(result.text);
+  else output.log(result.text);
+  if (result.failed) output.fail();
 }
 
 /** Runs a command of Core. `name` is the command with its action, such as `page list`. */
@@ -179,7 +171,7 @@ export async function runCommand(
   name: string,
   context: CommandContext,
 ): Promise<void> {
-  const { useCases, repo, workspaceDir, action, args, values } = context;
+  const { useCases, workspaceDir, action, args, values, output } = context;
   const { asJson, view, print } = outputOf(context);
   const verbose = Boolean(values.verbose);
   const ifRevision = values["if-revision"];
@@ -206,46 +198,14 @@ export async function runCommand(
   }
 
   async function createInitiative(title: string): Promise<void> {
-    const initiative = await useCases.manageInitiatives
-      .createInitiative({
-        title,
-        ...(values.id ? { id: values.id } : {}),
-        ...(values.goal ? { goal: values.goal } : {}),
-        ...(values.playbook ? { playbookId: values.playbook } : {}),
-      })
-      .catch((err: unknown) => {
-        if (!(err instanceof InitiativeIdError)) throw err;
-        throw new Error(`${err.message} Set it with --id.`);
-      });
+    const initiative = await createInitiativeFrom(useCases, values, title);
     await print(
       () => JSON.stringify(initiative, null, 2),
-      () =>
-        `Created the initiative ${initiative.id} (${oneLine(initiative.title)}) with the Playbook ${initiative.playbookId}.`,
+      () => createdText(initiative),
     );
   }
 
   switch (name) {
-    case "recovery activate": {
-      const minutes = values.wait === undefined ? 60 : Number(values.wait);
-      if (!Number.isFinite(minutes) || minutes < 0) {
-        throw new Error("--wait must be a number of minutes.");
-      }
-      const message = await handOff({
-        workspaceDir,
-        listSignals: () => repo.listSignals(),
-        stop: Boolean(values.stop),
-        force: Boolean(values.force),
-        waitMs: minutes * 60_000,
-        // What happens meanwhile is not part of the result.
-        log: (text) => console.error(text),
-      });
-      await print(
-        () => JSON.stringify({ ok: true, message }),
-        () => message,
-      );
-      break;
-    }
-
     case "signal finish": {
       const id = args[0];
       if (!id || !values.summary) {
@@ -371,7 +331,7 @@ export async function runCommand(
         id,
       );
       if (!values.changes) {
-        console.log(resultText(origin));
+        output.log(resultText(origin));
         break;
       }
       const changes = await useCases.readSignals.readOriginChanges(
@@ -383,7 +343,7 @@ export async function runCommand(
           `The changes of "${id}" are not on this machine. Use Git, or read the files.`,
         );
       }
-      console.log(changes || "Nothing changed there.");
+      output.log(changes || "Nothing changed there.");
       break;
     }
 
@@ -429,19 +389,11 @@ export async function runCommand(
     }
 
     case "init": {
-      const { title } = values;
-      if (!title) {
-        throw new Error(
-          'Usage: atelier init --title "<title>" [--id <id>] [--goal <goal>] [--playbook <id>]',
-        );
-      }
-      const [first] = await useCases.manageInitiatives.listInitiatives();
-      if (first) {
-        throw new Error(
-          `This workspace has an initiative already: "${first.id}" (${first.title}). Nothing was changed. To create another one, use atelier initiative create --title "<title>".`,
-        );
-      }
-      await createInitiative(title);
+      const initiative = await initWorkspace(useCases, values);
+      await print(
+        () => JSON.stringify(initiative, null, 2),
+        () => createdText(initiative),
+      );
       break;
     }
 
@@ -703,7 +655,7 @@ export async function runCommand(
       }
       let hunks: MarkdownPatchHunk[];
       if (values.json) {
-        const parsed = await readJsonArg(values.json);
+        const parsed: unknown = JSON.parse(values.json);
         if (!Array.isArray(parsed)) {
           throw new Error(
             "--json for page patch must be an array of patch hunks.",
@@ -773,7 +725,7 @@ export async function runCommand(
 
     // It describes an input and a result as JSON Schema, so it is always JSON.
     case "operation describe": {
-      console.log(
+      output.log(
         JSON.stringify(describeOperation(coreOperation(args[0])), null, 2),
       );
       break;
@@ -784,22 +736,22 @@ export async function runCommand(
       if (!values.json) throw new Error("Required: --json <path-or-json>");
       const result = await useCases.runOperation.runOperation(
         operation.name,
-        await readJsonArg(values.json),
+        JSON.parse(values.json),
       );
-      const output = operationOutput(operation, result, {
+      const resultOutput = operationOutput(operation, result, {
         json: asJson,
         view,
       });
-      if (output.error) console.error(output.text);
-      else console.log(output.text);
-      if (output.failed) process.exitCode = 1;
+      if (resultOutput.error) output.error(resultOutput.text);
+      else output.log(resultOutput.text);
+      if (resultOutput.failed) output.fail();
       break;
     }
 
     case "role list":
     case "role tools":
     case "role set-tools": {
-      console.log(
+      output.log(
         await runRoleCommand({
           useCases,
           action,
@@ -814,7 +766,7 @@ export async function runCommand(
     }
 
     case "agent list": {
-      console.log(await listExternalAgentsText(useCases, asJson, view));
+      output.log(await listExternalAgentsText(useCases, asJson, view));
       break;
     }
 
@@ -934,7 +886,7 @@ export async function runCommand(
         () => JSON.stringify(report, null, 2),
         () => validationText(report, failed, view),
       );
-      if (failed) process.exitCode = 1;
+      if (failed) output.fail();
       break;
     }
 
@@ -967,7 +919,7 @@ export async function runCommand(
           { ...filter, ...(count === Infinity ? { limit: count } : {}) },
           docs,
         );
-        console.log(
+        output.log(
           JSON.stringify({ query, count: hits.length, filter, hits }, null, 2),
         );
         break;
@@ -979,7 +931,7 @@ export async function runCommand(
         docs,
       );
       const { records } = await useCases.readSnapshot.getSnapshot();
-      console.log(
+      output.log(
         searchText(
           query,
           searchedHits(
@@ -996,17 +948,6 @@ export async function runCommand(
             ),
           },
         ),
-      );
-      break;
-    }
-
-    case "export": {
-      if (!values.out) throw new Error("Required: --out <dir>");
-      const outDir = resolve(values.out);
-      await exportStaticSite({ useCases, workspaceDir, outDir });
-      await print(
-        () => JSON.stringify({ ok: true, outDir }),
-        () => `Exported to ${outDir}.`,
       );
       break;
     }

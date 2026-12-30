@@ -2,10 +2,12 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 test("page patch --section replaces or appends to a section", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-cli-"));
   const cli = async (...args: string[]) => {
+    await webAppFor(dir);
     const proc = Bun.spawn(
       [
         ...[process.execPath, "run", "src/bin.ts", ...args],
@@ -39,6 +41,7 @@ test("page patch --section replaces or appends to a section", async () => {
     expect(body).not.toContain("old");
     expect(body).toMatch(/## Alpha\s+new\s+more\s+## Beta\s+keep/);
   } finally {
+    await closeWebApps();
     await rm(dir, { recursive: true, force: true });
   }
 }, 20_000);
@@ -46,6 +49,7 @@ test("page patch --section replaces or appends to a section", async () => {
 test("Hyperagentic records a measure by its plan id and rejects invalid replacements", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-cli-"));
   const cli = async (...args: string[]) => {
+    await webAppFor(dir);
     const proc = Bun.spawn(
       [
         ...[process.execPath, "run", "src/bin.ts", ...args],
@@ -92,6 +96,7 @@ test("Hyperagentic records a measure by its plan id and rejects invalid replacem
     );
     expect(JSON.parse(got.stdout).data).toMatchObject(measure);
   } finally {
+    await closeWebApps();
     await rm(dir, { recursive: true, force: true });
   }
 }, 20_000);
@@ -99,6 +104,7 @@ test("Hyperagentic records a measure by its plan id and rejects invalid replacem
 test("page upsert --depends-on '' clears dependencies while omitting it keeps them", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-cli-"));
   const cli = async (...args: string[]) => {
+    await webAppFor(dir);
     const proc = Bun.spawn(
       [
         ...[process.execPath, "run", "src/bin.ts", ...args],
@@ -145,6 +151,7 @@ test("page upsert --depends-on '' clears dependencies while omitting it keeps th
     );
     expect((await cli("page", "get", "b")).dependsOn).toBeUndefined();
   } finally {
+    await closeWebApps();
     await rm(dir, { recursive: true, force: true });
   }
 }, 20_000);
@@ -152,6 +159,7 @@ test("page upsert --depends-on '' clears dependencies while omitting it keeps th
 test("reconcile --id '' and other empty list options are refused", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-cli-"));
   const cli = async (...args: string[]) => {
+    await webAppFor(dir);
     const proc = Bun.spawn(
       [
         ...[process.execPath, "run", "src/bin.ts", ...args],
@@ -206,6 +214,7 @@ test("reconcile --id '' and other empty list options are refused", async () => {
     expect(emptyKind.code).toBe(1);
     expect(emptyKind.stderr).toContain("--kind must not be empty");
   } finally {
+    await closeWebApps();
     await rm(dir, { recursive: true, force: true });
   }
 }, 20_000);

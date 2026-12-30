@@ -16,6 +16,8 @@ The new version stores something in another form, for example a field with a new
 4. Answer its questions. It asks which version of Atelier you used last if it cannot find out, and for a name if an initiative is called "Untitled Initiative".
 5. When it is finished, look at the changes in Git, start the web app, and commit them.
 
+At the end, the agent starts the web app to check the result, because commands need it, and stops it again. A command prints the message also while no web app runs.
+
 The agent starts with a copy of the whole folder, and tells you where it is. Keep it until everything looks right. To go back, stop everything, replace `.atelier/` with the copy, and use the earlier version of Atelier.
 
 The text has the instructions for all versions in between, so you do not have to install the releases that you skipped. Only a workspace from before 0.2.0 has to be opened with 0.2.0 first. The text says how.

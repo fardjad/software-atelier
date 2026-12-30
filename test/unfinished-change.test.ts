@@ -16,10 +16,12 @@ import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { MANY, manyPage } from "./support/many-pages.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const dirs: string[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -102,6 +104,7 @@ const run = (action: string, dir: string, stop: number | "journal" | "" = "") =>
   spawn(["test/support/change-process.ts", action, dir, String(stop)]);
 
 async function cli(dir: string, ...args: readonly string[]) {
+  await webAppFor(dir);
   const result = await spawn(["src/bin.ts", ...args, "--workspace", dir]);
   expect([result.code, result.err]).toEqual([0, ""]);
   return result.out;

@@ -24,6 +24,13 @@ Version 0.3.0 introduces unified naming across the CLI, web app, API routes, and
   - Playbook and extension commands under `<playbook>` (for example `atelier hyperagentic record <list|get|upsert|delete> <collection>`, `atelier hyperagentic template list`, `atelier hyperagentic <operation>`)
 - **Text output by default:** CLI commands now print concise text with ids and revisions by default. Pass `--format json` when scripts need JSON (except `listen`, `<id> record get`, and `operation describe` / `--help`, which still print JSON).
 
+### Commands need the web app
+
+- **Commands work through the web app.** Start `atelier serve` before you run them, also in scripts and CI. Without it, a command changes nothing and says how to start it. `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of Atelier's own commands work as before. `listen` and `export` still use the files.
+- **A command stops instead of using old rules.** If the web app runs other code, for example after an update or a change of `server.ts` of an extension, the command says what to restart.
+- **Sandboxed agents need a rule** that lets `atelier` connect. See [Let `atelier` through a sandbox](docs/user/how-to/run-agents.md#let-atelier-through-a-sandbox).
+- **Operations of extensions run in the web app**, with its folder, environment, and terminal.
+
 ### Upgrade gate
 
 - **Version check on startup:** When Atelier starts, it compares the data versions of Core and the Playbooks against `.atelier/`. If the workspace was saved by an older version (such as 0.2.0), Atelier stops before changing anything and prints a prompt with the upgrade instructions for your coding agent (and shows it in the browser if open).

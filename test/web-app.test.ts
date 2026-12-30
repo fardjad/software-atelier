@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -149,7 +149,11 @@ test("reports changes to an extension, its imported package, and the extension l
     changedPackage && compareWebAppCode(changedPackage, caller).older,
   ).toBe("web-app");
   await Bun.write(dependency, 'export const value = "old";');
-  await mkdir(join(dir, "extensions", "another-extension"));
+  // Without server code, everything of an extension is read again while the web app runs.
+  const another = join(dir, "extensions", "another-extension");
+  await Bun.write(join(another, "playbook.yaml"), "name: Another");
+  expect(await status()).toMatchObject({ changed: false });
+  await Bun.write(join(another, "server.js"), "export const operations = [];");
   expect(await status()).toMatchObject({ changed: true });
 });
 

@@ -10,9 +10,11 @@ import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/i
 
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -262,6 +264,7 @@ describe("a new plan", () => {
 test("the plan cannot be deleted while a page needs its steps", async () => {
   const { useCases, dir, api, save } = await setup();
   await save([done("a", ["slow"])]);
+  await webAppFor(dir);
   const run = async () => {
     const child = Bun.spawn(
       [

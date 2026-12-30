@@ -22,7 +22,7 @@ atelier --version
 
 ## 2. Create an initiative
 
-Start the web app in the folder of your project, and leave it running:
+Start the web app in the folder of your project, and leave it running. The commands of Atelier, also those that your agent runs, work through it:
 
 ```bash
 atelier serve
@@ -79,7 +79,7 @@ The browser shows the new text without a reload, and the summary at your comment
 
 ## 6. Follow the problem to its solution
 
-Open **Chains**, the first entry under Discover. Each problem has a chain: its discussion, a model if it needs one, and the steps of the plan. The list has one row for your problem, and its last column says what comes next. You press buttons there and decide, and your agent does the work in between. The commands below show what it runs. You can also run them yourself.
+Open **Chains**, the first entry under Discover. Each problem has a chain: its discussion, a model if it needs one, and the steps of the plan. The list has one row for your problem, and its last column says what comes next. You press buttons there and decide, and your agent does the work in between. The commands below show what it runs. You can also run them yourself, while `atelier serve` is still running.
 
 1. **Describe the problem.** Press **Describe the problem**, and say what is wrong today. You can edit the page yourself, or ask your agent with a comment:
 

@@ -29,6 +29,7 @@ export class ContentChanges {
   };
   readonly #lifecycle: { refreshStored(): Promise<void> };
   readonly #origin: ChangeOrigin;
+  readonly #byCommand = new AsyncLocalStorage<true>();
   readonly #initiativeNamed = new AsyncLocalStorage<boolean>();
   readonly #byAgent = new AsyncLocalStorage<readonly UserMessage[]>();
 
@@ -101,6 +102,11 @@ export class ContentChanges {
     return this.#byAgent.run(messages, fn);
   }
 
+  /** Runs a command in this process without giving it the browser's authority. */
+  asCommand<T>(fn: () => Promise<T>): Promise<T> {
+    return this.#byCommand.run(true, fn);
+  }
+
   /** Who makes the current change. */
   author(): {
     readonly origin: ChangeOrigin;
@@ -109,7 +115,10 @@ export class ContentChanges {
     const messages = this.#byAgent.getStore();
     return messages
       ? { origin: "agent", messages }
-      : { origin: this.#origin, messages: [] };
+      : {
+          origin: this.#byCommand.getStore() ? "cli" : this.#origin,
+          messages: [],
+        };
   }
 
   /** The browser reads the files again when it hears this, so they have to be saved first. */

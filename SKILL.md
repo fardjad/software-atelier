@@ -30,6 +30,14 @@ Commands print short text with the ids and revisions that your next command need
 
 `atelier --skill --workspace <path>` prints these instructions with those of the Playbooks and extensions.
 
+Commands work through the web app of the workspace, so it has to run. The user usually has it running. A command finds it by itself.
+
+- If a command says that it cannot connect, the web app does not run, or a sandbox blocks the connection. Do not start a second web app for a workspace that has one. If none runs, start `atelier serve --workspace <path>` in a process of its own, and tell the user.
+- Run `atelier` on its own, without a pipe, a redirection, a heredoc, or a substitution, and not together with other commands. A sandbox rule that lets `atelier` through does not match such a call. Pass long input with `--json <path>`.
+- After you change `server.ts` of an extension, or something that it imports, every command stops until the web app was restarted. This includes `finish`. Restart the web app if you started it, and else ask the user.
+- If a command says that the web app or the command runs older code, restart what it names. It changed nothing.
+- If a command says that the connection broke, it may have saved. Read what it was about before you run it again.
+
 ```bash
 # Start the web app for a workspace
 atelier serve --workspace /path/to/repo/.atelier --port 4173

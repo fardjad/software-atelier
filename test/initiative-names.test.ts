@@ -10,7 +10,6 @@ import {
   savedKeysOf,
 } from "../src/infrastructure/controller/project-keys.ts";
 import { createRunHistory } from "../src/infrastructure/web-server/run-history.ts";
-import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import {
   type Initiative,
@@ -21,9 +20,11 @@ import {
 } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -43,15 +44,7 @@ function open(dir: string) {
 }
 
 async function serve(dir: string) {
-  const { useCases, events } = open(dir);
-  const { server, close } = await startAtelierServer({
-    useCases,
-    events,
-    workspaceDir: dir,
-    port: 0,
-    selfDev: false,
-  });
-  cleanups.push(close);
+  const { server } = await webAppFor(dir);
   return `http://localhost:${server.port}`;
 }
 
@@ -71,6 +64,7 @@ function start(dir: string, ...args: readonly string[]) {
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
+  await webAppFor(dir);
   const proc = start(dir, ...args);
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),

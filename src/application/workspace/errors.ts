@@ -34,3 +34,13 @@ export class InitiativeIdError extends Error {
     this.name = "InitiativeIdError";
   }
 }
+
+export class WorkspaceNotEmptyError extends Error {
+  readonly first: { readonly id: string; readonly title: string };
+
+  constructor(first: { readonly id: string; readonly title: string }) {
+    super(`This workspace has an initiative already: "${first.id}".`);
+    this.name = "WorkspaceNotEmptyError";
+    this.first = first;
+  }
+}

@@ -286,14 +286,18 @@ describe.skipIf(process.platform === "win32")("the handoff", () => {
     expect(inside.out).toStartWith("1 A controller started this command");
     expect(existsSync(t.marker)).toBe(false);
 
-    // A web app that starts while another process runs does not turn it on.
+    // A web app that starts while another process runs does not turn it on. A workspace has only
+    // one web app, so the first one stops before.
+    // A watching process does not end on SIGTERM.
+    web.child.kill("SIGKILL");
+    await web.child.exited;
     const second = String(await freePort());
     const early = t.start(["serve", "--port", second]);
     await until(() => answers(Number(second)));
     expect(early.output()).toContain("recovery activate");
     expect(existsSync(t.marker)).toBe(false);
 
-    for (const each of [web, listener, early]) {
+    for (const each of [listener, early]) {
       each.child.kill();
       await each.child.exited;
     }

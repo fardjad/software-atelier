@@ -1,39 +1,40 @@
-/**
- * Reads the command line, creates the adapters, and starts the program. It imports a program only
- * when it starts it, so that each process loads and watches only what it runs.
- */
+/** Reads the command line and starts only the program that this invocation needs. */
 import { parseArgs } from "node:util";
-import { actionsOf, isCoreCommand } from "../../application/extending/index.ts";
+import {
+  isCoreCommand,
+  PlaybookRegistry,
+} from "../../application/extending/index.ts";
 import type { PlaybookBundle, SignalTarget } from "../../model/index.ts";
 import { GitChangeTracker } from "../adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../adapters/events/in-memory-event-bus.ts";
 import {
+  extensionFailureText,
   loadWorkspaceExtensions,
   registerExtensionPlaybooks,
+  reportExtensionFailure,
 } from "../adapters/extensions/workspace-extensions.ts";
 import { activateIfAlone } from "../adapters/handoff/cutover.ts";
 import { FilesystemRepository } from "../adapters/persistence/filesystem-repository.ts";
 import { MermaidDiagramValidator } from "../adapters/validation/mermaid-diagram-validator.ts";
+import { printVersion, skillText } from "../shared/about.ts";
 import { createUseCases } from "../shared/atelier.ts";
+import {
+  checkCommandScope,
+  parseCommand,
+} from "../shared/command-arguments.ts";
 import {
   parseClaimForMs,
   resolveWorkspaceDir,
-  unknownCommand,
 } from "../shared/command-line.ts";
-import { OPTIONS, type Values } from "../shared/options.ts";
 import { resultOptionsOf } from "../shared/result-fields.ts";
+import { findWebApp } from "../shared/web-app.ts";
 import { helpText } from "./help.ts";
 
-/** Commands that concern the whole workspace instead of one initiative. */
-const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
+/** The commands that do not go through the web app. */
+const ON_THE_FILES: ReadonlySet<string> = new Set([
   "serve",
-  "init",
-  "finish",
-  "signal renew",
-  "playbook list",
-  "initiative list",
-  "initiative create",
-  "initiative open",
+  "listen",
+  "export",
   "recovery activate",
 ]);
 
@@ -60,73 +61,39 @@ export async function runCli(
 ): Promise<void> {
   const [command, ...rest] = argv;
   const playbooks = options.playbooks ?? [];
-  const help = () => helpText(resultOptionsOf(playbooks));
+  const help = () => console.log(helpText(resultOptionsOf(playbooks)));
+
+  if (command === "--version" || command === "-V") return printVersion();
+  if (!command || command === "--help" || command === "-h") return help();
 
   if (command === "--skill") {
-    const { values } = parseArgs({
+    const {
+      values: { workspace },
+    } = parseArgs({
       args: rest,
       options: { workspace: { type: "string", short: "w" } },
     });
-    const { printSkill } = await import("../commands/about.ts");
-    await printSkill(playbooks, values.workspace);
-    return;
-  }
-
-  if (command === "--version" || command === "-V") {
-    const { printVersion } = await import("../commands/about.ts");
-    await printVersion();
-    return;
-  }
-
-  if (!command || command === "--help" || command === "-h") {
-    console.log(help());
-    return;
-  }
-
-  /** With the options of result fields, which `finish` takes. */
-  const parse = (strict: boolean, bundles: readonly PlaybookBundle[]) =>
-    parseArgs({
-      options: {
-        ...Object.fromEntries(
-          resultOptionsOf(bundles).map(
-            ({ name }) => [name, { type: "string", multiple: true }] as const,
-          ),
-        ),
-        ...OPTIONS.options,
-      },
-      allowPositionals: true,
-      args: rest,
-      strict,
-    });
-  let parsed: ReturnType<typeof parse>;
-  let optionProblem: Error | undefined;
-  try {
-    parsed = parse(true, playbooks);
-  } catch (err) {
-    const [reason] = (err as Error).message.split(". ");
-    optionProblem = new Error(
-      `${reason}. \`atelier --help\` lists all options.`,
-    );
-    // An extension can add options to `finish`, so that is read again once it is loaded.
-    if (isCoreCommand(command) && command !== "finish") throw optionProblem;
-    // First find out whether there is such a command.
-    parsed = parse(false, playbooks);
-  }
-  const { positionals } = parsed;
-  let values = parsed.values as Values;
-  const actions = actionsOf(command);
-  const [action = "", ...others] = positionals;
-  if (isCoreCommand(command)) {
-    if (actions.length > 0 && !actions.includes(action)) {
-      if (values.help) return console.log(help());
-      throw unknownCommand(action ? [command, action] : [command]);
+    if (workspace === undefined) {
+      process.stdout.write(await skillText(new PlaybookRegistry(playbooks)));
+      return;
     }
-    if (values.help) return console.log(help());
+    const workspaceDir = resolveWorkspaceDir(workspace);
+    const webApp = await findWebApp(workspaceDir);
+    if (webApp) {
+      const { runRemoteCommand } = await import("../commands/remote.ts");
+      return runRemoteCommand(webApp, argv, workspace);
+    }
+    const { checkWithoutWebApp, noWebApp } = await import(
+      "../commands/without-web-app.ts"
+    );
+    await checkWithoutWebApp(workspaceDir, playbooks);
+    throw noWebApp(workspaceDir);
   }
-  /** The command with its action, such as `page list`. */
-  const name = actions.length > 0 ? `${command} ${action}` : command;
-  /** What comes after the command. */
-  let args: readonly string[] = actions.length > 0 ? others : positionals;
+
+  const parsed = parseCommand(command, rest, playbooks, true);
+  const { name, args, values } = parsed;
+  if (isCoreCommand(command) && values.help) return help();
+  const workspaceDir = resolveWorkspaceDir(values.workspace);
 
   if (command === "controller") {
     if (!values.initiative || args.length > 0) {
@@ -134,24 +101,34 @@ export async function runCli(
         "Usage: atelier controller --initiative <id> [--workspace <dir>] [--port <n>]",
       );
     }
-    // Loaded only here, because nothing else needs it.
     const { runController } = await import(
       "../controller/controller-command.ts"
     );
     await runController({
       initiativeId: values.initiative,
-      workspaceDir: resolveWorkspaceDir(values.workspace),
+      workspaceDir,
       ...(values.port === undefined
         ? {}
         : { url: `http://localhost:${values.port}` }),
     });
     return;
   }
+  checkCommandScope(name, values);
 
-  if (values.format && values.format !== "json" && values.format !== "text") {
-    throw new Error("--format must be json or text.");
+  if (!ON_THE_FILES.has(name)) {
+    const webApp = await findWebApp(workspaceDir);
+    if (webApp) {
+      const { runRemoteCommand } = await import("../commands/remote.ts");
+      return runRemoteCommand(webApp, argv, values.workspace, parsed.json);
+    }
+    const { checkWithoutWebApp, noWebApp } = await import(
+      "../commands/without-web-app.ts"
+    );
+    const { isNew } = await checkWithoutWebApp(workspaceDir, playbooks);
+    // Before there is a workspace, `init` creates it without a web app.
+    if (name !== "init" || !isNew) throw noWebApp(workspaceDir);
   }
-  const workspaceDir = resolveWorkspaceDir(values.workspace);
+
   const repo = new FilesystemRepository(workspaceDir, playbooks);
   const events = new InMemoryEventBus();
   const useCases = createUseCases(repo, events, {
@@ -161,58 +138,18 @@ export async function runCli(
     changes: new GitChangeTracker(workspaceDir, repo),
   });
 
-  const extensions = await loadWorkspaceExtensions(workspaceDir);
+  const extensionFailures: string[] = [];
+  const extensions = await loadWorkspaceExtensions(
+    workspaceDir,
+    (folder, error) => {
+      reportExtensionFailure(folder, error);
+      extensionFailures.push(extensionFailureText(folder, error));
+    },
+  );
   registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
   await useCases.checkVersions.checkVersions();
-  if (command === "finish") {
-    try {
-      parsed = parse(true, useCases.loadPlaybooks.registry.list());
-    } catch (err) {
-      const [reason] = (err as Error).message.split(". ");
-      throw new Error(`${reason}. \`atelier --help\` lists all options.`);
-    }
-    values = parsed.values as Values;
-    args = parsed.positionals;
-  }
 
-  const context = {
-    useCases,
-    repo,
-    workspaceDir,
-    command,
-    action,
-    args,
-    values,
-  };
-
-  if (!isCoreCommand(command)) {
-    const contributor = (
-      await useCases.listContributions.listContributors()
-    ).find((c) => c.id === command);
-    if (!contributor) throw unknownCommand([command]);
-    if (optionProblem) throw optionProblem;
-    const { runContributor } = await import("../commands/run.ts");
-    const run = () => runContributor(context, contributor);
-    return values.initiative === undefined
-      ? run()
-      : useCases.contentChanges.inInitiative(values.initiative, run);
-  }
-
-  // A listener waits if its initiative is not here, so it looks for it by itself.
-  if (values.initiative === undefined || name === "listen") return execute();
-  if (WORKSPACE_COMMANDS.has(name)) {
-    throw new Error(`"${name}" does not take --initiative.`);
-  }
-  return useCases.contentChanges.inInitiative(values.initiative, execute);
-
-  async function execute(): Promise<void> {
-    if (name === "serve") return serve();
-    if (name === "listen") return listen();
-    const { runCommand } = await import("../commands/run.ts");
-    await runCommand(name, context);
-  }
-
-  async function serve(): Promise<void> {
+  if (name === "serve") {
     const port = values.port === undefined ? undefined : Number(values.port);
     const selfDev = Boolean(values["self-dev"]);
     // A web app that reloads itself starts while programs from before the change still run.
@@ -232,11 +169,12 @@ export async function runCli(
         ...(port === undefined ? {} : { port }),
         selfDev,
         extensions,
+        extensionFailures,
       });
-      console.log(
-        `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,
-      );
       try {
+        console.log(
+          `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,
+        );
         await stopped;
       } finally {
         await close();
@@ -244,9 +182,10 @@ export async function runCli(
     } finally {
       for (const signal of signals) process.off(signal, stop);
     }
+    return;
   }
 
-  async function listen(): Promise<void> {
+  if (name === "listen") {
     const { runListener } = await import("../listener/listen.ts");
     await runListener({
       useCases,
@@ -260,5 +199,12 @@ export async function runCli(
       once: Boolean(values.once),
       claimForMs: parseClaimForMs(values["claim-for"]),
     });
+    return;
   }
+
+  const { runLocalCommand } = await import("../commands/local.ts");
+  const run = () =>
+    runLocalCommand(name, { useCases, repo, workspaceDir, values });
+  if (values.initiative === undefined) await run();
+  else await useCases.contentChanges.inInitiative(values.initiative, run);
 }

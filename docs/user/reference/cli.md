@@ -46,6 +46,23 @@ An unknown command fails and points to `atelier --help` and `atelier --skill`.
 
 If the data of the workspace is older than Atelier, every command that opens it stops with exit code 1 and prints instructions for your coding agent. See [Upgrade a workspace](../how-to/upgrade-a-workspace.md).
 
+## The web app has to run
+
+Commands work through the web app of their workspace. Start it with `atelier serve`, and leave it running. A command finds it by itself, also on another port than 4173, and only uses the one of its own workspace. A Git worktree or a second clone has a workspace of its own, so it needs its own web app.
+
+These work without it: `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of the commands of Atelier. `listen` and `export` still read the files themselves. `controller` waits for the web app.
+
+A command stops, and changes nothing, in these cases:
+
+- No web app runs for the workspace, or the command cannot connect to it. It says how to start one. If the data is older or newer than Atelier, or cannot be read, it says that instead.
+- The web app runs other code, for example after an update of Atelier, or because `server.ts` of an extension changed since it was loaded. The command says what to restart. This also counts for `finish` and the `signal` commands.
+
+If the connection breaks while a command runs, it says that it does not know whether it saved. Read what it was about before you run it again.
+
+A command reads a file that `--json` names itself, relative to its own folder. Operations of extensions run in the web app, with its folder, environment, and terminal. If the web app could not load an extension, each command says which one and why.
+
+A command connects to the web app directly, also if `HTTP_PROXY` is set. See [Let `atelier` through a sandbox](../how-to/run-agents.md#let-atelier-through-a-sandbox) for agents that cannot connect.
+
 ## Output
 
 Commands print short text, which a person or a model reads. It has the ids and revisions that the next command needs:
@@ -220,7 +237,7 @@ If a name matches nothing, the command changes nothing and fails.
 
 ### Crash recovery
 
-Once recovery is active in a workspace, Atelier writes a change of several files into `.local/unfinished-change.json` before it replaces the files. If a process is killed or the power goes out, the next command, or the web app, finishes the change.
+Once recovery is active in a workspace, Atelier writes a change of several files into `.local/unfinished-change.json` before it replaces the files. If a process is killed or the power goes out, the web app, or the next program that saves in the workspace, finishes the change.
 
 If a disk error interrupts replacement, fix the error and run an Atelier command again to finish the save. Keep `.local/unfinished-change.json` for this. Once Atelier sets a conflict aside under `.local/unfinished/`, run `atelier validate` to see which files were saved, which are pending, and which no longer match. Compare them with the saved contents before removing the file from `unfinished/`.
 

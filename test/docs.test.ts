@@ -10,6 +10,7 @@ import { FilesystemRepository } from "../src/infrastructure/adapters/persistence
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { glossaryPage, type Term } from "./support/glossary-page.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const GLOSSARY = join(ROOT, "docs/user/reference/glossary.md");
@@ -80,6 +81,8 @@ test("the Playbook with records in the extension guide works", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-guide-"));
   try {
     await Bun.write(join(dir, "extensions/any/server.ts"), example("ts"));
+    // The guide says that the web app has to run, so it does.
+    await webAppFor(dir);
     const run = (command: string) =>
       $`${{ raw: command.replace(/^atelier/, `${process.execPath} src/bin.ts`) }}`
         .cwd(ROOT)
@@ -106,6 +109,7 @@ test("the Playbook with records in the extension guide works", async () => {
       "An action needs a title and an owner.",
     );
   } finally {
+    await closeWebApps();
     await rm(dir, { recursive: true, force: true });
   }
 }, 20_000);
@@ -121,6 +125,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
   expect(commands).toHaveLength(6);
   const dir = await mkdtemp(join(tmpdir(), "atelier-tutorial-"));
   try {
+    await webAppFor(dir);
     const run = async (command: string) => {
       const { exitCode, stdout, stderr } =
         await $`${{ raw: command.replace(/^atelier/, `${process.execPath} --no-env-file --config=/dev/null src/bin.ts`) }}`
@@ -202,6 +207,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       },
     ]);
   } finally {
+    await closeWebApps();
     await rm(dir, { recursive: true, force: true });
   }
 }, 30_000);

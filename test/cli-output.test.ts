@@ -11,13 +11,17 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const PLAYBOOK = "hyperagentic";
 const ROOT = join(import.meta.dir, "..");
 const dirs: string[] = [];
-afterAll(() =>
-  Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))),
-);
+afterAll(async () => {
+  await closeWebApps();
+  await Promise.all(
+    dirs.map((dir) => rm(dir, { recursive: true, force: true })),
+  );
+});
 
 async function workspace() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-output-"));
@@ -28,6 +32,7 @@ async function workspace() {
   );
   await useCases.manageInitiatives.createInitiative({ title: "Tickets" });
   const run = async (...args: readonly string[]) => {
+    await webAppFor(dir);
     const proc = Bun.spawn(
       [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
       { cwd: ROOT, stdout: "pipe", stderr: "pipe" },

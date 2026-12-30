@@ -7,9 +7,11 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -81,6 +83,7 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
+  await webAppFor(dir);
   const proc = Bun.spawn(
     [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
     { stdout: "pipe", stderr: "pipe" },

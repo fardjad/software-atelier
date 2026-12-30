@@ -21,6 +21,7 @@ import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { oldNamesIn } from "./support/old-names.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const PLAYBOOK = "hyperagentic";
@@ -63,6 +64,7 @@ const EXTENSIONS = {
 };
 
 async function cli(dir: string, ...args: readonly string[]) {
+  await webAppFor(dir);
   const proc = Bun.spawn(
     [
       ...[process.execPath, "src/bin.ts", ...args],
@@ -119,7 +121,10 @@ let ws: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => {
   ws = await setup();
 });
-afterAll(() => rm(ws.dir, { recursive: true, force: true }));
+afterAll(async () => {
+  await closeWebApps();
+  await rm(ws.dir, { recursive: true, force: true });
+});
 const run = (...args: readonly string[]) => cli(ws.dir, ...args);
 
 describe("commands in texts", () => {

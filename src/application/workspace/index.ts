@@ -26,6 +26,7 @@ export {
   InitiativeNotFoundError,
   NoInitiativeError,
   RecordIdError,
+  WorkspaceNotEmptyError,
 } from "./errors.ts";
 export {
   type InitiativeRef,

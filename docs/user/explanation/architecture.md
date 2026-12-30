@@ -113,7 +113,9 @@ Saving a drifted page does not clear the mark, because the new text can be about
 
 ### Changes at the same time
 
-The web app, the controller, and each command are separate processes. Two things keep them from overwriting each other:
+The web app, the controller, and the listeners are separate processes. Commands are clients of the web app: a command sends what you typed, and the web app reads and saves the files with what it has loaded. So there is one set of rules, the one of the running web app, and a command stops if that is older than itself or than the extensions on disk. A change from a command still counts as one from a command. Only what you do in the browser counts as your own confirmation, so an agent cannot accept a decision or answer a question as you. A listener reads and saves the files itself.
+
+Two things keep the processes from overwriting each other:
 
 - Every change takes a lock, `.local/write.lock`. The operating system releases it when the process exits.
 - Pages and records have a revision, which is made from their content. An agent sends the revision that it read when it saves (`--if-revision`), and the browser always does. If somebody else saved in between, Atelier refuses the change. A command without `--if-revision` replaces what is there.

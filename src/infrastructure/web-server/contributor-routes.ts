@@ -164,6 +164,7 @@ export async function mountContributorRoutes(
     readonly app: Hono;
     readonly events: EventBus;
     readonly extensions: readonly LoadedWorkspaceExtension[];
+    readonly reportFailure?: typeof reportExtensionFailure;
   } & ({ readonly useCases: UseCases } | AtelierInputs),
 ): Promise<readonly string[]> {
   const { app, events } = input;
@@ -196,7 +197,7 @@ export async function mountContributorRoutes(
       router.route("/", own);
     } catch (err) {
       if (!module) throw err;
-      reportExtensionFailure(id, err);
+      (input.reportFailure ?? reportExtensionFailure)(id, err);
     }
     app.route(basePath, router);
     mounted.push(basePath);

@@ -4,7 +4,7 @@ import {
   normalizeEnabledPhases,
   type PhaseId,
 } from "../../../model/index.ts";
-import { InitiativeNotFoundError } from "../errors.ts";
+import { InitiativeNotFoundError, WorkspaceNotEmptyError } from "../errors.ts";
 import type { InitiativeRef, RefusedInitiative } from "./initiative-ref.ts";
 import type { InitiativeHost } from "./ports/host.ts";
 import type { InitiativeLifecycle } from "./ports/lifecycle.ts";
@@ -66,10 +66,14 @@ export class ManageInitiatives {
     readonly playbookId?: string;
     /** Without it, the id is made from the title. */
     readonly id?: string;
+    /** Fails if the workspace has an initiative already. */
+    readonly onlyFirst?: boolean;
   }): Promise<Initiative> {
     const title = input.title.trim();
     if (!title) throw new Error("The initiative needs a title.");
     return this.#store.runExclusive(async () => {
+      const [first] = input.onlyFirst ? await this.listInitiatives() : [];
+      if (first) throw new WorkspaceNotEmptyError(first);
       const playbookId = input.playbookId ?? this.#playbooks.newPlaybookId();
       const initiative = await this.#store.createInitiative({
         title,

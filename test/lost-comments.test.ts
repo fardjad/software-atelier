@@ -7,7 +7,7 @@ import { FilesystemRepository } from "../src/infrastructure/adapters/persistence
 import {
   artifactContextText,
   NO_LIMIT,
-} from "../src/infrastructure/commands/cli-text.ts";
+} from "../src/infrastructure/web-server/cli-text.ts";
 import {
   anchorInSavedPage,
   type Comment,

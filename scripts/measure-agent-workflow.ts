@@ -17,6 +17,7 @@ import {
   type UseCases,
 } from "../src/infrastructure/shared/atelier.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { closeWebApps, webAppFor } from "../test/support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const PAGES = ["login", "sessions", "tokens"] as const;
@@ -247,8 +248,10 @@ const results: ScenarioResult[] = [];
 for (const measure of [measureComments, measureDecision]) {
   const workspace = await mkdtemp(join(tmpdir(), "atelier-measure-"));
   try {
+    await webAppFor(workspace);
     results.push(await measure(workspace));
   } finally {
+    await closeWebApps();
     await rm(workspace, { recursive: true, force: true });
   }
 }

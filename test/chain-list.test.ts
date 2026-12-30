@@ -37,9 +37,11 @@ import {
 } from "../src/playbooks/hyperagentic/model/chains/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -171,6 +173,7 @@ test("the list, the start page, and the command agree with each other", async ()
   await page("loud", "problem-brief", "discover");
   await decide();
   await needsModel(false);
+  await webAppFor(dir);
   const child = Bun.spawn(
     [
       ...[process.execPath, "--no-env-file", "--config=/dev/null"],

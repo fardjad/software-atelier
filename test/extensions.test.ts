@@ -11,9 +11,11 @@ import { FilesystemRepository } from "../src/infrastructure/adapters/persistence
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -63,6 +65,7 @@ async function open(dir: string) {
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
+  await webAppFor(dir);
   const proc = Bun.spawn(
     [
       ...[process.execPath, "src/bin.ts", ...args],

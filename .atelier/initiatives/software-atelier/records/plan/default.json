@@ -1221,7 +1221,9 @@
         "id": "align-commands",
         "title": "Send commands through the web app",
         "description": "Decisions `the-cli-and-the-listener-are-clients-of-the-server`, `a-command-without-the-web-app-stops-and-says-how-to-start-it`, `a-command-stops-if-an-extension-changed`, `a-command-stops-if-the-web-app-runs-other-code`, `no-command-is-exempt-from-stopping`, and `agents-let-atelier-through-their-sandbox`; read \"Commands and the listener use the web server\" on `solution-code-layout`. All commands go through the web app, also those of Playbooks and extensions, except `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and the help of Atelier's own commands; `listen` and `export` follow in the next step. A command reads a file that its arguments name, such as `--json <path>`, itself, relative to its own folder, and sends the content. The web app reads no path that a request names, as it writes to none. A change still counts as `cli` and only the browser's as `browser`, and the web app knows whether the command named the initiative. A command ignores `HTTP_PROXY` for the web app, says which extension failed to load, and after a broken connection says that it does not know whether it saved. Without a web app, it checks the version files itself and prints the same upgrade prompt or read error as today, and otherwise says how to start one and that a sandbox may block it. An earlier web app, without this API, can answer on port 4173, but the command cannot tell whose it is. It then says to restart it if it serves this workspace, and otherwise how to start one. `scripts/measure-agent-workflow.ts` and every test that runs a command (one that starts `bin.ts` or calls `startCli`) start a web app from this step on, with a helper in `test/support/`. Among them is `test/docs.test.ts`, which runs the commands of `getting-started.md` and of the extension guide, so the guides say that one has to run. Update the upgrade prompt and `upgrade-a-workspace.md`, `SKILL.md` and `run-agents.md` (sandboxes, containers, VMs, run `atelier` on its own), `cli.md`, `extend-atelier.md` (operations run in the web app, with its folder, environment, and terminal), `architecture.md`, and `CHANGELOG.md`.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-30T01:49:56.054Z",
+        "note": "Commands now go through the web app. Without one they stop and say how to start it, apart from the listed exceptions. init can no longer create a second initiative. Verified by the controller: typecheck, check, build:client, check:binary, and 529 targeted tests in 50 files pass.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -1236,7 +1238,70 @@
           "Tests show each case in which a command stops, that it then changes nothing, and the message after a broken connection.",
           "A test gives `--json` a relative path from another folder than that of the web app.",
           "Every test that runs a command passes, also one about something else, such as initiatives, iterations, extensions, or an unfinished change. The tests of the web server, `bun run typecheck`, `bun run check`, and `bun run check:binary` pass."
-        ]
+        ],
+        "result": {
+          "next": "listen and export still use the files (next step). For the review: routes of an extension folder without server.ts are only mounted at startup; without a web app the version check takes no lock and does not finish an interrupted change; the sandbox rules in run-agents.md are not checked against vendor docs. Commands of the new code refuse the older known-good web app.",
+          "changes": {
+            "files": [
+              "CHANGELOG.md",
+              "SKILL.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/how-to/run-agents.md",
+              "docs/user/how-to/upgrade-a-workspace.md",
+              "docs/user/reference/cli.md",
+              "docs/user/tutorials/getting-started.md",
+              "scripts/measure-agent-workflow.ts",
+              "src/application/workspace/check-versions/upgrade-gate.ts",
+              "src/application/workspace/content-changes.ts",
+              "src/application/workspace/errors.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/manage-initiatives/manage-initiatives.ts",
+              "src/infrastructure/commands/local.ts",
+              "src/infrastructure/commands/remote.ts",
+              "src/infrastructure/commands/without-web-app.ts",
+              "src/infrastructure/composition/cli.ts",
+              "src/infrastructure/protocol/commands.ts",
+              "src/infrastructure/shared/about.ts",
+              "src/infrastructure/shared/command-arguments.ts",
+              "src/infrastructure/shared/create-initiative.ts",
+              "src/infrastructure/shared/web-app.ts",
+              "src/infrastructure/web-server/command-request.ts",
+              "src/infrastructure/web-server/command-route.ts",
+              "src/infrastructure/web-server/run-command.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-server/web-app-code.ts",
+              "test/agents.test.ts"
+            ],
+            "fileCount": 53,
+            "artifacts": [],
+            "size": 120853
+          },
+          "checks": [
+            {
+              "check": "No command in this step's scope reads or writes workspace files, apart from the version check without a web app, checked by the architecture test.",
+              "result": "passed"
+            },
+            {
+              "check": "Tests show that a command cannot accept a decision or answer a question as the user, and that the check of `--initiative` works as before.",
+              "result": "passed"
+            },
+            {
+              "check": "Tests show each case in which a command stops, that it then changes nothing, and the message after a broken connection.",
+              "result": "passed"
+            },
+            {
+              "check": "A test gives `--json` a relative path from another folder than that of the web app.",
+              "result": "passed"
+            },
+            {
+              "check": "Every test that runs a command passes, also one about something else, such as initiatives, iterations, extensions, or an unfinished change. The tests of the web server, `bun run typecheck`, `bun run check`, and `bun run check:binary` pass.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.9"
+        }
       },
       {
         "id": "align-listener-export",
@@ -1879,7 +1944,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-30T00:51:02.190Z"
+    "updatedAt": "2026-12-30T01:49:56.054Z"
   },
-  "updatedAt": "2026-12-30T00:51:02.306Z"
+  "updatedAt": "2026-12-30T01:49:56.227Z"
 }

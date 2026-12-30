@@ -19,7 +19,7 @@ import {
   registerExtensionPlaybooks,
 } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { runRoleCommand } from "../src/infrastructure/commands/role-command.ts";
+import { runRoleCommand } from "../src/infrastructure/web-server/role-command.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 import exportsBefore from "./support/exports-0.2.0.json";

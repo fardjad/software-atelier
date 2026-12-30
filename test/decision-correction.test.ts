@@ -12,9 +12,11 @@ import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -373,6 +375,7 @@ test("a page that is deleted, archived, or reconciled since then is left alone",
 
 test("a decision that is saved in the chat sends work only when the agent asks", async () => {
   const { dir, press, incorporate, claim, open, tasks } = await setup();
+  await webAppFor(dir);
   const cli = async (...args: readonly string[]) => {
     const proc = Bun.spawn(
       [

@@ -21,11 +21,13 @@ import {
 } from "./support/agent-harness.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { finishCall } from "./support/model-service.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 afterEach(cleanUpAgents);
 
 const dirs: string[] = [];
 afterEach(async () => {
+  await closeWebApps();
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -449,6 +451,7 @@ describe("a plan that several agents share", () => {
       steps: [{ id: "a", title: "First", acceptance: ["It works"] }],
     });
     await send("a");
+    await webAppFor(join(project, ".atelier"));
     const work = await claim();
     const finish = async (check: string) => {
       const run = Bun.spawn(

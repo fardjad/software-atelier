@@ -221,6 +221,71 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(wrong).toEqual([]);
   });
 
+  test("a command that goes through the web app does not read or write workspace files", async () => {
+    const infrastructure = "src/infrastructure/";
+    const runtimeImports = async (path: string) => {
+      const transpiler = path.endsWith(".tsx") ? tsxTranspiler : tsTranspiler;
+      return transpiler.scan(await Bun.file(path).text()).imports;
+    };
+    /** Everything that a module loads when it runs, with the modules of Node that each names. */
+    async function loadedBy(entry: string) {
+      const loaded = new Map<string, readonly string[]>();
+      const queue = [entry];
+      for (let path = queue.pop(); path; path = queue.pop()) {
+        if (loaded.has(path) || !path.endsWith(".ts")) continue;
+        const imports = (await runtimeImports(path)).map((i) => i.path);
+        loaded.set(path, imports.filter(isBuiltin));
+        for (const imp of imports) {
+          if (imp.startsWith(".")) queue.push(join(dirname(path), imp));
+        }
+      }
+      return loaded;
+    }
+
+    const sending = await loadedBy(`${infrastructure}commands/remote.ts`);
+    expect(
+      [...sending.keys()].filter((path) =>
+        /adapters\/(persistence|docs|changes|handoff|extensions)\//.test(path),
+      ),
+    ).toEqual([]);
+    // Besides the file that `--json` names, only these read files.
+    expect(
+      [...sending]
+        .filter(([, builtins]) => builtins.some((b) => /\bfs\b/.test(b)))
+        .map(([path]) => path.slice(infrastructure.length))
+        .sort(),
+    ).toEqual(["shared/code-version.ts"]);
+
+    // Of the commands, only the version check without a web app, and what runs without one,
+    // open the workspace.
+    const opening: string[] = [];
+    for (const path of await listTsFilesRecursive(
+      `${infrastructure}commands`,
+    )) {
+      for (const { path: imp } of await runtimeImports(path)) {
+        if (imp.includes("/persistence/")) opening.push(path);
+      }
+    }
+    expect(opening).toEqual([`${infrastructure}commands/without-web-app.ts`]);
+    const check = await Bun.file(opening[0] ?? "").text();
+    expect(check.match(/\.read\w+\(/g)).toEqual([".readVersionState("]);
+    expect(check).not.toMatch(/\.(write|save|create|upsert|delete|patch)\w*\(/);
+
+    const local = await Bun.file(`${infrastructure}commands/local.ts`).text();
+    expect([...local.matchAll(/case "([^"]+)":/g)].map(([, c]) => c)).toEqual([
+      "init",
+      "recovery activate",
+      "export",
+    ]);
+    const composition = await Bun.file(
+      `${infrastructure}composition/cli.ts`,
+    ).text();
+    const onTheFiles = /ON_THE_FILES[^[]*\[([^\]]*)\]/.exec(composition)?.[1];
+    expect([...(onTheFiles ?? "").matchAll(/"([^"]+)"/g)].map(([, c]) => c))
+      // `listen` and `export` follow in the next step.
+      .toEqual(["serve", "listen", "export", "recovery activate"]);
+  });
+
   test("Hyperagentic keeps its rules in inward layers and areas and uses only public Core entry points", async () => {
     const root = "src/playbooks/hyperagentic";
     const areas = ["decisions", "plans", "grilling", "chains", "playbook"];

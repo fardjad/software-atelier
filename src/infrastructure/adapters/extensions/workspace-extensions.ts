@@ -120,6 +120,7 @@ export interface LoadedWorkspaceExtension {
  */
 export async function loadWorkspaceExtensions(
   workspaceDir: string,
+  report = reportExtensionFailure,
 ): Promise<readonly LoadedWorkspaceExtension[]> {
   const loaded = new Map<string, LoadedWorkspaceExtension>();
   for (const ext of discoverWorkspaceExtensions(workspaceDir).entries) {
@@ -132,7 +133,7 @@ export async function loadWorkspaceExtensions(
       }
       loaded.set(id, { id, path: ext.serverModule, module });
     } catch (err) {
-      reportExtensionFailure(ext.folder, err);
+      report(ext.folder, err);
     }
   }
   return [...loaded.values()];
@@ -238,6 +239,7 @@ export function registerExtensionPlaybooks(
     "registerPlaybookBundle" | "registerOperations"
   >,
   extensions: readonly LoadedWorkspaceExtension[],
+  report = reportExtensionFailure,
 ): void {
   for (const { id, module } of extensions) {
     try {
@@ -249,12 +251,16 @@ export function registerExtensionPlaybooks(
         playbooks.registerPlaybookBundle(module.playbookBundle);
       }
     } catch (err) {
-      reportExtensionFailure(id, err);
+      report(id, err);
     }
   }
 }
 
-export function reportExtensionFailure(name: string, err: unknown): void {
+export function extensionFailureText(name: string, err: unknown): string {
   const reason = err instanceof Error ? err.message : String(err);
-  console.error(`[atelier] extension "${name}" was not loaded: ${reason}`);
+  return `[atelier] extension "${name}" was not loaded: ${reason}`;
+}
+
+export function reportExtensionFailure(name: string, err: unknown): void {
+  console.error(extensionFailureText(name, err));
 }
