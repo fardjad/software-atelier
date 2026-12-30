@@ -1,0 +1,414 @@
+{
+  "id": "iter-5161a628",
+  "number": 13,
+  "closedAt": "2026-12-30T02:53:52.433Z",
+  "summary": "Iteration #13 (4 pages)",
+  "pagesByPhase": {
+    "discover": [
+      {
+        "slug": "problem-code-and-domain",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "Code and domain should align",
+        "summary": "The layers in src/ are not split into areas or use cases, the embedded Playbook has no layers of its own, and Core holds concepts of that Playbook.",
+        "body": "## Problem Statement\n\n`src/` should follow the layers of ports and adapters, `model`, `application`, and `infrastructure`, and the glossary's areas should show inside them. The three layers exist, but the code does not get further than that:\n\n- `model` and `application` are not split into areas.\n- `infrastructure` has no rule for what goes where. Its folders are named partly after a technology and partly after a feature.\n- `application` has no directory for each use case with its ports. Most use cases are in two files of more than 2,000 lines each.\n- Modules are not deep, interfaces are wide, and the layers are not clean.\n- `testing/` sits beside the three layers at the top of `src/`, although it is not a layer. The embedded Playbook also sits there, and by decision it stays in `src/playbooks/hyperagentic/`, with its three layers inside.\n- The embedded Playbook has no layers or areas of its own.\n\nThe code also does not keep the glossary's boundary between Core and a Playbook. Concepts of the embedded Playbook live in Core's public contract, agent protocol, and storage.\n\nA maintainer cannot tell from the code where a term or rule belongs, and changing one area means tracing behavior through several large files and deciding which copy is authoritative. This gets harder to manage as Atelier and the embedded Playbook grow.\n\nThe minimal Core makes the embedded Playbook's own layout part of this problem. Because Core provides only generic mechanisms, most of the methodology lives in `src/playbooks/hyperagentic/`. A maintainer should be able to find a phase, template, rule, operation, route, or screen there and change it in one place. Today the folder is a flat list of 42 files, two files hold thousands of lines, and behavior is assembled through callbacks and scattered modules, so nothing in the layout says where a part belongs.\n\n```mermaid\nflowchart LR\n  L[Layers: model / application / infrastructure] -->|no areas or use cases inside| X[Terms and rules have unclear ownership]\n  P[Embedded Playbook: 42 files, no layers or areas] --> X\n  P --> C[Core shared contracts, data, and agent protocol]\n  C --> X\n  X --> M[Maintainers trace changes across large files and copies]\n```\n\n## Who Is Affected & Current Failure Modes\n\n- **Maintainers changing what Atelier does.** No folder names the use cases. They are methods of `AtelierService` (`src/application/atelier-service.ts`, 2,482 lines) and functions in `src/application/signal-tasks.ts` (2,270 lines), so it is hard to see what one use case needs, and what a change to it can break.\n- **Maintainers changing a glossary term or domain rule.** One term is spread across many modules. For example, `Question` appears in `src/model/playbook.ts`, `src/application/atelier-service.ts`, `src/infrastructure/agents/protocol.ts`, `src/infrastructure/agents/pi/tools.ts`, and `src/playbooks/hyperagentic/questions.ts`, `server.ts`, and `templates.ts`. Changing how questions wait for answers means finding and synchronizing all of them, and a missed file leaves behavior inconsistent.\n- **Authors of other Playbooks and extensions.** The glossary says a Playbook defines its own rules and that terms in the Embedded Playbook area belong to that Playbook (`docs/user/reference/glossary.md:282-294`). In practice Core's public contract and data model still include `QuestionSupport`/`AskedQuestion`, `RecordedMeasure`, and the `measures-recorded` settle rule, and the public client API exports Measure components. Even the small 2-phase example Playbook imports `MeasureList` from `software-atelier/client` for its impact screen (`src/testing/example-playbook/client.tsx:1-5,55-61`). A Playbook that has no questions or measures still encounters Core fields named after those concepts.\n- **Maintainers changing the embedded Playbook.** With a minimal Core, the Playbook carries most of the methodology. Its screens, rules, tasks, templates, and routes are spread across one flat folder; for example, `client.tsx` is 4,094 lines and `server.ts` registers 12 routes. Finding the place for a change means searching several unrelated files and relying on unwritten conventions.\n- **Reviewers and agents working on the codebase.** Documentation says Core contains nothing from one Playbook and that two tests enforce the boundary (`docs/user/explanation/architecture.md:11-15`). The test only scans `src/model`, `src/application`, `src/infrastructure/web`, `src/infrastructure/extensions`, `src/cli.ts`, and `src/client.ts` for 13 fixed names (`src/atelier.test.ts:50-99`). It does not scan `src/infrastructure/agents`, `persistence`, `validation`, `changes`, `docs`, `events`, or `handoff`, and has no rule for measures, questions, decisions, areas, or use cases. Changes that cross the boundary pass the check.\n- **Users of Atelier, indirectly.** Agent instructions and public screens carry Hyperagentic vocabulary into every initiative; for example `src/infrastructure/agents/instructions.ts:4,8` tells every built-in agent about decisions and questions, `src/infrastructure/agents/atelier-tools.ts:177` uses decisions and questions as examples, and `src/infrastructure/web/static-export.ts:100` describes exports as plans, decisions, and progress. Behavior meant for one Playbook therefore affects all Playbooks.\n\n## Current Reality & Evidence\n\n### Layers and areas in the source layout\n\nThe top level of `src/` has `model`, `application`, `infrastructure`, `playbooks`, and `testing`. The first three are the layers that Atelier should have. Inside them, the areas do not show:\n\n- `src/model/` is one flat folder.\n- `src/application/` is flat too, apart from `ports/` and `operations/`. No use case has its own directory or its own ports. Storage is one port, `WorkspaceRepository`, with about 30 methods.\n- `src/application/` also holds what adapters do, such as the text and commands of the CLI and of agents (`cli-text.ts`, `agent-text.ts`, `role-command.ts`, `contributor-command.ts`).\n- Imports between the three layers do point inward. The problem is what each layer holds and how it is divided.\n\n| Glossary area | Where its code lives today (examples) |\n| --- | --- |\n| Workspace | `src/model/initiative.ts`, `src/model/collections.ts`, `src/model/dependencies.ts`, `src/application/atelier-service.ts`, `src/infrastructure/persistence/` |\n| Signals | `src/model/signals.ts`, `src/model/tasks.ts`, `src/model/threads.ts`, `src/application/signal-tasks.ts`, `src/application/threads.ts`, `src/infrastructure/web/` |\n| Agents | `src/model/roles.ts`, `src/model/external-agents.ts`, `src/application/task-routing.ts`, `src/infrastructure/agents/` (44 TS/TSX files), `src/infrastructure/web/client/agents/` (21 files) |\n| Extending Atelier | `src/model/playbook.ts`, `src/model/templates.ts`, `src/model/operations.ts`, `src/model/collections.ts`, `src/application/playbook-registry.ts`, `src/application/contributors.ts`, `src/infrastructure/extensions/`, `src/client.ts`, `src/index.ts` |\n| Hyperagentic (Embedded Playbook) | `src/playbooks/hyperagentic/` (42 files), plus parts in Core such as `src/model/impact.ts` and `src/model/playbook.ts` |\n\n### Infrastructure has no organizing rule\n\n`src/infrastructure/` is about 35,000 lines.\n\n- `web`, `persistence`, `events`, and `validation` are named after a technology. `agents`, `changes`, `docs`, `extensions`, and `handoff` are named after a feature.\n- The browser app is more than half of it, in `web/client/`. It runs apart from the server, but it sits inside the server's folder and imports `agents/model.ts` from the folder of another adapter.\n- `agents/` holds parts of three processes side by side: the hub in the web server, the controller, and the instance that runs Pi.\n- `web` and `extensions` import each other.\n- `src/cli.ts` (1,650 lines) is an adapter, but it is at the top of `src/`.\n- Which part runs where is said only in file comments, such as \"This file must not load the SDK that runs the agents\" in `agents/hub.ts`. No folder shows it, so no import rule can check it.\n\n### Core contains embedded-Playbook concepts\n\n- **Measures** are defined in the glossary only under Embedded Playbook (`docs/user/reference/glossary.md:292-294,349-354`), but Core declares `MeasureStatus`, `RecordedMeasure`, `EvaluatedMeasure`, and `StoredImpact.recordedMeasures` in `src/model/impact.ts:9-38`. Core's alignment contract has the `measures-recorded` rule and `recordedMeasuresCount`/`recordedMeasureIds` in `src/model/playbook.ts:125,134-143`, evaluated in `src/model/dependencies.ts:782-783`. Core stores and reads measures in `src/infrastructure/persistence/filesystem-repository.ts:1465-1482,1576-1594`, serves them through `src/application/atelier-service.ts:2395-2405`, and exports `MeasureList`, `MeasureEditor`, `MeasureScore`, `ImpactTiles`, and `CheckMeasuresButton` from `src/client.ts:60-72`.\n- **Questions** are defined in the glossary only under Embedded Playbook (`docs/user/reference/glossary.md:372-376`), but Core exports `AskedQuestion` and `QuestionSupport` in `src/model/playbook.ts:307-333`, includes `questions?: QuestionSupport` in every `PlaybookBundle` (`src/model/playbook.ts:359-360`), and implements `ask`, `answerQuestion`, and `#questions()` in `src/application/atelier-service.ts:2018-2090,2135-2140`. The agent protocol and Pi tools expose question waiting in `src/infrastructure/agents/protocol.ts:105-122` and `src/infrastructure/agents/pi/tools.ts:102-121`.\n- **Checks and executions** are defined in the glossary only under Hyperagentic (`term-check`, `term-agents-execution`), but Core's task model declares `execution` and `checks` on tasks and their results (`src/model/tasks.ts:67-74,151,185,210,317`), and Core's task logic groups tasks into executions and records check results (`src/application/signal-tasks.ts:103,1157-1179,1570-1651`).\n- **Hyperagentic vocabulary** appears in generic Core surfaces: `src/infrastructure/agents/instructions.ts:4,8`, `src/infrastructure/agents/atelier-tools.ts:177`, `src/infrastructure/web/static-export.ts:100`, and `src/application/task-routing.ts:127` (`decision:<id>`).\n\n### Embedded Playbook shape and layout\n\n- `src/playbooks/hyperagentic/` is one flat folder of 42 files. It has no `model`, `application`, and `infrastructure` layers, and no areas. No folder or naming scheme separates phases, templates, schemas, rules, task sources, operations, views, routes, or upgrades. Files that work together do not sit together: for example, a page's rules are in `page-states.ts`, `validators.ts`, `policies.ts`, and `templates.ts`, while its screen is in `client.tsx`.\n- `src/playbooks/hyperagentic/playbook.ts` wires the Playbook through callbacks: alignment and archive policies, six task sources, three operations plus grilling operations, validators, `checkRecordSave`/`checkRecordDelete`, `questions`, `signalActions`, and `registerServerRoutes` (`src/playbooks/hyperagentic/playbook.ts:291,343-386`).\n- `client.tsx` is 4,094 lines, `server.ts` is 572 lines and registers 12 routes (`src/playbooks/hyperagentic/server.ts:48-392`), and rules are spread across `chain-rules.ts`, `chain-tasks.ts`, `chains.ts`, `close-iteration.ts`, `decision-tasks.ts`, `decision-checks.ts`, `grilling*.ts`, `page-states.ts`, `plan-rules.ts`, `plan-review.ts`, `policies.ts`, `templates.ts` (782 lines), `schemas.ts` (729 lines), and `validators.ts` (574 lines).\n- Extensions can declare a Playbook in `playbook.yaml` (`docs/user/how-to/extend-atelier.md:19-27`, example in `src/testing/example-playbook/playbook.yaml`); `src/playbooks/hyperagentic/` has no such manifest. Its behavior is code and callbacks rather than one model that can be read.\n\n### Documentation and checks disagree with the code\n\n- `docs/user/explanation/architecture.md:11-15` defines Core as everything except `src/playbooks/`, says Core contains nothing that belongs to one Playbook, and says only `src/bin.ts` puts Core and the embedded Playbook together. `src/index.ts:39` also re-exports `./playbooks/index.ts`.\n- `src/atelier.test.ts:50-99` enforces a fixed list of 13 forbidden names over a subset of Core paths, so it cannot detect the measures, questions, decision vocabulary, or missing areas described above.\n- `docs/maintainers/reference/code-organization.md` describes the layout as it is: one `application/` folder with `AtelierService`, `ports/`, and `operations/`, and one folder for each Playbook. It does not mention areas inside a layer, or one directory for each use case."
+      }
+    ],
+    "discuss": [
+      {
+        "slug": "solution-code-layout",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Layers first, then areas",
+        "summary": "The decided layout of src/: the layers model, application, and infrastructure, with areas inside, in Core and in the embedded Playbook.",
+        "body": "Solves [Code and domain should align](page:problem-code-and-domain).\n\n`src/` is split by layer, then by glossary area, in Core and in the embedded Playbook. `infrastructure` is split by program.\n\n## Where the work stands\n\nThe work goes in [three steps](/initiatives/software-atelier/views/decisions#record-the-work-goes-in-three-steps):\n\n1. **Glossary.** The terms, the areas of Core, and the areas of the embedded Playbook are settled. The glossary's Embedded Playbook section still has to be divided into these areas.\n2. **Layout.** Decided, as described below.\n3. **Refactoring.** Not planned yet.\n\n## Layout\n\nThe use case `apply-change-set` is an example.\n\n```\nsrc/\n  model/\n    workspace/  signals/  agents/  extending/\n  application/\n    workspace/\n      apply-change-set/            one folder for each use case\n        ports/\n        apply-change-set.ts\n        apply-change-set.test.ts\n    signals/  agents/  extending/\n  infrastructure/\n    web-server/\n    web-ui/                        React app\n    listener/                      atelier listen\n    controller/\n      instance/                    agent instances\n    commands/                      commands that do one thing and exit\n    composition/                   puts the program together\n    protocol/                      what the programs tell each other\n    adapters/                      what implements the ports\n    shared/                        code that several programs use, with no port and no protocol\n  playbooks/\n    hyperagentic/\n      model/\n        chains/  decisions/  plans/  grilling/  playbook/\n      application/\n        chains/  decisions/  plans/  grilling/  playbook/   one folder for each use case inside\n      infrastructure/\n```\n\n## Rules\n\n### Layers and areas\n\n- [Imports only go inward](/initiatives/software-atelier/views/decisions#record-dependencies-point-inward), from `infrastructure` to `application` to `model`. `model` does no I/O.\n- [`model` and `application` have the same areas](/initiatives/software-atelier/views/decisions#record-code-is-split-by-layer-then-by-area).\n- Modules are deep, with simple and narrow interfaces.\n- [Each use case declares its own ports](/initiatives/software-atelier/views/decisions#record-each-use-case-declares-its-own-ports), with only what it needs. One adapter implements many small ports, so some signatures appear more than once.\n- [A test sits next to the file that it tests](/initiatives/software-atelier/views/decisions#record-tests-sit-next-to-the-code-they-test). The exception is a test that spans several areas, which should be rare.\n\n### Areas of Core\n\n| Folder | What it holds |\n| --- | --- |\n| `workspace/` | Pages, records, drift, page states, and the alignment and archive policies |\n| `signals/` | Signals, [tasks and results](/initiatives/software-atelier/views/decisions#record-task-and-result-are-signals-terms), comments, threads, claims, the inbox, and the queue |\n| `agents/` | Roles, instances, routing, and task groups |\n| `extending/` | The Playbook, which puts the policies together, extensions, and loading |\n\n[Code goes into the folder of the area that it is about](/initiatives/software-atelier/views/decisions#record-core-code-sits-with-its-subject), even if the glossary lists its term elsewhere. The policies are therefore in `workspace/`, and the Playbook is in `extending/`, although the glossary [lists Playbook under Workspace](/initiatives/software-atelier/views/decisions#record-core-and-playbook-are-in-workspace). `extending/` uses `workspace/`, never the other way round.\n\n### The embedded Playbook\n\n- [It stays in `src/playbooks/hyperagentic/`](/initiatives/software-atelier/views/decisions#record-the-embedded-playbook-stays-in-src), with [its own three layers and areas](/initiatives/software-atelier/views/decisions#record-the-embedded-playbook-has-its-own-layers-and-areas).\n- [It has no privileges](/initiatives/software-atelier/views/decisions#record-the-embedded-playbook-has-no-privileges), so it uses only the public interface of Core.\n- Its `infrastructure` is divided like the one of Core, but only into what it has code for.\n- [It has four areas](/initiatives/software-atelier/views/decisions#record-the-playbook-has-four-areas), chosen [from the corrected glossary](/initiatives/software-atelier/views/decisions#record-the-glossary-is-aligned-before-the-playbook-gets-areas) and checked against its files.\n\n| Folder | Terms | What else it holds |\n| --- | --- | --- |\n| `chains/` | Problem, Chain, Source | Chain files, page states, the start page, closing an iteration |\n| `decisions/` | Decision, Approval, Topic, One-way door, Question | Applying a decision to pages |\n| `plans/` | Plan, Plan step, Check, Execution, Review, Measure, Build report | The tasks of plan steps |\n| `grilling/` | Grilling, Grilling round, Fresh check | |\n| `playbook/` | | What puts the areas together, as `extending/` does in Core: the Playbook, its templates, schemas, validators, policies, roles, collections, upgrades, and id. The large files are divided by area. |\n\nWhat needs React or Hono, or imports `infrastructure`, is in `infrastructure/`, also if it puts things together. That is `client.tsx` and the other `.tsx` files, `server.ts`, and the part of `playbook.ts` that adds the routes of `server.ts` to the Playbook. In `application/` that part would import outward.\n\n`start-page.ts` imports `recordAnchor` and the type `ClientSnapshot` from `src/client.ts`, the public interface for the browser, which imports the React app. So it cannot stay in `model/` or `application/` as it is: either what it needs moves inward, or the file goes to `infrastructure/`.\n\n### Between Core and the Playbook\n\nHyperagentic terms belong to the Playbook, so Core changes:\n\n- Measures and questions leave Core's contract. So do [checks and executions](/initiatives/software-atelier/views/decisions#record-check-and-execution-are-hyperagentic-terms). Generic mechanisms take their place.\n- [Atelier Impact stays in Core](/initiatives/software-atelier/views/decisions#record-atelier-impact-is-a-core-term-that-hyperagentic-adds-to) for what Core can count. The Playbook adds measures and one-way doors.\n- [What a task was made for is called its task origin](/initiatives/software-atelier/views/decisions#record-core-calls-it-task-origin) instead of source, also in `taskSources`.\n\n## Infrastructure\n\n[Each program has one folder](/initiatives/software-atelier/views/decisions#record-infrastructure-has-one-folder-for-each-program), because what matters most in this layer is which program loads what.\n\n- A program imports no other program. Only `composition/` does, to start it.\n- The controller starts an instance without importing its code.\n- [`commands/` and `composition/` replace `cli/`](/initiatives/software-atelier/views/decisions#record-commands-and-composition-replace-cli). `composition/` reads the command line, creates the adapters, and starts the program. It imports each program only when it starts it, as `src/cli.ts` does with the controller today, so that the web app loads and watches no other program. It imports neither the web app in the browser nor an agent instance, so each of those puts its parts together in its own folder.\n- Where a program covers several areas, they show inside it, such as `web-ui/signals/`.\n- Code that several programs use, that implements no port, and that is no protocol goes into [`shared/`](/initiatives/software-atelier/views/decisions#record-shared-code-goes-into-infrastructure-shared). Any program may import it, and it imports no program. Ending processes, which the controller and an instance both do, is an example.\n- An MCP server would get `mcp-server/`.\n\n```mermaid\nflowchart TD\n  CO[composition] -->|starts| S[web server]\n  CO -->|starts| CMD[commands]\n  CO -->|starts| C[agent controller]\n  CO -->|starts| L[listener]\n  C -->|starts and manages| I[agent instances]\n  I <--> C\n  UI[web app in the browser] --> S\n  CMD --> S\n  CMD -->|init, recovery activate| F\n  L --> S\n  C --> S\n  S --> F[workspace files, git, docs]\n  C --> P[project files and git]\n  I --> P\n```\n\n### Commands and the listener use the web server\n\nThis changes behavior, so it is more than a move of files.\n\n- [The CLI commands and `atelier listen` go through the server](/initiatives/software-atelier/views/decisions#record-the-cli-and-the-listener-are-clients-of-the-server) instead of reading and writing workspace files. The server needs an API for what each command does. For example, `atelier page patch` asks the server to save the change.\n- What a command changes still counts as coming from a command. Today a command records its changes as `cli` and the web app as `browser` (`ChangeOrigin`), and only `browser` is the user's own confirmation of a decision (`approvals.ts`). The web app therefore has to tell the two apart. If everything that goes through it were `browser`, an agent could accept a decision or answer a question as the user. The check that a change without `--initiative` does not reach the wrong initiative applies only to `cli` too. The web app therefore also has to know whether the command named the initiative, because its routes for an initiative always name one.\n- [Without the web app, a command stops and says how to start it](/initiatives/software-atelier/views/decisions#record-a-command-without-the-web-app-stops-and-says-how-to-start-it). It starts no server. `serve`, and `init` before there is a workspace, work without one.\n- [This also holds for agents whose sandbox blocks the web app](/initiatives/software-atelier/views/decisions#record-agents-let-atelier-through-their-sandbox). Codex allows no connection in its default `workspace-write` sandbox, and Claude Code with sandboxing on gives a command on Linux its own `localhost`, and on macOS does not let it connect there. The guides say how to let `atelier` through: `prefix_rule(pattern = [\"atelier\"], decision = \"allow\")` in the Codex rules, or `atelier *` in `sandbox.excludedCommands` of Claude Code. Such a rule lets every `atelier` command run outside the sandbox.\n- Such a rule does not match every call. Codex and Claude Code keep a call in the sandbox if it has a redirection, a heredoc, or a substitution, or if it also runs a command that no rule covers, such as `| tee`. A call as `bunx software-atelier` or `bun run atelier` needs a rule of its own. So the instructions for agents (`--skill`) say to run `atelier` on its own, and the guides say to write the rule for the way the agent calls it. Codex's `network_access = true` and, on macOS, Claude Code's `sandbox.network.allowLocalBinding` avoid this, because the call stays in the sandbox and can connect, but they open more than Atelier.\n- A command that cannot connect, and a listener that waits, say how to start the web app and that a sandbox may block it, because a command cannot always tell the two apart. They also say to start no second web app for a workspace that has one. Claude Code on Linux would let an agent start one inside its sandbox, where the next call cannot reach it, although both write the same files.\n- A rule does not help an agent in a container or a VM that has its own `localhost`. The web app listens only on `127.0.0.1` and accepts only requests addressed to `localhost` (`local-only.ts`). Such an agent has to share the `localhost` of the web app, for example by running where the web app runs, and the guides say so.\n- A command connects to the web app itself, also if `HTTP_PROXY` is set, as it is in some companies and sandboxes. Bun's `fetch` sends a request to `localhost` through that proxy unless `NO_PROXY` names it.\n- `--version`, `--skill` without `--workspace`, and the `--help` of Atelier's own commands read no workspace, so they need no web app. `--skill --workspace` prints what the extensions add, and `--help` for the command of a Playbook or an extension lists what that one has. Both ask the web app like any other command.\n- [`atelier listen` waits instead](/initiatives/software-atelier/views/decisions#record-the-listener-waits-for-the-web-app), as the agent controller does, because both run for a long time. It says that it waits and how to start the web app, and connects again after a restart.\n- `recovery activate` works without the web app too, and on the files. With `--stop` it stops the web app, and without it, it refuses while one runs. This has to work with a web app of an earlier version, which has no API for this, so the command cannot go through it.\n- A command only talks to the web app of its own workspace. Today the agent controller connects to port 4173 of `localhost`, or to `--port`, and the server only checks the id of the initiative. If commands did the same, `atelier page patch` in one project could change the pages of another. A git worktree or a second clone has its own copy of `.atelier/`, with the same initiative ids, so it is another workspace. Today its commands work on that copy with nothing running. After the change it needs a web app of its own, on another port.\n- [A command also stops if an extension changed](/initiatives/software-atelier/views/decisions#record-a-command-stops-if-an-extension-changed) since the web app loaded it, changes nothing, and says to restart the web app. This is about what the web app reads only when it starts: `server.ts` and what it imports. `client.tsx` is built again while the web app runs, and `playbook.yaml` and `templates/` are read again, so a change of those stops nothing. The routes of each Playbook and extension (`contributor-routes.ts`) are the exception today. They are set up once, with the templates and phases from the start, and an extension that is added later has none. They have to read these again too, so that no command gets old ones.\n- The listener waits if an extension changed too, so that it takes no signal that its agent could not work on.\n- `atelier export` gets the data and assets of the website from the web app and writes them to `--out` itself. The assets are built for production, as for an export today, and are not the ones that the web app serves, which can be a development build. The web app writes to no folder that a request names. It accepts any local request, so a sandboxed agent that can connect could otherwise write outside its sandbox, and a relative path would mean the folder of the web app.\n- If the web app could not load an extension, a command says which one and why, as today. Today each command loads the extensions itself and prints this. After the change only the web app loads them, so it has to pass this on. Otherwise `atelier validate` would pass without the checks of a broken extension, and only the terminal of the web app would say so.\n- A failed extension does not make the listener wait, so that an agent can still get the task to fix it. As today, only the work of an initiative whose Playbook is not loaded is held back. It continues after the web app restarts with the fix. The listener loads no extensions any more, so it no longer restarts itself to load a fixed one (`restart-on-fix.ts`).\n- [A command also stops if the web app runs other code](/initiatives/software-atelier/views/decisions#record-a-command-stops-if-the-web-app-runs-other-code), for example after an update of Atelier. It changes nothing and says what to restart. If the command is the older one, for example from another installation, it says that instead, because a restart would not help.\n- What the listener does then depends on which is older. If the web app is older, it waits. If the listener is older, it takes no more signals, says to start it again, and ends, so that whoever runs it notices.\n- Only code that the web app read when it started counts. A change of the React app, the controller, a command, or the listener stops no command, unless the web app loads the same file. This matters under `bun run dev:self` too, which restarts the web app only for code that the web app loaded.\n- [No command is exempt](/initiatives/software-atelier/views/decisions#record-no-command-is-exempt-from-stopping), also not `finish`, `signal finish`, `signal renew`, or `signal release`. So an agent that changed an extension restarts the web app before it can save its result. It can ask the user to do that, but only in its own chat, because `finish --waits-for` stops as well. Its claim can lapse meanwhile, after 30 minutes by default.\n- Built-in agents save through their tools and not through commands, so none of this stops them. Like the browser, they work with what the web app loaded, as today.\n- The agent controller also stays as today. One with other code is only shown as outdated, and the web app checks and saves what its agents do.\n\n## Documentation for maintainers and agents\n\n[The architecture rules are documented for maintainers, and `AGENTS.md` links to them](/initiatives/software-atelier/views/decisions#record-architecture-rules-are-documented-and-agents-md-links-to-them). This is part of the solution, not a task for afterwards.\n\n- The rules for maintainers are in [Code organization](docs/maintainers/reference/code-organization.md). It gets the rules of this page and of [the model](page:areas-use-cases-and-boundaries): the layers, the areas and which may import which, the folder of a use case, the boundary between Core and the Playbook, the programs of `infrastructure/`, and where tests go. Today it knows the layers and the glossary areas, but no areas or use cases inside the layers.\n- Each rule is written once, in the documentation. `AGENTS.md` references it and does not repeat it.\n- `AGENTS.md` is written efficiently, because an agent gets it in every session. It holds what an agent needs each time, and for the rest a link that says when to read it. Today its list of pages partly repeats the [documentation index](docs/README.md).\n\n## Left for the model and the plan\n\nThe model has to say:\n\n- Which use cases each area has. `AtelierService` and `signal-tasks.ts`, each more than 2,000 lines, have to be divided, without going as far as one folder for each method.\n- What Playbooks and extensions get instead of `AtelierService` once it is divided. `software-atelier` exports it, and `registerRoutes` hands it to them, also to the embedded Playbook. This includes which public file has what the `application/` of a Playbook needs, because `src/index.ts` imports `infrastructure`.\n- Which area may import which, and what interface each offers. Claiming a task needs routing, without an import from `signals/` to `agents/`.\n- Which generic mechanisms replace measures, questions, checks, and executions.\n- What Core says instead of step, which is how it calls the origin of a task in places such as `result get <step-id>`, `finish --about <step-id>`, and the agent tools. Plan step is a Hyperagentic term.\n- Where tests that span areas, shared helpers, and fixtures go, including `src/testing/`.\n- Where the files go that the layout does not show: the entry files of the package (`src/bin.ts`, `index.ts`, `client.ts`, `embedded-assets.ts`), and `scripts/build-client.ts`, which `src/` imports. Also what `software-atelier/cli` exports once `src/cli.ts` is divided.\n- Where code goes that several programs use, but that implements no port and is no protocol. For example, the controller and the instance both use `agents/commands.ts` to end processes.\n- How a command finds the web app of its workspace, also if several web apps run at once. Today `atelier serve` fails if port 4173 is taken.\n- What a command does if the connection breaks after it sent a change, for example because the web app restarts, as it does under `bun run dev:self`. It cannot know whether the change was saved, so it must not say that nothing changed. A claim that a listener never received would be held until it lapses.\n- How a command tells that the web app loaded other code of an extension, also code that the extension imports from elsewhere. An [extension that several projects share](docs/user/how-to/extend-atelier.md) has its code in an npm package, so an update of the package changes no file in `extensions/`.\n- How a command tells that the web app runs other code, and which of the two is older. Today `codeVersion` (`code-version.ts`) is a hash of the paths, sizes, and change times of files, which has no order. It covers every source file except tests and the folders `client/` and `testing/`, so also the controller and the Playbook's `client.tsx`, which the web app does not load, and after the move also `web-ui/`, `commands/`, and `listener/`. A command and the web app load different files, so it does not work if each hashes its own. Both have to compare the files that the web app loaded. The same release installed twice, or once as the standalone program, must not count as other code. A program can also [start Atelier with more Playbooks](docs/user/how-to/extend-atelier.md) through `runCli`. A plain `atelier` command does not have their code, and an update of them changes no file of Atelier and none in `extensions/`.\n- Which checks keep layers and areas clean, and how [Code organization](docs/maintainers/reference/code-organization.md) changes.\n\nThe plan has to say:\n\n- How files that mix areas are divided, such as `model/initiative.ts`.\n- With which step each rule gets into [Code organization](docs/maintainers/reference/code-organization.md), so that it does not describe code that is not there yet, and what `AGENTS.md` keeps.\n- Which saved data changes, and needs an upgrade of workspaces. This includes `checks` and `execution` on tasks, the recorded measures, and the `source` field of tasks, if it is renamed too.\n- What other Playbooks and extensions have to change. For example, `software-atelier/client` exports the components for measures, which the example Playbook uses. Also, an operation that a command calls runs in the web app, so it sees the folder and environment variables of the web app and not those of the command, and what it prints goes to the terminal of the web app.\n- How the instructions for upgrading a workspace change. Atelier prints them for the coding agent (`upgrade-gate.ts`), and the [upgrade guide](docs/user/how-to/upgrade-a-workspace.md) has the user's steps. They tell the agent to stop the web app, and later to run `atelier validate`, `drift`, and `reconcile`, so they have to start it again first. Before the upgrade, they also run `drift` of the last version on a copy of the workspace. If that version already goes through the web app, the copy needs a web app of its own, because a command only talks to the web app of its own workspace. The web app does not start on a workspace that needs an upgrade, or with version files that cannot be read, for example after a merge conflict. Every command prints why today, so the plan also has to say what a command and a waiting listener say then.\n- What the instructions for agents (`SKILL.md`) and the guide to [your own agents](docs/user/how-to/run-agents.md#use-your-own-agents) say about sandboxes, containers, and VMs.\n- What the [extension guide](docs/user/how-to/extend-atelier.md) says instead about a listener that starts again by itself after a fix.\n- What a command says when the web app that runs is from before this change. That one has no API for commands and cannot tell which code it runs.\n- How an export in CI gets a web app. The script `export:pages` in `package.json`, which `.github/workflows/ci.yml` and `.github/workflows/pages.yml` run, and the [export guide](docs/user/how-to/export-static-site.md) run `atelier export` without one. `scripts/measure-agent-workflow.ts` also runs commands without one.\n\n## Alternatives considered\n\n### Layout of infrastructure\n\n| Alternative | Why not |\n| --- | --- |\n| `server/` and `clients/` groups | Shows who serves and who connects, but is deeper and costs about the same to move. |\n| `inbound/` and `outbound/`, as in ports and adapters | The pattern describes one program. The other programs fit neither folder. |\n| By area, like `model` and `application` | Each folder would mix code of several programs, and large files would have to be split. |\n| Keep today's folders and fix the mixed ones | Moves the fewest files, but leaves no single rule. |\n\n### Other choices\n\n| Chosen | Instead of |\n| --- | --- |\n| Playbook stays in `src/playbooks/` | Moving it to the root of the repository |\n| Ports for each use case | Ports shared within an area |\n| Policies in `workspace/` | Policies in `extending/`, as the glossary lists them |\n| `commands/` and `composition/` | Keeping `cli/`, or only renaming it to `commands/` |\n| Commands and listener go through the server | Both keep using the files, or only the listener connects |\n| A command without the web app stops | Starting a server in the background or inside the command |\n| A command stops if an extension changed | The web app loading the code again, or commands using what is loaded |\n| A command stops if the web app runs other code | Stopping only for another release, or going on with a warning |\n| No command is exempt from stopping | Finishing and renewing still work |\n| The listener waits for the web app | Stopping like other commands, always or only at its start |\n| Sandboxed agents let `atelier` through | Using the files if the web app cannot be reached, or commands and listener keep using the files |\n| Check and Execution are Hyperagentic terms | Making them Core terms that any Playbook can use |\n| Playbook areas `chains`, `decisions`, `plans`, `grilling` | Grilling inside `decisions/`, or one area for each phase |"
+      }
+    ],
+    "model": [
+      {
+        "slug": "areas-use-cases-and-boundaries",
+        "phase": "model",
+        "pageType": "architecture-boundaries",
+        "title": "Areas, use cases, and what runs between them",
+        "summary": "The imports between areas, the use cases, what Playbooks get instead of AtelierService, the generic mechanisms, and how a command finds and checks the web app.",
+        "body": "Follows [Layers first, then areas](page:solution-code-layout) and answers what it leaves for the model. The layout and the decisions there stay as they are.\n\n## Terms\n\n| Term | Meaning |\n| --- | --- |\n| Use case | One thing that somebody asks of Atelier, with its variants, such as saving a page. It has its own folder. |\n| Port | What a use case needs from outside, declared in its `ports/`. |\n| Area interface | `index.ts` of an area in `model/` or `application/`. Other areas import only this. |\n| `Atelier` | The narrow interface that Playbooks and extensions get instead of `AtelierService`. |\n| Task origin | What a task was made for, such as a plan step. |\n| Series | Tasks that belong together: those sent together and their follow-ups. Its origin hears when all are finished. In Hyperagentic it stays an execution. [It is Core's word for an execution](/initiatives/software-atelier/views/decisions#record-core-calls-an-execution-a-series). |\n| Awaited record | A record that a task can wait for, such as a question in Hyperagentic. |\n| Result fields | What the result of a task has to say besides done, failed, or skipped, such as checks. |\n\n## Which area imports which\n\nAn arrow means \"may import\". An area imports only the interface of another, and never one against the arrows.\n\n```mermaid\nflowchart LR\n  subgraph Core\n    E[extending] --> A[agents]\n    A --> S[signals]\n    S --> W[workspace]\n  end\n  subgraph Hyperagentic[\"Embedded Playbook\"]\n    PB[playbook] --> C[chains]\n    C --> G[grilling]\n    G --> PL[plans]\n    PL --> D[decisions]\n  end\n```\n\nThe arrows also reach further along the line: `extending` may import `signals` and `workspace`, and `chains` may import `plans`. The Playbook imports only the public entry points of Core, never an area.\n\nWhere a lower area needs a higher one, it declares a port, and the higher one implements it:\n\n| Declared by | It needs | Implemented by |\n| --- | --- | --- |\n| `signals/`, claiming | Which tasks this claimant may take | `agents/`, routing |\n| `signals/`, finishing | Freeing instances and the project files | `agents/` |\n| `signals/` | Task origins and awaited records of the Playbook | `extending/` |\n| `workspace/` | Telling what was saved or aligned, and sending signals | `signals/` |\n| `workspace/` | Collections, policies, and the checks before a record is saved or deleted, of the Playbook | `extending/` |\n| `workspace/`, impact | When signals were sent and claimed | `signals/` |\n| `agents/` | Roles of the Playbook | `extending/` |\n| `plans/` | The discussion and model behind a step | `chains/` |\n| `plans/`, executing a plan | Marking the grillings of the plan as executed | `grilling/` |\n| `decisions/`, answering a question | Whether a running grilling waits for the answer, and going on with it | `grilling/` |\n\nEach area declares its own part of the Playbook contract, and `extending/` puts them together into `PlaybookBundle`. A part that hands a Playbook something of a higher area is in `extending/` itself: an operation with its context, the check before a record is saved, and a validator with its input. `RecordRef` and `SignalAction` move to `model/workspace/`, which otherwise would import `signals/`.\n\n## Use cases\n\n`AtelierService` goes. Its methods, and those of `SignalTasks`, become these folders in `application/`. Routing, instances, and project files leave `signal-tasks.ts` for `agents/`.\n\n| Area | Use cases |\n| --- | --- |\n| `workspace/` | `manage-initiatives`, `read-content`, `search`, `save-page`, `save-record`, `apply-change-set`, `reconcile`, `close-iteration`, `check-versions`, `read-impact` |\n| `signals/` | `send-signal` (also again, and cancel), `comment`, `claim-tasks` (renew, release), `finish-tasks`, `ask-user`, `manage-inbox`, `read-signals` |\n| `agents/` | `manage-roles`, `route-tasks`, `manage-instances`, `manage-external-agents`, `hold-project-files`, `manage-keys` |\n| `extending/` | `load-playbooks`, `list-contributions`, `read-snapshot`, `run-operation`, `validate` |\n\n`read-snapshot`, `run-operation`, and `validate` are in `extending/`, the only area that may import all others: a snapshot and the context of an operation span the areas, and validators see comments, roles, and the Playbook.\n\nIn the Playbook:\n\n| Area | Use cases |\n| --- | --- |\n| `decisions/` | `incorporate-decision`, `request-decision-task`, `decide` (accept, correct, confirm), `answer-question` |\n| `plans/` | `execute-plan`, `finish-step` (also retry and review), `edit-plan` (change, archive), `record-measures` |\n| `grilling/` | `start-grilling`, `save-round`, `continue-grilling`, `stop-grilling` |\n| `chains/` | `list-chains`, `close-gap`, `close-iteration`, `read-start-page` |\n| `playbook/` | None. It puts the areas together. |\n\n## What Playbooks and extensions get\n\nPlaybooks, extensions, and library callers [get a narrow interface](/initiatives/software-atelier/views/decisions#record-playbooks-get-a-narrow-atelier-interface), and `AtelierService` is removed. A new public entry point, `software-atelier/application` (`src/application/index.ts`), has only types. It imports no `infrastructure/`, so the `application/` of a Playbook can use it.\n\n`Atelier` has what the embedded Playbook calls today:\n\n- **Read:** `getSnapshot`, `getRecord`\n- **Change:** `upsertRecord`, `deleteRecord`, `updateInitiative`, `runOperation`, `runExclusive`. The editor of measures needs `deleteRecord`, which was added while the plan was carried out.\n- **Signals:** `emitSignal`, `isAwaited`, `listUnfinishedOrigins`, `findOpenSeries`\n\n`PlaybookServerContext` hands it to `registerRoutes` instead of `service`. A use case of a Playbook declares a port with the few of these that it needs, and `Atelier` fits it. Library callers make one with their adapters.\n\n`start-page.ts` can then move inward: `recordAnchor` moves to `model/workspace/`, and it takes the snapshot type from this entry point.\n\n## Generic mechanisms\n\n| Core has today | Core gets | Hyperagentic keeps |\n| --- | --- | --- |\n| `QuestionSupport`, `AskedQuestion`, `isRecordSettled` | `awaitedRecords`, for each collection: when a record is settled, what it asks, and how a reply is saved. What an agent asks is a `UserRequest`. | Questions |\n| `RecordedMeasure`, `StoredImpact`, `saveImpact`, the rule `measures-recorded`, `recordedMeasureIds`, measure components | Nothing new: record collections and the existing settle rules | Measures and the assessment of a plan, as records, with their components |\n| `checks` on tasks and results, `CheckResult` | `resultFields` of a task origin: a schema, what the agent is told, and a rule that may refuse a result | Checks, and \"a failed check is not done\" |\n| `execution`, `afterExecution` | `series`, `afterSeries` | Execution |\n| `taskSources`, `source`, `sourceId` | `taskOrigins`, `origin`, `originId` | Its origins |\n\nWhere Core says step today, it says origin: `result get <origin-id>`, `finish --about <origin-id>`, and the same in the agent tools.\n\n## Commands and the web app\n\n```mermaid\nsequenceDiagram\n  participant C as Command or listener\n  participant F as .atelier/.local/web-app.json\n  participant W as Web app\n  W->>F: Writes its address when it starts\n  C->>F: Reads the address\n  C->>W: Which workspace and code are yours?\n  alt No file, no answer, or another workspace\n    C-->>C: Say how to start it (the listener waits)\n  else Loaded files changed, or other code\n    W-->>C: Versions and hashes of the loaded files\n    C-->>C: Say what to restart\n  else Same code\n    C->>W: The request\n    W-->>C: The result\n  end\n```\n\n**Finding it.** The web app writes its address to `.local/` and removes it when it ends. The command also asks for the workspace folder, so a stale or copied file does no harm. The agent controller finds it the same way, unless it gets `--port`. A second web app for a workspace does not start. If port 4173 is taken, [`serve` takes the next free port](/initiatives/software-atelier/views/decisions#record-serve-takes-the-next-free-port).\n\n**Changed files.** The web app keeps a content hash of each file that it loaded: Atelier, Playbooks, extensions, and the packages that they import, also those passed to `runCli`. For each request of a command it compares them with the disk, and the list of `extensions/` too. A command therefore needs none of this code itself. Bun's `require.cache` lists the imported files (checked on Bun 1.5.0, without the entry file). The standalone program still has to be checked.\n\n**Other code.** A command hashes the same Atelier files as the web app loaded, in its own installation. A standalone program has these hashes from its build. So the same release counts as the same code wherever it is installed. If they differ:\n\n| Case | Who is older | The listener |\n| --- | --- | --- |\n| Versions differ | The lower version | Waits if the web app is older, and ends if it is older itself |\n| Same version, the web app's files changed on disk | The web app | Waits |\n| Same version, the listener's files changed on disk | The listener | Ends |\n| Same version, two different copies | Unknown: name both folders | Waits |\n\n**Broken connection.** If it breaks before a request is sent, nothing changed. If it breaks after, the command says that it does not know whether the change was saved, and what to read before trying again. It does not repeat it. The listener sends each claim request with an id of its own, and gets the same claim if it asks again with that id.\n\n## Files outside the layout\n\n| Files | Where |\n| --- | --- |\n| `src/index.ts`, `client.ts`, `bin.ts`, and `cli.ts` | Stay at the top of `src/` as entry files that only export and start. `software-atelier/cli` still exports `startCli`, `runCli`, and `RunCliOptions`, from `composition/`. |\n| `embedded-assets.ts` | `infrastructure/adapters/` |\n| `scripts/build-client.ts` | The build moves to `infrastructure/adapters/`, and the script calls it. |\n| Code that several programs use and that is no port and no protocol, such as ending processes | [`infrastructure/shared/`](/initiatives/software-atelier/views/decisions#record-shared-code-goes-into-infrastructure-shared). Any program may import it, and it imports no program. |\n| Shared test helpers and fixtures of `src/testing/` | `test/support/` at the root of the repository |\n| Tests that span areas, such as `atelier.test.ts` and `docs.test.ts` | `test/` |\n\n## Checks\n\nA test reads the imports of every file, as `atelier.test.ts` does today, and checks:\n\n- Layers only point inward, and `model/` does no I/O.\n- Areas follow the arrows above, and go through `index.ts`.\n- No program imports another. Only `composition/` does. `shared/` imports no program.\n- The Playbook imports only public entry points.\n- A use case imports no port of another use case.\n\nCore is also checked for Hyperagentic terms in all its folders, not only in some. Whether a module is deep stays a matter of review.\n\n[Code organization](docs/maintainers/reference/code-organization.md) gets the rules of [the solution](page:solution-code-layout) and of this page: the layers, the areas and their arrows, the folder of a use case, the boundary between Core and the Playbook, the programs of `infrastructure/`, where tests go, and the new entry point. Each rule is written once, and `AGENTS.md` links to it without repeating it.\n\n## Your choices\n\n[[hyperagentic:question:q-64c1b519]]\n\n[[hyperagentic:question:q-7eabef00]]\n\n[[hyperagentic:question:q-44eaa222]]\n\n[[hyperagentic:question:q-711e63c6]]\n\n[[hyperagentic:question:q-0bf3dc5c]]"
+      }
+    ],
+    "plan": [
+      {
+        "slug": "plan-align-code-with-domain",
+        "phase": "plan",
+        "pageType": "executable-plan",
+        "title": "Plan: align the code with the domain",
+        "summary": "The steps that split src/ by layer and area, take the Playbook's concepts out of Core, and send commands through the web app.",
+        "body": "Carries out [Layers first, then areas](page:solution-code-layout) and [the model](page:areas-use-cases-and-boundaries) for [Code and domain should align](page:problem-code-and-domain).\n\n## Intent & Scope\n\n`src/` is split by layer and then by glossary area, in Core and in the embedded Playbook. Core names nothing of the Playbook, each program of `infrastructure/` has its folder, and commands and the listener go through the web app. A test checks the rules, and they are written once, in the documentation.\n\n## Before you execute it\n\nThe plan changes the program that runs it, and also how its data is saved. So do not run Atelier from the files that the steps change:\n\n1. Commit the current changes, which include the work of the last plan. Make a Git worktree of that commit outside the project folder, so that the tests of the project do not read it, and run `bun install` there.\n2. Start the web app, the controller, and your listener from that worktree, with `--workspace <this project>/.atelier`. Start the web app without `--self-dev`, because a Self-Dev change would go into the worktree. Your own agent runs its `atelier` commands from the worktree too.\n3. Keep them until the build report is saved, and do not restart them from the project after a change, as `AGENTS.md` otherwise says. Then upgrade the workspace with the prompt that the new version prints, and start them from the project again. Commit the upgraded `.atelier/` before you push, because CI exports it.\n\n## Order\n\n```mermaid\nflowchart TD\n  G[Glossary areas] --> T[test/] --> I[Folders by program<br/>3 steps] --> M[Generic mechanisms<br/>3 steps] --> R1{Review}\n  R1 --> A[Areas and use cases<br/>4 steps] --> P[Playbook layers<br/>2 steps] --> R2{Review}\n  R2 --> W[Commands through the web app<br/>3 steps] --> R3{Review} --> D[Rules and AGENTS.md]\n```\n\nThe steps run one after another, because almost all of them change the same files. Files move first without changing behavior, then Core loses the Playbook's concepts, so that less is divided afterwards. The commands come last, on top of the use cases.\n\n## Explicit Constraints & Non-Goals\n\n- Behavior stays, apart from what the decisions and the model change.\n- A step runs the changed program only on a temporary workspace or a copy of this one, and never edits the files of this `.atelier/`.\n- Other large files, such as `controller.ts` and `App.tsx`, are only moved. Dividing them is not part of this plan.\n- [Each finished step is committed](/initiatives/software-atelier/views/questions#record-q-cd1ff453) with only its own files, after its checks pass. Nothing is pushed.\n\n## Saved data and upgrades\n\n| Change | Step | Version |\n| --- | --- | --- |\n| `source` and `sourceId` of tasks become `origin` and `originId`, `execution` becomes `series`, `checks` become result fields | `align-gen-tasks` | Core 8, and Hyperagentic 6 if its records change |\n| Recorded measures and the assessment in `impact/` become records of the Playbook | `align-gen-measures` | Hyperagentic 6 |\n\nEach version has one upgrade entry, which later steps extend.\n\n## What other Playbooks and extensions change\n\n- `AtelierService` goes. Routes get `atelier`, and library callers make an `Atelier` from their adapters.\n- `taskSources`, `checks`, `afterExecution`, `QuestionSupport`, `isRecordSettled`, and the measure rule and components of `software-atelier/client` are replaced or go.\n- An operation that a command calls runs in the web app, with its folder, environment, and terminal.\n\n- `WorkspaceRepository` gives way to the ports of the use cases.\n- Core no longer reads `impact/`. For an initiative with another Playbook, its files stay, unless the extension moves them into records of its own.\n\nThe `extensions` instructions of the upgrade say all of this.\n\n## What a command does in the cases the solution left open\n\n| Case | Command, and a waiting listener |\n| --- | --- |\n| No web app, and the workspace needs an upgrade or its version files cannot be read | Checks the version files itself and prints what it prints today. The listener keeps waiting. |\n| Only a web app from before this change, on port 4173, which cannot say whose it is | Says to restart it if it serves this workspace, and otherwise how to start one. |\n| An export in CI | `export:pages` starts a web app, exports, and stops it. If one runs already, it uses that one. |\n\n## Documentation Impact\n\nEach step updates the guides for what it changes. The rules reach [Code organization](docs/maintainers/reference/code-organization.md) with the step that makes them true:\n\n| Rule | Step |\n| --- | --- |\n| Where tests go | `align-test-layout` |\n| Programs of `infrastructure/` | `align-infra-commands` |\n| Boundary between Core and the Playbook | `align-gen-measures` |\n| Areas and their arrows | `align-model-areas` |\n| Folder of a use case | `align-app-workspace` |\n| The entry point `software-atelier/application` | `align-atelier-interface` |\n| Layout of the Playbook | `align-playbook-screens` |\n\n`align-docs` checks them all, and shortens `AGENTS.md` to the dotenv rules, where answers go, and links that say when to read them."
+      }
+    ]
+  },
+  "phaseSnapshots": [
+    {
+      "id": "discover",
+      "label": "1. Discover",
+      "order": 10
+    },
+    {
+      "id": "discuss",
+      "label": "2. Discuss",
+      "order": 20,
+      "connectorLabel": "leads to decisions"
+    },
+    {
+      "id": "model",
+      "label": "3. Model",
+      "order": 30,
+      "connectorLabel": "leads to a model"
+    },
+    {
+      "id": "plan",
+      "label": "4. Plan",
+      "order": 40,
+      "connectorLabel": "leads to a plan"
+    }
+  ],
+  "collections": {
+    "decisions": [
+      "a-command-stops-if-an-extension-changed",
+      "a-command-stops-if-the-web-app-runs-other-code",
+      "a-command-without-the-web-app-stops-and-says-how-to-start-it",
+      "agents-let-atelier-through-their-sandbox",
+      "architecture-rules-are-documented-and-agents-md-links-to-them",
+      "atelier-impact-is-a-core-term-that-hyperagentic-adds-to",
+      "check-and-execution-are-hyperagentic-terms",
+      "code-is-split-by-layer-then-by-area",
+      "commands-and-composition-replace-cli",
+      "core-and-playbook-are-in-workspace",
+      "core-calls-an-execution-a-series",
+      "core-calls-it-task-origin",
+      "core-code-sits-with-its-subject",
+      "dependencies-point-inward",
+      "documentation-skill-mcp-server-and-export-are-core-terms",
+      "each-use-case-declares-its-own-ports",
+      "infrastructure-has-one-folder-for-each-program",
+      "no-command-is-exempt-from-stopping",
+      "page-type-and-placeholder-are-terms",
+      "playbooks-get-a-narrow-atelier-interface",
+      "problem-review-grilling-round-and-fresh-check-are-hyperagentic-terms",
+      "serve-takes-the-next-free-port",
+      "shared-code-goes-into-infrastructure-shared",
+      "task-and-result-are-signals-terms",
+      "tests-sit-next-to-the-code-they-test",
+      "the-cli-and-the-listener-are-clients-of-the-server",
+      "the-embedded-playbook-has-its-own-layers-and-areas",
+      "the-embedded-playbook-has-no-privileges",
+      "the-embedded-playbook-stays-in-src",
+      "the-glossary-is-aligned-before-the-playbook-gets-areas",
+      "the-listener-waits-for-the-web-app",
+      "the-playbook-has-four-areas",
+      "the-work-goes-in-three-steps",
+      "a-waiting-task-is-labeled-needs-you",
+      "the-definitions-and-double-names-are-corrected"
+    ],
+    "diagrams": []
+  },
+  "artifacts": {
+    "executedStepTitles": [
+      "Divide the Playbook part of the glossary into its four areas",
+      "Move shared test helpers and spanning tests to test/",
+      "Give the web app, the browser app, and the adapters their folders",
+      "Split the agents folder by program",
+      "Divide cli.ts into composition, commands, and listener",
+      "Replace task source, execution, and checks in Core with task origin, series, and result fields",
+      "Replace questions in Core with awaited records",
+      "Move measures to the Playbook and remove the rest of its words from Core",
+      "Review the moves of infrastructure and the generic mechanisms",
+      "Divide model/ into the four areas",
+      "Give signals and agents a folder for each use case",
+      "Give workspace and extending a folder for each use case",
+      "Replace AtelierService with the narrow Atelier interface",
+      "Give the Playbook model and application layers with its four areas",
+      "Divide the Playbook's screens and routes by area",
+      "Review the areas, use cases, Atelier interface, and Playbook layers",
+      "Let commands find the web app and tell which code it runs",
+      "Send commands through the web app",
+      "Send the listener and export through the web app",
+      "Review the way of commands, listener, and export through the web app",
+      "Complete the architecture rules and shorten AGENTS.md"
+    ],
+    "chains": [
+      {
+        "problem": "problem-code-and-domain",
+        "pages": [
+          "problem-code-and-domain",
+          "solution-code-layout",
+          "areas-use-cases-and-boundaries"
+        ],
+        "decisions": [
+          {
+            "id": "a-command-stops-if-an-extension-changed",
+            "title": "A command stops if an extension changed",
+            "verdict": "If an extension changed since the web app loaded it, a command that needs the web app changes nothing and says to restart the web app."
+          },
+          {
+            "id": "a-command-stops-if-the-web-app-runs-other-code",
+            "title": "A command stops if the web app runs other code",
+            "verdict": "If the web app runs other code than a command, the command changes nothing and says what to restart. A listener that is older than the web app says to start it again."
+          },
+          {
+            "id": "a-command-without-the-web-app-stops-and-says-how-to-start-it",
+            "title": "Without the web app, a command stops and says how to start it",
+            "verdict": "A command that needs the web app and does not find it running stops and says how to start it. It does not start a server, neither in the background nor inside itself. `serve`, and `init` before there is a workspace, work without it."
+          },
+          {
+            "id": "a-waiting-task-is-labeled-needs-you",
+            "title": "A waiting task is labeled Needs you",
+            "verdict": "A task or instance that waits for you is labeled Needs you everywhere in the browser, also in the inbox, the activity bar, and on plan steps, instead of Waiting for you."
+          },
+          {
+            "id": "agents-let-atelier-through-their-sandbox",
+            "title": "Sandboxed agents let `atelier` through",
+            "verdict": "Commands and `atelier listen` stay clients of the web server, also for agents whose sandbox blocks it. The guides say how to let `atelier` through the sandbox, and a command that cannot connect says that a sandbox may block it, and not only how to start the web app."
+          },
+          {
+            "id": "architecture-rules-are-documented-and-agents-md-links-to-them",
+            "title": "Architecture rules are documented, and AGENTS.md links to them",
+            "verdict": "Part of the solution is to document the architecture rules for maintainers. `AGENTS.md` is written efficiently: it references the documentation instead of repeating it."
+          },
+          {
+            "id": "atelier-impact-is-a-core-term-that-hyperagentic-adds-to",
+            "title": "Core owns Atelier Impact, and Hyperagentic adds to it",
+            "verdict": "Atelier Impact stays a Core term for what Core can count, such as drift and how fast agents pick up signals. Measures and one-way doors are what Hyperagentic adds to it."
+          },
+          {
+            "id": "check-and-execution-are-hyperagentic-terms",
+            "title": "Check and Execution are Hyperagentic terms",
+            "verdict": "Check and Execution stay Hyperagentic terms in the glossary. Core's contract no longer has checks or executions, and a generic mechanism takes their place."
+          },
+          {
+            "id": "code-is-split-by-layer-then-by-area",
+            "title": "The code is split by layer, then by area",
+            "verdict": "The top level of `src/` follows the layers of ports and adapters: `model`, `application`, and `infrastructure`. `model` is split into the glossary areas, and `application` has the same areas. Each area in `application` has its use cases, one directory for each, with `ports/` and the use case itself. Modules are deep, with simple and narrow interfaces, and the layers are kept clean."
+          },
+          {
+            "id": "commands-and-composition-replace-cli",
+            "title": "commands/ and composition/ replace cli/",
+            "verdict": "The folder `cli/` becomes two. `commands/` holds the commands that do one thing and exit. `composition/` reads the command line, creates the adapters, and starts the program. Only `composition/` imports another program. It does not import the web app in the browser or an agent instance, so each of those puts its parts together in its own folder. This holds under every layout of infrastructure."
+          },
+          {
+            "id": "core-and-playbook-are-in-workspace",
+            "title": "Core and Playbook are in Workspace",
+            "verdict": "The glossary lists Core and Playbook in the area Workspace. The code folders stay as decided: the Playbook's code goes into extending/."
+          },
+          {
+            "id": "core-calls-an-execution-a-series",
+            "title": "Core calls an execution a series",
+            "verdict": "Core's word for tasks that belong together, those sent together and their follow-ups, is series. In Hyperagentic it stays an execution."
+          },
+          {
+            "id": "core-calls-it-task-origin",
+            "title": "Core says task origin, not source",
+            "verdict": "Source stays the word for evidence. What a task was made for is called its task origin in Core, including the contract for Playbooks, where `taskSources` gets the new name."
+          },
+          {
+            "id": "core-code-sits-with-its-subject",
+            "title": "Core code sits with its subject",
+            "verdict": "The code of Core goes into the folder of the area that it is about, even if the glossary lists its term elsewhere. The alignment policy and the archive policy are therefore in `workspace/`. `extending/` holds the Playbook, which puts the policies together, extensions, and loading. `extending/` uses `workspace/`, never the other way round. The glossary stays as it is."
+          },
+          {
+            "id": "documentation-skill-mcp-server-and-export-are-core-terms",
+            "title": "Documentation, Skill, MCP server, and Export are Core terms",
+            "verdict": "The glossary gets Documentation, Skill, MCP server, and Export as Core terms. Contributor is not added."
+          },
+          {
+            "id": "each-use-case-declares-its-own-ports",
+            "title": "Each use case declares its own ports",
+            "verdict": "Each use case in `application` has its own `ports/`, and a port declares only what that use case needs. One adapter implements many small ports. Interfaces stay narrow, even though some signatures appear in more than one port."
+          },
+          {
+            "id": "infrastructure-has-one-folder-for-each-program",
+            "title": "Infrastructure has one folder for each program",
+            "verdict": "`src/infrastructure/` has one folder for each program: `web-server/`, `web-ui/` (the React app), `listener/` (`atelier listen`), and `controller/` with `instance/` inside for the agent instances. Beside them are `commands/` for the commands that do one thing and exit, `composition/` for putting the program together, `protocol/`, and `adapters/`. A program imports no other program. Only `composition/` imports another program, to start it. The controller starts an instance without importing its code."
+          },
+          {
+            "id": "no-command-is-exempt-from-stopping",
+            "title": "No command is exempt from stopping",
+            "verdict": "When a command stops because the web app has old code, this counts for every command that needs the web app, also for `finish`, `signal finish`, `signal renew`, and `signal release`."
+          },
+          {
+            "id": "page-type-and-placeholder-are-terms",
+            "title": "Page type and Placeholder are terms",
+            "verdict": "The glossary gets Page type, in Workspace, and Placeholder, in Extending Atelier."
+          },
+          {
+            "id": "playbooks-get-a-narrow-atelier-interface",
+            "title": "Playbooks get a narrow Atelier interface",
+            "verdict": "Playbooks, extensions, and library callers get a narrow `Atelier` interface instead of `AtelierService`, which is removed. Its types are in the new entry point `software-atelier/application`."
+          },
+          {
+            "id": "problem-review-grilling-round-and-fresh-check-are-hyperagentic-terms",
+            "title": "Problem, Review, Grilling round, and Fresh check are Hyperagentic terms",
+            "verdict": "The glossary gets Problem, Review, Grilling round, and Fresh check as Hyperagentic terms. Gap, Discussion, and Diagram are not added."
+          },
+          {
+            "id": "serve-takes-the-next-free-port",
+            "title": "serve takes the next free port",
+            "verdict": "Without `--port`, `atelier serve` takes the next free port if 4173 is taken, and says which. With `--port`, it fails if that port is taken."
+          },
+          {
+            "id": "shared-code-goes-into-infrastructure-shared",
+            "title": "Shared code goes into infrastructure/shared/",
+            "verdict": "Code that several programs use, that implements no port, and that is no protocol goes into `src/infrastructure/shared/`. Any program may import it, and it imports no program."
+          },
+          {
+            "id": "task-and-result-are-signals-terms",
+            "title": "Task and Result are terms of Signals",
+            "verdict": "The glossary moves Task and Result from the area Agents to the area Signals. Signals is what is asked for and what came of it. Agents is who does it, with roles, instances, routing, and task groups."
+          },
+          {
+            "id": "tests-sit-next-to-the-code-they-test",
+            "title": "Tests sit next to the code they test",
+            "verdict": "A test file is colocated with the file that it tests. The exception is a test that spans several areas. Such tests should be rare."
+          },
+          {
+            "id": "the-cli-and-the-listener-are-clients-of-the-server",
+            "title": "The CLI and the listener go through the server",
+            "verdict": "The CLI commands and `atelier listen` are clients of the web server. They no longer read and write the workspace files themselves."
+          },
+          {
+            "id": "the-definitions-and-double-names-are-corrected",
+            "title": "Definitions and double names are corrected",
+            "verdict": "Correct all the definitions and double names that \"Get the glossary right, then name the areas\" lists. The definitions match the code and say what is Hyperagentic. Controller is called Agent controller, and the browser says Plan instead of Executable Plan, Questions instead of Open Questions, and One-way door and Cheap for the reversal cost."
+          },
+          {
+            "id": "the-embedded-playbook-has-its-own-layers-and-areas",
+            "title": "The embedded Playbook has its own layers and areas",
+            "verdict": "The embedded Playbook has its own ports-and-adapters layout, similar to the one of Core, with its own areas."
+          },
+          {
+            "id": "the-embedded-playbook-stays-in-src",
+            "title": "The embedded Playbook stays in src/",
+            "verdict": "The embedded Playbook stays in `src/playbooks/hyperagentic/`, with the three layers inside. `src/` therefore has folders besides the layers."
+          },
+          {
+            "id": "the-glossary-is-aligned-before-the-playbook-gets-areas",
+            "title": "The glossary is aligned before the Playbook gets its areas",
+            "verdict": "The areas of the embedded Playbook are not chosen yet. We first analyze the glossary thoroughly, get it right and aligned, and then work out a good list of areas from it."
+          },
+          {
+            "id": "the-listener-waits-for-the-web-app",
+            "title": "The listener waits for the web app",
+            "verdict": "Without the web app, `atelier listen` waits, as the agent controller does. It says that it waits and how to start the web app, and connects again after a restart. It is an exception to the rule that a command without the web app stops."
+          },
+          {
+            "id": "the-playbook-has-four-areas",
+            "title": "The embedded Playbook has four areas",
+            "verdict": "`model/` and `application/` of the embedded Playbook have the areas `chains`, `decisions`, `plans`, and `grilling`. What puts the areas together goes into `playbook/`, as into `extending/` in Core. The glossary's Embedded Playbook section gets the same four areas."
+          },
+          {
+            "id": "the-work-goes-in-three-steps",
+            "title": "Glossary first, then layout, then plan",
+            "verdict": "The work goes step by step. First, the glossary is brought up to date and cleaned, and the areas are identified correctly. Second, the code layout is aligned with the glossary, and the rules of ports and adapters stay. Third, the refactoring and the actual alignment are planned."
+          }
+        ],
+        "steps": [
+          {
+            "id": "align-glossary",
+            "title": "Divide the Playbook part of the glossary into its four areas"
+          },
+          {
+            "id": "align-test-layout",
+            "title": "Move shared test helpers and spanning tests to test/"
+          },
+          {
+            "id": "align-infra-web",
+            "title": "Give the web app, the browser app, and the adapters their folders"
+          },
+          {
+            "id": "align-infra-agents",
+            "title": "Split the agents folder by program"
+          },
+          {
+            "id": "align-infra-commands",
+            "title": "Divide cli.ts into composition, commands, and listener"
+          },
+          {
+            "id": "align-gen-tasks",
+            "title": "Replace task source, execution, and checks in Core with task origin, series, and result fields"
+          },
+          {
+            "id": "align-gen-awaited",
+            "title": "Replace questions in Core with awaited records"
+          },
+          {
+            "id": "align-gen-measures",
+            "title": "Move measures to the Playbook and remove the rest of its words from Core"
+          },
+          {
+            "id": "align-review-generic",
+            "title": "Review the moves of infrastructure and the generic mechanisms"
+          },
+          {
+            "id": "align-model-areas",
+            "title": "Divide model/ into the four areas"
+          },
+          {
+            "id": "align-app-signals-agents",
+            "title": "Give signals and agents a folder for each use case"
+          },
+          {
+            "id": "align-app-workspace",
+            "title": "Give workspace and extending a folder for each use case"
+          },
+          {
+            "id": "align-atelier-interface",
+            "title": "Replace AtelierService with the narrow Atelier interface"
+          },
+          {
+            "id": "align-playbook-core",
+            "title": "Give the Playbook model and application layers with its four areas"
+          },
+          {
+            "id": "align-playbook-screens",
+            "title": "Divide the Playbook's screens and routes by area"
+          },
+          {
+            "id": "align-review-areas",
+            "title": "Review the areas, use cases, Atelier interface, and Playbook layers"
+          },
+          {
+            "id": "align-web-app",
+            "title": "Let commands find the web app and tell which code it runs"
+          },
+          {
+            "id": "align-commands",
+            "title": "Send commands through the web app"
+          },
+          {
+            "id": "align-listener-export",
+            "title": "Send the listener and export through the web app"
+          },
+          {
+            "id": "align-review-commands",
+            "title": "Review the way of commands, listener, and export through the web app"
+          },
+          {
+            "id": "align-docs",
+            "title": "Complete the architecture rules and shorten AGENTS.md"
+          }
+        ]
+      }
+    ],
+    "assessment": {
+      "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings.",
+      "outcome": "validated",
+      "updatedAt": "2026-12-28T11:29:43.945Z"
+    },
+    "measures": [
+      "meas-align-core-terms",
+      "meas-align-import-rules",
+      "meas-align-large-files",
+      "meas-align-flat-playbook"
+    ],
+    "reportStatus": "passed",
+    "reportSummary": "All 21 steps are done and all seven checks of the plan passed at commit 1967cc9. Measures: (1) Hyperagentic concepts named in Core: none apart from the named exceptions of the term check, which passes. (2) Imports that break a rule of layers, areas, programs, use cases, or public entry points: none, `test/architecture.test.ts` passes 16 of 16. (3) Largest file in model/ and application/ of Core and the Playbook: 741 lines (claim-tasks.ts), was 2,495, target under 800 met. (4) Files at the top of the embedded Playbook: none, only its application/, infrastructure/ and model/ folders, was 42; met. The workspace has to be upgraded (core data 7 to 8, Hyperagentic 5 to 6), after which Atelier is started from the project again."
+  }
+}

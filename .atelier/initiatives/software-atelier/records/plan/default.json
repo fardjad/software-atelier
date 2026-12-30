@@ -18,7 +18,8 @@
       "Steps run the relevant tests and their own checks. The full suite runs once in the final report, with a command timeout of at least 600s (never 120s); only `align-test-layout` also runs it, because it moves every test.",
       "Each step that changes files also runs the tests that read the whole project: `docs.test.ts`, `names.test.ts`, `extension-interface.test.ts`, and, once it exists, `architecture.test.ts` (in `src/` before `align-test-layout`, in `test/` after it). `names.test.ts` lists paths, which move with the files, and `extension-interface.test.ts` wants each export that is gone since 0.2.0 named in the `extensions` instructions of Core's upgrade entry."
     ],
-    "steps": [
+    "steps": [],
+    "archivedSteps": [
       {
         "id": "align-glossary",
         "title": "Divide the Playbook part of the glossary into its four areas",
@@ -77,7 +78,9 @@
             }
           ],
           "taskId": "sig-75e0f835.1"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-test-layout",
@@ -156,7 +159,9 @@
             }
           ],
           "taskId": "sig-75e0f835.2"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-infra-web",
@@ -240,7 +245,9 @@
             }
           ],
           "taskId": "sig-7fee19a0.1"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-infra-agents",
@@ -324,7 +331,9 @@
             }
           ],
           "taskId": "sig-7fee19a0.2"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-infra-commands",
@@ -413,7 +422,9 @@
             }
           ],
           "taskId": "sig-7fee19a0.3"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-gen-tasks",
@@ -488,7 +499,9 @@
             }
           ],
           "taskId": "sig-f8962da8.1"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-gen-awaited",
@@ -537,7 +550,9 @@
             }
           ],
           "taskId": "sig-f8962da8.2"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-gen-measures",
@@ -591,7 +606,9 @@
             }
           ],
           "taskId": "sig-f8962da8.3"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-review-generic",
@@ -652,7 +669,9 @@
               ]
             }
           ]
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-model-areas",
@@ -726,7 +745,9 @@
             }
           ],
           "taskId": "sig-66e660f8.1"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-app-signals-agents",
@@ -770,7 +791,9 @@
             }
           ],
           "taskId": "sig-66e660f8.2"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-app-workspace",
@@ -819,7 +842,9 @@
             }
           ],
           "taskId": "sig-66e660f8.3"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-atelier-interface",
@@ -900,7 +925,9 @@
             }
           ],
           "taskId": "sig-408de9da.4"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-playbook-core",
@@ -993,7 +1020,9 @@
             }
           ],
           "taskId": "sig-408de9da.5"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-playbook-screens",
@@ -1074,7 +1103,9 @@
             }
           ],
           "taskId": "sig-408de9da.6"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-review-areas",
@@ -1134,7 +1165,9 @@
               ]
             }
           ]
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-web-app",
@@ -1200,7 +1233,9 @@
             }
           ],
           "taskId": "sig-c6c49206.1"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-commands",
@@ -1286,7 +1321,9 @@
             }
           ],
           "taskId": "sig-408de9da.9"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-listener-export",
@@ -1340,7 +1377,9 @@
             }
           ],
           "taskId": "sig-c6c49206.2"
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-review-commands",
@@ -1397,7 +1436,9 @@
               ]
             }
           ]
-        }
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
         "id": "align-docs",
@@ -1464,505 +1505,6 @@
             }
           ],
           "taskId": "sig-408de9da.12"
-        }
-      }
-    ],
-    "archivedSteps": [
-      {
-        "id": "reload-reproduce",
-        "title": "Run the reload test under load until it fails, and find the cause",
-        "description": "Add a temporary log of each step of a reload, turned on only for this investigation: in the controller (`reload` sent or put off, the servers it saw, what it saved) and in the instance (reload received, start and end of the `/atelier-reload` prompt, whether Pi ran the reload or skipped or failed it, the skills and servers it then has, the instructions and tools in the next request). The log goes to a file, also while the instance is idle: an `entry` from an idle instance is dropped, and warnings of Pi only reach the drawn console. Put the file outside the project and outside the temporary folders of the test, which are deleted after each run, such as directly in the system temp folder, and keep the log of a failed run. The log, and any delay that you add, do nothing unless an environment variable is set, because agents that start while you work load the same files.\n\nThen run `bun test src/agent-manage.test.ts -t \"a reload keeps the context and finds a new skill and server\"` again and again under load, such as 48 copies at once, until a reload misses the skill or the tools. Run it in batches that end by themselves. A trial on this computer (16 cores, three batches of 48 copies) gave 2 of 144 runs without `About fresh` in the request after the reload.\n\nNot every failure is such a miss, so read the log of each kind:\n- In the trial, 20 runs ended with `Never happened: done`. A busy computer alone can cause a time-out, but a skipped reload can also end in one (`Never happened: the skill`). For the load runs, raise `LIMIT` of the test and the patience in `src/testing/agent-harness.ts`, and restore them afterwards. This test uses `realInstances()`, which sets `patienceMs` to `15_000`, so raise that value: the initial `4000` has no effect here.\n- One run failed where the saved tools are compared, with no saved skills. The test waits there for the tools of `wiki`, but not for the saved skills, which are saved by a call of their own. Make it wait for both, and keep this change.\n\nLeads from reading the code, none of them confirmed:\n1. `handleReloadCommand` of Pi returns without a reload while a response streams or a compaction runs, and it catches errors of the reload. `instance.ts` then sees no error, and the controller has already set `instance.loaded`.\n2. `AgentSession.prompt` of Pi puts a prompt off and returns at once while it emits `agent_settled`, so `/atelier-reload` may run later than `instance.ts` thinks.\n3. Pi connects MCP servers in the background after a reload, and the next request waits at most 10 s for direct servers.\n4. `act(\"reload\")` in the controller does not await `openServers`, and each change of the servers saves the found tools on its own.\n\nA missing skill and missing tools may have different causes. If 500 runs do not miss, delay the suspected steps one at a time to force the miss. If that does not work either, finish as `failed`, say what you tried, and remove the logging code, because no later step runs. Do not guess a correction. Do not correct the reload in this step, and remove the delays before you finish it.",
-        "status": "done",
-        "completedAt": "2026-12-29T00:47:37.932Z",
-        "note": "**Cause:** the save of what a reload found can be overtaken by an older one. `saveFound` in `controller.ts` sends `found` calls without waiting for each other. The app applies each under `WorkspaceLock`, which retries after a random pause and keeps no order (in a small script, the later call won 94 of 200 times). The older `{\"skills\":[]}` can then replace `[\"fresh\"]`.\n\n**Log:** `/tmp/atelier-reload-stale-save.log`. The `skills:[]` save is sent at 00:31:22.087 and `[\"fresh\"]` at 00:31:23.788. The answers arrive as `saved found {\"skills\":[\"fresh\"]}` at 24.046 and 24.119, then `saved found {\"skills\":[]}` at 24.327. The instance's `session.reload end` at 23.821 already has the skill, so the step that loses it is the save.\n\n**Runs** (48 copies at once, 16 cores, `LIMIT` 120 s, patience 90 s): 720 in total.\n- 576 had a claim of 180 s. 19 failed: 5 lost the new skill from the saved list (this cause), 9 read the wrong request (test fault) and 5 timed out, on `done`, the workspace lock or an unanswered save.\n- 144 had the normal claim of 3 s. 12 failed: 5 read the wrong request, and in 7 the claim ran out and the instance was removed before the reload, so nothing reported the skill.\n\n**Missing tools:** the same race can explain missing *saved* tools, because `servers` is saved the same way. No load run showed this. I forced it, and the skill case too, by sending the older empty value in place of each newer one (`/tmp/atelier-reload-forced-tools.log`, `/tmp/atelier-reload/forced-skills.log`). This is a simulation of the reordering, not a natural miss.\n\n**Unexplained:** no run showed an agent whose next request lacked the skill or tools after its reload. The failures that looked like that happen when the first task needs a second request, which the test takes for the one after the reload. So the first sighting (2 of 36) was probably this test fault, but that is not proven.\n\nThe logging stays in the code and does nothing unless `ATELIER_RELOAD_LOG` is set. Delays and raised limits are removed, the test now also waits for the saved skills, and `agent-manage.test.ts`, typecheck and check pass. I added the findings to the problem page.",
-        "role": "engineer",
-        "contextGroup": "reload",
-        "dependsOn": [],
-        "carriesOut": [
-          "problem-reload-misses-skill"
-        ],
-        "acceptance": [
-          "The log of a failed run shows which step of the reload left out the skill or the tools. A miss that was forced with a delay is named as such.",
-          "The result gives the path of this log and the lines that show the cause, the load and the limits, how many runs there were, how many missed the skill or the tools, and how many failed for another reason.",
-          "The result says the cause in terms of the code, how to make it happen, and whether it explains both a missing skill and missing tools. It names what stays unexplained.",
-          "With the log turned off, `bun test src/agent-manage.test.ts`, `bun run typecheck`, and `bun run check` pass, and no added delay or raised limit is left.",
-          "No load process or test process of this step still runs."
-        ],
-        "result": {
-          "next": "Fix: make `found` saves apply in the order they were sent (controller `saveFound`, or hub `found` in hub.ts). Lock order is not FIFO, and hub.ts already works around the same thing for `setActiveAgents` with `connection.saving`. A test without load: make the older save arrive last.\n\nThe test also needs fixing: in `a reload keeps the context…`, `service.requests[1]` assumes the first task took one request. Pick the \"Who am I\" request instead. For load runs, also raise `claimForMs` (SLOWER = 3 s), otherwise claims expire.\n\nNot covered by the fix: a reload with no instance running updates no saved skills.\n\nRemove the temporary logging when done: `src/infrastructure/agents/reload-log.ts` (untracked) and the `reloadLog`/`logState`/`wrapReload` code in controller.ts and pi/instance.ts. Load scripts are in `/tmp/atelier-reload/` (`run.sh <name> 48`, memory capped at 18 GB); they are lost on reboot, and batch.sh still sets `RELOAD_CLAIM_MS`, which the test no longer reads.",
-          "changes": {
-            "files": [
-              "src/agent-manage.test.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/testing/agent-harness.ts"
-            ],
-            "fileCount": 4,
-            "artifacts": [
-              "page:problem-reload-misses-skill"
-            ],
-            "size": 4557
-          },
-          "checks": [
-            {
-              "check": "The log of a failed run shows which step of the reload left out the skill or the tools. A miss that was forced with a delay is named as such.",
-              "result": "passed"
-            },
-            {
-              "check": "The result gives the path of this log and the lines that show the cause, the load and the limits, how many runs there were, how many missed the skill or the tools, and how many failed for another reason.",
-              "result": "passed"
-            },
-            {
-              "check": "The result says the cause in terms of the code, how to make it happen, and whether it explains both a missing skill and missing tools. It names what stays unexplained.",
-              "result": "passed"
-            },
-            {
-              "check": "With the log turned off, `bun test src/agent-manage.test.ts`, `bun run typecheck`, and `bun run check` pass, and no added delay or raised limit is left.",
-              "result": "passed"
-            },
-            {
-              "check": "No load process or test process of this step still runs.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-18cb8c6f.1"
-        },
-        "inIteration": true,
-        "planInIteration": true
-      },
-      {
-        "id": "reload-fix",
-        "title": "Correct the cause of the missed reload",
-        "description": "Correct the cause that `reload-reproduce` found, without a second reload that hides it. Add a test that forces the order of events that failed, without relying on load, so that it fails without the correction. Then run the reload test again with the same number of copies at once and the same raised limits, and restore the limits afterwards. Remove the code of the temporary log, but keep the log file of the failed run, which `reload-review` reads. Keep a log line only if it tells the user that a reload did not happen. If `src/agent-instances.test.ts` fails because of variables that the shell passes on, run the tests again with only PATH, HOME, and TERM. If the cause can only be corrected in Pi itself, or the correction changes what the user sees or does, ask the user first.",
-        "status": "done",
-        "completedAt": "2026-12-29T00:57:24.475Z",
-        "note": "The controller now saves what it found one call after the other (`saveFound` in `controller.ts`), so an older list can no longer replace a newer one. A new test, `what an earlier report found never replaces a later one`, fails without this change and passes with it, and 480 of 480 load runs passed, against 5 lost skills in 576 before (48 at once, `LIMIT` 120 s, patience 90 s, claim 180 s).\n\nI chose the controller over the app because waiting for each answer keeps the order without depending on how the app takes the workspace lock. No run missed the saved tools even before, so for tools only the shared code path and the new test (which uses skills) show the correction. I also fixed the reload test so it reads the request after the reload, removed the temporary log and raised limits, and updated the problem page; the documentation on reload is still right.",
-        "role": "engineer",
-        "contextGroup": "reload",
-        "dependsOn": [
-          "reload-reproduce"
-        ],
-        "carriesOut": [
-          "problem-reload-misses-skill"
-        ],
-        "acceptance": [
-          "The cause is corrected, and Atelier does not check the result and reload again.",
-          "A test reproduces the cause without load. It fails without the correction and passes with it.",
-          "Under the same load and limits, no run misses the skill or the tools in at least 300 runs that get as far as these checks, or in three times the runs for each miss before the correction, if that is more. If there was no miss without a delay, 300 runs are enough, and the result says that only the new test shows that the correction works. The result explains every other failure.",
-          "The code of the temporary log and the raised limits are gone, the log file of the failed run is still there, and no load process still runs.",
-          "Documentation that describes reload is still right, or is updated.",
-          "`bun test src/agent-*.test.ts src/controller.test.ts src/infrastructure/agents`, `bun run typecheck`, and `bun run check` pass."
-        ],
-        "result": {
-          "next": "Changed: src/agent-manage.test.ts and src/infrastructure/agents/controller.ts (not committed). `reload-log.ts`, pi/instance.ts and agent-harness.ts are back to HEAD. The failed run's log is `/tmp/atelier-reload-stale-save.log`; load scripts are in `/tmp/atelier-reload/`.\n\n`agent-instances.test.ts > starts without keys and settings that are not for it` fails with the shell's variables; with only PATH, HOME and TERM all 176 tests pass.\n\nNot covered: a reload with no instance running updates no saved skills.",
-          "changes": {
-            "files": [
-              "src/agent-manage.test.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/reload-log.ts"
-            ],
-            "fileCount": 4,
-            "artifacts": [
-              "page:problem-reload-misses-skill"
-            ],
-            "size": 14234
-          },
-          "checks": [
-            {
-              "check": "The cause is corrected, and Atelier does not check the result and reload again.",
-              "result": "passed"
-            },
-            {
-              "check": "A test reproduces the cause without load. It fails without the correction and passes with it.",
-              "result": "passed"
-            },
-            {
-              "check": "Under the same load and limits, no run misses the skill or the tools in at least 300 runs that get as far as these checks, or in three times the runs for each miss before the correction, if that is more. If there was no miss without a delay, 300 runs are enough, and the result says that only the new test shows that the correction works. The result explains every other failure.",
-              "result": "passed"
-            },
-            {
-              "check": "The code of the temporary log and the raised limits are gone, the log file of the failed run is still there, and no load process still runs.",
-              "result": "passed"
-            },
-            {
-              "check": "Documentation that describes reload is still right, or is updated.",
-              "result": "passed"
-            },
-            {
-              "check": "`bun test src/agent-*.test.ts src/controller.test.ts src/infrastructure/agents`, `bun run typecheck`, and `bun run check` pass.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-18cb8c6f.2"
-        },
-        "inIteration": true,
-        "planInIteration": true
-      },
-      {
-        "id": "reload-review",
-        "title": "Review the correction of the reload",
-        "description": "Review the changes of `reload-reproduce` and `reload-fix`. Read the log of the failed run at the path in the result of `reload-reproduce`. Check that it supports the cause, that the correction removes it and does not only make it rarer, and that it opens no new race: a reload while the agent works or compacts, two reloads in a row, a task that arrives during a reload, and a reload after a login or a change of trust. To see the new test fail without the correction, use a copy of the project, so that the project files stay as they are.",
-        "status": "done",
-        "completedAt": "2026-12-29T00:59:42.873Z",
-        "note": "Reviewed reload-reproduce and reload-fix: /tmp/atelier-reload-stale-save.log confirms that an earlier `{\"skills\":[]}` save completed after `[\"fresh\"]`, and serializing `saveFound` in src/infrastructure/agents/controller.ts removes the race without hiding it behind a second reload. Confirmed in a temporary copy without the controller change that `what an earlier report found never replaces a later one` fails with `[\"old\"]` instead of `[\"new\"]`, while all 12 tests in src/agent-manage.test.ts, typecheck, and check pass with it. Checked reload while working/compacting, two reloads in a row, a task arriving during reload, and reload after login or trust change—no new race was introduced, and no temporary logging, delay, or raised limit remains.",
-        "role": "reviewer",
-        "dependsOn": [
-          "reload-reproduce",
-          "reload-fix"
-        ],
-        "carriesOut": [
-          "problem-reload-misses-skill"
-        ],
-        "acceptance": [
-          "The correction matches the accepted decision `find-the-cause-of-reloads-that-miss-a-skill`: the cause is corrected, and no second reload hides it.",
-          "The new test fails without the correction.",
-          "Each of the situations named in the description is checked, and no code of the temporary log, delay, or raised limit is left."
-        ],
-        "result": {
-          "changes": {
-            "files": [],
-            "fileCount": 0,
-            "artifacts": [],
-            "size": 0
-          },
-          "checks": [
-            {
-              "check": "The correction matches the accepted decision `find-the-cause-of-reloads-that-miss-a-skill`: the cause is corrected, and no second reload hides it.",
-              "result": "passed"
-            },
-            {
-              "check": "The new test fails without the correction.",
-              "result": "passed"
-            },
-            {
-              "check": "Each of the situations named in the description is checked, and no code of the temporary log, delay, or raised limit is left.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-18cb8c6f.3"
-        },
-        "rounds": {
-          "max": 3,
-          "sent": []
-        },
-        "inIteration": true,
-        "planInIteration": true
-      },
-      {
-        "id": "jobs-browser-words",
-        "title": "Use the decided words in the browser, and show the recommended option",
-        "description": "Three jobs of the browser that share `src/playbooks/hyperagentic/client.tsx`.\n\n1. A waiting task or instance is labeled **Needs you** instead of **Waiting for you** (decision `a-waiting-task-is-labeled-needs-you`): `InboxItem.tsx` and `AgentActivityBar.tsx` in `src/infrastructure/web/client/components/`, the plan steps in `client.tsx`, also in counts such as `2 waiting for you`, and the quotes of the old label in `docs/user/how-to/run-agents.md` and `extend-atelier.md`. **Waiting for your answer** in the box of a grilling is a different label and stays.\n2. The browser says **Questions** instead of Open Questions, **Plan** instead of Executable Plan, **One-way door** instead of One-way, and **Cheap** instead of Cheap to reverse or Cheap door (decision `the-definitions-and-double-names-are-corrected`). Look in `client.tsx`, `collections.ts`, `playbook.ts`, and `server.ts` of the Playbook (its errors, such as \"No Executable Plan saved\", show in the browser). **Questions** is the name of the collection and its view. \"Open questions\" for the questions that have no answer yet, such as the heading `Open questions (3)` above the answered ones, stays. Ids and names in the code stay.\n3. `QuestionCard` shows which option is marked as `recommended`.",
-        "status": "done",
-        "completedAt": "2026-12-29T15:46:50.812Z",
-        "note": "Updated browser labels to Needs you, Questions, Plan, One-way door, and Cheap across InboxItem, AgentActivityBar, the Hyperagentic Playbook, and the docs; added a Recommended badge to QuestionCard options without pre-selecting them; and verified with unit tests, typecheck, and check.",
-        "role": "implementer",
-        "dependsOn": [],
-        "carriesOut": [
-          "small-jobs"
-        ],
-        "acceptance": [
-          "No label or message in the browser says Waiting for you, Executable Plan, Cheap to reverse, or Cheap door. The collection and its view are called Questions, not Open Questions, and the reversal cost reads One-way door or Cheap.",
-          "A question with a recommended option shows which one it is, both while one option or several can be chosen, and without choosing it for the user.",
-          "The documentation quotes the new labels.",
-          "The tests of the changed screens, `bun run typecheck`, and `bun run check` pass."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/how-to/run-agents.md",
-              "src/browser-words.test.ts",
-              "src/infrastructure/web/client/components/AgentActivityBar.tsx",
-              "src/infrastructure/web/client/components/InboxItem.tsx",
-              "src/playbooks/hyperagentic/client.tsx",
-              "src/playbooks/hyperagentic/collections.ts",
-              "src/playbooks/hyperagentic/playbook.ts",
-              "src/playbooks/hyperagentic/server.ts"
-            ],
-            "fileCount": 9,
-            "artifacts": [],
-            "size": 22828
-          },
-          "checks": [
-            {
-              "check": "No label or message in the browser says Waiting for you, Executable Plan, Cheap to reverse, or Cheap door. The collection and its view are called Questions, not Open Questions, and the reversal cost reads One-way door or Cheap.",
-              "result": "passed"
-            },
-            {
-              "check": "A question with a recommended option shows which one it is, both while one option or several can be chosen, and without choosing it for the user.",
-              "result": "passed"
-            },
-            {
-              "check": "The documentation quotes the new labels.",
-              "result": "passed"
-            },
-            {
-              "check": "The tests of the changed screens, `bun run typecheck`, and `bun run check` pass.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-fcd9fc3f.1"
-        },
-        "inIteration": true,
-        "planInIteration": true
-      },
-      {
-        "id": "jobs-iteration-records",
-        "title": "Correct Close iteration, archived question ids, and Reconcile",
-        "description": "Four jobs about what happens to records.\n\n1. The button of **Close iteration** (`CloseIterationDialog.tsx`, \"Close with 2 pages\") counts pages the same way as the result, which also counts the copy of a shared page (\"3 pages\"). The result is counted in `closeIteration` in `src/application/atelier-service.ts` (`leaving.length + copies.length`), and the button in `CloseIterationDialog.tsx` counts only `choice.pages`.\n2. A new question cannot take the id of a question that was archived with its page, also if the open record was deleted since. Steps (`checkNewStepIds` in `needed-steps.ts`) and decisions (`checkDecisionId` in `approvals.ts`) already refuse this. The ids are in `openQuestions` of the iterations, see `chain-questions.ts`. Changes of a question that still exists stay possible.\n3. **Reconcile** leaves grillings out, both of plans and of other pages. Today the dialog offers a grilling whose plan changed, and after an agent reconciles it, the plan no longer says \"This plan changed since it was grilled\". Only a new grilling settles that. The Playbook says which records cannot be reconciled, and Core does not name `grillings`.\n   - This covers what a user or an agent asks for: the dialog, `POST /reconcile`, and `atelier reconcile` with or without `--id` (`markArtifactsReconciled`). Without ids it skips them, and naming one says why it was not reconciled.\n   - `ctx.reconcile` of an operation still works on them. `save` in `grilling.ts` uses it, and without it, no grilling would ever settle.\n   - A grilling stays drifted until then. The count beside Reconcile in the header (`App.tsx`) and on the start page (`StartPage.tsx`, \"Choose Reconcile at the top\") leaves it out. Otherwise, the button would open a dialog that says nothing is drifted.\n   - Describe it in `cli.md` (`reconcile`), and the new part of the contract in `extend-atelier.md`.\n4. `docs/user/explanation/architecture.md` says that all records stay when you close an iteration. Say that the records of moved chains and of the grillings of moved pages are deleted, as the glossary does.",
-        "status": "done",
-        "completedAt": "2026-12-29T15:48:42.981Z",
-        "note": "All four jobs are done: the Close iteration button counts copies, an archived question id is refused, Reconcile leaves grillings out (header and start page count too), and the docs are corrected. A collection now opts out with a `noReconcile` reason; naming a grilling in `--id` fails with that reason and reconciles nothing, so a mixed list is never half applied. The Close iteration dialog still says \"Decisions and other records stay too\", which is not fully true and was outside this step.",
-        "role": "engineer",
-        "dependsOn": [
-          "jobs-browser-words"
-        ],
-        "carriesOut": [
-          "small-jobs"
-        ],
-        "acceptance": [
-          "With a shared page, the button and the result of Close iteration give the same number of pages, and a test shows it.",
-          "Saving a new question with the id of an archived one is refused with a message that says why, and a test shows it.",
-          "Neither the Reconcile dialog, `atelier reconcile` with or without `--id`, nor `POST /reconcile` can clear the drift of a grilling, and other drifted pages and records can still be reconciled. Tests show both.",
-          "A saved round or a new grilling still clears the drift of a grilling, and a test shows it.",
-          "When only grillings are drifted, neither the header nor the start page asks you to reconcile.",
-          "`cli.md` and `extend-atelier.md` describe which records Reconcile leaves out.",
-          "`architecture.md` says which records Close iteration deletes.",
-          "The tests of iterations, questions, grilling, and reconcile, `bun run typecheck`, and `bun run check` pass."
-        ],
-        "result": {
-          "next": "New contract: `CollectionSpec.noReconcile` (reason string), copied to `ArtifactDriftNode.noReconcile`; browser counts use `driftToReconcile` from the model. Changes are not committed.",
-          "changes": {
-            "files": [
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/cli.md",
-              "src/application/atelier-service.ts",
-              "src/chain-iteration.test.ts",
-              "src/grilling.test.ts",
-              "src/infrastructure/web/client/App.tsx",
-              "src/infrastructure/web/client/components/CloseIterationDialog.tsx",
-              "src/model/collections.ts",
-              "src/model/dependencies.ts",
-              "src/playbooks/hyperagentic/StartPage.tsx",
-              "src/playbooks/hyperagentic/approvals.ts",
-              "src/playbooks/hyperagentic/collections.ts"
-            ],
-            "fileCount": 13,
-            "artifacts": [],
-            "size": 19760
-          },
-          "checks": [
-            {
-              "check": "With a shared page, the button and the result of Close iteration give the same number of pages, and a test shows it.",
-              "result": "passed"
-            },
-            {
-              "check": "Saving a new question with the id of an archived one is refused with a message that says why, and a test shows it.",
-              "result": "passed"
-            },
-            {
-              "check": "Neither the Reconcile dialog, `atelier reconcile` with or without `--id`, nor `POST /reconcile` can clear the drift of a grilling, and other drifted pages and records can still be reconciled. Tests show both.",
-              "result": "passed",
-              "note": "The test covers the service call that the CLI uses, POST /reconcile, and the list that the dialog is given; the CLI command and the dialog were not run themselves."
-            },
-            {
-              "check": "A saved round or a new grilling still clears the drift of a grilling, and a test shows it.",
-              "result": "passed"
-            },
-            {
-              "check": "When only grillings are drifted, neither the header nor the start page asks you to reconcile.",
-              "result": "passed",
-              "note": "Header and start page both count with driftToReconcile, which is tested; neither screen has its own render test for this."
-            },
-            {
-              "check": "`cli.md` and `extend-atelier.md` describe which records Reconcile leaves out.",
-              "result": "passed"
-            },
-            {
-              "check": "`architecture.md` says which records Close iteration deletes.",
-              "result": "passed"
-            },
-            {
-              "check": "The tests of iterations, questions, grilling, and reconcile, `bun run typecheck`, and `bun run check` pass.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-fcd9fc3f.2"
-        },
-        "inIteration": true,
-        "planInIteration": true
-      },
-      {
-        "id": "jobs-plan-checks-context",
-        "title": "Leave the checks of a plan to its build report, and correct when a step starts with an empty context",
-        "description": "Two jobs about how a plan is executed.\n\n1. The checks of a plan run once, in the build report, and no final review runs them again. Part of this is there already: `STEP_SIZE_RULE` in `plan-rules.ts`, which whoever writes a plan reads, says that the full test suite and the checks of the plan run once, in the final report (decision `scoped-tests-and-integration-gates`, made after the job was written down). What is missing: the built-in `reviewer` in `roles.ts` is not told, and no text speaks of a review step. Say in the instructions of the reviewer, in `STEP_SIZE_RULE`, and where `playbook.ts` explains how to execute a plan that a review step does not run the checks of the plan. It runs what its own step lists, and what it needs to check a finding. `references/plan-report-contract.md` contains `STEP_SIZE_RULE` word for word (`src/plan-rules.test.ts` checks it), so change it there too. `reportTask` in `plan-step-tasks.ts` stays as it is.\n2. `docs/user/reference/built-in-agents.md` says that each step starts with an empty context. `docs/user/how-to/run-agents.md` says that an instance can be reused, which matches the warm reuse in `src/infrastructure/agents/controller.ts`. Correct the reference.",
-        "status": "done",
-        "completedAt": "2026-12-29T15:50:08.202Z",
-        "note": "Updated the reviewer role instructions, STEP_SIZE_RULE, playbook execution instructions, and references/plan-report-contract.md so a review step leaves the checks of the plan to the build report and runs only its own checks and what it needs to check a finding, with tests in src/plan-rules.test.ts verifying both this and that reportTask still asks for every plan check. Updated docs/user/reference/built-in-agents.md to match run-agents.md and controller.ts on warm context reuse across compatible non-review steps and empty context for reviewer steps.",
-        "role": "implementer",
-        "dependsOn": [
-          "jobs-iteration-records"
-        ],
-        "carriesOut": [
-          "small-jobs"
-        ],
-        "acceptance": [
-          "The instructions of the built-in reviewer, the rule for writing a plan, and the instructions for executing one say that a review step leaves the checks of the plan to the build report, and a test shows it.",
-          "The task for the build report still asks for every check of the plan.",
-          "`built-in-agents.md` and `run-agents.md` agree with the code on when a step starts with an empty context, including that reviewer steps always do.",
-          "The tests of plans, `bun run typecheck`, and `bun run check` pass."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/built-in-agents.md",
-              "references/plan-report-contract.md",
-              "src/plan-rules.test.ts",
-              "src/playbooks/hyperagentic/plan-rules.ts",
-              "src/playbooks/hyperagentic/playbook.ts",
-              "src/playbooks/hyperagentic/roles.ts"
-            ],
-            "fileCount": 6,
-            "artifacts": [],
-            "size": 16105
-          },
-          "checks": [
-            {
-              "check": "The instructions of the built-in reviewer, the rule for writing a plan, and the instructions for executing one say that a review step leaves the checks of the plan to the build report, and a test shows it.",
-              "result": "passed"
-            },
-            {
-              "check": "The task for the build report still asks for every check of the plan.",
-              "result": "passed"
-            },
-            {
-              "check": "`built-in-agents.md` and `run-agents.md` agree with the code on when a step starts with an empty context, including that reviewer steps always do.",
-              "result": "passed"
-            },
-            {
-              "check": "The tests of plans, `bun run typecheck`, and `bun run check` pass.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-fcd9fc3f.3"
-        },
-        "inIteration": true,
-        "planInIteration": true
-      },
-      {
-        "id": "jobs-cli-package",
-        "title": "Clear a list with page upsert, and shrink the npm package",
-        "description": "Two jobs outside the browser.\n\n1. `page upsert --depends-on \"\"` changes nothing and does not say so (`src/cli.ts`, the empty string is treated as not given). Make it empty the list. Look for other list options of the CLI with the same fault. One is `reconcile --id \"\"`, which today reconciles everything: refuse an empty list there. Where an empty list has no meaning for another option, refuse it as well. Describe both in `docs/user/reference/cli.md`.\n2. Leave `dist/client/client.js.map`, 17 of the 23 MB, out of `files` in `package.json`. The standalone binaries import the map at build time (`scripts/standalone-entries.ts`), so the build still creates it. The web server and the static export must work without it.",
-        "status": "done",
-        "completedAt": "2026-12-29T15:52:59.391Z",
-        "note": "Updated `page upsert --depends-on` in `src/cli.ts` so `--depends-on \"\"` clears dependencies while omitting it keeps them, and refused empty lists on `reconcile --id`, `initiative update --phases`, and `search --kind`, documenting both in `docs/user/reference/cli.md` with tests in `src/cli.test.ts`. Removed `dist/client/client.js.map` from `package.json` `files` (npm pack size dropped from 6.6 MB / 24.5 MB unpacked to 2.0 MB / 6.7 MB unpacked) and verified export and serving from an unpacked package without the map.",
-        "role": "implementer",
-        "dependsOn": [
-          "jobs-plan-checks-context"
-        ],
-        "carriesOut": [
-          "small-jobs"
-        ],
-        "acceptance": [
-          "`page upsert --depends-on \"\"` removes the last dependency, leaving the option out keeps the list, and a test shows both.",
-          "`reconcile --id \"\"` reconciles nothing and says why, and a test shows it.",
-          "`cli.md` says how to empty the list of dependencies, and that an empty `--id` of `reconcile` is refused.",
-          "`npm pack --dry-run` lists no `client.js.map`, and the result gives the size before and after.",
-          "An installed package without the map serves the browser app and exports a workspace.",
-          "The tests of the CLI, `bun run typecheck`, and `bun run check` pass."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "package.json",
-              "src/cli.test.ts",
-              "src/cli.ts"
-            ],
-            "fileCount": 4,
-            "artifacts": [],
-            "size": 9370
-          },
-          "checks": [
-            {
-              "check": "`page upsert --depends-on \"\"` removes the last dependency, leaving the option out keeps the list, and a test shows both.",
-              "result": "passed"
-            },
-            {
-              "check": "`reconcile --id \"\"` reconciles nothing and says why, and a test shows it.",
-              "result": "passed"
-            },
-            {
-              "check": "`cli.md` says how to empty the list of dependencies, and that an empty `--id` of `reconcile` is refused.",
-              "result": "passed"
-            },
-            {
-              "check": "`npm pack --dry-run` lists no `client.js.map`, and the result gives the size before and after.",
-              "result": "passed"
-            },
-            {
-              "check": "An installed package without the map serves the browser app and exports a workspace.",
-              "result": "passed"
-            },
-            {
-              "check": "The tests of the CLI, `bun run typecheck`, and `bun run check` pass.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-fcd9fc3f.4"
-        },
-        "inIteration": true,
-        "planInIteration": true
-      },
-      {
-        "id": "jobs-test-folders",
-        "title": "Delete the folders that tests leave",
-        "description": "Tests leave folders in the temporary folder, by now more than 2,000. Find which ones by running the full suite with `TMPDIR` set to a new empty folder, and delete them in the tests, or in the code that creates them if it is not only a test fault. Do not delete the folders that are already there. This step comes last, so that its run also covers the tests that the earlier steps add.\n\nUnlike the other steps, it needs full runs of `bun test`, each with a command timeout of at least 600s (never 120s). If `src/agent-instances.test.ts` fails because of variables that the shell passes on, run the suite again with only PATH, HOME, TERM, and `TMPDIR`. Without `TMPDIR`, the tests write to `/tmp`, and the empty folder shows nothing.",
-        "status": "done",
-        "completedAt": "2026-12-29T16:22:38.883Z",
-        "note": "Fixed all temp folder leaks across the test suite: tracked all in-flight hub operations (peer `answer`/`hear`, `load`, `refresh`, `onMessage`, `connectController`, `disconnectController`) and awaited `agents.close()` after `server.stop(true)` (while calling `agents.beginClose()` before `server.stop(true)` so `closing` is set); removed the cached `atelier-template-` dir in `src/unfinished-change.test.ts` `afterAll`; isolated the `SIGKILL`ed controller process's `TMPDIR` in `src/agent-instances.test.ts`; and ensured `realInstances()` and `cleanUpAgents()` quit all started instances and run all cleanups. Full `bun test` with a fresh `TMPDIR` passed (700 pass, 0 fail) with no Atelier or test folders left, and `bun run typecheck` and `bun run check` passed.",
-        "role": "implementer",
-        "dependsOn": [
-          "jobs-cli-package"
-        ],
-        "carriesOut": [
-          "small-jobs"
-        ],
-        "acceptance": [
-          "A full `bun test` run with `TMPDIR` set to a new empty folder passes and leaves no folder of Atelier or its tests in it, with a command timeout of at least 600s.",
-          "`bun run typecheck` and `bun run check` pass."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "src/agent-instances.test.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/web/server.ts",
-              "src/testing/agent-harness.ts",
-              "src/unfinished-change.test.ts"
-            ],
-            "fileCount": 5,
-            "artifacts": [
-              "page:find-your-way",
-              "page:not-known-yet",
-              "page:open-problems",
-              "page:problem-brief-current-reality"
-            ],
-            "size": 25464
-          },
-          "checks": [
-            {
-              "check": "A full `bun test` run with `TMPDIR` set to a new empty folder passes and leaves no folder of Atelier or its tests in it, with a command timeout of at least 600s.",
-              "result": "passed"
-            },
-            {
-              "check": "`bun run typecheck` and `bun run check` pass.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-fcd9fc3f.5"
         },
         "inIteration": true,
         "planInIteration": true
@@ -2046,7 +1588,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-30T02:44:08.682Z"
+    "updatedAt": "2026-12-30T02:53:52.021Z"
   },
-  "updatedAt": "2026-12-30T02:44:08.781Z"
+  "updatedAt": "2026-12-30T02:53:52.099Z"
 }
