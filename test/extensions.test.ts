@@ -233,9 +233,9 @@ test("a running listener continues once a broken extension is fixed", async () =
   await listener.waitFor("err", "is held back");
   expect(listener.said.err).toContain('extension "rfc" was not loaded');
 
-  // The listener asks again and again, and loads nothing itself.
+  // The web app reads the code of an extension when it starts, so the listener waits for that.
   await Bun.write(helper, RFC);
-  await Bun.sleep(900);
+  await listener.waitFor("err", "runs older code");
   expect(listener.said.out).toBe("");
   web.kill();
   await web.exited;

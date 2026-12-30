@@ -157,6 +157,53 @@ test("reports changes to an extension, its imported package, and the extension l
   expect(await status()).toMatchObject({ changed: true });
 });
 
+const BROKEN = "export const value = ;";
+const FIXED = 'export const value = "fixed";';
+
+test.each([
+  // Where the extension is, what it imports, the file with the mistake, and what it says at first.
+  ["a file beside it", "./helper.js", "helper.js", BROKEN],
+  ["a file that is not there yet", "./helper.js", "helper.js", undefined],
+  ["a file outside its folder", "../../lib/x.js", "../../lib/x.js", BROKEN],
+  ["a file that a file imports", "./first.js", "second.js", BROKEN],
+  ["a package", "broken-package", "node_modules/broken-package/a.js", BROKEN],
+  [
+    "a package that is not installed yet",
+    "late-package",
+    "node_modules/late-package/index.js",
+    undefined,
+  ],
+])("notices the fix of an extension that failed on %s", async (_, ...rest) => {
+  const [specifier, file, before] = rest;
+  const dir = await temporaryFolder();
+  const extension = join(dir, "extensions", "failed");
+  await Bun.write(
+    join(extension, "server.js"),
+    `import { value } from "${specifier}";\nexport const operations = [value];`,
+  );
+  await Bun.write(join(extension, "first.js"), 'export * from "./second.js";');
+  if (specifier === "broken-package") {
+    await Bun.write(
+      join(extension, "node_modules/broken-package/package.json"),
+      '{"name":"broken-package","main":"a.js"}',
+    );
+  }
+  const path = join(extension, file);
+  if (before !== undefined) await Bun.write(path, before);
+  const { open } = await prepareWebApp(dir);
+  await open();
+  const changed = async () => (await findWebApp(dir))?.code.changed;
+  expect(await changed()).toBe(false);
+  if (specifier === "late-package") {
+    await Bun.write(
+      join(path, "../package.json"),
+      '{"name":"late-package","main":"index.js"}',
+    );
+  }
+  await Bun.write(path, FIXED);
+  expect(await changed()).toBe(true);
+});
+
 test("runCli tracks a supplied Playbook dependency and its entry script", async () => {
   const dir = await temporaryFolder();
   const entry = join(dir, "run.ts");

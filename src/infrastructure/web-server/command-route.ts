@@ -7,6 +7,7 @@ import {
   parseCommand,
 } from "../shared/command-arguments.ts";
 import { unknownCommand } from "../shared/command-line.ts";
+import { serveCommand } from "../shared/shell-quote.ts";
 import { runCommand, runContributor } from "./run-command.ts";
 
 export function commandRoute(options: {
@@ -43,7 +44,7 @@ export function commandRoute(options: {
       }
       if (options.codeChanged()) {
         throw new Error(
-          "The web app's code changed. Restart it with atelier serve before running this command.",
+          `The web app's code changed. Nothing was changed. Restart it with: ${serveCommand(workspaceDir)}`,
         );
       }
       await useCases.checkVersions.checkVersions();

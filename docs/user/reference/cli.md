@@ -118,7 +118,8 @@ These work with every Playbook.
 The listener asks the web app for work, and reads and saves no files itself. Instead of stopping, it waits, and says why:
 
 - No web app runs for the workspace, or it cannot connect to it. It says how to start one, and goes on once the web app answers, also after a restart.
-- The web app runs older code, or `server.ts` of an extension changed since the web app loaded it. It goes on after the restart.
+- The web app runs older code, or `server.ts` of an extension, or something that it imports, changed since the web app loaded it. It goes on after the restart.
+- The web app and the listener come from two different copies of the same version of Atelier, so neither is older. It names both folders, and goes on once both run from the same one.
 
 If the listener itself is older than the web app, it takes no more signals, says to start it again, and ends with exit code 1. An extension that could not be loaded does not make it wait, so that an agent can get the task to fix it. Only the work of an initiative whose Playbook is not loaded is held back, until the web app was restarted with the fix. If the connection breaks while it claims work, it asks again, and gets the same claim.
 
@@ -246,7 +247,7 @@ If a name matches nothing, the command changes nothing and fails.
 
 Once recovery is active in a workspace, Atelier writes a change of several files into `.local/unfinished-change.json` before it replaces the files. If a process is killed or the power goes out, the web app, or the next program that saves in the workspace, finishes the change.
 
-If a disk error interrupts replacement, fix the error and run an Atelier command again to finish the save. Keep `.local/unfinished-change.json` for this. Once Atelier sets a conflict aside under `.local/unfinished/`, run `atelier validate` to see which files were saved, which are pending, and which no longer match. Compare them with the saved contents before removing the file from `unfinished/`.
+If a disk error interrupts replacement, fix the error, and then run an Atelier command while the web app runs, or restart the web app, to finish the save. Keep `.local/unfinished-change.json` for this. Once Atelier sets a conflict aside under `.local/unfinished/`, run `atelier validate` to see which files were saved, which are pending, and which no longer match. Compare them with the saved contents before removing the file from `unfinished/`.
 
 | Command             | What it does                                       | Options                       |
 | ------------------- | -------------------------------------------------- | ----------------------------- |

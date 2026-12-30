@@ -114,7 +114,11 @@ test("goes on after the web app restarts", async () => {
 }, 30_000);
 
 /** Answers as a web app of this workspace that loaded this version of Atelier. */
-async function fakeWebApp(dir: string, version: string) {
+async function fakeWebApp(
+  dir: string,
+  version: string,
+  other: { folder?: string; files?: Record<string, string> } = {},
+) {
   const code = captureAtelierCode();
   let asked = 0;
   const server = Bun.serve({
@@ -132,6 +136,7 @@ async function fakeWebApp(dir: string, version: string) {
           version,
           files: code.files,
           changed: false,
+          ...other,
         },
       });
     },
@@ -151,6 +156,7 @@ test("waits while the web app is older, and takes nothing from it", async () => 
   const older = await fakeWebApp(dir, "0.0.1");
   const listener = listen(dir, id);
   await listener.waitFor("err", "The web app runs older code");
+  expect(listener.said.err).toContain(`atelier serve --workspace ${dir}`);
   await Bun.sleep(1000);
   expect(older.asked()).toBe(0);
   expect(listener.child.exitCode).toBe(null);
@@ -297,4 +303,26 @@ test("asks with the same id again if an answer got lost", async () => {
   expect(messageOf(listener.said.out)).toBe("Do this");
   expect(lost).toBe(2);
   expect(new Set(ids).size).toBe(1);
+}, 30_000);
+
+test("waits for a web app of another copy of the same version", async () => {
+  const { dir, id, send } = await workspace();
+  await send("Do this");
+  const code = captureAtelierCode();
+  const other = await fakeWebApp(dir, code.version, {
+    folder: "/opt/other-atelier",
+    files: { "src/only-there.ts": "0" },
+  });
+  const listener = listen(dir, id);
+  await listener.waitFor("err", "different copies of Atelier");
+  expect(listener.said.err).toContain("The listener waits.");
+  expect(listener.said.err).toContain("(/opt/other-atelier)");
+  expect(listener.said.err).toContain(`(${code.folder})`);
+  await Bun.sleep(1000);
+  expect(listener.child.exitCode).toBe(null);
+  expect(other.asked()).toBe(0);
+  await other.stop();
+  await webAppFor(dir);
+  expect(await listener.ended).toBe(0);
+  expect(messageOf(listener.said.out)).toBe("Do this");
 }, 30_000);

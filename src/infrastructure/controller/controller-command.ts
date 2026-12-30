@@ -8,6 +8,7 @@ import { systemSecretStore } from "../adapters/secret-store.ts";
 import type { ControllerSetup, KeyExtension } from "../protocol/controller.ts";
 import { captureAtelierCode } from "../shared/code-version.ts";
 import { listExtensions } from "../shared/pi-extensions.ts";
+import { serveCommand } from "../shared/shell-quote.ts";
 import { findWebApp } from "../shared/web-app.ts";
 import { linkToApp } from "./app-link.ts";
 import { bunOptionsProblem } from "./bun-options.ts";
@@ -95,7 +96,7 @@ export async function runController(options: {
   const waitingNote = setTimeout(
     () =>
       say(
-        `Waiting for the web app ${options.url ? `at ${options.url}` : `for ${workspaceDir}`}. Start it with atelier serve.`,
+        `Waiting for the web app ${options.url ? `at ${options.url}` : `for ${workspaceDir}`}. Start it with: ${serveCommand(workspaceDir)}`,
       ),
     1000,
   );

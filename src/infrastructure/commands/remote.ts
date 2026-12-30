@@ -9,7 +9,7 @@ import {
   compareWebAppCode,
 } from "../shared/code-version.ts";
 import type { OptionPlace } from "../shared/command-arguments.ts";
-import { shellQuote } from "../shared/shell-quote.ts";
+import { serveCommand } from "../shared/shell-quote.ts";
 import type { WebApp } from "../shared/web-app.ts";
 
 /** The session of a web app that this command can use. Otherwise it says why it cannot. */
@@ -17,12 +17,16 @@ export function usableSession(webApp: WebApp): string {
   const session = webApp.commandSession;
   if (session === undefined) {
     throw new Error(
-      `The web app for this workspace runs an earlier version of Atelier. Nothing was changed. Restart it with: atelier serve --workspace ${shellQuote(webApp.workspace)}`,
+      `The web app for this workspace runs an earlier version of Atelier. Nothing was changed. Restart it with: ${serveCommand(webApp.workspace)}`,
     );
   }
-  const compatibility = compareWebAppCode(webApp.code, captureAtelierCode());
+  const compatibility = compareWebAppCode(
+    webApp.code,
+    captureAtelierCode(),
+    webApp.workspace,
+  );
   if (compatibility.older) {
-    throw new Error(`${compatibility.message} Nothing was changed.`);
+    throw new Error(`Nothing was changed. ${compatibility.message}`);
   }
   return session;
 }
@@ -75,7 +79,17 @@ async function withFileContent(
   const value = json?.value;
   if (!value || /^\s*[[{]/.test(value)) return argv;
   const file = Bun.file(value);
-  if (!(await file.exists())) return argv;
+  if (!(await file.exists())) {
+    // JSON such as `null` or a string starts with no bracket.
+    try {
+      JSON.parse(value);
+      return argv;
+    } catch {
+      throw new Error(
+        `Nothing was changed. There is no file "${value}" for --json. Give the path of a file, or the JSON itself.`,
+      );
+    }
+  }
   const forwarded = [...argv];
   // The place counts the arguments after the command.
   forwarded.splice(

@@ -4,6 +4,7 @@ import {
   exportRequestSchema,
 } from "../protocol/export.ts";
 import type { UseCases } from "../shared/atelier.ts";
+import { serveCommand } from "../shared/shell-quote.ts";
 import { buildStaticSite } from "./static-export.ts";
 
 export function exportRoute(options: {
@@ -27,7 +28,7 @@ export function exportRoute(options: {
       }
       if (options.codeChanged()) {
         throw new Error(
-          "The web app's code changed. Restart it with atelier serve before running this command.",
+          `The web app's code changed. Nothing was changed. Restart it with: ${serveCommand(workspaceDir)}`,
         );
       }
       await useCases.checkVersions.checkVersions();

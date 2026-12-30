@@ -1141,8 +1141,8 @@
         "title": "Let commands find the web app and tell which code it runs",
         "description": "Section \"Commands and the web app\" of `areas-use-cases-and-boundaries`, decision `serve-takes-the-next-free-port`. Without `--port`, `serve` takes the next free port and says which. The web app writes its address to `.atelier/.local/web-app.json` and removes it when it ends; a second web app for a workspace does not start. It keeps a content hash of each file that it loaded (Atelier, Playbooks, extensions, the packages they import, also those of `runCli`; check that this works in the standalone program, which has the hashes of Atelier from its build), and answers with its workspace, version, and whether those files changed. A function in `shared/` compares this with the code of the caller and says which is older, as the table of the model says. The routes of Playbooks and extensions read templates and phases again. The controller finds the web app through the file, unless it gets `--port`. This replaces `codeVersion` where the model says so. Commands do not use it yet. Update `cli.md` and `run-agents.md`.",
         "status": "done",
-        "completedAt": "2026-12-30T00:51:02.190Z",
-        "note": "serve records its address for the workspace, holds it against a second web app, and takes the next free port unless --port is given. Controllers find the web app of their workspace and reconnect when its port changes. The web app tells which release and code it runs.",
+        "completedAt": "2026-12-30T02:31:38.529Z",
+        "note": "Review rework: files that a failed extension imports are now tracked, so their fix is noticed. Verified by the controller: typecheck, check, build:client, check:binary, and 613 targeted tests pass.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -1158,43 +1158,28 @@
           "`bun run check:binary`, `bun run typecheck`, `bun run check`, and the tests of the web server and controller pass."
         ],
         "result": {
-          "next": "Commands and the listener still go their old way. Use findWebApp, captureAtelierCode and compareWebAppCode for the switch to remote commands.",
           "changes": {
             "files": [
-              "docs/maintainers/reference/code-organization.md",
+              "docs/user/how-to/extend-atelier.md",
               "docs/user/how-to/run-agents.md",
               "docs/user/reference/cli.md",
-              "docs/user/tutorials/getting-started.md",
-              "scripts/check-agents-binary.ts",
-              "scripts/standalone-entries.ts",
-              "src/application/agents/index.ts",
-              "src/application/extending/index.ts",
-              "src/application/extending/read-snapshot/ports/store.ts",
-              "src/application/extending/read-snapshot/read-snapshot.ts",
-              "src/application/extending/read-snapshot/snapshot.ts",
-              "src/application/signals/index.ts",
-              "src/application/signals/read-signals/read-signals.ts",
-              "src/application/workspace/check-versions/check-versions.ts",
-              "src/application/workspace/check-versions/core-upgrades.ts",
-              "src/application/workspace/check-versions/ports/store.ts",
-              "src/application/workspace/index.ts",
-              "src/application/workspace/read-impact/ports/content.ts",
-              "src/application/workspace/read-impact/read-impact.ts",
-              "src/infrastructure/adapters/changes/git-change-tracker.ts",
-              "src/infrastructure/adapters/embedded-assets.ts",
-              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
-              "src/infrastructure/adapters/persistence/workspace-lock.ts",
-              "src/infrastructure/commands/run.ts",
-              "src/infrastructure/composition/cli.ts",
-              "src/infrastructure/composition/help.ts",
-              "src/infrastructure/controller/app-link.ts",
+              "src/infrastructure/adapters/persistence/unfinished-change.ts",
+              "src/infrastructure/commands/remote.ts",
               "src/infrastructure/controller/controller-command.ts",
-              "src/infrastructure/protocol/web-app.ts",
-              "src/infrastructure/shared/atelier.ts"
+              "src/infrastructure/listener/listen.ts",
+              "src/infrastructure/shared/code-version.ts",
+              "src/infrastructure/shared/shell-quote.ts",
+              "src/infrastructure/web-server/command-route.ts",
+              "src/infrastructure/web-server/export-route.ts",
+              "src/infrastructure/web-server/web-app-code.ts",
+              "test/command-client.test.ts",
+              "test/extensions.test.ts",
+              "test/listener.test.ts",
+              "test/web-app.test.ts"
             ],
-            "fileCount": 47,
+            "fileCount": 16,
             "artifacts": [],
-            "size": 110481
+            "size": 30493
           },
           "checks": [
             {
@@ -1214,7 +1199,7 @@
               "result": "passed"
             }
           ],
-          "taskId": "sig-408de9da.8"
+          "taskId": "sig-c6c49206.1"
         }
       },
       {
@@ -1308,8 +1293,8 @@
         "title": "Send the listener and export through the web app",
         "description": "Decision `the-listener-waits-for-the-web-app` and the sections on the listener, `export`, and `recovery activate` on `solution-code-layout`. `atelier listen` claims through the web app with an id for each claim request, waits without a web app, after an extension changed, or while the web app is older, and ends if it is older itself. It loads no extensions, so `restart-on-fix.ts` goes. `export` gets data and production assets from the web app and writes `--out` itself; the web app writes to no folder that a request names. `recovery activate` works on the files and without the web app: with `--stop` it stops it, also an earlier one, and without it, it refuses while one runs. Give CI an export: a script starts a web app, exports, and stops it, and `export:pages` uses it. If a web app of the workspace runs already, the script exports with that one and leaves it running, because a second one does not start. Update `export-static-site.md`, `extend-atelier.md` (a listener no longer restarts after a fix), `run-agents.md`, `cli.md`, and `AGENTS.md` where it names these processes.",
         "status": "done",
-        "completedAt": "2026-12-30T02:12:15.270Z",
-        "note": "listen and export now go through the web app. The listener waits without one, after an extension changed, or while the web app is older. CI exports through scripts/export-pages.ts. Verified by the controller: typecheck, check, build:client, check:binary, and 536 tests in 50 files pass.",
+        "completedAt": "2026-12-30T02:31:39.198Z",
+        "note": "Review rework: the listener waits for another copy of the same version; the unfinished-change text, the missing --json file, the serve hint and the sandbox notes are fixed. Same verification.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -1326,43 +1311,11 @@
           "The listener and `export` read and write no workspace files, checked by the architecture test."
         ],
         "result": {
-          "next": "For the review: a file that a broken extension imports is not tracked, so fixing it does not make the listener say it waits until the web app restarts; a redelivered claim can lose the one-time note about files of an expired claim; a waiting listener counts as a workspace process for recovery.",
           "changes": {
-            "files": [
-              "AGENTS.md",
-              "CHANGELOG.md",
-              "SKILL.md",
-              "docs/maintainers/reference/code-organization.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/export-static-site.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/how-to/run-agents.md",
-              "docs/user/reference/cli.md",
-              "package.json",
-              "scripts/export-pages.ts",
-              "src/application/signals/claim-tasks/claim-tasks.ts",
-              "src/infrastructure/adapters/extensions/restart-on-fix.ts",
-              "src/infrastructure/commands/export.ts",
-              "src/infrastructure/commands/local.ts",
-              "src/infrastructure/commands/remote.ts",
-              "src/infrastructure/commands/static-export.ts",
-              "src/infrastructure/commands/without-web-app.ts",
-              "src/infrastructure/composition/cli.ts",
-              "src/infrastructure/composition/help.ts",
-              "src/infrastructure/listener/listen.ts",
-              "src/infrastructure/protocol/export.ts",
-              "src/infrastructure/protocol/listener.ts",
-              "src/infrastructure/shared/web-app.ts",
-              "src/infrastructure/web-server/export-route.ts",
-              "src/infrastructure/web-server/listen-route.ts",
-              "src/infrastructure/web-server/server.ts",
-              "src/infrastructure/web-server/static-export.ts",
-              "test/architecture.test.ts",
-              "test/export.test.ts"
-            ],
-            "fileCount": 38,
+            "files": [],
+            "fileCount": 0,
             "artifacts": [],
-            "size": 116735
+            "size": 0
           },
           "checks": [
             {
@@ -1386,7 +1339,7 @@
               "result": "passed"
             }
           ],
-          "taskId": "sig-408de9da.10"
+          "taskId": "sig-c6c49206.2"
         }
       },
       {
@@ -1396,7 +1349,8 @@
         "status": "pending",
         "role": "reviewer",
         "dependsOn": [
-          "align-listener-export"
+          "align-listener-export",
+          "align-web-app"
         ],
         "carriesOut": [
           "problem-code-and-domain"
@@ -1406,9 +1360,32 @@
           "Each situation of the description is tried or read in the code, and the result says which.",
           "Every accepted decision about commands and the listener is met."
         ],
+        "result": {
+          "next": "Fix F1, F2, F4 and, if cheap, N1, N4, N5 and the missing sandbox caveats in run-agents.md. F3 (lost note on a redelivered claim) is left as is: the decision is met.",
+          "changes": {
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
+          },
+          "taskId": "sig-408de9da.11"
+        },
+        "findings": {
+          "from": "align-review-commands",
+          "text": "Independent review (Opus 5.6, fresh context): checks 1 and 2 pass, check 3 fails narrowly. F1: src/infrastructure/listener/listen.ts ends for two different copies of one version, where the table \"Other code\" says it waits. F2: web-server/web-app-code.ts does not track files that a broken extension imports, so a fix goes unnoticed, against a-command-stops-if-an-extension-changed. F4: unfinished-change.ts and cli.md say any command finishes an interrupted change, which needs the web app now."
+        },
         "rounds": {
           "max": 3,
-          "sent": []
+          "sent": [
+            {
+              "at": "2026-12-30T02:21:40.012Z",
+              "text": "Independent review (Opus 5.6, fresh context): checks 1 and 2 pass, check 3 fails narrowly. F1: src/infrastructure/listener/listen.ts ends for two different copies of one version, where the table \"Other code\" says it waits. F2: web-server/web-app-code.ts does not track files that a broken extension imports, so a fix goes unnoticed, against a-command-stops-if-an-extension-changed. F4: unfinished-change.ts and cli.md say any command finishes an interrupted change, which needs the web app now.",
+              "about": [
+                "align-listener-export",
+                "align-web-app"
+              ]
+            }
+          ]
         }
       },
       {
@@ -2009,7 +1986,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-30T02:12:15.270Z"
+    "updatedAt": "2026-12-30T02:31:39.198Z"
   },
-  "updatedAt": "2026-12-30T02:12:15.363Z"
+  "updatedAt": "2026-12-30T02:31:39.365Z"
 }

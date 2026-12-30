@@ -65,7 +65,7 @@ With **Auto**, Atelier uses a role that runs first, and your own agents get the 
 
 The commands that your agent runs, including its listener, connect to the web app on `localhost`. Some agents run commands in a sandbox that blocks this. The command then says that it cannot connect, although the web app runs, and a listener waits.
 
-- Codex allows no connection in its `workspace-write` sandbox. Add this to its rules:
+- Codex turns network access off in its `workspace-write` sandbox unless you enable it, which can block the connection to `localhost` as well. Add this to its rules:
 
   ```python
   prefix_rule(pattern = ["atelier"], decision = "allow")
@@ -73,9 +73,14 @@ The commands that your agent runs, including its listener, connect to the web ap
 
 - Claude Code with sandboxing on gives a command its own `localhost` on Linux, and does not let it connect on macOS. Add `atelier *` to `sandbox.excludedCommands` in its settings.
 
-Such a rule lets every `atelier` command run outside the sandbox. Write it for the way your agent calls Atelier: `bunx software-atelier` and `bun run atelier` need rules of their own. The rule does not match a call with a redirection, a heredoc, or a substitution, or one that also runs a command that no rule covers, such as `| tee`. The instructions for agents therefore say to run `atelier` on its own.
+Such a rule lets every `atelier` command run outside the sandbox. Write it for the way your agent calls Atelier: `bunx software-atelier` and `bun run atelier` need rules of their own. The instructions for agents say to run `atelier` on its own, because some calls stay in the sandbox despite the rule:
 
-Instead of a rule, you can let the sandbox connect, with `network_access = true` in Codex, or with `sandbox.network.allowLocalBinding` in Claude Code on macOS. The command then stays in the sandbox, but this opens more than Atelier.
+- In Codex, a call with a redirection, a substitution, a variable, or a wildcard is not split into its commands, so the rule does not match it. A heredoc is a redirection.
+- In Claude Code, a call can stay sandboxed if it has a `cd` anywhere, names `atelier` with its full path, has a redirection or a substitution, or also runs a command that no entry covers, such as `| tee`.
+
+In Claude Code, an excluded command still goes through your permission rules and permission mode, so it can ask you before it runs.
+
+Instead of a rule, you can let the sandbox connect, with `network_access = true` in Codex, or with `sandbox.network.allowLocalBinding` in Claude Code on macOS. The command then stays in the sandbox, but this opens more than Atelier. The agent can then also call the web app in the way the browser does, and those calls count as yours. It could, for example, accept a decision or answer a question as you.
 
 An agent in a container or a virtual machine that has its own `localhost` cannot reach the web app, and no rule changes that. The web app listens only on `127.0.0.1`, and only accepts requests addressed to `localhost`. Run the agent where the web app runs, or let the two share `localhost`.
 

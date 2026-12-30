@@ -114,6 +114,19 @@ const NEEDING_IT = [
   ["--skill"],
 ];
 
+test("a --json file that is not there is named, and nothing changes", async () => {
+  const { dir } = await workspace();
+  await webAppFor(dir);
+  const before = await contentOf(dir);
+  const { out, err, code } = await command(
+    dir,
+    ...["page", "patch", "spec", "--json", "no-such-file.json"],
+  );
+  expect([code, out]).toEqual([1, ""]);
+  expect(err).toContain('There is no file "no-such-file.json" for --json.');
+  expect(await contentOf(dir)).toEqual(before);
+});
+
 describe("without a web app", () => {
   test("a command stops, says how to start one, and changes nothing", async () => {
     const { dir } = await workspace();
@@ -439,7 +452,7 @@ describe("an extension", () => {
       ]) {
         const { code, err } = await command(dir, ...args);
         expect([args, code]).toEqual([args, 1]);
-        expect(err).toContain("Restart it with atelier serve");
+        expect(err).toContain("Restart it with: atelier serve --workspace");
       }
       expect(await contentOf(dir)).toEqual(before);
     },

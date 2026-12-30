@@ -12,6 +12,7 @@ import {
   captureAtelierCode,
   compareWebAppCode,
 } from "../shared/code-version.ts";
+import { serveCommand } from "../shared/shell-quote.ts";
 import { findWebApp, type WebApp, webAppHelp } from "../shared/web-app.ts";
 
 const POLL_MS = 400;
@@ -94,14 +95,19 @@ export async function runListener(options: {
     let answer: ListenResponse | null = null;
     let older: string | undefined;
     if (webApp?.commandSession !== undefined) {
-      const compatibility = compareWebAppCode(webApp.code, code);
+      const compatibility = compareWebAppCode(
+        webApp.code,
+        code,
+        webApp.workspace,
+      );
       if (compatibility.older === "web-app") older = compatibility.message;
       else if (compatibility.older === "caller") {
         throw new Error(
           "This listener runs older code than the web app. It takes no more signals. Start it again.",
         );
-      } else if (compatibility.older) throw new Error(compatibility.message);
-      else {
+      } else if (compatibility.older === "unknown") {
+        older = `The web app (${webApp.code.folder}) and this listener (${code.folder}) run different copies of Atelier ${code.version}. Use the same installation for both.`;
+      } else {
         answer = await ask(webApp, {
           ...asked,
           session: webApp.commandSession,
@@ -110,13 +116,12 @@ export async function runListener(options: {
         });
       }
     } else if (webApp) {
-      older =
-        "The web app runs an earlier version of Atelier. Restart it with atelier serve.";
+      older = `The web app runs an earlier version of Atelier. Restart it with: ${serveCommand(webApp.workspace)}`;
     }
 
     if (older) {
       awaySince = undefined;
-      waitFor(`${older} The listener waits.`);
+      waitFor(`The listener waits. ${older}`);
     } else if (!answer) {
       if (!initiativeId) {
         throw new Error(

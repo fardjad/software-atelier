@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
 import type { WebAppCode } from "../protocol/web-app.ts";
+import { serveCommand } from "./shell-quote.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 type FileHashes = Readonly<Record<string, string>>;
@@ -97,12 +98,14 @@ export type CodeCompatibility =
 export function compareWebAppCode(
   webApp: WebAppCode,
   caller: AtelierCode,
+  /** Of the web app, to name it in the command that restarts it. */
+  workspaceDir?: string,
 ): CodeCompatibility {
   const order = Bun.semver.order(webApp.version, caller.version);
   if (order < 0 || (order === 0 && webApp.changed)) {
     return {
       older: "web-app",
-      message: "The web app runs older code. Restart it with atelier serve.",
+      message: `The web app runs older code. Restart it with: ${workspaceDir === undefined ? "atelier serve" : serveCommand(workspaceDir)}`,
     };
   }
   if (order > 0 || caller.changed(Object.keys(webApp.files))) {
