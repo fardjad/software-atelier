@@ -10,7 +10,7 @@ import {
   registerExtensionPlaybooks,
 } from "../adapters/extensions/workspace-extensions.ts";
 import { FilesystemRepository } from "../adapters/persistence/filesystem-repository.ts";
-import { shellQuote } from "../shared/shell-quote.ts";
+import { webAppHelp } from "../shared/web-app.ts";
 
 /** Throws the upgrade prompt or the read error. `isNew` if there is no workspace yet. */
 export async function checkWithoutWebApp(
@@ -39,9 +39,7 @@ export function noWebApp(workspaceDir: string): Error {
   return new Error(
     [
       `Cannot connect to the web app for ${workspaceDir}. Nothing was changed.`,
-      `Start it with: atelier serve --workspace ${shellQuote(workspaceDir)}`,
-      "If a web app from an earlier version of Atelier serves this workspace on port 4173, restart it. Never start a second web app for a workspace that has one.",
-      "If it runs already, a sandbox may block the connection. Add a rule that lets `atelier` through the sandbox, and run each command on its own.",
+      ...webAppHelp(workspaceDir),
     ].join("\n"),
   );
 }

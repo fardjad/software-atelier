@@ -34,7 +34,7 @@ Each process has its own pane with this label:
 | `listener`   | `bun run atelier listen --agent claude-code --name "Claude Code" --initiative <id> --workspace .atelier --once \| tee <file>` |
 
 - Find the panes by tab name and label, because their IDs change. Create the ones that are missing.
-- Start the web app first. It restarts by itself when the code changes, but the controller and the listener do not. Restart those when code that they use has changed.
+- Start the web app first. It restarts by itself when the code changes, but the controller and the listener do not. Restart those when code that they use has changed. The listener waits while the web app is away, and ends if it is older than the web app: then start it again.
 - Check that no agent is working before you stop the controller.
 - Give the listener your own name with `--agent`, such as `claude-code` for Claude Code.
 - Start the listener without `--target`, so that it gets both workspace and Self-Dev signals. While the controller runs, the built-in agents take the ones that they can handle, and the listener gets the rest and what the user chose it for.

@@ -1,34 +1,50 @@
-/** `atelier listen`: waits for work for an agent of the user, and prints it. */
-import { LISTENING_TTL_MS } from "../../application/agents/index.ts";
-import {
-  InitiativeNotFoundError,
-  NoInitiativeError,
-} from "../../application/workspace/index.ts";
+/**
+ * `atelier listen`: waits for work for an agent of the user, and prints it. It asks the web app of
+ * the workspace, and waits while there is none, so it reads and writes no workspace files.
+ */
 import type { SignalTarget } from "../../model/index.ts";
 import {
-  extensionFilesVersion,
-  isAbandoned,
-  restartProcess,
-} from "../adapters/extensions/restart-on-fix.ts";
-import type { UseCases } from "../shared/atelier.ts";
-import { listenAgainCommand } from "../shared/command-line.ts";
+  LISTEN_PATH,
+  type ListenResponse,
+  listenResponseSchema,
+} from "../protocol/listener.ts";
+import {
+  captureAtelierCode,
+  compareWebAppCode,
+} from "../shared/code-version.ts";
+import { findWebApp, type WebApp, webAppHelp } from "../shared/web-app.ts";
 
-async function listOfInitiatives(useCases: UseCases): Promise<string> {
-  const [known, refused] = await Promise.all([
-    useCases.manageInitiatives.listInitiatives(),
-    useCases.manageInitiatives.listRefusedInitiatives(),
-  ]);
-  const names = known.map((i) => `${i.id} (${i.title})`);
-  return [
-    names.length > 0
-      ? `There are: ${names.join(", ")}.`
-      : "This workspace has none.",
-    ...refused.map((r) => r.reason),
-  ].join(" ");
+const POLL_MS = 400;
+/** A web app that restarts is back before this, and nothing is said about it. */
+const AWAY_MS = 1000;
+
+const say = (text: string) => console.error(`[atelier] ${text}`);
+
+const newClaimRequest = () =>
+  crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+
+/** The answer, or null if the connection broke or this web app has no answer for a listener. */
+async function ask(
+  webApp: WebApp,
+  body: object,
+): Promise<ListenResponse | null> {
+  try {
+    const response = await fetch(new URL(LISTEN_PATH, webApp.url), {
+      method: "POST",
+      redirect: "error",
+      // The web app is on this machine, whatever HTTP_PROXY says.
+      proxy: false,
+      timeout: false,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return listenResponseSchema.parse(await response.json());
+  } catch {
+    return null;
+  }
 }
 
 export async function runListener(options: {
-  readonly useCases: UseCases;
   readonly workspaceDir: string;
   /** What `--workspace` said, to name it again in the next command. */
   readonly workspaceFlag: string | undefined;
@@ -40,146 +56,106 @@ export async function runListener(options: {
   readonly once: boolean;
   readonly claimForMs: number | undefined;
 }): Promise<void> {
-  const {
-    useCases,
-    workspaceDir,
-    workspaceFlag,
-    initiativeId,
-    agentId,
-    roles,
-    target,
-    once,
-    claimForMs,
-  } = options;
+  const { workspaceDir, initiativeId, agentId, once } = options;
   if (!agentId) {
     throw new Error(
       "Say which agent listens, so that the user can choose it: atelier listen --agent claude-code --initiative <id> --once. Add --role <role> if it does not take all roles.",
     );
   }
-  if (!initiativeId) {
-    throw new Error(
-      `Say with --initiative for which initiative the agent works. ${await listOfInitiatives(useCases)}`,
-    );
-  }
-  const agent = {
-    id: agentId,
-    name: options.name?.trim() || agentId,
-    ...(roles ? { roles } : {}),
-    ...(target ? { target } : {}),
+  // Before anything changes on disk, so that a later change shows that this program is older.
+  const code = captureAtelierCode();
+  const asked = {
+    agent: agentId,
+    name: options.name,
+    roles: options.roles,
+    initiative: initiativeId,
+    target: options.target,
+    claimForMs: options.claimForMs,
+    workspace: options.workspaceFlag,
   };
-  let announcedAt = 0;
-  const warned = new Set<string>();
-  const loadedVersion = extensionFilesVersion(workspaceDir);
-  let heldBack = false;
-  /** Its local name, so that another initiative with the same id does not get this agent. */
+  let claimRequest = newClaimRequest();
+  /** The initiative from before, so that another one with the same id does not get this agent. */
   let localName: string | undefined;
-  let saidThatItWaits = false;
+  /** What the listener said that it waits for, to say it once. */
+  let waitingFor: string | undefined;
+  let awaySince: number | undefined;
+  const warned = new Set<string>();
+  const warnOnce = (text: string) => {
+    if (!warned.has(text)) console.error(text);
+    warned.add(text);
+  };
+  const waitFor = (reason: string) => {
+    if (waitingFor !== reason) say(reason);
+    waitingFor = reason;
+  };
+
   for (;;) {
-    if (isAbandoned()) return;
-    if (heldBack && extensionFilesVersion(workspaceDir) !== loadedVersion) {
-      await Bun.sleep(300); // Let an editor finish saving.
-      console.error("[atelier] An extension changed. Loading it again.");
-      await restartProcess();
-    }
-    heldBack = false;
-    await useCases.checkVersions.checkVersions();
-    const found = await useCases.manageInitiatives.findInitiative(
-      localName ?? initiativeId,
-    );
-    if (!found) {
-      const others = await useCases.manageInitiatives.listInitiatives();
-      if (!localName && others.length > 0) {
+    const webApp = await findWebApp(workspaceDir);
+    let answer: ListenResponse | null = null;
+    let older: string | undefined;
+    if (webApp?.commandSession !== undefined) {
+      const compatibility = compareWebAppCode(webApp.code, code);
+      if (compatibility.older === "web-app") older = compatibility.message;
+      else if (compatibility.older === "caller") {
         throw new Error(
-          `There is no initiative "${initiativeId}". ${await listOfInitiatives(useCases)}`,
+          "This listener runs older code than the web app. It takes no more signals. Start it again.",
+        );
+      } else if (compatibility.older) throw new Error(compatibility.message);
+      else {
+        answer = await ask(webApp, {
+          ...asked,
+          session: webApp.commandSession,
+          claimRequest,
+          localName,
+        });
+      }
+    } else if (webApp) {
+      older =
+        "The web app runs an earlier version of Atelier. Restart it with atelier serve.";
+    }
+
+    if (older) {
+      awaySince = undefined;
+      waitFor(`${older} The listener waits.`);
+    } else if (!answer) {
+      if (!initiativeId) {
+        throw new Error(
+          `Say with --initiative for which initiative the agent works.`,
         );
       }
-      if (!saidThatItWaits) {
-        const sameId = others.some((i) => i.id === initiativeId);
-        console.error(
-          !localName
-            ? `[atelier] This workspace has no initiative yet. Waiting for "${initiativeId}".`
-            : sameId
-              ? `[atelier] Another initiative has the id "${initiativeId}" now. Waiting for the one from before. Start the listener again to work for the new one.`
-              : `[atelier] The initiative "${initiativeId}" is not here now, for example because of another branch. Waiting until it is back.`,
+      awaySince ??= Date.now();
+      if (Date.now() - awaySince >= AWAY_MS) {
+        waitFor(
+          [
+            `Waiting for the web app for ${workspaceDir}.`,
+            ...webAppHelp(workspaceDir),
+          ].join("\n"),
         );
       }
-      saidThatItWaits = true;
-      await Bun.sleep(400);
-      continue;
-    }
-    if (saidThatItWaits) {
-      console.error(`[atelier] The initiative "${found.id}" is here.`);
-      saidThatItWaits = false;
-    }
-    localName = found.localName;
-    const own = { ...agent, initiativeId: found.id };
-    const claim = async () => {
-      if (Date.now() - announcedAt > LISTENING_TTL_MS / 3) {
-        await useCases.manageExternalAgents.announceExternalAgent(own);
-        announcedAt = Date.now();
+    } else if (answer.kind === "refused") {
+      throw new Error(answer.error);
+    } else if (answer.kind === "waiting") {
+      awaySince = undefined;
+      waitFor(answer.message);
+    } else if (answer.kind !== "retry") {
+      awaySince = undefined;
+      if (waitingFor) {
+        say(`The initiative "${answer.initiative.id}" is here.`);
+        waitingFor = undefined;
       }
-      return useCases.claimTasks.claimNext(
-        target,
-        claimForMs,
-        (initiativeId) => {
-          heldBack = true;
-          if (warned.has(initiativeId)) return;
-          warned.add(initiativeId);
-          console.error(
-            `[atelier] Work from initiative "${initiativeId}" is held back because its Playbook is not loaded. It continues when the extension that provides it is fixed.`,
-          );
-        },
-        {
-          external: true,
-          initiativeId: own.initiativeId,
-          agent: agent.id,
-          ...(roles ? { roles } : {}),
-        },
-      );
-    };
-    const claimed = await claim().catch((err: unknown) => {
-      // The branch changed just now. The next round says so.
-      if (
-        err instanceof InitiativeNotFoundError ||
-        err instanceof NoInitiativeError
-      )
-        return null;
-      throw err;
-    });
-    if (claimed) {
-      const payload = {
-        ...claimed.signal,
-        claimId: claimed.claimId,
-        // Other agents can have the rest of the signal.
-        tasks: claimed.tasks,
-        ...(claimed.together.length > 0
-          ? {
-              together: claimed.together.map((work) => ({
-                id: work.signal.id,
-                tasks: work.tasks,
-              })),
-            }
-          : {}),
-        ...(claimed.contextBundle
-          ? { contextBundle: claimed.contextBundle }
-          : {}),
-        nextStep: {
-          initiative: `Add --initiative ${claimed.signal.initiativeId} to every command that reads or changes this initiative.`,
-          finish: `atelier finish <task-id>... --claim ${claimed.claimId} --as done|failed|skipped --summary "..."`,
-          waitForUser: `atelier finish <task-id>... --claim ${claimed.claimId} --waits-for <collection>/<id> (repeat it for several records)`,
-          finishAll: `atelier signal finish ${claimed.signal.id} --claim ${claimed.claimId} --summary "..."`,
-          renew: `atelier signal renew ${claimed.signal.id} --claim ${claimed.claimId}`,
-          listenAgain: listenAgainCommand(
-            workspaceFlag,
-            target,
-            // With what the user changed in the meantime.
-            await useCases.manageExternalAgents.announceExternalAgent(own),
-          ),
-        },
-      };
-      console.log(JSON.stringify(payload));
-      if (once) return;
+      localName = answer.initiative.localName;
+      for (const warning of answer.warnings) warnOnce(warning);
+      for (const held of answer.heldBack) {
+        warnOnce(
+          `[atelier] Work from initiative "${held}" is held back because its Playbook is not loaded. It continues when the extension that provides it is fixed and the web app restarted.`,
+        );
+      }
+      if (answer.kind === "claimed") {
+        console.log(answer.payload);
+        if (once) return;
+        claimRequest = newClaimRequest();
+      }
     }
-    await Bun.sleep(400);
+    await Bun.sleep(POLL_MS);
   }
 }

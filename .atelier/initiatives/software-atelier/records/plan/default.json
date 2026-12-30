@@ -1307,7 +1307,9 @@
         "id": "align-listener-export",
         "title": "Send the listener and export through the web app",
         "description": "Decision `the-listener-waits-for-the-web-app` and the sections on the listener, `export`, and `recovery activate` on `solution-code-layout`. `atelier listen` claims through the web app with an id for each claim request, waits without a web app, after an extension changed, or while the web app is older, and ends if it is older itself. It loads no extensions, so `restart-on-fix.ts` goes. `export` gets data and production assets from the web app and writes `--out` itself; the web app writes to no folder that a request names. `recovery activate` works on the files and without the web app: with `--stop` it stops it, also an earlier one, and without it, it refuses while one runs. Give CI an export: a script starts a web app, exports, and stops it, and `export:pages` uses it. If a web app of the workspace runs already, the script exports with that one and leaves it running, because a second one does not start. Update `export-static-site.md`, `extend-atelier.md` (a listener no longer restarts after a fix), `run-agents.md`, `cli.md`, and `AGENTS.md` where it names these processes.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-30T02:12:15.270Z",
+        "note": "listen and export now go through the web app. The listener waits without one, after an extension changed, or while the web app is older. CI exports through scripts/export-pages.ts. Verified by the controller: typecheck, check, build:client, check:binary, and 536 tests in 50 files pass.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -1322,7 +1324,70 @@
           "`bun run export:pages` works on an upgraded copy of this workspace with no web app running, and leaves none running. With one running, it works too, and leaves it running.",
           "Every test that runs `listen` or `export`, the tests of recovery, `bun run typecheck`, `bun run check`, and `bun run check:binary` pass.",
           "The listener and `export` read and write no workspace files, checked by the architecture test."
-        ]
+        ],
+        "result": {
+          "next": "For the review: a file that a broken extension imports is not tracked, so fixing it does not make the listener say it waits until the web app restarts; a redelivered claim can lose the one-time note about files of an expired claim; a waiting listener counts as a workspace process for recovery.",
+          "changes": {
+            "files": [
+              "AGENTS.md",
+              "CHANGELOG.md",
+              "SKILL.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/export-static-site.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/how-to/run-agents.md",
+              "docs/user/reference/cli.md",
+              "package.json",
+              "scripts/export-pages.ts",
+              "src/application/signals/claim-tasks/claim-tasks.ts",
+              "src/infrastructure/adapters/extensions/restart-on-fix.ts",
+              "src/infrastructure/commands/export.ts",
+              "src/infrastructure/commands/local.ts",
+              "src/infrastructure/commands/remote.ts",
+              "src/infrastructure/commands/static-export.ts",
+              "src/infrastructure/commands/without-web-app.ts",
+              "src/infrastructure/composition/cli.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/listener/listen.ts",
+              "src/infrastructure/protocol/export.ts",
+              "src/infrastructure/protocol/listener.ts",
+              "src/infrastructure/shared/web-app.ts",
+              "src/infrastructure/web-server/export-route.ts",
+              "src/infrastructure/web-server/listen-route.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-server/static-export.ts",
+              "test/architecture.test.ts",
+              "test/export.test.ts"
+            ],
+            "fileCount": 38,
+            "artifacts": [],
+            "size": 116735
+          },
+          "checks": [
+            {
+              "check": "Tests show that the listener waits and reconnects in each case, ends when it is older, gets the same claim if it asks again with the same id, and still gets the task to fix a broken extension.",
+              "result": "passed"
+            },
+            {
+              "check": "An export equals one from before, and no request can make the web app write outside its workspace.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run export:pages` works on an upgraded copy of this workspace with no web app running, and leaves none running. With one running, it works too, and leaves it running.",
+              "result": "passed"
+            },
+            {
+              "check": "Every test that runs `listen` or `export`, the tests of recovery, `bun run typecheck`, `bun run check`, and `bun run check:binary` pass.",
+              "result": "passed"
+            },
+            {
+              "check": "The listener and `export` read and write no workspace files, checked by the architecture test.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.10"
+        }
       },
       {
         "id": "align-review-commands",
@@ -1944,7 +2009,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-30T01:49:56.054Z"
+    "updatedAt": "2026-12-30T02:12:15.270Z"
   },
-  "updatedAt": "2026-12-30T01:49:56.227Z"
+  "updatedAt": "2026-12-30T02:12:15.363Z"
 }

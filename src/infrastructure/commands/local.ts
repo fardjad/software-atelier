@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { handOff } from "../adapters/handoff/cutover.ts";
 import type { FilesystemRepository } from "../adapters/persistence/filesystem-repository.ts";
 import type { UseCases } from "../shared/atelier.ts";
@@ -6,7 +5,7 @@ import { createdText, initWorkspace } from "../shared/create-initiative.ts";
 import type { Values } from "../shared/options.ts";
 
 export async function runLocalCommand(
-  /** `init` before there is a workspace, `recovery activate`, or `export`. */
+  /** `init` before there is a workspace, or `recovery activate`. */
   name: string,
   {
     useCases,
@@ -42,17 +41,6 @@ export async function runLocalCommand(
         log: console.error,
       });
       console.log(json ? JSON.stringify({ ok: true, message }) : message);
-      break;
-    }
-    case "export": {
-      if (!values.out) throw new Error("Required: --out <dir>");
-      const outDir = resolve(values.out);
-      // Only export needs the production client builder.
-      const { exportStaticSite } = await import("./static-export.ts");
-      await exportStaticSite({ useCases, workspaceDir, outDir });
-      console.log(
-        json ? JSON.stringify({ ok: true, outDir }) : `Exported to ${outDir}.`,
-      );
       break;
     }
   }

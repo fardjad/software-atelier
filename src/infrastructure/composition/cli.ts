@@ -30,11 +30,9 @@ import { resultOptionsOf } from "../shared/result-fields.ts";
 import { findWebApp } from "../shared/web-app.ts";
 import { helpText } from "./help.ts";
 
-/** The commands that do not go through the web app. */
+/** The commands that work on the files. All others go through the web app. */
 const ON_THE_FILES: ReadonlySet<string> = new Set([
   "serve",
-  "listen",
-  "export",
   "recovery activate",
 ]);
 
@@ -115,9 +113,33 @@ export async function runCli(
   }
   checkCommandScope(name, values);
 
+  // It waits for the web app, which all other commands need at once.
+  if (name === "listen") {
+    const { runListener } = await import("../listener/listen.ts");
+    await runListener({
+      workspaceDir,
+      workspaceFlag: values.workspace,
+      initiativeId: values.initiative,
+      agentId: values.agent,
+      name: values.name,
+      roles: values.role,
+      target: values.target as SignalTarget | undefined,
+      once: Boolean(values.once),
+      claimForMs: parseClaimForMs(values["claim-for"]),
+    });
+    return;
+  }
+  if (name === "export" && !values.out) {
+    throw new Error("Required: --out <dir>");
+  }
+
   if (!ON_THE_FILES.has(name)) {
     const webApp = await findWebApp(workspaceDir);
     if (webApp) {
+      if (name === "export") {
+        const { runExport } = await import("../commands/export.ts");
+        return runExport(webApp, values);
+      }
       const { runRemoteCommand } = await import("../commands/remote.ts");
       return runRemoteCommand(webApp, argv, values.workspace, parsed.json);
     }
@@ -182,23 +204,6 @@ export async function runCli(
     } finally {
       for (const signal of signals) process.off(signal, stop);
     }
-    return;
-  }
-
-  if (name === "listen") {
-    const { runListener } = await import("../listener/listen.ts");
-    await runListener({
-      useCases,
-      workspaceDir,
-      workspaceFlag: values.workspace,
-      initiativeId: values.initiative,
-      agentId: values.agent,
-      name: values.name,
-      roles: values.role,
-      target: values.target as SignalTarget | undefined,
-      once: Boolean(values.once),
-      claimForMs: parseClaimForMs(values["claim-for"]),
-    });
     return;
   }
 

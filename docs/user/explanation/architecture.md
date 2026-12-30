@@ -72,16 +72,16 @@ sequenceDiagram
   participant Store as Workspace
   participant Agent as External agent (CLI)
 
-  Agent->>Store: atelier listen (waits)
+  Agent->>App: atelier listen (waits)
   You->>App: Send a comment
   App->>Store: Save a signal in .local/signals.json
-  Store-->>Agent: Claim the signal, and print it as JSON
-  Agent->>Store: atelier page patch
-  Store-->>App: A file changed
+  App-->>Agent: Claim the signal, and print it as JSON
+  Agent->>App: atelier page patch
+  App->>Store: Save the page
   App-->>You: Show the new text
-  Agent->>Store: atelier finish --as done
+  Agent->>App: atelier finish --as done
   App-->>You: Show the result at the comment
-  Agent->>Store: atelier listen (waits again)
+  Agent->>App: atelier listen (waits again)
 ```
 
 Each task has its own status and result. An agent can finish three of four comments and report that the last one failed, and only that comment stays open. A task says what you asked for, which agent you chose for it (`chosenAgent`), and which agent has or had it (`agent`). The status of the signal is not saved, because it follows from its tasks: ready, claimed, waiting, or done.
@@ -113,7 +113,7 @@ Saving a drifted page does not clear the mark, because the new text can be about
 
 ### Changes at the same time
 
-The web app, the controller, and the listeners are separate processes. Commands are clients of the web app: a command sends what you typed, and the web app reads and saves the files with what it has loaded. So there is one set of rules, the one of the running web app, and a command stops if that is older than itself or than the extensions on disk. A change from a command still counts as one from a command. Only what you do in the browser counts as your own confirmation, so an agent cannot accept a decision or answer a question as you. A listener reads and saves the files itself.
+The web app, the controller, and the listeners are separate processes. Commands are clients of the web app: a command sends what you typed, and the web app reads and saves the files with what it has loaded. So there is one set of rules, the one of the running web app, and a command stops if that is older than itself or than the extensions on disk. A change from a command still counts as one from a command. Only what you do in the browser counts as your own confirmation, so an agent cannot accept a decision or answer a question as you. A listener and `atelier export` are clients of the web app too.
 
 Two things keep the processes from overwriting each other:
 
@@ -154,7 +154,7 @@ Core and each Playbook have a version for the data that they store. It only chan
 | Data of a Playbook in an initiative | `playbookDataVersion` in its `initiative.json`            |
 | Data on this machine                | `.atelier/.local/versions.json`, also for each initiative |
 
-Everything that opens a workspace compares these versions first: the web app, the listener, and all other commands. If the data is newer than the program, Atelier asks you to update it. If the data is older, Atelier stops, changes nothing, and prints a text for your coding agent. [Upgrade a workspace](../how-to/upgrade-a-workspace.md) says what to do then.
+Everything that opens a workspace compares these versions first: the web app, and a command that works on the files or finds no web app. If the data is newer than the program, Atelier asks you to update it. If the data is older, Atelier stops, changes nothing, and prints a text for your coding agent. [Upgrade a workspace](../how-to/upgrade-a-workspace.md) says what to do then.
 
 The text has the instructions of Core and of the Playbooks for all versions in between, so you can skip releases. The data in Git and on your machine are compared separately. If a colleague upgraded the workspace and you pull it, your text only covers the data on your machine. The local data of an initiative that is only on another branch waits until you switch to that branch.
 
@@ -172,7 +172,7 @@ Two things can only be used by one task at a time: the files of the project, and
 
 ### External agents
 
-An external agent is one that you run yourself, such as Claude Code. While its listener waits, it renews an entry in `.local/agents/external.json` about every 10 seconds. The entry has the name and the roles of the agent and is valid for 30 seconds. This is how the browser knows who is there. The listener ends with each signal, and from then on the claim says that the agent is working.
+An external agent is one that you run yourself, such as Claude Code. While its listener waits, the web app renews an entry for it in `.local/agents/external.json` about every 10 seconds. The entry has the name and the roles of the agent and is valid for 30 seconds. This is how the browser knows who is there. The listener ends with each signal, and from then on the claim says that the agent is working.
 
 A task that you gave to an agent waits for that agent. For all others, a role that runs in Atelier comes first. If it does not run, an external agent gets the task if it takes the role that the plan step names, or the one that would do this work with **Auto**.
 

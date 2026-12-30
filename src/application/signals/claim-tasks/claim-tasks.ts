@@ -45,7 +45,7 @@ import type { ClaimContext } from "./ports/context.ts";
 import type { ClaimHost } from "./ports/host.ts";
 import type { ClaimLifecycle } from "./ports/lifecycle.ts";
 import type { ClaimProjectFiles } from "./ports/project-files.ts";
-import type { ClaimRouting } from "./ports/routing.ts";
+import type { ClaimAssignment, ClaimRouting } from "./ports/routing.ts";
 import type { ClaimStore } from "./ports/store.ts";
 
 export interface ClaimedWork {
@@ -113,6 +113,8 @@ export class ClaimTasks {
     by?: Claimant,
     /** Only these tasks, for an instance that waits for an answer. */
     only?: readonly string[],
+    /** The id for this claim. Asked again with it, this returns the work that it claimed before. */
+    claimId?: string,
   ): Promise<
     | (ClaimedWork & {
         readonly contextBundle?: SignalContextBundle;
@@ -121,7 +123,11 @@ export class ClaimTasks {
       })
     | null
   > {
-    const claimed = await this.#claim(target, claimForMs, onSkipped, by, only);
+    const before =
+      claimId && by ? await this.#again(claimId, claimForMs, by.agent) : null;
+    const claimed =
+      before ??
+      (await this.#claim(target, claimForMs, onSkipped, by, only, claimId));
     if (!claimed) return null;
     const work = await this.#prepare(claimed.work);
     const { together } = claimed;
@@ -176,6 +182,7 @@ export class ClaimTasks {
     claimant?: Claimant,
     /** Only these tasks, for an instance that waits for an answer. */
     only?: readonly string[],
+    claimId: string = makeId("clm"),
   ): Promise<{
     readonly work: ClaimedWork;
     readonly together: readonly ClaimedWork[];
@@ -194,7 +201,7 @@ export class ClaimTasks {
       const now = Date.now();
       const routing = await this.#routing.of(signals, now);
       const claim = {
-        claimId: makeId("clm"),
+        claimId,
         claimExpiresAt: new Date(now + claimForMs).toISOString(),
       };
       const take = async (
@@ -234,39 +241,7 @@ export class ClaimTasks {
             ...(leaves ? { leavesProjectFiles: true } : {}),
             status: "running",
           });
-          const answers = await this.#host.inInitiative(
-            signal.initiativeId,
-            () => existingRecords(this.#store, awaitedRecords(task)),
-          );
-          const base = asNewTask(task);
-          let message = base.message;
-          const sel = task.target?.textSelection;
-          if (
-            task.target?.kind === "text-selection" &&
-            sel?.pageSlug &&
-            sel.savedAnchor === true
-          ) {
-            const pages = await this.#host.inInitiative(
-              signal.initiativeId,
-              () => this.#store.listPages(),
-            );
-            const page = pages.find((p) => p.slug === sel.pageSlug);
-            if (page && !findQuote(extractSavedPageText(page), sel)) {
-              message = `${message}\n\nNote: The quoted text is no longer on the page (the quote is from an earlier version). Work out from the page as it is now whether this comment still applies, and ask the user if you cannot tell.`;
-            }
-          }
-          const effectiveRole =
-            assignment.needs?.role ??
-            assignment.role ??
-            assignment.agent ??
-            undefined;
-          taken.push({
-            id: task.id,
-            ...base,
-            message,
-            ...delivered(answers),
-            ...(effectiveRole ? { effectiveRole } : {}),
-          });
+          taken.push(await this.#delivery(signal, task, assignment));
         }
         const next = withTasks(
           // Keep the time of the first claim, so that an abandoned one does not change the numbers.
@@ -373,6 +348,79 @@ export class ClaimTasks {
     });
     if (claimed) this.#host.notify("signal-updated");
     return claimed;
+  }
+
+  /** The work that this claim has already, for one who did not get the answer. */
+  async #again(
+    claimId: string,
+    claimForMs: number,
+    agent: string,
+  ): Promise<{
+    readonly work: ClaimedWork;
+    readonly together: readonly ClaimedWork[];
+  } | null> {
+    const holds = (t: Task) =>
+      t.status === "running" && t.claimId === claimId && t.agent === agent;
+    const has = (signals: readonly Signal[]) =>
+      signals.some((s) => s.tasks.some(holds));
+    if (!has(await this.#store.listSignals())) return null;
+    return this.#store.runExclusive(async () => {
+      const signals = [...(await this.#store.listSignals())];
+      if (!has(signals)) return null;
+      extendClaim(signals, claimId, claimForMs);
+      const routing = await this.#routing.of(signals);
+      const works: ClaimedWork[] = [];
+      for (const signal of signals) {
+        const tasks: TaskDelivery[] = [];
+        for (const task of signal.tasks.filter(holds)) {
+          const assignment = await routing.assign(signal, task);
+          tasks.push(await this.#delivery(signal, task, assignment));
+        }
+        if (tasks.length > 0) works.push({ signal, tasks, claimId });
+      }
+      await this.#store.saveSignals(signals);
+      const [work, ...together] = works;
+      return work ? { work, together } : null;
+    });
+  }
+
+  /** What an agent is told about a task that it claims. */
+  async #delivery(
+    signal: Signal,
+    task: Task,
+    assignment: ClaimAssignment,
+  ): Promise<TaskDelivery> {
+    const answers = await this.#host.inInitiative(signal.initiativeId, () =>
+      existingRecords(this.#store, awaitedRecords(task)),
+    );
+    const base = asNewTask(task);
+    let message = base.message;
+    const sel = task.target?.textSelection;
+    if (
+      task.target?.kind === "text-selection" &&
+      sel?.pageSlug &&
+      sel.savedAnchor === true
+    ) {
+      const pages = await this.#host.inInitiative(signal.initiativeId, () =>
+        this.#store.listPages(),
+      );
+      const page = pages.find((p) => p.slug === sel.pageSlug);
+      if (page && !findQuote(extractSavedPageText(page), sel)) {
+        message = `${message}\n\nNote: The quoted text is no longer on the page (the quote is from an earlier version). Work out from the page as it is now whether this comment still applies, and ask the user if you cannot tell.`;
+      }
+    }
+    const effectiveRole =
+      assignment.needs?.role ??
+      assignment.role ??
+      assignment.agent ??
+      undefined;
+    return {
+      id: task.id,
+      ...base,
+      message,
+      ...delivered(answers),
+      ...(effectiveRole ? { effectiveRole } : {}),
+    };
   }
 
   /** A message for an instance is a task that this instance has from the start. */

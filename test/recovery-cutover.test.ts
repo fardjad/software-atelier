@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
@@ -303,6 +303,34 @@ describe.skipIf(process.platform === "win32")("the handoff", () => {
     }
     t.start(["serve", "--port", second]);
     await until(() => answers(Number(second)));
+    expect(existsSync(t.marker)).toBe(true);
+  }, 60_000);
+
+  test("needs no web app, and stops an earlier one only with --stop", async () => {
+    const t = await setup();
+    // A web app from a version before: it has nothing that a command could ask.
+    const earlier = join(dirname(t.bin), "cli.ts");
+    await Bun.write(
+      earlier,
+      'Bun.serve({ port: 0, fetch: () => new Response("", { status: 404 }) });\nconsole.log("running");',
+    );
+    const web = Bun.spawn([process.execPath, earlier, "serve"], {
+      cwd: dirname(t.dir),
+      stdout: "pipe",
+    });
+    processes.push(web);
+    await web.stdout.getReader().read();
+
+    const refused = await t.atelier("recovery", "activate");
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain(`${web.pid}  atelier serve`);
+    expect(web.exitCode).toBe(null);
+    expect(existsSync(t.marker)).toBe(false);
+
+    const done = await t.atelier("recovery", "activate", "--stop");
+    expect(done.code).toBe(0);
+    expect(done.out).toContain("Recovery is active.");
+    await web.exited;
     expect(existsSync(t.marker)).toBe(true);
   }, 60_000);
 });

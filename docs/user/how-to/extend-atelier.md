@@ -583,7 +583,7 @@ export default extension;
 
 Your code can import `react`, `react/jsx-runtime`, `software-atelier/client`, and `software-atelier/model`, and everything that these export. This also works in the standalone program, which has no npm packages.
 
-While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`, something that it imports, or adding a `server.ts`. Until then, every command that needs the web app stops and says so. A change of `playbook.yaml` or of the templates needs no restart. A running `atelier listen` does not need a restart if it is holding back work because a Playbook failed to load. It starts again by itself when a file in `extensions/` changes.
+While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`, something that it imports, or adding a `server.ts`. Until then, every command that needs the web app stops and says so. A change of `playbook.yaml` or of the templates needs no restart. A running `atelier listen` loads no extensions, so it needs no restart either. It waits while the web app runs older code than the extensions on disk. Work of an initiative whose Playbook failed to load is held back until the web app was restarted with the fix.
 
 ## Share an extension as a package
 

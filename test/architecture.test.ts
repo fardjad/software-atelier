@@ -256,6 +256,31 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         .sort(),
     ).toEqual(["shared/code-version.ts"]);
 
+    // The listener and `export` ask the web app, and load nothing that opens the workspace. The
+    // only files that they read are the address of the web app and the code of Atelier.
+    for (const entry of ["listener/listen.ts", "commands/export.ts"]) {
+      const loaded = await loadedBy(`${infrastructure}${entry}`);
+      expect(
+        [...loaded.keys()].filter((path) =>
+          /adapters\/(persistence|docs|changes|handoff|extensions)\/|^src\/application\/|web-server\//.test(
+            path,
+          ),
+        ),
+      ).toEqual([]);
+      expect(
+        [...loaded]
+          .filter(([, builtins]) => builtins.some((b) => /\bfs\b/.test(b)))
+          .map(([path]) => path.slice(infrastructure.length))
+          // The address of the web app, and the code of Atelier.
+          .filter(
+            (path) =>
+              !["shared/code-version.ts", "shared/web-app.ts"].includes(path),
+          ),
+      ).toEqual([]);
+      const own = await Bun.file(`${infrastructure}${entry}`).text();
+      expect(own).not.toMatch(/Bun\.file\(|read(File|dir)|repository/i);
+    }
+
     // Of the commands, only the version check without a web app, and what runs without one,
     // open the workspace.
     const opening: string[] = [];
@@ -275,15 +300,14 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect([...local.matchAll(/case "([^"]+)":/g)].map(([, c]) => c)).toEqual([
       "init",
       "recovery activate",
-      "export",
     ]);
     const composition = await Bun.file(
       `${infrastructure}composition/cli.ts`,
     ).text();
     const onTheFiles = /ON_THE_FILES[^[]*\[([^\]]*)\]/.exec(composition)?.[1];
-    expect([...(onTheFiles ?? "").matchAll(/"([^"]+)"/g)].map(([, c]) => c))
-      // `listen` and `export` follow in the next step.
-      .toEqual(["serve", "listen", "export", "recovery activate"]);
+    expect(
+      [...(onTheFiles ?? "").matchAll(/"([^"]+)"/g)].map(([, c]) => c),
+    ).toEqual(["serve", "recovery activate"]);
   });
 
   test("Hyperagentic keeps its rules in inward layers and areas and uses only public Core entry points", async () => {

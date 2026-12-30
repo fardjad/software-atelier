@@ -186,7 +186,6 @@ describe("an older workspace", () => {
     const before = await contentOf(dir);
     const results = await Promise.all([
       cli(dir, "serve", "--port", "0"),
-      cli(dir, "listen", "--agent", "t", "--initiative", a, "--once"),
       cli(dir, "outline"),
       cli(dir, "outline", "--initiative", a),
       cli(dir, "page", "delete", "--slug", "spec"),
@@ -209,6 +208,15 @@ describe("an older workspace", () => {
     await webAppFor(dir);
     const after = await cli(dir, "page", "get", "spec", "--initiative", a);
     expect(after.stdout).toContain("Text");
+
+    // A listener reads no files, so the web app tells it, as after a switch to another branch.
+    await ageLocal(dir);
+    const listened = await cli(
+      dir,
+      ...["listen", "--agent", "t", "--initiative", a, "--once"],
+    );
+    expect([listened.code, listened.stdout]).toEqual([1, ""]);
+    expect(listened.stderr).toContain("older version of Atelier");
   }, 20_000);
 
   test("moves legacy results only for the Playbook that defines their records", async () => {

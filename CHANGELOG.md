@@ -26,7 +26,9 @@ Version 0.3.0 introduces unified naming across the CLI, web app, API routes, and
 
 ### Commands need the web app
 
-- **Commands work through the web app.** Start `atelier serve` before you run them, also in scripts and CI. Without it, a command changes nothing and says how to start it. `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of Atelier's own commands work as before. `listen` and `export` still use the files.
+- **Commands work through the web app.** Start `atelier serve` before you run them, also in scripts and CI. Without it, a command changes nothing and says how to start it. `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of Atelier's own commands work as before. `recovery activate` needs no web app, and stops an earlier one with `--stop`.
+- **The listener waits for the web app.** `atelier listen` claims through it, and waits instead of stopping while there is none or it runs older code. A listener that is older than the web app ends and says to start it again. It no longer restarts itself after an extension changed.
+- **`export` needs the web app too.** It gets the website from it and writes `--out` itself. In CI, start a web app first, as [Export a static site](docs/user/how-to/export-static-site.md#publish-with-github-pages) shows.
 - **A command stops instead of using old rules.** If the web app runs other code, for example after an update or a change of `server.ts` of an extension, the command says what to restart.
 - **Sandboxed agents need a rule** that lets `atelier` connect. See [Let `atelier` through a sandbox](docs/user/how-to/run-agents.md#let-atelier-through-a-sandbox).
 - **Operations of extensions run in the web app**, with its folder, environment, and terminal.

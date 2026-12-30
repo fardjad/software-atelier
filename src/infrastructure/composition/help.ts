@@ -17,6 +17,7 @@ Work with the browser and with agents:
     --initiative: the agent only gets work of this one.
     --name: what the user sees. Without it, that is the id.
     --role: a role that the agent takes. Without it, the agent takes all roles.
+    Waits for the web app while it does not run.
   finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
          ${usage}[--about <origin-id>]...
     --next: what the agent that continues should know. Atelier lists the changed files itself.${lines}
@@ -92,7 +93,7 @@ Iterations and Atelier Impact:
     --add: a page that is not settled, if nothing needs it any more.
   impact get
   export --out <dir>
-    Writes a website that shows the initiative and cannot change it.
+    Writes a website that shows the initiative and cannot change it. The web app has to run.
 
 Playbooks and extensions:
   <id> --help

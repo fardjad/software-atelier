@@ -8,8 +8,8 @@ import type { ClientSnapshot, PlaybookClient } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { buildStandaloneExtensions } from "../src/infrastructure/adapters/extensions/standalone-extension-builder.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { exportStaticSite } from "../src/infrastructure/commands/static-export.ts";
 import { createLiveClientAssets } from "../src/infrastructure/web-server/client-assets.ts";
+import { buildStaticSite } from "../src/infrastructure/web-server/static-export.ts";
 import { MissingScreen } from "../src/infrastructure/web-ui/extending/MissingScreen.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
@@ -81,25 +81,24 @@ test("the web app and an export have the code of the example", async () => {
     new InMemoryEventBus(),
   );
   live.close();
-  const site = join(dir, "site");
-  await exportStaticSite({ useCases, workspaceDir: dir, outDir: site });
-  for (const folder of [live.assets.dir, join(site, "assets")]) {
-    const code = await Bun.file(join(folder, "client.js")).text();
+  const site = await buildStaticSite({ useCases, workspaceDir: dir });
+  const codes = [
+    await Bun.file(join(live.assets.dir, "client.js")).text(),
+    site["assets/client.js"],
+  ];
+  for (const code of codes) {
     for (const text of TEXTS) expect(code).toContain(text);
   }
-  const index = await Bun.file(join(site, "index.html")).text();
-  expect(index).toContain("<title>Weekly &lt;meeting&gt; — Software Atelier");
+  expect(site["index.html"]).toContain(
+    "<title>Weekly &lt;meeting&gt; — Software Atelier",
+  );
 }, 30_000);
 
 test("an export stops if the code of an extension cannot be built", async () => {
   const broken = join(dir, "extensions/broken/client.tsx");
   await Bun.write(broken, 'import "./nowhere.ts";');
   await expect(
-    exportStaticSite({
-      useCases,
-      workspaceDir: dir,
-      outDir: join(dir, "broken-site"),
-    }),
+    buildStaticSite({ useCases, workspaceDir: dir }),
   ).rejects.toThrow();
   await rm(join(dir, "extensions/broken"), { recursive: true });
 }, 30_000);

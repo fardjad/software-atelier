@@ -11,8 +11,8 @@ import {
   type Disk,
   journalPath,
 } from "../src/infrastructure/adapters/persistence/unfinished-change.ts";
-import { exportStaticSite } from "../src/infrastructure/commands/static-export.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
+import { buildStaticSite } from "../src/infrastructure/web-server/static-export.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { MANY, manyPage } from "./support/many-pages.ts";
@@ -235,11 +235,8 @@ describe("a killed process", () => {
     ).toContainEqual(warning);
     const printed = JSON.parse(await cli(dir, "validate", "--format", "json"));
     expect(printed.issues).toContainEqual(warning);
-    const outDir = await temporary();
-    await exportStaticSite({ useCases, workspaceDir: dir, outDir });
-    expect(await Bun.file(join(outDir, "index.html")).text()).not.toContain(
-      "unfinished-change",
-    );
+    const site = await buildStaticSite({ useCases, workspaceDir: dir });
+    expect(site["index.html"]).not.toContain("unfinished-change");
     await useCases.contentChanges.inInitiative("a", () =>
       useCases.savePage.upsertPage(page("four", "Another change.")),
     );

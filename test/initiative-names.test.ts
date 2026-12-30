@@ -461,6 +461,7 @@ describe("the data of an initiative on this machine", () => {
             title: "Billing",
           })
         : null;
+      await webAppFor(dir);
       const listen = (id: string) => {
         const proc = start(
           dir,

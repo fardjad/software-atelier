@@ -48,11 +48,11 @@ If the data of the workspace is older than Atelier, every command that opens it 
 
 ## The web app has to run
 
-Commands work through the web app of their workspace. Start it with `atelier serve`, and leave it running. A command finds it by itself, also on another port than 4173, and only uses the one of its own workspace. A Git worktree or a second clone has a workspace of its own, so it needs its own web app.
+Commands, including `listen` and `export`, work through the web app of their workspace. Start it with `atelier serve`, and leave it running. A command finds it by itself, also on another port than 4173, and only uses the one of its own workspace. A Git worktree or a second clone has a workspace of its own, so it needs its own web app.
 
-These work without it: `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of the commands of Atelier. `listen` and `export` still read the files themselves. `controller` waits for the web app.
+These work without it: `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of the commands of Atelier. `controller` and `listen` wait for the web app.
 
-A command stops, and changes nothing, in these cases:
+Apart from `listen`, which [waits](#browser-and-signals), a command stops, and changes nothing, in these cases:
 
 - No web app runs for the workspace, or the command cannot connect to it. It says how to start one. If the data is older or newer than Atelier, or cannot be read, it says that instead.
 - The web app runs other code, for example after an update of Atelier, or because `server.ts` of an extension changed since it was loaded. The command says what to restart. This also counts for `finish` and the `signal` commands.
@@ -114,6 +114,13 @@ These work with every Playbook.
 - `--role` is a role that the agent takes, such as `reviewer`. Repeat it for several. Without it, the agent takes all of them.
 - `--once` ends the command after one signal.
 - `--claim-for` sets how many minutes a claim lasts. Without it, that is 30. When a claim runs out, the work is offered again.
+
+The listener asks the web app for work, and reads and saves no files itself. Instead of stopping, it waits, and says why:
+
+- No web app runs for the workspace, or it cannot connect to it. It says how to start one, and goes on once the web app answers, also after a restart.
+- The web app runs older code, or `server.ts` of an extension changed since the web app loaded it. It goes on after the restart.
+
+If the listener itself is older than the web app, it takes no more signals, says to start it again, and ends with exit code 1. An extension that could not be loaded does not make it wait, so that an agent can get the task to fix it. Only the work of an initiative whose Playbook is not loaded is held back, until the web app was restarted with the fix. If the connection breaks while it claims work, it asks again, and gets the same claim.
 
 `finish` needs either `--as` with a `--summary`, or `--waits-for`:
 

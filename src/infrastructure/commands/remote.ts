@@ -12,12 +12,8 @@ import type { OptionPlace } from "../shared/command-arguments.ts";
 import { shellQuote } from "../shared/shell-quote.ts";
 import type { WebApp } from "../shared/web-app.ts";
 
-export async function runRemoteCommand(
-  webApp: WebApp,
-  argv: readonly string[],
-  workspaceFlag: string | undefined,
-  json?: OptionPlace,
-): Promise<void> {
+/** The session of a web app that this command can use. Otherwise it says why it cannot. */
+export function usableSession(webApp: WebApp): string {
   const session = webApp.commandSession;
   if (session === undefined) {
     throw new Error(
@@ -28,6 +24,16 @@ export async function runRemoteCommand(
   if (compatibility.older) {
     throw new Error(`${compatibility.message} Nothing was changed.`);
   }
+  return session;
+}
+
+export async function runRemoteCommand(
+  webApp: WebApp,
+  argv: readonly string[],
+  workspaceFlag: string | undefined,
+  json?: OptionPlace,
+): Promise<void> {
+  const session = usableSession(webApp);
   const body = JSON.stringify({
     session,
     argv: await withFileContent(argv, json),

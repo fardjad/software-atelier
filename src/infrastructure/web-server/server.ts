@@ -38,6 +38,8 @@ import {
   registerExtensionPlaybooks,
 } from "../adapters/extensions/workspace-extensions.ts";
 import { COMMAND_PATH } from "../protocol/commands.ts";
+import { EXPORT_PATH } from "../protocol/export.ts";
+import { LISTEN_PATH } from "../protocol/listener.ts";
 import type { SavedKeys } from "../protocol/saved-keys.ts";
 import { WEB_APP_PATH } from "../protocol/web-app.ts";
 import {
@@ -58,7 +60,9 @@ import {
   ifMatch,
   mountContributorRoutes,
 } from "./contributor-routes.ts";
+import { exportRoute } from "./export-route.ts";
 import { type AgentsSocketData, createAgentHub } from "./hub.ts";
+import { listenRoute } from "./listen-route.ts";
 import {
   EVENTS_PATH,
   type EventsSocketData,
@@ -942,6 +946,19 @@ export async function startAtelierServer(options: ServerInput): Promise<{
       codeChanged: () => code.status().changed,
       extensionFailures,
     });
+    const handleExport = exportRoute({
+      workspaceDir: options.workspaceDir,
+      useCases,
+      session: commandSession,
+      codeChanged: () => code.status().changed,
+      extensionFailures,
+    });
+    const handleListen = listenRoute({
+      useCases,
+      session: commandSession,
+      codeChanged: () => code.status().changed,
+      extensionFailures,
+    });
     const agents = createAgentHub({
       ...options,
       useCases,
@@ -977,6 +994,14 @@ export async function startAtelierServer(options: ServerInput): Promise<{
             // An operation can take longer than a connection may be idle.
             bunServer.timeout(request, 0);
             return handleCommand(request).finally(code.captureImports);
+          }
+          if (request.method === "POST" && pathname === EXPORT_PATH) {
+            // Building the code for the browser can take long.
+            bunServer.timeout(request, 0);
+            return handleExport(request).finally(code.captureImports);
+          }
+          if (request.method === "POST" && pathname === LISTEN_PATH) {
+            return handleListen(request).finally(code.captureImports);
           }
           if (pathname === EVENTS_PATH) {
             return bunServer.upgrade(request, { data: { kind: "events" } })

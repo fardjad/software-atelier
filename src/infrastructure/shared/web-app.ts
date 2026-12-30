@@ -6,12 +6,22 @@ import {
   webAppAddressSchema,
   webAppStatusSchema,
 } from "../protocol/web-app.ts";
+import { shellQuote } from "./shell-quote.ts";
 
 export type WebApp = { readonly url: string } & WebAppStatus;
 
 export const DEFAULT_WEB_APP_PORT = 4173;
 export const webAppAddressFile = (workspace: string): string =>
   join(workspace, ".local", "web-app.json");
+
+/** How to reach a web app, for those that need one and find none. */
+export function webAppHelp(workspaceDir: string): readonly string[] {
+  return [
+    `Start it with: atelier serve --workspace ${shellQuote(workspaceDir)}`,
+    "If a web app from an earlier version of Atelier serves this workspace on port 4173, restart it. Never start a second web app for a workspace that has one.",
+    "If it runs already, a sandbox may block the connection. Add a rule that lets `atelier` through the sandbox, and run each command on its own.",
+  ];
+}
 
 /** An address is only a hint: the web app must confirm which workspace it serves. */
 export async function findWebApp(workspace: string): Promise<WebApp | null> {

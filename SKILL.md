@@ -36,6 +36,7 @@ Commands work through the web app of the workspace, so it has to run. The user u
 - Run `atelier` on its own, without a pipe, a redirection, a heredoc, or a substitution, and not together with other commands. A sandbox rule that lets `atelier` through does not match such a call. Pass long input with `--json <path>`.
 - After you change `server.ts` of an extension, or something that it imports, every command stops until the web app was restarted. This includes `finish`. Restart the web app if you started it, and else ask the user.
 - If a command says that the web app or the command runs older code, restart what it names. It changed nothing.
+- `atelier listen` does not stop without a web app: it says that it waits, and goes on when the web app answers. If it ends because it runs older code than the web app, start it again.
 - If a command says that the connection broke, it may have saved. Read what it was about before you run it again.
 
 ```bash

@@ -190,83 +190,59 @@ test("a running listener continues once a broken extension is fixed", async () =
   await useCases.comments.sendQueuedComments();
 
   await Bun.write(helper, "export const playbookBundle = ;");
-  const listener = Bun.spawn(
-    [
-      process.execPath,
-      "src/bin.ts",
-      "listen",
-      "--agent",
-      "tester",
-      "--initiative",
-      (await useCases.manageInitiatives.getInitiative()).id,
-      "--once",
-      "--workspace",
-      dir,
-    ],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  cleanups.push(async () => {
-    listener.kill();
-    await listener.exited;
-  });
-  let messages = "";
-  const reader = listener.stderr.getReader();
-  const decoder = new TextDecoder();
-  const waitFor = async (text: string, times = 1) => {
-    while (messages.split(text).length <= times) {
-      const { value, done } = await reader.read();
-      if (done) throw new Error(`The listener stopped: ${messages}`);
-      messages += decoder.decode(value);
-    }
-  };
-  await waitFor("is held back");
-  // A change that does not fix it starts another attempt.
-  await Bun.write(helper, "export const playbookBundle = ; // Still broken");
-  await waitFor("is held back", 2);
-  await Bun.write(helper, RFC);
-
-  const signal = JSON.parse(await new Response(listener.stdout).text());
-  expect(signal.tasks[0].message).toBe("Do this");
-  expect(await listener.exited).toBe(0);
-}, 20_000);
-
-test("stopping a listener that restarted itself also stops its new process", async () => {
-  const dir = await workspace({ rfc: RFC });
-  const { useCases } = await open(dir);
-  await useCases.manageInitiatives.createInitiative({
-    title: "X",
-    playbookId: "rfc",
-  });
-  await useCases.comments.addComment({
-    phase: "draft",
-    target: { kind: "page", id: "p", label: "P" },
-    body: "Do this",
-  });
-  await useCases.comments.sendQueuedComments();
-  const file = join(dir, "extensions", "rfc", "server.js");
-  await Bun.write(file, "export const a = ;");
-  for (const how of ["SIGTERM", "SIGKILL"] as const) {
-    const listener = Bun.spawn(
-      [
-        process.execPath,
-        "src/bin.ts",
-        "listen",
-        "--agent",
-        "tester",
-        "--initiative",
-        (await useCases.manageInitiatives.getInitiative()).id,
-        "--once",
-        "--workspace",
-        dir,
-      ],
+  /** Starts the program, and lets the test wait for what it says. */
+  const start = (...args: readonly string[]) => {
+    const child = Bun.spawn(
+      [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
       { stdout: "pipe", stderr: "pipe" },
     );
-    const output = new Response(listener.stdout).text();
-    await Bun.sleep(1200);
-    await Bun.write(file, `export const a = ; // ${how}`);
-    await Bun.sleep(1800);
-    listener.kill(how);
-    // The output closes only when both processes are gone.
-    expect(await output).toBe("");
-  }
-}, 20_000);
+    cleanups.push(async () => {
+      child.kill("SIGKILL");
+      await child.exited;
+    });
+    const said = { out: "", err: "" };
+    for (const [key, stream] of [
+      ["out", child.stdout],
+      ["err", child.stderr],
+    ] as const) {
+      void (async () => {
+        const decoder = new TextDecoder();
+        for await (const chunk of stream) said[key] += decoder.decode(chunk);
+      })();
+    }
+    const waitFor = async (key: "out" | "err", text: string) => {
+      const until = Date.now() + 10_000;
+      while (!said[key].includes(text)) {
+        if (Date.now() > until) throw new Error(`Not said: ${said.err}`);
+        await Bun.sleep(50);
+      }
+    };
+    return { child, said, waitFor };
+  };
+  const serve = async () => {
+    const web = start("serve", "--port", "0");
+    await web.waitFor("out", "Atelier running");
+    return web.child;
+  };
+  const web = await serve();
+  const listener = start(
+    "listen",
+    ...["--agent", "tester", "--once"],
+    ...["--initiative", (await useCases.manageInitiatives.getInitiative()).id],
+  );
+  await listener.waitFor("err", "is held back");
+  expect(listener.said.err).toContain('extension "rfc" was not loaded');
+
+  // The listener asks again and again, and loads nothing itself.
+  await Bun.write(helper, RFC);
+  await Bun.sleep(900);
+  expect(listener.said.out).toBe("");
+  web.kill();
+  await web.exited;
+  await listener.waitFor("err", "Waiting for the web app");
+  await serve();
+
+  expect(await listener.child.exited).toBe(0);
+  await listener.waitFor("out", "Do this");
+  expect(JSON.parse(listener.said.out).tasks[0].message).toBe("Do this");
+}, 30_000);

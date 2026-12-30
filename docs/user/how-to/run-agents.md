@@ -47,7 +47,7 @@ The prompt tells it to read the instructions of Atelier and to start a listener:
 atelier listen --agent claude-code --name "Claude Code" --initiative <id> --once
 ```
 
-The agent also runs commands, which work through the web app, so keep `atelier serve` running. It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
+The listener and the other commands of the agent work through the web app, so keep `atelier serve` running. While it does not run, the listener waits for it. After an update of Atelier, a listener that runs the old code ends and says to start it again. It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
 
 The pencil next to an agent changes its name and its roles. This applies at once, and the agent does not have to connect again.
 
@@ -63,7 +63,7 @@ With **Auto**, Atelier uses a role that runs first, and your own agents get the 
 
 ## Let `atelier` through a sandbox
 
-The commands that your agent runs connect to the web app on `localhost`. Some agents run commands in a sandbox that blocks this. The command then says that it cannot connect, although the web app runs.
+The commands that your agent runs, including its listener, connect to the web app on `localhost`. Some agents run commands in a sandbox that blocks this. The command then says that it cannot connect, although the web app runs, and a listener waits.
 
 - Codex allows no connection in its `workspace-write` sandbox. Add this to its rules:
 
