@@ -1,12 +1,14 @@
 /** Agents only write small steps if what they read says so. */
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { gapTask } from "../src/playbooks/hyperagentic/chain-tasks.ts";
-import type { ProblemChain } from "../src/playbooks/hyperagentic/chains.ts";
-import { STEP_SIZE_RULE } from "../src/playbooks/hyperagentic/plan-rules.ts";
-import { planStepTasks } from "../src/playbooks/hyperagentic/plan-step-tasks.ts";
-import { HYPERAGENTIC_PLAYBOOK } from "../src/playbooks/hyperagentic/playbook.ts";
-import { HYPERAGENTIC_ROLES } from "../src/playbooks/hyperagentic/roles.ts";
+import { planStepTasks } from "../src/playbooks/hyperagentic/application/plans/index.ts";
+import { HYPERAGENTIC_PLAYBOOK } from "../src/playbooks/hyperagentic/application/playbook/index.ts";
+import {
+  gapTask,
+  type ProblemChain,
+} from "../src/playbooks/hyperagentic/model/chains/index.ts";
+import { STEP_SIZE_RULE } from "../src/playbooks/hyperagentic/model/plans/index.ts";
+import { HYPERAGENTIC_ROLES } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
 
 test("whoever writes a plan reads the same rule for the size of a step", async () => {
   const gap = { kind: "no-step", part: "plan" } as const;

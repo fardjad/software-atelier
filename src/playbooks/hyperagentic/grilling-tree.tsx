@@ -19,8 +19,8 @@ import {
   savePage,
   useDraft,
 } from "../../client.ts";
-import { openQuestionsOn } from "./chains.ts";
-import type { Question } from "./schemas.ts";
+import { openQuestionsOn } from "./model/chains/index.ts";
+import type { Question } from "./model/decisions/index.ts";
 
 export type GrillTopicStatus = "open" | "frontier" | "settled" | "parked";
 

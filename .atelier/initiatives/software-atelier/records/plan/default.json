@@ -977,7 +977,9 @@
         "id": "align-playbook-core",
         "title": "Give the Playbook model and application layers with its four areas",
         "description": "Decisions `the-embedded-playbook-has-its-own-layers-and-areas`, `the-playbook-has-four-areas`, and `the-embedded-playbook-has-no-privileges`. Move the rules of `src/playbooks/hyperagentic/` to `model/` and `application/`, each with `chains/`, `decisions/`, `plans/`, `grilling/`, and `playbook/`. Divide the large files by area: templates, schemas, validators, policies, roles, collections, and upgrades; `playbook/` puts them together. Add the use cases of the model's table, one folder each in `application/`, with a port that has only the methods of `Atelier` that it calls; the logic of `server.ts` and the operations moves into them. Where a lower area needs a higher one, it declares a port or takes it as input: `decisions/answer-question` asks `grilling/` whether a running grilling waits for the answer and has it go on, `plans/execute-plan` has `grilling/` mark the grillings of the plan as executed, and the checks of decisions, questions, and plan steps read what an iteration archived of its chains. `start-page.ts` moves inward. `model/` and `application/` import Core only from `software-atelier/model` and `software-atelier/application`. Add to the architecture check the Playbook's arrows (`playbook`, `chains`, `grilling`, `plans`, `decisions`) and its public imports.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-30T00:01:26.581Z",
+        "note": "The Playbook's rules are in model/ and application/ with areas. The first attempt broke the browser build by reaching node:crypto from the client; it is fixed, and the architecture test now rejects Node built-ins reachable from the browser.",
         "role": "engineer",
         "contextGroup": "playbook",
         "dependsOn": [
@@ -993,7 +995,76 @@
           "The architecture check covers its layers, arrows, and public imports.",
           "The tests of the Playbook, `bun run typecheck`, and `bun run check` pass.",
           "No file in the Playbook's `model/` or `application/` has 800 lines or more."
-        ]
+        ],
+        "result": {
+          "next": "Screens are still at the Playbook root and import through area entry points; the client builder points at the root client.tsx.",
+          "changes": {
+            "files": [
+              "docs/maintainers/how-to/releasing.md",
+              "docs/maintainers/reference/code-organization.md",
+              "src/infrastructure/adapters/build-client.ts",
+              "src/playbooks/hyperagentic/AtelierImpactView.tsx",
+              "src/playbooks/hyperagentic/MeasureParts.tsx",
+              "src/playbooks/hyperagentic/StartPage.tsx",
+              "src/playbooks/hyperagentic/application/chains/close-gap/close-gap.ts",
+              "src/playbooks/hyperagentic/application/chains/close-gap/ports/atelier.ts",
+              "src/playbooks/hyperagentic/application/chains/close-iteration/close-iteration.ts",
+              "src/playbooks/hyperagentic/application/chains/close-iteration/ports/context.ts",
+              "src/playbooks/hyperagentic/application/chains/index.ts",
+              "src/playbooks/hyperagentic/application/chains/list-chains/list-chains.ts",
+              "src/playbooks/hyperagentic/application/chains/list-chains/ports/context.ts",
+              "src/playbooks/hyperagentic/application/chains/read-start-page/ports/snapshot.ts",
+              "src/playbooks/hyperagentic/application/chains/read-start-page/read-start-page.ts",
+              "src/playbooks/hyperagentic/application/chains/read-start-page/start-page.test.ts",
+              "src/playbooks/hyperagentic/application/decisions/answer-question/answer-question.ts",
+              "src/playbooks/hyperagentic/application/decisions/answer-question/ports/atelier.ts",
+              "src/playbooks/hyperagentic/application/decisions/decide/decide.ts",
+              "src/playbooks/hyperagentic/application/decisions/decide/ports/atelier.ts",
+              "src/playbooks/hyperagentic/application/decisions/incorporate-decision/incorporate-decision.ts",
+              "src/playbooks/hyperagentic/application/decisions/incorporate-decision/ports/context.ts",
+              "src/playbooks/hyperagentic/application/decisions/index.ts",
+              "src/playbooks/hyperagentic/application/decisions/request-decision-task/ports/context.ts",
+              "src/playbooks/hyperagentic/application/decisions/request-decision-task/request-decision-task.ts",
+              "src/playbooks/hyperagentic/application/grilling/continue-grilling/continue-grilling.ts",
+              "src/playbooks/hyperagentic/application/grilling/continue-grilling/ports/atelier.ts",
+              "src/playbooks/hyperagentic/application/grilling/continue-grilling/ports/context.ts",
+              "src/playbooks/hyperagentic/application/grilling/continue-grilling/resume-after-answer.ts",
+              "src/playbooks/hyperagentic/application/grilling/execution-marks.ts"
+            ],
+            "fileCount": 184,
+            "artifacts": [
+              "page:areas-use-cases-and-boundaries"
+            ],
+            "size": 732984
+          },
+          "checks": [
+            {
+              "check": "Every `.ts` rule of the Playbook is in an area of `model/` or `application/`, apart from what needs React, Hono, or `infrastructure`.",
+              "result": "passed"
+            },
+            {
+              "check": "The Playbook has the same templates, schemas, validators, roles, operations, and collections as before, shown by tests.",
+              "result": "passed"
+            },
+            {
+              "check": "Tests show that answering the last question of a grilling round goes on with the grilling, and that executing a plan marks its grillings as executed.",
+              "result": "passed"
+            },
+            {
+              "check": "The architecture check covers its layers, arrows, and public imports.",
+              "result": "passed"
+            },
+            {
+              "check": "The tests of the Playbook, `bun run typecheck`, and `bun run check` pass.",
+              "result": "passed"
+            },
+            {
+              "check": "No file in the Playbook's `model/` or `application/` has 800 lines or more.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.5"
+        }
       },
       {
         "id": "align-playbook-screens",
@@ -1719,7 +1790,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-29T23:45:40.951Z"
+    "updatedAt": "2026-12-30T00:01:26.581Z"
   },
-  "updatedAt": "2026-12-29T23:45:41.104Z"
+  "updatedAt": "2026-12-30T00:01:26.716Z"
 }

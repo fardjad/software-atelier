@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
@@ -210,37 +211,128 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(wrong).toEqual([]);
   });
 
-  test("m-playbook-zero-privilege-parity: Playbooks import only public Core entrypoints and never touch filesystem APIs", async () => {
-    const playbookFiles = await listTsFilesRecursive("src/playbooks");
-    const forbiddenPatterns: readonly {
-      readonly name: string;
-      readonly re: RegExp;
-    }[] = [
-      {
-        name: "internal application/infrastructure import",
-        re: /from\s+["'][^"']*(?:application\/(?!index\.ts["'])|infrastructure\/)/,
-      },
-      {
-        name: "direct filesystem import",
-        re: /from\s+["'](?:node:)?fs(?:\/promises)?["']/,
-      },
-      {
-        name: "direct Bun filesystem call",
-        re: /\bBun\.(?:file|write)\b/,
-      },
-    ];
-
+  test("Hyperagentic keeps its rules in inward layers and areas and uses only public Core entry points", async () => {
+    const root = "src/playbooks/hyperagentic";
+    const areas = ["decisions", "plans", "grilling", "chains", "playbook"];
+    const model = "src/model/index.ts";
+    const application = "src/application/index.ts";
+    const coreExports: Readonly<Record<string, string>> = {
+      "software-atelier": "src/index.ts",
+      "software-atelier/model": model,
+      "software-atelier/application": application,
+      "software-atelier/client": "src/client.ts",
+    };
     const violations: string[] = [];
-    for (const filePath of playbookFiles) {
-      const content = await Bun.file(filePath).text();
-      for (const pat of forbiddenPatterns) {
-        if (pat.re.test(content)) {
-          violations.push(`${filePath}: matched forbidden ${pat.name}`);
+    for (const layer of ["model", "application"]) {
+      expect((await readdir(`${root}/${layer}`)).sort()).toEqual(
+        [...areas].sort(),
+      );
+    }
+
+    for (const path of await listTsFilesRecursive(root)) {
+      if (/\.test\.tsx?$/.test(path)) continue;
+      const [layer, area = "", useCase] = relative(root, path).split("/");
+      const inner = layer === "model" || layer === "application";
+      const rank = areas.indexOf(area);
+      const text = await Bun.file(path).text();
+      if (!inner && layer !== "infrastructure" && !path.endsWith(".tsx")) {
+        violations.push(`${path}: rule outside model/ or application/`);
+      }
+      if (inner && text.trimEnd().split("\n").length >= 800) {
+        violations.push(`${path}: must have fewer than 800 lines`);
+      }
+      if (/\bBun\.(?:file|write)\b/.test(text)) {
+        violations.push(`${path}: calls the filesystem directly`);
+      }
+      if (
+        layer === "model" &&
+        /\b(?:fetch|Bun\.(?:spawn|spawnSync|serve|listen))\s*\(/.test(text)
+      ) {
+        violations.push(`${path}: model calls I/O`);
+      }
+
+      for (const imp of importsOf(path, text)) {
+        if (
+          /^(?:node:)?fs(?:\/|$)/.test(imp) ||
+          (inner && /^(?:react(?:-dom)?|hono)(?:\/|$)/.test(imp)) ||
+          (layer === "model" &&
+            /^(?:node:)?(?:https?|net|dgram|child_process)(?:\/|$)/.test(imp))
+        ) {
+          violations.push(`${path}: imports ${imp}`);
+          continue;
+        }
+        const target = imp.startsWith(".")
+          ? relative(process.cwd(), resolve(dirname(path), imp))
+          : Object.hasOwn(coreExports, imp)
+            ? coreExports[imp]
+            : undefined;
+        if (!target) {
+          if (imp.startsWith("software-atelier/"))
+            violations.push(`${path}: imports ${imp}`);
+          continue;
+        }
+        if (!target.startsWith(`${root}/`)) {
+          const allowed = inner
+            ? [model, application]
+            : Object.values(coreExports);
+          if (
+            !allowed.includes(target) ||
+            (layer === "model" && target === application)
+          ) {
+            violations.push(
+              `${path}: non-public or outward Core import -> ${target}`,
+            );
+          }
+          continue;
+        }
+
+        const [otherLayer, otherArea = "", ...rest] = relative(
+          root,
+          target,
+        ).split("/");
+        const otherRank = areas.indexOf(otherArea);
+        const sameArea = layer === otherLayer && area === otherArea;
+        if (
+          (inner &&
+            otherLayer !== "model" &&
+            (layer !== "application" || otherLayer !== "application")) ||
+          (inner && otherRank > rank) ||
+          (otherRank >= 0 && !sameArea && rest.join("/") !== "index.ts") ||
+          (rest.includes("ports") && (!sameArea || rest[0] !== useCase))
+        ) {
+          violations.push(`${path} -> ${target}`);
         }
       }
     }
 
-    expect(violations).toEqual([]);
+    expect(violations.sort()).toEqual([]);
+  });
+
+  test("browser code does not reach Node built-ins through local modules", async () => {
+    const playbookScreens = (
+      await listTsFilesRecursive("src/playbooks/hyperagentic")
+    ).filter((path) => path.endsWith(".tsx") && !path.endsWith(".test.tsx"));
+    const pending = new Set([
+      "src/client.ts",
+      "src/infrastructure/web-ui/main.tsx",
+      ...playbookScreens,
+    ]);
+    const violations: string[] = [];
+    // A Set visits paths appended during iteration and scans each file only once.
+    for (const path of pending) {
+      const transpiler = path.endsWith(".tsx") ? tsxTranspiler : tsTranspiler;
+      const { imports } = transpiler.scan(await Bun.file(path).text());
+      for (const { path: specifier } of imports) {
+        if (isBuiltin(specifier)) {
+          violations.push(`${path} -> ${specifier}`);
+        } else if (specifier.startsWith(".") && /\.tsx?$/.test(specifier)) {
+          pending.add(
+            relative(process.cwd(), resolve(dirname(path), specifier)),
+          );
+        }
+      }
+    }
+    expect(violations.sort()).toEqual([]);
   });
 
   test("the public application entry point is types-only and does not import infrastructure", async () => {

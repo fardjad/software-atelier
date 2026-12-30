@@ -7,7 +7,8 @@ import { GitChangeTracker } from "../src/infrastructure/adapters/changes/git-cha
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import type { OriginOverview } from "../src/model/index.ts";
-import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
+import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
+
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import {
   accessTo,

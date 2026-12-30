@@ -33,13 +33,14 @@ import {
   recordAnchor,
   recordArtifactId,
 } from "../../model/index.ts";
-import { stepAnchor } from "./chains.ts";
+import { stepAnchor } from "./model/chains/index.ts";
 import {
   allOpenQuestions,
   changesOf,
   count,
   DEFAULT_ROUNDS,
   GRILLING_MARK,
+  type Grilling,
   type GrillingChanges,
   grillingIdOf,
   grillingOf,
@@ -48,13 +49,16 @@ import {
   nextScope,
   openPoints,
   openQuestions,
-  PLAN,
   pointsAnchor,
   sectionsOf,
-} from "./grilling-state.ts";
-import { PLAYBOOK_ID } from "./id.ts";
-import { actionableStepsOf, openStepTasks } from "./plan-step-tasks.ts";
-import type { ExecutablePlan, Grilling } from "./schemas.ts";
+} from "./model/grilling/index.ts";
+import {
+  actionableStepsOf,
+  type ExecutablePlan,
+  openStepTasks,
+  PLAN,
+} from "./model/plans/index.ts";
+import { PLAYBOOK_ID } from "./model/playbook/index.ts";
 
 const PLAYBOOK = { playbook: PLAYBOOK_ID };
 

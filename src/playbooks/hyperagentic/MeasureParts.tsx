@@ -17,7 +17,6 @@ import {
   WithAgentChoice,
 } from "../../client.ts";
 import type { CollectionRecordsMap } from "../../model/index.ts";
-import { PLAYBOOK_ID } from "./id.ts";
 import {
   CHECK_MEASURES_ACTION,
   type ImpactOutcome,
@@ -25,7 +24,8 @@ import {
   type PlanMeasure,
   RECORD_MEASURES_INSTRUCTIONS,
   type RecordedMeasure,
-} from "./measures.ts";
+} from "./model/plans/index.ts";
+import { PLAYBOOK_ID } from "./model/playbook/index.ts";
 
 type MeasureHint = Pick<PlanMeasure, "dataSource" | "extractionTool">;
 

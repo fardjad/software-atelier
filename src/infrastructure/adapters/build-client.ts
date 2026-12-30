@@ -59,7 +59,10 @@ export async function buildClient(
     skillRoot,
     "src/playbooks/hyperagentic/client.tsx",
   );
-  const hyperIdEntry = join(skillRoot, "src/playbooks/hyperagentic/id.ts");
+  const hyperIdEntry = join(
+    skillRoot,
+    "src/playbooks/hyperagentic/model/playbook/id.ts",
+  );
   const registryPath = join(
     skillRoot,
     "src/infrastructure/web-ui/extending/block-registry.ts",

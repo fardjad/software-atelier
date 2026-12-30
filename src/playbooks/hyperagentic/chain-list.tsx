@@ -11,19 +11,23 @@ import {
   WithAgentChoice,
 } from "../../client.ts";
 import { isTaskFinal, type Page, recordAnchor } from "../../model/index.ts";
-import { CHAIN_GAP_ORIGIN, gapOriginId, gapTaskLabel } from "./chain-tasks.ts";
-import { gapText, PART_LABELS, partText } from "./chain-texts.ts";
+import { questionPath } from "./application/chains/index.ts";
 import {
+  CHAIN_GAP_ORIGIN,
   CHAIN_PARTS,
   type ChainPart,
   type ChainPartState,
+  chainIdOf,
   chainsOf,
+  gapOriginId,
+  gapTaskLabel,
+  gapText,
+  PART_LABELS,
   type ProblemChain,
+  partText,
   stepAnchor,
-} from "./chains.ts";
-import { PLAYBOOK_ID } from "./id.ts";
-import { chainIdOf } from "./schemas.ts";
-import { questionPath } from "./start-page.ts";
+} from "./model/chains/index.ts";
+import { PLAYBOOK_ID } from "./model/playbook/index.ts";
 
 const PLAYBOOK = { playbook: PLAYBOOK_ID } as const;
 

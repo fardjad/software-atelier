@@ -88,6 +88,20 @@ An area may import only the areas above it in this table: `extending/` may impor
 - The areas follow the order of the model. An area gets what it needs from a higher one through a port, which the higher area implements. For example, `save-record` and `apply-change-set` declare the check before a save, and `load-playbooks` implements it.
 - `src/infrastructure/shared/atelier.ts` connects the use cases to their adapters. Core programs call the use cases directly; Playbook and extension routes get only the `Atelier` interface.
 
+## Areas of the embedded Playbook
+
+`src/playbooks/hyperagentic/` has its own `model/` and `application/` layers. In each, an area may import the areas above it through their `index.ts` files:
+
+| Area         | Model                                   | Application                                                                  |
+| ------------ | --------------------------------------- | ---------------------------------------------------------------------------- |
+| `decisions/` | Decisions, approvals, topics, questions | `incorporate-decision`, `request-decision-task`, `decide`, `answer-question` |
+| `plans/`     | Plans, steps, checks, reviews, measures | `execute-plan`, `finish-step`, `edit-plan`, `record-measures`                |
+| `grilling/`  | Grillings, rounds, fresh checks         | `start-grilling`, `save-round`, `continue-grilling`, `stop-grilling`         |
+| `chains/`    | Problems, chains, sources, page states  | `list-chains`, `close-gap`, `close-iteration`, `read-start-page`             |
+| `playbook/`  | Combines the areas' contributions       | Assembles the Playbook; no use cases of its own                              |
+
+Use cases declare their own ports, as in Core. A lower area that needs a higher one takes it through a port or as input. For example, answering a question lets grilling resume a round, and the plan's record checks use what chains kept in past iterations. These two layers import Core only through `software-atelier/model` and `software-atelier/application`; the latter is types only. Hono routes and server bundle registration are in `infrastructure/web-server/`.
+
 ## Public entry points
 
 A Playbook or extension imports only the public entry points:

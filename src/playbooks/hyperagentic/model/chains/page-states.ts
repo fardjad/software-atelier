@@ -1,0 +1,163 @@
+import {
+  type AlignmentEvalContext,
+  isUnwritten,
+  type PageGrouping,
+  type PageState,
+  pageArtifactId,
+} from "../../../../model/index.ts";
+import {
+  type ExecutablePlan,
+  measuresOf,
+  type PlanStep,
+} from "../plans/index.ts";
+import { gapText } from "./chain-texts.ts";
+import {
+  artifactsOf,
+  type ChainState,
+  chainPages,
+  chainsOf,
+  type ProblemChain,
+  stepAnchor,
+  stepsCarryingOut,
+} from "./chains.ts";
+
+/** Says for each page if it is open, aligned, or settled. */
+
+const FROM_LEAST_ADVANCED: readonly PageState[] = [
+  "open",
+  "aligned",
+  "settled",
+];
+
+const stateOfChain = ({ gap }: ProblemChain): PageState => {
+  if (!gap) return "settled";
+  return gap.kind === "step-not-done" ? "aligned" : "open";
+};
+
+const areDone = (steps: readonly PlanStep[]): boolean =>
+  steps.every((s) => s.status === "done");
+
+const chainStateOf = ({
+  playbook,
+  ...ctx
+}: AlignmentEvalContext): ChainState => ({
+  ...ctx,
+  templates: playbook?.templates ?? [],
+});
+
+const planOf = ({
+  records,
+}: Pick<AlignmentEvalContext, "records">): ExecutablePlan | undefined =>
+  records.plan?.[0]?.data as unknown as ExecutablePlan | undefined;
+
+/** Each problem with its discussions, its models, and the steps that carry them out. */
+export function groupByProblem(ctx: AlignmentEvalContext): PageGrouping {
+  const planPage = ctx.pages.find((p) => p.pageType === "executable-plan");
+  return {
+    label: "By problem",
+    groups: chainsOf(chainStateOf(ctx)).map((chain) => {
+      const gap = gapText(chain);
+      return {
+        id: chain.problem.slug,
+        pages: chainPages(chain).map((p) => p.slug),
+        state: stateOfChain(chain),
+        ...(gap ? { gap } : {}),
+        links: chain.steps.map(({ id, title, status }) => ({
+          id,
+          title,
+          done: status === "done",
+          ...(planPage ? { page: planPage.slug, anchor: stepAnchor(id) } : {}),
+        })),
+      };
+    }),
+  };
+}
+
+/** Pages that are in no chain and that no step names. The page of a plan with open steps is not. */
+export function pagesWithoutWork(ctx: AlignmentEvalContext): readonly string[] {
+  const state = chainStateOf(ctx);
+  const inChains = new Set(
+    chainsOf(state).flatMap((c) => chainPages(c).map((p) => p.slug)),
+  );
+  const openSteps = (planOf(ctx)?.steps ?? []).filter(
+    (s) => s.status !== "done",
+  );
+  return ctx.pages
+    .filter(({ slug, pageType }) => {
+      if (
+        inChains.has(slug) ||
+        stepsCarryingOut(new Set([slug]), state).length > 0
+      ) {
+        return false;
+      }
+      return pageType === "executable-plan"
+        ? openSteps.length === 0
+        : !openSteps.some((s) => s.carriesOut?.includes(slug));
+    })
+    .map((p) => p.slug);
+}
+
+export function evaluatePageStates(
+  ctx: AlignmentEvalContext,
+): Readonly<Record<string, PageState>> {
+  const { pages, drift } = ctx;
+  const state = chainStateOf(ctx);
+  const { templates } = state;
+  const drifted = new Set(
+    drift.nodes.filter((n) => n.drifted).map((n) => n.id),
+  );
+  const chains = chainsOf(state).map((chain) => ({
+    slugs: new Set(chainPages(chain).map((p) => p.slug)),
+    state: stateOfChain(chain),
+  }));
+
+  return Object.fromEntries(
+    pages.map((page): [string, PageState] => {
+      const { slug } = page;
+      if (drifted.has(pageArtifactId(slug)) || isUnwritten(page, templates)) {
+        return [slug, "open"];
+      }
+      if (page.pageType === "executable-plan") {
+        return [slug, stateOfPlanPage(ctx)];
+      }
+      const inChains = chains
+        .filter((c) => c.slugs.has(slug))
+        .map((c) => c.state);
+      if (inChains.length > 0) {
+        const least = FROM_LEAST_ADVANCED.find((s) => inChains.includes(s));
+        return [slug, least ?? "open"];
+      }
+      const steps = stepsCarryingOut(new Set([slug]), state);
+      if (steps.length === 0) return [slug, "open"];
+      return [slug, areDone(steps) ? "settled" : "aligned"];
+    }),
+  );
+}
+
+function stateOfPlanPage({
+  records,
+  iterations,
+}: AlignmentEvalContext): PageState {
+  const plan = planOf({ records });
+  const steps = plan?.steps ?? [];
+  // Older versions moved steps only together with the page of the plan, and listed none of them.
+  const listed = new Set(
+    iterations
+      .map(artifactsOf)
+      .flatMap(({ chains = [], pageSteps = {} }) => [
+        ...chains.flatMap((c) => c.steps.map((s) => s.id)),
+        ...Object.values(pageSteps).flat(),
+      ]),
+  );
+  const ownArchived = (plan?.archivedSteps ?? []).filter(
+    (s) => !s.planInIteration && (!s.inIteration || listed.has(s.id)),
+  );
+  if (steps.length === 0 && ownArchived.length === 0) return "open";
+  const withResults = new Set(
+    measuresOf(records)
+      .filter((m) => m.observed.trim())
+      .map((m) => m.id),
+  );
+  const isMeasured = (plan?.measures ?? []).every((m) => withResults.has(m.id));
+  return areDone(steps) && isMeasured ? "settled" : "aligned";
+}

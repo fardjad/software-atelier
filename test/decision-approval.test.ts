@@ -5,8 +5,11 @@ import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
-import { checkNeededFor } from "../src/playbooks/hyperagentic/decision-checks.ts";
-import type { Decision } from "../src/playbooks/hyperagentic/schemas.ts";
+import {
+  checkNeededFor,
+  type Decision,
+} from "../src/playbooks/hyperagentic/model/decisions/index.ts";
+
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 

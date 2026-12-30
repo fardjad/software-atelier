@@ -15,20 +15,19 @@ import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/b
 import { driftToReconcile, inboxKindOf } from "../src/model/index.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
 import {
-  changesOf,
-  GRILLING_MARK,
-  markedByGrilling,
-  pagesWithOpenQuestions,
-} from "../src/playbooks/hyperagentic/grilling-state.ts";
-import {
   GrillingStatus,
   grillingSectionMarks,
 } from "../src/playbooks/hyperagentic/grilling-status.tsx";
-import { PLAYBOOK_ID } from "../src/playbooks/hyperagentic/id.ts";
-import type {
-  Grilling,
-  PlanStep,
-} from "../src/playbooks/hyperagentic/schemas.ts";
+import {
+  changesOf,
+  GRILLING_MARK,
+  type Grilling,
+  markedByGrilling,
+  pagesWithOpenQuestions,
+} from "../src/playbooks/hyperagentic/model/grilling/index.ts";
+import type { PlanStep } from "../src/playbooks/hyperagentic/model/plans/index.ts";
+import { PLAYBOOK_ID } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
+
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
@@ -802,12 +801,14 @@ test("the grilling box renders all four states, tracks reordered steps, hides bu
   const grillingBefore = beforeExec.records.grillings?.find(
     (r) => r.id === "grill-login",
   )?.data as unknown as Grilling;
+  expect(grillingBefore.executedAt).toBeUndefined();
   expect(markedByGrilling(grillingBefore).has("s3")).toBe(true);
-  await post("plan/execute", {});
+  expect(await post("plan/execute", {})).toBe(201);
   const afterExec = await useCases.readSnapshot.getSnapshot();
   const grillingAfter = afterExec.records.grillings?.find(
     (r) => r.id === "grill-login",
   )?.data as unknown as Grilling;
+  expect(grillingAfter.executedAt).toEqual(expect.any(String));
   expect(markedByGrilling(grillingAfter).size).toBe(0);
 
   // Stopped state on a non-plan page marks changed sections

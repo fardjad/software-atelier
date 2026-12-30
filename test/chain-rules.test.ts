@@ -5,11 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { CHAIN_RULES } from "../src/playbooks/hyperagentic/chain-rules.ts";
-import { gapTask } from "../src/playbooks/hyperagentic/chain-tasks.ts";
-import { chainsOf } from "../src/playbooks/hyperagentic/chains.ts";
-import { HYPERAGENTIC_PLAYBOOK } from "../src/playbooks/hyperagentic/playbook.ts";
-import { HYPERAGENTIC_ROLES } from "../src/playbooks/hyperagentic/roles.ts";
+import { HYPERAGENTIC_PLAYBOOK } from "../src/playbooks/hyperagentic/application/playbook/index.ts";
+import {
+  CHAIN_RULES,
+  chainsOf,
+  gapTask,
+} from "../src/playbooks/hyperagentic/model/chains/index.ts";
+import { HYPERAGENTIC_ROLES } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
+
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 

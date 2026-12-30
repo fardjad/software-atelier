@@ -16,17 +16,18 @@ import {
   derivePageGrouping,
   type Page,
 } from "../src/model/index.ts";
-import { HYPERAGENTIC_COLLECTIONS } from "../src/playbooks/hyperagentic/collections.ts";
 import { DecisionProblems } from "../src/playbooks/hyperagentic/decision-problems.tsx";
+import type { Decision } from "../src/playbooks/hyperagentic/model/decisions/index.ts";
 import {
   allOpenQuestions,
+  type Grilling,
   grillingOf,
-} from "../src/playbooks/hyperagentic/grilling-state.ts";
-import type {
-  Decision,
-  Grilling,
-} from "../src/playbooks/hyperagentic/schemas.ts";
-import { HYPERAGENTIC_PAGE_TEMPLATES } from "../src/playbooks/hyperagentic/templates.ts";
+} from "../src/playbooks/hyperagentic/model/grilling/index.ts";
+import {
+  HYPERAGENTIC_COLLECTIONS,
+  HYPERAGENTIC_PAGE_TEMPLATES,
+} from "../src/playbooks/hyperagentic/model/playbook/index.ts";
+
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 

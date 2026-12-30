@@ -17,15 +17,16 @@ import {
   MeasureScore,
   OutcomeBadge,
 } from "./MeasureParts.tsx";
+import type { Decision } from "./model/decisions/index.ts";
 import {
   assessmentOf,
   deriveOutcome,
+  type ExecutablePlan,
   measuresOf,
   type PlanMeasure,
   scoreOf,
   workMeasures,
-} from "./measures.ts";
-import type { Decision, ExecutablePlan } from "./schemas.ts";
+} from "./model/plans/index.ts";
 
 export function impactBadge(snapshot: ClientSnapshot) {
   const values = [

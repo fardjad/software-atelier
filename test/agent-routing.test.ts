@@ -10,7 +10,8 @@ import {
   type NewTask,
   type TaskResultKind,
 } from "../src/model/index.ts";
-import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
+import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
+
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 

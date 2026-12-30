@@ -25,17 +25,15 @@ import {
   CarriesOut,
   ChainStrip,
 } from "../src/playbooks/hyperagentic/chain-strip.tsx";
-import {
-  gapTask,
-  gapTaskLabel,
-} from "../src/playbooks/hyperagentic/chain-tasks.ts";
+import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
 import {
   CHAIN_GAPS,
   type ChainGapKind,
   chainsOf,
+  gapTask,
+  gapTaskLabel,
   type ProblemChain,
-} from "../src/playbooks/hyperagentic/chains.ts";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
+} from "../src/playbooks/hyperagentic/model/chains/index.ts";
 import { StartPage } from "../src/playbooks/hyperagentic/StartPage.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";

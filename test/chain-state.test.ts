@@ -4,14 +4,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { BlockRenderProps, ClientSnapshot } from "../src/client.ts";
 import type { Iteration, Page } from "../src/model/index.ts";
+import { HyperagenticGrillingTreeBlock } from "../src/playbooks/hyperagentic/grilling-tree.tsx";
 import {
   type ChainState,
   chainsOf,
   type IterationArtifacts,
   openQuestionsOn,
-} from "../src/playbooks/hyperagentic/chains.ts";
-import { HyperagenticGrillingTreeBlock } from "../src/playbooks/hyperagentic/grilling-tree.tsx";
-import { HYPERAGENTIC_PAGE_TEMPLATES } from "../src/playbooks/hyperagentic/templates.ts";
+} from "../src/playbooks/hyperagentic/model/chains/index.ts";
+import { HYPERAGENTIC_PAGE_TEMPLATES } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
 
 const PHASES: Readonly<Record<string, string>> = {
   "problem-brief": "discover",

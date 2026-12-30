@@ -9,7 +9,8 @@ import { FilesystemRepository } from "../src/infrastructure/adapters/persistence
 import { atelierFor } from "../src/infrastructure/shared/atelier.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { PlaybookBundle } from "../src/model/index.ts";
-import { registerHyperagenticServerRoutes } from "../src/playbooks/hyperagentic/server.ts";
+import { registerHyperagenticServerRoutes } from "../src/playbooks/hyperagentic/infrastructure/web-server/server.ts";
+
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 

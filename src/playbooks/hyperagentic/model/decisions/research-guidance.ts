@@ -1,0 +1,2 @@
+export const ASK_RESEARCHER =
+  "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the researcher before you run it — and use a timeout of at least 600s (never 120s) for full test runs or other long verification commands so they do not time out and retry. Do short commands yourself, and check what the researcher quotes before you rely on it for a decision.";

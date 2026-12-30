@@ -80,31 +80,7 @@ import {
 import { AtelierImpactView, impactBadge } from "./AtelierImpactView.tsx";
 import { ChainList } from "./chain-list.tsx";
 import { CarriesOut, ChainStrip } from "./chain-strip.tsx";
-import {
-  artifactsOf,
-  chainsOf,
-  openQuestionsOn,
-  stepAnchor,
-} from "./chains.ts";
-import {
-  checkNeededFor,
-  type DecisionCheck,
-  doubtAbout,
-} from "./decision-checks.ts";
 import { DecisionProblems } from "./decision-problems.tsx";
-import {
-  correctionOrigin,
-  decisionOrigin,
-  hasOpenTask,
-  pagesWithEarlierVersion,
-} from "./decision-tasks.ts";
-import { groupByTopic, topicOf } from "./decision-topics.ts";
-import {
-  GRILLING_MARK,
-  grillingOf,
-  markedByGrilling,
-  pagesWithOpenQuestions,
-} from "./grilling-state.ts";
 import {
   GrillDialog,
   GrillingStatus,
@@ -113,32 +89,56 @@ import {
   planGrillingNotice,
 } from "./grilling-status.tsx";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
-import { PLAYBOOK_ID } from "./id.ts";
 import { IterationChains, savedRecordsOf } from "./iteration-chains.tsx";
-import { CHECK_MEASURES_ACTION } from "./measures.ts";
-import { neededSteps } from "./needed-steps.ts";
-import { isReview, lacksReview } from "./plan-review.ts";
+import {
+  archivedPlanWork,
+  artifactsOf,
+  chainsOf,
+  type Diagram,
+  type GlossaryTerm,
+  openQuestionsOn,
+  type Source,
+  type SourceAttachment,
+  stepAnchor,
+} from "./model/chains/index.ts";
+import {
+  type Approval,
+  checkNeededFor,
+  correctionOrigin,
+  type Decision,
+  type DecisionCheck,
+  decisionOrigin,
+  doubtAbout,
+  groupByTopic,
+  hasOpenTask,
+  pagesWithEarlierVersion,
+  type Question,
+  topicOf,
+} from "./model/decisions/index.ts";
+import {
+  GRILLING_MARK,
+  type Grilling,
+  grillingOf,
+  markedByGrilling,
+  pagesWithOpenQuestions,
+} from "./model/grilling/index.ts";
 import {
   actionableStepsOf,
+  type BuildReport,
+  CHECK_MEASURES_ACTION,
+  type ExecutablePlan,
+  isReview,
+  lacksReview,
   leftBehind,
+  neededSteps,
   openStepTasks,
   PLAN_STEP_ORIGIN,
-} from "./plan-step-tasks.ts";
+  type PlanStep,
+  type PlanStepStatus,
+} from "./model/plans/index.ts";
+import { PLAYBOOK_ID } from "./model/playbook/index.ts";
+
 import { StartPage } from "./StartPage.tsx";
-import type {
-  Approval,
-  BuildReport,
-  Decision,
-  Diagram,
-  ExecutablePlan,
-  GlossaryTerm,
-  Grilling,
-  PlanStep,
-  PlanStepStatus,
-  Question,
-  Source,
-  SourceAttachment,
-} from "./schemas.ts";
 
 const PLAYBOOK = { playbook: PLAYBOOK_ID };
 
@@ -1285,7 +1285,11 @@ function ExecutablePlanBlock({
   const grillingNotice =
     actionableSteps.length > 0 ? planGrillingNotice(snapshot, page.slug) : null;
   const archivedSteps = plan.archivedSteps ?? [];
-  const needed = neededSteps(plan, snapshot.pages, snapshot.iterations);
+  const needed = neededSteps(
+    plan,
+    snapshot.pages,
+    archivedPlanWork(snapshot.iterations),
+  );
   const neededCount = archivedSteps.filter((s) => needed.has(s.id)).length;
   const pct =
     totalSteps === 0 ? 100 : Math.round((doneSteps / totalSteps) * 100);

@@ -3,12 +3,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { BlockRenderProps, ClientSnapshot } from "../src/client.ts";
 import { type Page, roleCatalogOf } from "../src/model/index.ts";
+import { EMBEDDED_PLAYBOOK_ID } from "../src/playbooks/hyperagentic/application/playbook/index.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
-import { lacksReview } from "../src/playbooks/hyperagentic/plan-review.ts";
-import { EMBEDDED_PLAYBOOK_ID } from "../src/playbooks/hyperagentic/playbook.ts";
-import { planSchema } from "../src/playbooks/hyperagentic/schemas.ts";
-import { HYPERAGENTIC_PAGE_TEMPLATES } from "../src/playbooks/hyperagentic/templates.ts";
-import { HYPERAGENTIC_VALIDATORS } from "../src/playbooks/hyperagentic/validators.ts";
+import {
+  lacksReview,
+  planSchema,
+} from "../src/playbooks/hyperagentic/model/plans/index.ts";
+import {
+  HYPERAGENTIC_PAGE_TEMPLATES,
+  HYPERAGENTIC_VALIDATORS,
+} from "../src/playbooks/hyperagentic/model/playbook/index.ts";
+
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 
 function planIssues(pageType: string, stepStatuses: readonly string[]) {

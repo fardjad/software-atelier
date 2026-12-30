@@ -4,14 +4,14 @@ import {
   driftToReconcile,
   evaluatePhaseCompletion,
 } from "../../model/index.ts";
-import { chainsOf } from "./chains.ts";
-import { measuresOf, scoreOf, workMeasures } from "./measures.ts";
 import {
   lastIteration,
   pagesByPhase,
   planInProgress,
   whatWaits,
-} from "./start-page.ts";
+} from "./application/chains/index.ts";
+import { chainsOf } from "./model/chains/index.ts";
+import { measuresOf, scoreOf, workMeasures } from "./model/plans/index.ts";
 
 const HEADING =
   "at-text-muted mb-2.5 font-mono text-[10px] font-bold tracking-wider uppercase";

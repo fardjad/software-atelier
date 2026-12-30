@@ -1,7 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { asNewTask, localNameOf } from "../src/model/index.ts";
-import { stepTask } from "../src/playbooks/hyperagentic/plan-step-tasks.ts";
-import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
+import {
+  type ExecutablePlan,
+  stepTask,
+} from "../src/playbooks/hyperagentic/model/plans/index.ts";
+
 import { cleanUpAgents, setUpAgents } from "./support/agent-harness.ts";
 
 afterEach(cleanUpAgents);

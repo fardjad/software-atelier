@@ -6,7 +6,8 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { findPage } from "../src/infrastructure/shared/navigation.ts";
 import { createAtelierApp } from "../src/infrastructure/web-server/server.ts";
-import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
+import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
+
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 

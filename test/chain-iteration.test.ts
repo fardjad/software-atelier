@@ -23,16 +23,17 @@ import {
   suggestIteration,
 } from "../src/model/index.ts";
 import { ChainList } from "../src/playbooks/hyperagentic/chain-list.tsx";
+import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
 import {
   artifactsOf,
   chainPages,
   chainsOf,
-} from "../src/playbooks/hyperagentic/chains.ts";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
+} from "../src/playbooks/hyperagentic/model/chains/index.ts";
 import type {
   ExecutablePlan,
   PlanStep,
-} from "../src/playbooks/hyperagentic/schemas.ts";
+} from "../src/playbooks/hyperagentic/model/plans/index.ts";
+
 import {
   EMBEDDED_PLAYBOOK_BUNDLES,
   type PlanMeasure,

@@ -3,16 +3,18 @@ import { ChevronRight } from "lucide-react";
 import { type ClientSnapshot, InitiativeLink } from "../../client.ts";
 import { listIterationPages, type Page } from "../../model/index.ts";
 import { gapPath, PartIcon } from "./chain-list.tsx";
-import { gapText, PART_LABELS, partText } from "./chain-texts.ts";
 import {
   CHAIN_PARTS,
   type ChainPart,
   chainPages,
   chainsOf,
+  gapText,
+  PART_LABELS,
   type ProblemChain,
+  partText,
   stepAnchor,
-} from "./chains.ts";
-import type { PlanStep } from "./schemas.ts";
+} from "./model/chains/index.ts";
+import type { PlanStep } from "./model/plans/index.ts";
 
 const LIST_PATH = "/views/chains";
 const LINK = "underline-offset-2 hover:underline";

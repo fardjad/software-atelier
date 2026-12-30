@@ -1,7 +1,8 @@
 /** Which tasks an instance gets together, and when it keeps its context. */
 import { afterEach, describe, expect, test } from "bun:test";
 import type { RoleSettings } from "../src/model/index.ts";
-import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
+import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
+
 import {
   accessTo,
   cleanUpAgents,
