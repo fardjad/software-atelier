@@ -30,7 +30,7 @@ title: How you and the CLI sign in
 summary: The owner signs in with a code from the terminal and invites others in
   the browser. The CLI gets a key after you agree. A proxy encrypts connections
   from other machines.
-updatedAt: 2026-12-30T09:15:42.998Z
+updatedAt: 2026-12-30T09:20:47.556Z
 ---
 
 Solves [The web app does not know who sends a request](page:problem-web-app-does-not-know-who-asks).
@@ -317,6 +317,24 @@ There is no option that turns the login off, also not for `127.0.0.1`. The local
 ## Documentation
 
 When authentication works, the same plan updates `SECURITY.md`, `README.md`, the user documentation, `docs/maintainers/how-to/run-atelier-while-working-on-it.md`, and the instructions for agents. The last two let agents start the web app today. The warnings about local use, other user accounts, and tunnels go away. Those about agents and extensions stay, because they are still true. New ones say what somebody can do who may send work to agents, and that the part behind the proxy is not encrypted.
+
+## Gaps in 0.4.0 to fix
+
+These exist in the released version and do not wait for the login. They matter when an agent runs in a sandbox and a rule from the guide lets its `atelier` commands run outside of it.
+
+| Gap | Fix |
+| --- | --- |
+| A command that finds no web app runs the extension code of the workspace that it names | Commands no longer run code of extensions themselves |
+| The guide describes rules for `bun run atelier` and `bunx software-atelier`, which run what the project contains | Remove the two rules, or name the risk |
+| The rule for `atelier` also allows `serve`, `controller`, and `recovery` | The guide leaves these out |
+| Trust is not asked again when `.pi/mcp.json` changes | Say so in `SECURITY.md` and the guide |
+
+After the fix:
+
+- Tell in the release notes that whoever copied the old rules into the settings of their agent has to change them, because an upgrade does not.
+- Change `docs/user/how-to/run-agents.md`, `SECURITY.md`, and the instructions for agents, which let agents start the web app today.
+- Check the rules of this repository, which uses `bun run atelier` itself.
+- Remove this section, and correct the parts of this page that describe the gaps as open.
 
 ## Does it need a model?
 
