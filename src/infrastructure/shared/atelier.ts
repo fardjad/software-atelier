@@ -22,6 +22,7 @@ import {
 import type { Atelier } from "../../application/index.ts";
 import {
   AskUser,
+  activityForImpact,
   ClaimTasks,
   Comments,
   FinishTasks,
@@ -38,8 +39,8 @@ import {
   ManageInitiatives,
   parseChangeSet,
   ReadContent,
-  ReadImpact,
   Reconcile,
+  readImpact,
   SavePage,
   SaveRecord,
   Search,
@@ -69,7 +70,6 @@ export interface UseCases {
   readonly listContributions: ListContributions;
   readonly readSnapshot: ReadSnapshot;
   readonly readContent: ReadContent;
-  readonly readImpact: ReadImpact;
   readonly manageInitiatives: ManageInitiatives;
   readonly savePage: SavePage;
   readonly saveRecord: SaveRecord;
@@ -138,7 +138,6 @@ export function createUseCases(
     store: repo,
     playbooks: loadPlaybooks,
   });
-  const readImpact = new ReadImpact({ content });
   const search = new Search({ content, playbooks: loadPlaybooks });
   const validate = new Validate({
     content,
@@ -308,6 +307,7 @@ export function createUseCases(
   });
   const readSnapshot = new ReadSnapshot({
     store: repo,
+    impact: (snapshot) => readImpact(snapshot, activityForImpact),
     agents: {
       holdups: () => routeTasks.holdups(),
       listExternalAgents: () => manageExternalAgents.listExternalAgents(),
@@ -344,7 +344,6 @@ export function createUseCases(
     listContributions,
     readSnapshot,
     readContent,
-    readImpact,
     manageInitiatives,
     savePage,
     saveRecord,

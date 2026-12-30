@@ -20,6 +20,9 @@ import type {
 } from "../../../model/index.ts";
 import type { RefusedInitiative } from "../../workspace/index.ts";
 
+/** The snapshot data read by the store before the use case adds impact. */
+export type StoredSnapshot = Omit<InitiativeSnapshot, "impact">;
+
 export interface InitiativeSnapshot {
   /** The initiative that this shows. */
   readonly initiative: Initiative;

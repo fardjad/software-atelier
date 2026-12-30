@@ -868,7 +868,7 @@ export async function runCommand(
     }
 
     case "impact get": {
-      const impact = await useCases.readImpact.getImpact();
+      const { impact } = await useCases.readSnapshot.getSnapshot();
       await print(
         () => JSON.stringify(impact, null, 2),
         () => impactText(impact, view),

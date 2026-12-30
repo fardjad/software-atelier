@@ -659,8 +659,8 @@
         "title": "Divide model/ into the four areas",
         "description": "Sections \"Which area imports which\" and \"Terms\" of `areas-use-cases-and-boundaries`, decisions `code-is-split-by-layer-then-by-area` and `core-code-sits-with-its-subject`. Create `model/{workspace,signals,agents,extending}/`, each with an `index.ts` that other areas import. Divide the mixed files: of `initiative.ts`, comments, their targets, and the inbox go to `signals/`, and initiatives, pages, and iterations to `workspace/`; of `playbook.ts`, completion, alignment, archive, upgrade, and the check before a record is deleted go to `workspace/`, task origins, awaited records, and `UserMessage` to `signals/`, roles to `agents/`, and `extending/` puts the parts together into `Playbook` and `PlaybookBundle`. `signals.ts`, `tasks.ts`, and `threads.ts` are `signals/`, `roles.ts` and `external-agents.ts` are `agents/`, and the rest is by subject. `RecordRef` and `SignalAction` move to `workspace/`. What hands a Playbook something of a higher area goes to `extending/` too: `Operation` and `OperationContext` (tasks), the check before a record is saved with `RecordSaveContext` (comments and messages), and `PlaybookValidator`, `ValidationInput`, and the function that runs the validators (comments, roles, and the Playbook). `workspace/` keeps `ChangeSet`, `OperationResult`, `OperationState`, the validation issues and report, the checks of pages and records, and the part of the context that reads and saves, which `apply-change-set` needs. Where else `workspace/` needs something of a higher area, such as the Playbook, comments in search, or signals in impact, it declares the part that it reads or takes it as input. `software-atelier/model` exports what it did. Add the areas, their arrows, and `index.ts` to the architecture check and `code-organization.md`.",
         "status": "done",
-        "completedAt": "2026-12-29T22:58:16.507Z",
-        "note": "model/ is divided into workspace, signals, agents, and extending, each with an index, and the architecture test checks the arrows. The public model exports are the same.",
+        "completedAt": "2026-12-30T00:37:40.272Z",
+        "note": "Model area indexes export only named members, and the architecture test now catches inline type imports and rejects export *.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -676,43 +676,36 @@
           "No file in `model/` has 800 lines or more. `dependencies.ts` has more today."
         ],
         "result": {
-          "next": "shell-quote moved to infrastructure/shared. Add new public names of area indexes to model/index.ts explicitly.",
           "changes": {
             "files": [
               "docs/maintainers/reference/code-organization.md",
-              "src/infrastructure/adapters/docs/filesystem-docs-scanner.ts",
-              "src/infrastructure/adapters/persistence/unfinished-change.ts",
-              "src/infrastructure/shared/command-line.ts",
-              "src/infrastructure/shared/shell-quote.ts",
-              "src/infrastructure/web-ui/agents/ConnectAgent.tsx",
-              "src/infrastructure/web-ui/agents/RoleSettingsView.tsx",
-              "src/infrastructure/web-ui/agents/connect-prompt.test.ts",
-              "src/infrastructure/web-ui/agents/connect-prompt.ts",
-              "src/model/agents/external-agents.ts",
+              "src/application/agents/index.ts",
+              "src/application/extending/index.ts",
+              "src/application/extending/read-snapshot/ports/store.ts",
+              "src/application/extending/read-snapshot/read-snapshot.ts",
+              "src/application/extending/read-snapshot/snapshot.ts",
+              "src/application/signals/index.ts",
+              "src/application/signals/read-signals/read-signals.ts",
+              "src/application/workspace/check-versions/check-versions.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/check-versions/ports/store.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/read-impact/ports/content.ts",
+              "src/application/workspace/read-impact/read-impact.ts",
+              "src/infrastructure/adapters/changes/git-change-tracker.ts",
+              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
+              "src/infrastructure/commands/run.ts",
+              "src/infrastructure/shared/atelier.ts",
               "src/model/agents/index.ts",
-              "src/model/agents/roles.ts",
-              "src/model/collections.ts",
-              "src/model/dependencies.ts",
-              "src/model/docs.ts",
-              "src/model/extending/bundles.ts",
               "src/model/extending/index.ts",
-              "src/model/extending/operations.ts",
-              "src/model/extending/playbook.ts",
-              "src/model/extending/record-save.ts",
-              "src/model/extending/validation.ts",
-              "src/model/external-agents.ts",
-              "src/model/impact.ts",
               "src/model/index.ts",
-              "src/model/initiative-names.ts",
-              "src/model/initiative.ts",
-              "src/model/iteration-choice.ts",
-              "src/model/markdown-patch.ts",
-              "src/model/operation-text.ts",
-              "src/model/operations.ts"
+              "src/model/signals/index.ts",
+              "src/model/workspace/index.ts",
+              "test/architecture.test.ts"
             ],
-            "fileCount": 83,
+            "fileCount": 24,
             "artifacts": [],
-            "size": 407041
+            "size": 39051
           },
           "checks": [
             {
@@ -732,7 +725,7 @@
               "result": "passed"
             }
           ],
-          "taskId": "sig-408de9da.1"
+          "taskId": "sig-66e660f8.1"
         }
       },
       {
@@ -740,8 +733,8 @@
         "title": "Give signals and agents a folder for each use case",
         "description": "Section \"Use cases\" of `areas-use-cases-and-boundaries`. Divide `signal-tasks.ts`, the signal and agent methods of `AtelierService`, `task-routing.ts`, `threads.ts`, `source-overview.ts`, and `role-settings.ts` into `application/signals/` and `application/agents/`, one folder for each use case of the table, with its own `ports/` (decision `each-use-case-declares-its-own-ports`) and its tests. Routing, instances, and project files go to `agents/`. Claiming and finishing declare the ports of the table in `areas-use-cases-and-boundaries`, which `agents/` implements. `AtelierService` only passes on to the use cases for now. Add to the architecture check that `application/` follows the arrows through `index.ts`, and that a use case imports no port of another.",
         "status": "done",
-        "completedAt": "2026-12-29T23:10:52.165Z",
-        "note": "signals and agents have one folder per use case with its own ports, signal-tasks.ts and task-routing.ts are gone, and the architecture test checks the arrows and port imports.",
+        "completedAt": "2026-12-30T00:37:40.894Z",
+        "note": "Signals and agents area indexes export only what is used.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -756,43 +749,11 @@
           "The tests of signals, tasks, routing, agents, and plan steps, `bun run typecheck`, and `bun run check` pass."
         ],
         "result": {
-          "next": "atelier-service.ts is still 1975 lines of workspace and extending code plus wiring. Use cases get the rest from it through ports/host.ts.",
           "changes": {
-            "files": [
-              "docs/maintainers/reference/code-organization.md",
-              "src/application/agent-tools.ts",
-              "src/application/agents/hold-project-files/hold-project-files.ts",
-              "src/application/agents/hold-project-files/ports/changes.ts",
-              "src/application/agents/hold-project-files/ports/host.ts",
-              "src/application/agents/hold-project-files/ports/routing.ts",
-              "src/application/agents/hold-project-files/ports/store.ts",
-              "src/application/agents/index.ts",
-              "src/application/agents/manage-external-agents/manage-external-agents.ts",
-              "src/application/agents/manage-external-agents/ports/host.ts",
-              "src/application/agents/manage-external-agents/ports/store.ts",
-              "src/application/agents/manage-instances/manage-instances.ts",
-              "src/application/agents/manage-instances/ports/files.ts",
-              "src/application/agents/manage-instances/ports/host.ts",
-              "src/application/agents/manage-instances/ports/store.ts",
-              "src/application/agents/manage-keys/manage-keys.ts",
-              "src/application/agents/manage-keys/ports/store.ts",
-              "src/application/agents/manage-roles/agent-tools.ts",
-              "src/application/agents/manage-roles/manage-roles.ts",
-              "src/application/agents/manage-roles/ports/host.ts",
-              "src/application/agents/manage-roles/ports/store.ts",
-              "src/application/agents/manage-roles/role-settings.test.ts",
-              "src/application/agents/manage-roles/role-settings.ts",
-              "src/application/agents/route-tasks/ports/host.ts",
-              "src/application/agents/route-tasks/ports/store.ts",
-              "src/application/agents/route-tasks/route-tasks.ts",
-              "src/application/agents/route-tasks/routing.ts",
-              "src/application/atelier-service.ts",
-              "src/application/earlier-changes.ts",
-              "src/application/origin-overview.ts"
-            ],
-            "fileCount": 91,
+            "files": [],
+            "fileCount": 0,
             "artifacts": [],
-            "size": 398532
+            "size": 0
           },
           "checks": [
             {
@@ -808,7 +769,7 @@
               "result": "passed"
             }
           ],
-          "taskId": "sig-408de9da.2"
+          "taskId": "sig-66e660f8.2"
         }
       },
       {
@@ -816,8 +777,8 @@
         "title": "Give workspace and extending a folder for each use case",
         "description": "Section \"Use cases\" of `areas-use-cases-and-boundaries`. Divide the rest of `AtelierService` and of `application/` into `application/workspace/` and `application/extending/`, one folder for each use case, with its own `ports/` and tests: `apply-change-set` from `operations/`, `check-versions` with `upgrade-gate.ts` and `core-upgrades.ts`, and `load-playbooks` with the registry. `run-operation` and `validate` go to `application/extending/`, because they reach all areas. `save-record` and `apply-change-set` declare a port for the check before a save, which `extending/` implements. `WorkspaceRepository` is replaced by the ports of the use cases, which the adapters implement. `AtelierService` only puts use cases together. Name the exports of `software-atelier` that are gone, such as `WorkspaceRepository`, in the `extensions` instructions of Core's upgrade entry. Write the folder of a use case and the areas of `application/` in `code-organization.md`.",
         "status": "done",
-        "completedAt": "2026-12-29T23:31:14.510Z",
-        "note": "application/ now has only the four areas and atelier-service.ts, which just connects use cases. WorkspaceRepository is replaced by the use cases' ports. No new tests were added next to the use cases; the existing tests cover them.",
+        "completedAt": "2026-12-30T00:37:41.597Z",
+        "note": "Workspace and extending area indexes export only what is used. ReadImpact now evaluates impact from the same snapshot and CheckVersions runs the version checks. FilesystemRepository.getSnapshot() no longer includes impact, which the upgrade instructions say.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -833,43 +794,11 @@
           "No file in `model/` or `application/` has 800 lines or more."
         ],
         "result": {
-          "next": "AtelierRepository, AtelierChanges and AtelierEvents are defined in atelier-service.ts and need a new home when it goes. controller.test.ts patches AtelierService.prototype.listRoleSettings.",
           "changes": {
-            "files": [
-              "docs/maintainers/how-to/releasing.md",
-              "docs/maintainers/reference/code-organization.md",
-              "src/application/atelier-service.ts",
-              "src/application/contributors.ts",
-              "src/application/core-commands.ts",
-              "src/application/core-upgrades.ts",
-              "src/application/extending/contributors.ts",
-              "src/application/extending/core-commands.ts",
-              "src/application/extending/index.ts",
-              "src/application/extending/list-contributions/list-contributions.ts",
-              "src/application/extending/list-contributions/ports/playbooks.ts",
-              "src/application/extending/list-contributions/ports/registry.ts",
-              "src/application/extending/list-contributions/ports/store.ts",
-              "src/application/extending/load-playbooks/load-playbooks.ts",
-              "src/application/extending/load-playbooks/playbook-registry.ts",
-              "src/application/extending/load-playbooks/ports/store.ts",
-              "src/application/extending/read-snapshot/ports/agents.ts",
-              "src/application/extending/read-snapshot/ports/contributions.ts",
-              "src/application/extending/read-snapshot/ports/playbooks.ts",
-              "src/application/extending/read-snapshot/ports/store.ts",
-              "src/application/extending/read-snapshot/read-snapshot.ts",
-              "src/application/extending/read-snapshot/snapshot.ts",
-              "src/application/extending/run-operation/ports/claims.ts",
-              "src/application/extending/run-operation/ports/context.ts",
-              "src/application/extending/run-operation/ports/host.ts",
-              "src/application/extending/run-operation/ports/operations.ts",
-              "src/application/extending/run-operation/run-operation.ts",
-              "src/application/extending/validate/ports/content.ts",
-              "src/application/extending/validate/ports/diagram-validator.ts",
-              "src/application/extending/validate/ports/playbooks.ts"
-            ],
-            "fileCount": 123,
+            "files": [],
+            "fileCount": 0,
             "artifacts": [],
-            "size": 393859
+            "size": 0
           },
           "checks": [
             {
@@ -889,7 +818,7 @@
               "result": "passed"
             }
           ],
-          "taskId": "sig-408de9da.3"
+          "taskId": "sig-66e660f8.3"
         }
       },
       {
@@ -1151,10 +1080,15 @@
         "id": "align-review-areas",
         "title": "Review the areas, use cases, Atelier interface, and Playbook layers",
         "description": "Review the steps from `align-model-areas` to `align-playbook-screens` against `solution-code-layout` and `areas-use-cases-and-boundaries`. Check that modules are deep and interfaces narrow, not only that the import check passes: ports as wide as the old repository, `index.ts` files that export everything, and use cases that only pass on are findings. Check that locking, revisions, and all-or-nothing saves survived the split, and that another Playbook or extension can do what the embedded one does.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-30T00:37:42.233Z",
+        "note": "Clear. Three findings, fixed and re-reviewed by a fresh agent, which found nothing. Not tried: the full suite, a live browser session of the split screens in the review.",
         "role": "reviewer",
         "dependsOn": [
-          "align-playbook-screens"
+          "align-playbook-screens",
+          "align-model-areas",
+          "align-app-signals-agents",
+          "align-app-workspace"
         ],
         "carriesOut": [
           "problem-code-and-domain"
@@ -1164,9 +1098,42 @@
           "Saving, operations, and claiming keep their locking and all-or-nothing behavior.",
           "The architecture check finds a temporary violation of each of its rules."
         ],
+        "result": {
+          "changes": {
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
+          },
+          "checks": [
+            {
+              "check": "Each use case of the model's tables exists, or the review says why not.",
+              "result": "passed"
+            },
+            {
+              "check": "Saving, operations, and claiming keep their locking and all-or-nothing behavior.",
+              "result": "passed"
+            },
+            {
+              "check": "The architecture check finds a temporary violation of each of its rules.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-66e660f8.4"
+        },
         "rounds": {
           "max": 3,
-          "sent": []
+          "sent": [
+            {
+              "at": "2026-12-30T00:22:00.054Z",
+              "text": "Three findings. (1) align-model-areas, align-app-signals-agents, align-app-workspace: the area index.ts files of Core's model/ and application/ use export *, so internal helpers such as settlement.ts and routing.ts are part of each area's interface; the Playbook uses explicit named exports. (2) align-app-workspace: ReadImpact and CheckVersions only pass calls through; impact is still evaluated in FilesystemRepository, which also calls assertCurrentVersions itself. (3) align-model-areas: importsOf in test/architecture.test.ts misses inline 'import { type X }', so a disallowed type import passes.",
+              "about": [
+                "align-model-areas",
+                "align-app-signals-agents",
+                "align-app-workspace"
+              ]
+            }
+          ]
         }
       },
       {
@@ -1851,7 +1818,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-30T00:13:32.088Z"
+    "updatedAt": "2026-12-30T00:37:42.233Z"
   },
-  "updatedAt": "2026-12-30T00:13:32.206Z"
+  "updatedAt": "2026-12-30T00:37:42.373Z"
 }

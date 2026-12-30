@@ -6,13 +6,13 @@ import {
   readPersonalSettings,
   readSharedSettings,
 } from "../../../application/agents/index.ts";
-import type { InitiativeSnapshot } from "../../../application/extending/index.ts";
+import type { StoredSnapshot } from "../../../application/extending/index.ts";
 import type {
   InitiativeRef,
   RefusedInitiative,
 } from "../../../application/workspace/index.ts";
 import {
-  assertCurrentVersions,
+  CheckVersions,
   CORE_DATA_VERSION,
   completeLocalVersions,
   type GatePlaybook,
@@ -39,7 +39,6 @@ import {
   type ExternalAgent,
   emptyDependencyBaseline,
   evaluateDependencyDrift,
-  evaluateImpact,
   evaluateValidation,
   findLocalName,
   hasValidTime,
@@ -193,6 +192,7 @@ export class FilesystemRepository implements AtelierRepository {
   #lock: WorkspaceLock | undefined;
   readonly #namedInitiative = new AsyncLocalStorage<string>();
   readonly #reading = new AsyncLocalStorage<{ active: boolean }>();
+  readonly #versions = new CheckVersions({ store: this });
 
   constructor(
     workspaceDir: string,
@@ -347,27 +347,30 @@ export class FilesystemRepository implements AtelierRepository {
     return join(this.#localDir(), "versions.json");
   }
 
-  async checkVersions(): Promise<void> {
+  checkVersions(): Promise<void> {
+    return this.#versions.checkVersions();
+  }
+
+  async recoverVersionState(): Promise<void> {
     // The versions can be a part of the change that is not finished.
     if (!this.#lock?.isHeld && (await hasUnfinishedChange(this.#dir))) {
       await this.#locked(async () => {});
     }
-    await this.#readVersions();
   }
 
-  /** Throws a `WorkspaceVersionError` if this program does not fit the data. */
-  async #readVersions(): Promise<{
+  async readVersionState(): Promise<{
     readonly stored: StoredVersions;
     readonly playbooks: readonly GatePlaybook[];
   }> {
-    return this.readTogether(async () => {
-      const [stored, playbooks] = await Promise.all([
-        this.#storedVersions(),
-        this.#gatePlaybooks(),
-      ]);
-      assertCurrentVersions(stored, playbooks);
-      return { stored, playbooks };
-    });
+    const [stored, playbooks] = await Promise.all([
+      this.#storedVersions(),
+      this.#gatePlaybooks(),
+    ]);
+    return { stored, playbooks };
+  }
+
+  readLocalVersions(): Promise<LocalVersions | null> {
+    return this.#readJson(this.#localVersionsPath(), null);
   }
 
   /**
@@ -375,9 +378,9 @@ export class FilesystemRepository implements AtelierRepository {
    * again, and gives new data its version before anything else is saved.
    */
   async #beforeWrite(): Promise<void> {
-    if (isComplete(await this.#readVersions())) return;
+    if (isComplete(await this.#versions.readCurrentVersions())) return;
     await this.#locked(async () => {
-      const read = await this.#readVersions();
+      const read = await this.#versions.readCurrentVersions();
       if (isComplete(read)) return;
       const { stored, playbooks } = read;
       for (const { localName } of stored.initiatives) {
@@ -399,10 +402,7 @@ export class FilesystemRepository implements AtelierRepository {
     const shared = await this.#readJson<{
       readonly coreDataVersion?: unknown;
     } | null>(this.#versionPath(), null);
-    const local = await this.#readJson<LocalVersions | null>(
-      this.#localVersionsPath(),
-      null,
-    );
+    const local = await this.readLocalVersions();
     const all = await this.#findInitiatives();
     const old = await this.#findOldInitiatives();
     const found = [
@@ -576,15 +576,8 @@ export class FilesystemRepository implements AtelierRepository {
    * Fails if nothing may be saved in the files of an initiative on this machine, because the
    * workspace needs an upgrade or because the initiative was deleted.
    */
-  async checkLocalData(localName: string): Promise<void> {
-    await this.checkVersions();
-    const versions = await this.#readJson<LocalVersions | null>(
-      this.#localVersionsPath(),
-      null,
-    );
-    const known = Object.keys(versions?.initiatives ?? {});
-    // On another branch, it still has its version here.
-    if (!findLocalName(localName, known)) await this.#require(localName);
+  checkLocalData(localName: string): Promise<void> {
+    return this.#versions.checkLocalData(localName);
   }
 
   async listRefusedInitiatives(): Promise<readonly RefusedInitiative[]> {
@@ -1440,11 +1433,11 @@ export class FilesystemRepository implements AtelierRepository {
     );
   }
 
-  async getSnapshot(): Promise<InitiativeSnapshot> {
+  getSnapshot(): Promise<StoredSnapshot> {
     return this.readTogether(() => this.#readSnapshot());
   }
 
-  async #readSnapshot(): Promise<InitiativeSnapshot> {
+  async #readSnapshot(): Promise<StoredSnapshot> {
     await this.checkVersions();
     // Fails if there is none, before anything else is read.
     await this.#here();
@@ -1518,14 +1511,6 @@ export class FilesystemRepository implements AtelierRepository {
       ...(alignmentPolicy ? { alignmentPolicy } : {}),
     });
 
-    const impact = evaluateImpact({
-      pages,
-      comments,
-      signals,
-      drift,
-      playbook,
-    });
-
     const validation = evaluateValidation({
       ...missingPlaybook(initiative, playbook),
       workspaceWarnings,
@@ -1578,7 +1563,6 @@ export class FilesystemRepository implements AtelierRepository {
         pageStates,
       ),
       iterations,
-      impact,
       validation,
     };
   }

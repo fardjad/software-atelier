@@ -1,30 +1,36 @@
 /** Everything about one initiative at once: its files, and what the running programs add. */
-import type { IterationSearchEntry } from "../../../model/index.ts";
+import type {
+  EvaluatedImpact,
+  IterationSearchEntry,
+} from "../../../model/index.ts";
 import { openInbox } from "../../signals/index.ts";
 import type { SnapshotAgents } from "./ports/agents.ts";
 import type { SnapshotContributions } from "./ports/contributions.ts";
 import type { SnapshotPlaybooks } from "./ports/playbooks.ts";
 import type { SnapshotStore } from "./ports/store.ts";
-import type { InitiativeSnapshot } from "./snapshot.ts";
+import type { InitiativeSnapshot, StoredSnapshot } from "./snapshot.ts";
 
-export type { InitiativeSnapshot } from "./snapshot.ts";
+type SnapshotImpact = (snapshot: StoredSnapshot) => EvaluatedImpact;
 
 export class ReadSnapshot {
   readonly #store: SnapshotStore;
   readonly #agents: SnapshotAgents;
   readonly #contributions: SnapshotContributions;
   readonly #playbooks: SnapshotPlaybooks;
+  readonly #impact: SnapshotImpact;
 
   constructor(ports: {
     readonly store: SnapshotStore;
     readonly agents: SnapshotAgents;
     readonly contributions: SnapshotContributions;
     readonly playbooks: SnapshotPlaybooks;
+    readonly impact: SnapshotImpact;
   }) {
     this.#store = ports.store;
     this.#agents = ports.agents;
     this.#contributions = ports.contributions;
     this.#playbooks = ports.playbooks;
+    this.#impact = ports.impact;
   }
 
   getSnapshot(): Promise<InitiativeSnapshot> {
@@ -59,6 +65,7 @@ export class ReadSnapshot {
     }
     return {
       ...snapshot,
+      impact: this.#impact(snapshot),
       ...(iterationSearchEntries ? { iterationSearchEntries } : {}),
       inbox: openInbox(
         snapshot.inbox,

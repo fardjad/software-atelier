@@ -1,9 +1,5 @@
-export * from "./awaited-records.ts";
-export * from "./comment-anchors.ts";
-export * from "./comment-checks.ts";
-export * from "./comments.ts";
-export * from "./inbox.ts";
-export * from "./quote-match.ts";
-export * from "./signals.ts";
-export * from "./tasks.ts";
-export * from "./threads.ts";
+export type { SignalsBundle } from "./awaited-records.ts";
+export { checkComments } from "./comment-checks.ts";
+export type { Comment } from "./comments.ts";
+export type { Signal, SignalTarget, UserMessage } from "./signals.ts";
+export type { NewTask, Task, TaskOrigin } from "./tasks.ts";

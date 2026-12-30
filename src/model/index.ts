@@ -24,11 +24,7 @@ export {
   PI_OUTPUT_LIMITS,
   settingsProblem,
 } from "./agents/roles.ts";
-export * from "./extending/bundles.ts";
-export * from "./extending/operations.ts";
-export * from "./extending/playbook.ts";
-export * from "./extending/record-save.ts";
-export * from "./extending/validation.ts";
+export * from "./extending/index.ts";
 export type {
   AwaitedRecordSupport,
   UserReply,

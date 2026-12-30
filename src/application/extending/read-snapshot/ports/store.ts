@@ -1,5 +1,5 @@
 import type { ActiveAgents } from "../../../../model/index.ts";
-import type { InitiativeSnapshot } from "../snapshot.ts";
+import type { StoredSnapshot } from "../snapshot.ts";
 
 export interface SnapshotStore {
   /**
@@ -7,8 +7,8 @@ export interface SnapshotStore {
    * run more than once.
    */
   readTogether<T>(fn: () => Promise<T>): Promise<T>;
-  /** What the stored files say, without what the running programs add. */
-  getSnapshot(): Promise<InitiativeSnapshot>;
+  /** What the stored files say, before the use case adds impact and running program data. */
+  getSnapshot(): Promise<StoredSnapshot>;
   /** The built-in agents that run, by initiative. An entry can be expired. */
   getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>>;
 }

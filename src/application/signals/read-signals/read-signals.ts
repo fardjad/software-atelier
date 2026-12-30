@@ -1,8 +1,10 @@
 /** What is in the signals: what is unfinished, and what became of the work. */
 import {
+  type Comment,
   isTaskFinal,
   type OriginOverview,
   type RecordRef,
+  type Signal,
   type Task,
   type TaskOrigin,
   type TaskOriginHandler,
@@ -12,6 +14,17 @@ import { isAwaitedBy } from "../signal-rules.ts";
 import type { ReadChanges } from "./ports/changes.ts";
 import type { ReadPlaybook } from "./ports/playbook.ts";
 import type { ReadStore } from "./ports/store.ts";
+
+interface SignalActivity {
+  readonly comments: readonly Comment[];
+  readonly signals: readonly Signal[];
+}
+
+/** Reads the activity already loaded for this initiative's snapshot. */
+export const activityForImpact = {
+  comments: (source: SignalActivity) => source.comments,
+  signals: (source: SignalActivity) => source.signals,
+};
 
 export class ReadSignals {
   readonly #store: ReadStore;

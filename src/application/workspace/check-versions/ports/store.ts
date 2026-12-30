@@ -1,6 +1,20 @@
+import type { InitiativeRef } from "../../manage-initiatives/initiative-ref.ts";
+import type {
+  GatePlaybook,
+  LocalVersions,
+  StoredVersions,
+} from "../upgrade-gate.ts";
+
+export interface VersionState {
+  readonly stored: StoredVersions;
+  readonly playbooks: readonly GatePlaybook[];
+}
+
 export interface VersionStore {
-  /** Throws a `WorkspaceVersionError` if the stored data is older or newer than this program. */
-  checkVersions(): Promise<void>;
-  /** The same for the data of one initiative on this machine. Also fails if it was deleted. */
-  checkLocalData(localName: string): Promise<void>;
+  /** Finishes an interrupted write, which may have changed the versions. */
+  recoverVersionState(): Promise<void>;
+  readTogether<T>(fn: () => Promise<T>): Promise<T>;
+  readVersionState(): Promise<VersionState>;
+  readLocalVersions(): Promise<LocalVersions | null>;
+  findInitiative(idOrName: string): Promise<InitiativeRef | null>;
 }

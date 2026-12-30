@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, rename, rm, stat, utimes } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
+import type { CheckVersions } from "../../../application/workspace/index.ts";
 import type {
   AtelierChanges,
   AtelierRepository,
@@ -49,6 +50,9 @@ interface Changed {
   readonly name: string;
 }
 
+type ChangeWorkspace = Pick<CheckVersions, "checkVersions"> &
+  Pick<AtelierRepository, "findInitiative">;
+
 /**
  * Uses Git to compare the files of the project and of an initiative. Everything it stores is in a
  * repository of its own in the workspace, so the repository of the project stays as it is.
@@ -56,18 +60,12 @@ interface Changed {
 export class GitChangeTracker implements AtelierChanges {
   readonly #workspaceDir: string;
   readonly #dir: string;
-  readonly #workspace: Pick<
-    AtelierRepository,
-    "checkVersions" | "findInitiative"
-  >;
+  readonly #workspace: ChangeWorkspace;
   #project:
     | Promise<{ root: string; objects: string; index: string } | null>
     | undefined;
 
-  constructor(
-    workspaceDir: string,
-    workspace: Pick<AtelierRepository, "checkVersions" | "findInitiative">,
-  ) {
+  constructor(workspaceDir: string, workspace: ChangeWorkspace) {
     this.#workspace = workspace;
     this.#workspaceDir = workspaceDir;
     this.#dir = join(workspaceDir, ".local", "agents", "changes");

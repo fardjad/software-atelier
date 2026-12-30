@@ -66,7 +66,7 @@ A program imports no other program, and `controller/instance/` counts as one of 
 | `agents/`    | Roles and external agents                                                                 |
 | `extending/` | The Playbook and extension contract as a whole, and whatever needs several areas for that |
 
-An area may import only the areas above it in this table: `extending/` may import all of them, and `workspace/` imports none. It imports another area through the `index.ts` of that area, and its own files directly.
+An area may import only the areas above it in this table: `extending/` may import all of them, and `workspace/` imports none. It imports another area through the `index.ts` of that area, and its own files directly. Each model and application area names its exports in `index.ts`; it does not use `export *` there.
 
 - Each area declares its own part of the Playbook contract, and `extending/` puts the parts together into `Playbook` and `PlaybookBundle`.
 - What hands a Playbook something of a higher area is in `extending/`, such as an operation with its context, the check before a record is saved, and a validator with its input.

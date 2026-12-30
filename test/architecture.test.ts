@@ -56,13 +56,23 @@ const importsOf = (filePath: string, text: string): string[] => {
   const scanned = transpiler.scan(text).imports.map((i) => i.path);
   const typeImports = [
     ...text.matchAll(
-      /\b(?:import|export)\s+type\s+(?:[^"']*from\s+)?["']([^"']+)["']/g,
+      /\b(?:import|export)\b\s*(?:type\s+[^"']*?|\{[^}]*\})\s*from\s*["']([^"']+)["']/g,
     ),
   ].map((m) => m[1] ?? "");
   return [...new Set([...scanned, ...typeImports])];
 };
 
 describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensions)", () => {
+  test("finds dependencies in inline type-only imports and re-exports", () => {
+    expect(
+      importsOf(
+        "module.ts",
+        `import { type Input } from "./inputs.ts";
+         export { type Output as Result } from "./outputs.ts";`,
+      ).sort(),
+    ).toEqual(["./inputs.ts", "./outputs.ts"]);
+  });
+
   test("Core source uses vocabulary and module references independent of Hyperagentic", async () => {
     // Match collection and action literals, labels, and identifiers that name the concepts.
     // Everyday uses like "run checks" and "read the source" are Core vocabulary too.
@@ -432,6 +442,19 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     }
 
     expect(violations).toEqual([]);
+  });
+
+  test("area indexes export only named members", async () => {
+    const indexes = new Bun.Glob("**/index.ts");
+    const area =
+      /^(?:playbooks\/[^/]+\/)?(?:model|application)\/[^/]+\/index\.ts$/;
+    const wrong: string[] = [];
+    for await (const path of indexes.scan("src")) {
+      if (!area.test(path)) continue;
+      const text = await Bun.file(`src/${path}`).text();
+      if (/\bexport\b\s*(?:type\s+)?\*/.test(text)) wrong.push(`src/${path}`);
+    }
+    expect(wrong.sort()).toEqual([]);
   });
 
   test("the areas of model/ follow the arrows, and import each other through index.ts", async () => {

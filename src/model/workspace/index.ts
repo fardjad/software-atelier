@@ -1,25 +1,31 @@
-export * from "./alignment.ts";
-export * from "./archive.ts";
-export * from "./artifact-graph.ts";
-export * from "./change-set.ts";
-export * from "./collections.ts";
-export * from "./completion.ts";
-export * from "./docs.ts";
-export * from "./drift.ts";
-export * from "./impact.ts";
-export * from "./initiative.ts";
-export * from "./initiative-names.ts";
-export * from "./iteration-choice.ts";
-export * from "./markdown-patch.ts";
-export * from "./operation-text.ts";
-export * from "./page-checks.ts";
-export * from "./page-groups.ts";
-export * from "./page-states.ts";
-export * from "./page-text.ts";
-export * from "./placeholders.ts";
-export * from "./playbook.ts";
-export * from "./revisions.ts";
-export * from "./search.ts";
-export * from "./signal-actions.ts";
-export * from "./templates.ts";
-export * from "./validation.ts";
+export type { ArtifactId } from "./artifact-graph.ts";
+export type {
+  ChangeOrigin,
+  ChangeSetContext,
+  OperationResult,
+} from "./change-set.ts";
+export type {
+  CollectionRecord,
+  CollectionRecordsMap,
+  CollectionSpec,
+  RecordRef,
+} from "./collections.ts";
+export {
+  type DocsDocument,
+  type DocsExplorerReport,
+  type DocsTreeNode,
+  extractMarkdownHeadings,
+  humanizeDocSegment,
+} from "./docs.ts";
+export type { Initiative, Iteration, Page, PhaseId } from "./initiative.ts";
+export { checkPages } from "./page-checks.ts";
+export { extractSavedPageText } from "./page-text.ts";
+export type { WorkspaceBundle, WorkspacePlaybook } from "./playbook.ts";
+export type { CoreSignalAction, SignalAction } from "./signal-actions.ts";
+export { mergePageTemplates, type PageTemplate } from "./templates.ts";
+export type {
+  FoundIssue,
+  MermaidParseFailure,
+  ValidationIssue,
+  ValidationReport,
+} from "./validation.ts";

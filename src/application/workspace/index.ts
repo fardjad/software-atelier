@@ -1,16 +1,43 @@
 /** The interface of the workspace area. Other areas import only this. */
-export * from "./apply-change-set/apply-change-set.ts";
-export * from "./check-versions/check-versions.ts";
-export * from "./check-versions/core-upgrades.ts";
-export * from "./check-versions/upgrade-gate.ts";
-export * from "./close-iteration/close-iteration.ts";
-export * from "./content-changes.ts";
-export * from "./errors.ts";
-export * from "./manage-initiatives/manage-initiatives.ts";
-export type { PageInput } from "./prepare-page.ts";
-export * from "./read-content/read-content.ts";
-export * from "./read-impact/read-impact.ts";
-export * from "./reconcile/reconcile.ts";
-export * from "./save-page/save-page.ts";
-export * from "./save-record/save-record.ts";
-export * from "./search/search.ts";
+export {
+  ApplyChangeSet,
+  applyChangeSet,
+  parseChangeSet,
+} from "./apply-change-set/apply-change-set.ts";
+export { CheckVersions } from "./check-versions/check-versions.ts";
+export {
+  CORE_DATA_VERSION,
+  CORE_UPGRADES,
+} from "./check-versions/core-upgrades.ts";
+export {
+  assertCurrentVersions,
+  completeLocalVersions,
+  type GatePlaybook,
+  type LocalVersions,
+  OLDEST_DATA_VERSION,
+  type StoredInitiativeVersion,
+  type StoredVersions,
+  WorkspaceVersionError,
+} from "./check-versions/upgrade-gate.ts";
+export { CloseIteration } from "./close-iteration/close-iteration.ts";
+export { ContentChanges } from "./content-changes.ts";
+export {
+  InitiativeIdError,
+  InitiativeNotFoundError,
+  NoInitiativeError,
+  RecordIdError,
+} from "./errors.ts";
+export {
+  type InitiativeRef,
+  ManageInitiatives,
+  type RefusedInitiative,
+} from "./manage-initiatives/manage-initiatives.ts";
+export {
+  type CompactOutline,
+  ReadContent,
+} from "./read-content/read-content.ts";
+export { readImpact } from "./read-impact/read-impact.ts";
+export { Reconcile } from "./reconcile/reconcile.ts";
+export { SavePage } from "./save-page/save-page.ts";
+export { SaveRecord } from "./save-record/save-record.ts";
+export { Search } from "./search/search.ts";

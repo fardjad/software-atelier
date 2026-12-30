@@ -1,5 +1,7 @@
-import type { EvaluatedImpact } from "../../../../model/index.ts";
+import type { ImpactEvaluationInput } from "../../../../model/index.ts";
 
-export interface ImpactContent {
-  snapshot(): Promise<{ readonly impact: EvaluatedImpact }>;
+/** Reads signal activity from the same source as the rest of the impact inputs. */
+export interface ImpactActivity<Source> {
+  comments(source: Source): ImpactEvaluationInput["comments"];
+  signals(source: Source): ImpactEvaluationInput["signals"];
 }
