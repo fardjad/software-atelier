@@ -96,7 +96,7 @@ export async function runController(options: {
   const waitingNote = setTimeout(
     () =>
       say(
-        `Waiting for the web app ${options.url ? `at ${options.url}` : `for ${workspaceDir}`}. Start it with: ${serveCommand(workspaceDir)}`,
+        `Waiting for the web app ${options.url ? `at ${options.url}` : `for ${workspaceDir}`}. Start it with: ${serveCommand(workspaceDir)}${options.url ? ` --port ${new URL(options.url).port}` : ""}`,
       ),
     1000,
   );

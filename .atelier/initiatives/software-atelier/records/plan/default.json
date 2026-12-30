@@ -1346,7 +1346,9 @@
         "id": "align-review-commands",
         "title": "Review the way of commands, listener, and export through the web app",
         "description": "Review `align-web-app`, `align-commands`, and `align-listener-export`. The web app accepts any local request, so look for ways in which an agent could act as the user, write outside its sandbox, or change another workspace. Check lost connections, two web apps, a worktree with the same initiative ids, a listener across a restart, and whether each message says what to do.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-30T02:35:38.132Z",
+        "note": "Re-review of the fixes (Opus 5.6, fresh context): every accepted decision about commands and the listener is met. One low gap left: JSX in .js and aliases (#name, tsconfig paths) are not followed for a failed extension. Being fixed or documented with align-docs.",
         "role": "reviewer",
         "dependsOn": [
           "align-listener-export",
@@ -1361,18 +1363,27 @@
           "Every accepted decision about commands and the listener is met."
         ],
         "result": {
-          "next": "Fix F1, F2, F4 and, if cheap, N1, N4, N5 and the missing sandbox caveats in run-agents.md. F3 (lost note on a redelivered claim) is left as is: the decision is met.",
           "changes": {
             "files": [],
             "fileCount": 0,
             "artifacts": [],
             "size": 0
           },
-          "taskId": "sig-408de9da.11"
-        },
-        "findings": {
-          "from": "align-review-commands",
-          "text": "Independent review (Opus 5.6, fresh context): checks 1 and 2 pass, check 3 fails narrowly. F1: src/infrastructure/listener/listen.ts ends for two different copies of one version, where the table \"Other code\" says it waits. F2: web-server/web-app-code.ts does not track files that a broken extension imports, so a fix goes unnoticed, against a-command-stops-if-an-extension-changed. F4: unfinished-change.ts and cli.md say any command finishes an interrupted change, which needs the web app now."
+          "checks": [
+            {
+              "check": "No command or request from one can count as the user's approval.",
+              "result": "passed"
+            },
+            {
+              "check": "Each situation of the description is tried or read in the code, and the result says which.",
+              "result": "passed"
+            },
+            {
+              "check": "Every accepted decision about commands and the listener is met.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-c6c49206.3"
         },
         "rounds": {
           "max": 3,
@@ -1392,7 +1403,9 @@
         "id": "align-docs",
         "title": "Complete the architecture rules and shorten AGENTS.md",
         "description": "Decision `architecture-rules-are-documented-and-agents-md-links-to-them`. Check that `code-organization.md` has every rule of `solution-code-layout` and `areas-use-cases-and-boundaries`, each written once, and that it matches the code and `test/architecture.test.ts`. `AGENTS.md` keeps what an agent needs each time: the dotenv rules, where answers about the workspace go, and links that say when to read them (code organization before changing code, the documentation index for the rest). Move the section about processes in Herdr to a how-to for maintainers, with a link to read if `HERDR_ENV` is 1, and add how to run Atelier while you change its data format. Check `architecture.md`, the documentation index, and the changelog.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-30T02:44:08.682Z",
+        "note": "code-organization.md holds the architecture rules, AGENTS.md is shortened, and the Herdr rules and data format practice are in a new maintainers' how-to. Also closed the review leftovers (imports of a failed extension, hint and doc wording). Verified: typecheck, check, build:client, check:binary, and the full suite (768 tests, 72 files) pass.",
         "role": "implementer",
         "dependsOn": [
           "align-review-commands"
@@ -1404,7 +1417,54 @@
           "`code-organization.md` states the layers, areas and arrows, use case folders, the boundary between Core and the Playbook, the programs, where tests go, and the entry points, and names no file that is gone.",
           "`AGENTS.md` repeats no rule of another page and no list of the documentation index.",
           "`bun test test/docs.test.ts` and `bun run check` pass."
-        ]
+        ],
+        "result": {
+          "next": "tsconfig path aliases of a package that was missing at load time are not followed, which extend-atelier.md says. The worktree commands of the new how-to were not run.",
+          "changes": {
+            "files": [
+              "AGENTS.md",
+              "CHANGELOG.md",
+              "docs/README.md",
+              "docs/maintainers/how-to/run-atelier-while-working-on-it.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/how-to/run-agents.md",
+              "docs/user/reference/cli.md",
+              "src/infrastructure/adapters/persistence/unfinished-change.ts",
+              "src/infrastructure/commands/remote.ts",
+              "src/infrastructure/controller/controller-command.ts",
+              "src/infrastructure/listener/listen.ts",
+              "src/infrastructure/shared/code-version.ts",
+              "src/infrastructure/shared/shell-quote.ts",
+              "src/infrastructure/web-server/command-route.ts",
+              "src/infrastructure/web-server/export-route.ts",
+              "src/infrastructure/web-server/web-app-code.ts",
+              "test/command-client.test.ts",
+              "test/extensions.test.ts",
+              "test/listener.test.ts",
+              "test/web-app.test.ts"
+            ],
+            "fileCount": 22,
+            "artifacts": [],
+            "size": 77658
+          },
+          "checks": [
+            {
+              "check": "`code-organization.md` states the layers, areas and arrows, use case folders, the boundary between Core and the Playbook, the programs, where tests go, and the entry points, and names no file that is gone.",
+              "result": "passed"
+            },
+            {
+              "check": "`AGENTS.md` repeats no rule of another page and no list of the documentation index.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun test test/docs.test.ts` and `bun run check` pass.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.12"
+        }
       }
     ],
     "archivedSteps": [
@@ -1986,7 +2046,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-30T02:31:39.198Z"
+    "updatedAt": "2026-12-30T02:44:08.682Z"
   },
-  "updatedAt": "2026-12-30T02:31:39.365Z"
+  "updatedAt": "2026-12-30T02:44:08.781Z"
 }

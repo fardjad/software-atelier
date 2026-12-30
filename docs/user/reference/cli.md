@@ -55,7 +55,7 @@ These work without it: `serve`, `init` before there is a workspace, `recovery ac
 Apart from `listen`, which [waits](#browser-and-signals), a command stops, and changes nothing, in these cases:
 
 - No web app runs for the workspace, or the command cannot connect to it. It says how to start one. If the data is older or newer than Atelier, or cannot be read, it says that instead.
-- The web app runs other code, for example after an update of Atelier, or because `server.ts` of an extension changed since it was loaded. The command says what to restart. This also counts for `finish` and the `signal` commands.
+- The web app runs other code, for example after an update of Atelier, or because `server.ts` of an extension, or something that it imports, changed since it was loaded. The command says what to restart. This also counts for `finish` and the `signal` commands.
 
 If the connection breaks while a command runs, it says that it does not know whether it saved. Read what it was about before you run it again.
 

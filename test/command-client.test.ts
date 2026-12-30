@@ -127,6 +127,21 @@ test("a --json file that is not there is named, and nothing changes", async () =
   expect(await contentOf(dir)).toEqual(before);
 });
 
+test("the controller says how to start the web app, on the port that it was given", async () => {
+  const { dir, id } = await workspace();
+  const controller = program([
+    ...["controller", "--initiative", id, "--workspace", dir],
+    ...["--port", "1"],
+  ]);
+  const decoder = new TextDecoder();
+  let out = "";
+  for await (const chunk of controller.stdout) {
+    out += decoder.decode(chunk);
+    if (out.includes("Waiting")) break;
+  }
+  expect(out).toContain(`atelier serve --workspace ${dir} --port 1\n`);
+}, 20_000);
+
 describe("without a web app", () => {
   test("a command stops, says how to start one, and changes nothing", async () => {
     const { dir } = await workspace();

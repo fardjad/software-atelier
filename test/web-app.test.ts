@@ -167,6 +167,9 @@ test.each([
   ["a file outside its folder", "../../lib/x.js", "../../lib/x.js", BROKEN],
   ["a file that a file imports", "./first.js", "second.js", BROKEN],
   ["a package", "broken-package", "node_modules/broken-package/a.js", BROKEN],
+  ["a file that JSX in .js imports", "./view.js", "helper.js", BROKEN],
+  ["an import of its own package", "#helper", "helper.js", BROKEN],
+  ["its own package by name", "failed-extension", "helper.js", BROKEN],
   [
     "a package that is not installed yet",
     "late-package",
@@ -182,6 +185,14 @@ test.each([
     `import { value } from "${specifier}";\nexport const operations = [value];`,
   );
   await Bun.write(join(extension, "first.js"), 'export * from "./second.js";');
+  await Bun.write(
+    join(extension, "view.js"),
+    'export { value } from "./helper.js";\nexport const view = <div />;',
+  );
+  await Bun.write(
+    join(extension, "package.json"),
+    '{"name":"failed-extension","imports":{"#helper":"./helper.js"},"exports":"./helper.js"}',
+  );
   if (specifier === "broken-package") {
     await Bun.write(
       join(extension, "node_modules/broken-package/package.json"),

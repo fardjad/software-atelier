@@ -90,7 +90,7 @@ An agent claims a task before it works on it, so that nobody else does the same 
 
 A task can wait for a record, such as a question that only you can answer. The agent then gives its claim back. Once you answer, Atelier sends one signal for everything that waited for this answer.
 
-A task can have a list of checks. The agent reports the result of each, and a task with a failed check cannot be done.
+A Playbook can ask for more in a result than whether the task is done. For example, a step of a plan in the embedded Playbook can list checks. The agent reports the result of each, and a task with a failed check cannot be done.
 
 ### Drift
 
@@ -122,7 +122,7 @@ Two things keep the processes from overwriting each other:
 
 With recovery active, Atelier collects the files for a change before replacing any of them. A multi-file save prepares all the replacements and deletions in `.local/unfinished-change.json`. After the replacements reach disk, Atelier updates the generation and removes the prepared file. Readers that need several files check the generation and prepared file before and after the read. If a save overlaps the read, Atelier waits or retries.
 
-An error before preparation finishes leaves the workspace files as they were. An I/O error during replacement leaves the prepared file available so the next command or the web app can finish the save once the cause is fixed. The same recovery runs after a crash. If someone changed a file in the meantime, for example by switching branches, Atelier leaves the remaining files alone and sets the prepared change aside. [Validation explains what to check](../reference/cli.md#crash-recovery).
+An error before preparation finishes leaves the workspace files as they were. An I/O error during replacement leaves the prepared file available. Once the cause is fixed, the web app finishes the save: with the next command while it runs, or when it starts. The same recovery runs after a crash. If someone changed a file in the meantime, for example by switching branches, Atelier leaves the remaining files alone and sets the prepared change aside. [Validation explains what to check](../reference/cli.md#crash-recovery).
 
 Older processes write without checking for a prepared change. [Turn on crash recovery](../how-to/upgrade-a-workspace.md#turn-on-crash-recovery) from outside the controller so running work can finish and the old processes can stop before the new write path starts.
 
@@ -182,15 +182,15 @@ External agents follow the same rules about project files, pages, and records as
 
 It is called Hyperagentic Software. Core knows it only through the same interface as every other Playbook.
 
-| Part           | What it defines                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phases         | Discover, Discuss, Model, and Plan                                                                                                                |
-| Records        | Decisions, questions, grillings, glossary terms, diagrams, sources, whether a problem needs a model, a plan, and a build report                   |
-| Page types     | For example a problem brief, a decision log, a domain model, architecture boundaries, and a plan. `atelier hyperagentic template list` lists them |
-| Rules          | When a page is aligned or settled, what an iteration keeps, and what `atelier validate` finds, such as an accepted decision without a page        |
-| Operations     | Apply an accepted decision to pages, grill a page in rounds, and list all chains                                                                  |
-| Roles          | Architect, researcher, editor, engineer, implementer, and reviewer. The assistant is from Core                                                    |
-| Parts of pages | Lists and diagrams that a page can show with a placeholder, such as `[[hyperagentic:diagram:login]]`                                              |
+| Part           | What it defines                                                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phases         | Discover, Discuss, Model, and Plan                                                                                                                               |
+| Records        | Decisions, questions, grillings, glossary terms, diagrams, sources, whether a problem needs a model, a plan with its measures and assessment, and a build report |
+| Page types     | For example a problem brief, a decision log, a domain model, architecture boundaries, and a plan. `atelier hyperagentic template list` lists them                |
+| Rules          | When a page is aligned or settled, what an iteration keeps, and what `atelier validate` finds, such as an accepted decision without a page                       |
+| Operations     | Apply an accepted decision to pages, grill a page in rounds, and list all chains                                                                                 |
+| Roles          | Architect, researcher, editor, engineer, implementer, and reviewer. The assistant is from Core                                                                   |
+| Parts of pages | Lists and diagrams that a page can show with a placeholder, such as `[[hyperagentic:diagram:login]]`                                                             |
 
 ### The chain of a problem
 

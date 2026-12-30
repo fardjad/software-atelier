@@ -20,9 +20,24 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 
 - Start with the glossary area. A term in Playbook or one of its four areas belongs to `src/playbooks/hyperagentic/`, including its types, rules, stored data, routes, and views. Core may provide a generic mechanism, but it does not name or special-case that concept.
 - A term in a Core area belongs to Core and works with any Playbook. Core does not assume a phase, page type, record collection, rule, operation, or action name from a Playbook. The only role in Core is the general assistant.
-- Core calculates activity for Atelier Impact. Hyperagentic owns the measures and assessment records, the rules that interpret them, and the components that display them. Other Playbooks choose their own records and views.
 - When a term changes owner, move its type, rule, storage handling, route, and view together, and update the glossary.
-- The glossary areas decide ownership. Inside Core, code still follows the layer split below.
+- The glossary areas decide ownership. Code still follows the layer split below.
+
+## Between Core and the Playbook
+
+- The embedded Playbook in `src/playbooks/hyperagentic/` has no privileges. It uses the same public contract as an extension in `.atelier/extensions/<id>/` or a package. Its types, routes, screens, and tests must not need a private Core hook.
+- What a Playbook needs from Core is a generic mechanism, which each Playbook fills with its own terms:
+
+| Core has                                                                                              | Hyperagentic uses it for                                   |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Record collections and rules that settle a phase                                                      | Its records, such as measures and the assessment of a plan |
+| `awaitedRecords`: when a record is settled, what it asks, and how a reply is saved                    | Questions                                                  |
+| `taskOrigins`, `origin`, `originId`: what a task was made for. Core says origin where one says step   | Plan steps                                                 |
+| `resultFields` of a task origin: what else a result says, what the agent is told, and what is refused | Checks, and that a task with a failed check is not done    |
+| `series` and `afterSeries`: tasks that belong together, and the call when all are finished            | Executions                                                 |
+
+- Core counts the activity for Atelier Impact. Hyperagentic adds measures and one-way doors, with their records, rules, and components. Other Playbooks choose their own records and views.
+- Playbooks, extensions, and library callers get the narrow `Atelier` interface, never the use cases or adapters. `PlaybookServerContext` hands it to `registerRoutes` as `atelier`. A use case of a Playbook declares a port with the few methods that it needs, and `Atelier` fits it.
 
 ## Layers and imports
 
@@ -33,33 +48,40 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 | Infrastructure | `src/infrastructure/` | The programs, what they tell each other, what implements the ports, and what they share            | Application and model; it implements ports and calls use cases                                                                          |
 | Playbooks      | `src/playbooks/<id>/` | One Playbook for each folder                                                                       | Public Core entry points only; no internal `application/` or `infrastructure/` imports, and no filesystem access                        |
 
+`model/` and `application/` have the same areas, in Core and in the embedded Playbook. Make modules deep, with simple and narrow interfaces.
+
 The folders in `src/infrastructure/` show which program loads what:
 
 | Folder                 | What belongs there                                                                                                         | May import, besides `application/` and `model/`                 |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `composition/`         | Reads the command line, creates the adapters, and starts a program                                                         | `adapters/`, `shared/`, `protocol/`, and each program it starts |
 | `commands/`            | What a command does in its own process: sending it to the web app, what works without one, and writing an export           | `adapters/`, `shared/`, `protocol/`                             |
-| `listener/`            | `atelier listen`, which asks the web app for work                                                                          | `adapters/`, `shared/`, `protocol/`                             |
+| `listener/`            | `atelier listen`, which asks the web app for work                                                                          | `shared/`, `protocol/`                                          |
 | `web-server/`          | The HTTP and WebSocket server, which also runs the commands and writes their output, and what only it uses                 | `adapters/`, `shared/`, `protocol/`                             |
-| `web-ui/`              | The React app. Code for one area is in `workspace/`, `signals/`, `agents/`, or `extending/`                                | `shared/`, `protocol/`                                          |
+| `web-ui/`              | The React app. Code for one area is in `workspace/`, `signals/`, `agents/`, or `extending/`                                | `shared/`, `protocol/`, and in `main.tsx` `src/client.ts`       |
 | `controller/`          | `atelier controller`, which runs the agents                                                                                | `adapters/`, `shared/`, `protocol/`                             |
 | `controller/instance/` | The process of one agent instance, which runs Pi. The controller starts it without importing its code                      | `adapters/`, `shared/`, `protocol/`                             |
 | `protocol/`            | What the programs tell each other                                                                                          | nothing else                                                    |
 | `adapters/`            | What implements the ports, such as persistence and extension loading, the build of the browser app, and the embedded files | `shared/`, `protocol/`                                          |
 | `shared/`              | Code that several programs use, with no port and no protocol                                                               | `adapters/`, `protocol/`                                        |
 
-A program imports no other program, and `controller/instance/` counts as one of its own. Only `composition/` imports a program, and only with `import()` when it starts it, so that each process loads only what it runs. `adapters/`, `protocol/`, and `shared/` import no program. `src/cli.ts` only exports what `composition/` offers.
+A program imports no other program, and `controller/instance/` counts as one of its own. Only `composition/` imports a program, and only with `import()` when it starts it, so that each process loads only what it runs and the web app watches no other program. `composition/` imports neither `web-ui/` nor `controller/instance/`, so each of those puts its parts together in its own folder. `adapters/`, `protocol/`, and `shared/` import no program. Where a program covers several areas, they show inside it, such as `web-ui/signals/`. A new program gets a folder of its own, such as `mcp-server/` for an MCP server.
+
+Code that runs in the browser reaches no module of Node. `scripts/build-client.ts` only calls `adapters/build-client.ts`. Only `controller/instance/` loads the agent SDK (`@earendil-works/pi-coding-agent` and `pi-tui`), and other code takes only types from it. The MCP connections that the controller holds, in `adapters/mcp/`, use `@earendil-works/pi-mcp`. The rest of Core knows roles, tasks, and results, not Pi.
+
+Workspace storage is behind the `store` ports of the use cases, which `FilesystemRepository` in `adapters/persistence/` implements. Together they are the type `AtelierRepository`. Model and application code do not read or write workspace files.
+
+## Commands and the web app
+
+[Installation and commands](../../user/reference/cli.md#the-web-app-has-to-run) says how commands behave. These rules are about the code.
 
 A command that does one thing and exits is run by the web app. `commands/remote.ts` sends its arguments to `POST /api/command` (`protocol/commands.ts`), with the content of a file that `--json` names, and prints what comes back. `web-server/command-route.ts` parses the arguments again with `shared/command-arguments.ts`, and runs the command in `ContentChanges.asCommand`, so that it counts as `cli` and not as `browser`. A new command goes into `web-server/run-command.ts`. It must not read a path that the arguments name, or read the environment or folder of its own process for the caller. Only `commands/without-web-app.ts` and what `composition/` lists as running on the files open the workspace in a command; `test/architecture.test.ts` checks this. A test that runs a command starts a web app with `test/support/web-app.ts`.
 
 The listener and `export` are clients of the web app too, with their own messages in `protocol/`. `listener/` asks `POST /api/listen` again and again, and `web-server/listen-route.ts` does one round of it. It keeps the id of a claim until it has the answer, so that a lost answer gets the same claim. `commands/export.ts` asks `POST /api/export` for the files of the website and writes them. That call names no folder: the web app must write to none that a caller names. Neither program reads or writes workspace files, which `test/architecture.test.ts` checks.
 
-The web app publishes a local address in `<workspace>/.local/web-app.json`. Clients verify the workspace reported by `GET /api/web-app` before using it. The address can be left behind after an abrupt exit; the workspace lock, not the address file, prevents two web apps from serving the same workspace. `shared/web-app.ts` handles discovery, and `shared/code-version.ts` compares hashes and release versions without loading the web app's code. Paths of Atelier files in the response are relative to the installation so the same release can be compared across installations. The standalone build embeds those hashes. Browser assets have their own reload mechanism.
+The web app publishes a local address in `<workspace>/.local/web-app.json`, and removes it when it ends. Clients verify the workspace reported by `GET /api/web-app` before using it. The address can be left behind after an abrupt exit; the workspace lock, not the address file, prevents two web apps from serving the same workspace. `shared/web-app.ts` handles discovery, and `shared/code-version.ts` compares hashes and release versions without loading the web app's code. Paths of Atelier files in the response are relative to the installation so the same release can be compared across installations. The standalone build embeds those hashes. Browser assets have their own reload mechanism. The controller finds the web app in the same way, unless it gets `--port`.
 
-- Imports point inward: `infrastructure` can import `application`, and both can import `model`. Nothing in `model` imports outward.
-- Workspace storage is behind the `store` ports of the use cases, which `FilesystemRepository` in `src/infrastructure/adapters/persistence/` implements. Together they are the type `AtelierRepository`. Model and application code do not read or write workspace files.
-- Only `src/infrastructure/controller/instance/` loads the agent SDK (`@earendil-works/pi-coding-agent` and `pi-tui`). Other code takes only types from it. The MCP connections that the controller holds, in `adapters/mcp/`, use `@earendil-works/pi-mcp`. The rest of Core knows roles, tasks, and results, not Pi.
-- `src/playbooks/hyperagentic/` is not privileged. It uses the same public contract as an extension in `.atelier/extensions/<id>/` or a package. Its types, routes, screens, and tests must not need a private Core hook.
+`web-server/web-app-code.ts` keeps a hash of each file that the web app loaded when it started: Atelier, Playbooks, extensions, and what these import. A command then needs none of this code itself. Code that the web app reads again while it runs, such as `client.tsx`, `playbook.yaml`, and templates, stops no command.
 
 ## Areas of the model
 
@@ -89,14 +111,15 @@ An area may import only the areas above it in this table: `extending/` may impor
 | `agents/`    | `manage-roles`, `route-tasks`, `manage-instances`, `manage-external-agents`, `hold-project-files`, `manage-keys`                                                |
 | `extending/` | `load-playbooks`, `list-contributions`, `read-snapshot`, `run-operation`, `validate`                                                                            |
 
-- The folder of a use case has its code, a `ports/` folder that declares what it needs, and its tests. A port has only the methods that its use case calls. A use case imports no port of another use case.
+- The folder of a use case has its code, a `ports/` folder that declares what it needs, and its tests. A port has only the methods that its use case calls. One adapter implements many small ports, so a signature can appear in more than one. A use case imports no port of another use case.
+- What spans all areas is in `extending/`, such as a snapshot, the context of an operation, and validation.
 - What several use cases of an area share is next to their folders. Other areas import the area through its `index.ts`.
 - The areas follow the order of the model. An area gets what it needs from a higher one through a port, which the higher area implements. For example, `save-record` and `apply-change-set` declare the check before a save, and `load-playbooks` implements it.
-- `src/infrastructure/shared/atelier.ts` connects the use cases to their adapters. Core programs call the use cases directly; Playbook and extension routes get only the `Atelier` interface.
+- `src/infrastructure/shared/atelier.ts` connects the use cases to their adapters. Core programs call the use cases directly.
 
 ## Areas of the embedded Playbook
 
-`src/playbooks/hyperagentic/` has its own `model/` and `application/` layers. In each, an area may import the areas above it through their `index.ts` files:
+`src/playbooks/hyperagentic/` has its own `model/`, `application/`, and `infrastructure/`, with the same rules between the layers as Core. In `model/` and `application/`, an area may import the areas above it through their `index.ts` files:
 
 | Area         | Model                                   | Application                                                                  |
 | ------------ | --------------------------------------- | ---------------------------------------------------------------------------- |
@@ -104,9 +127,12 @@ An area may import only the areas above it in this table: `extending/` may impor
 | `plans/`     | Plans, steps, checks, reviews, measures | `execute-plan`, `finish-step`, `edit-plan`, `record-measures`                |
 | `grilling/`  | Grillings, rounds, fresh checks         | `start-grilling`, `save-round`, `continue-grilling`, `stop-grilling`         |
 | `chains/`    | Problems, chains, sources, page states  | `list-chains`, `close-gap`, `close-iteration`, `read-start-page`             |
-| `playbook/`  | Combines the areas' contributions       | Assembles the Playbook; no use cases of its own                              |
+| `playbook/`  | Puts the areas together                 | Assembles the Playbook; no use cases of its own                              |
 
-Use cases declare their own ports, as in Core. A lower area that needs a higher one takes it through a port or as input. For example, answering a question lets grilling resume a round, and the plan's record checks use what chains kept in past iterations. These two layers import Core only through `software-atelier/model` and `software-atelier/application`; the latter is types only.
+- `playbook/` is for the Playbook what `extending/` is for Core: its templates, schemas, validators, policies, roles, collections, upgrades, and id. A large file of these is divided by area.
+- Use cases declare their own ports, as in Core. A lower area that needs a higher one takes it through a port or as input. For example, answering a question lets grilling resume a round.
+- `model/` and `application/` import Core only through `software-atelier/model` and `software-atelier/application`, and never one of its areas. They import no React or Hono. A file there has fewer than 800 lines.
+- What needs React or Hono, or imports `infrastructure/`, is in `infrastructure/`, also if it puts things together.
 
 The embedded Playbook has two infrastructure programs. Neither imports the other. The top of the Playbook holds only its layers and any entry files.
 
@@ -115,7 +141,7 @@ The embedded Playbook has two infrastructure programs. Neither imports the other
 | `infrastructure/web-ui/`     | The client build loads `client.tsx`, which registers blocks, placeholders, and views from their areas. For example, questions are in `decisions/`, and the executable plan and Atelier Impact are in `plans/`. |
 | `infrastructure/web-server/` | `playbook.ts` attaches `server.ts` to the server bundle. Each area's Hono routes call the Playbook's use cases. `server.ts` wires the ports that connect those use cases across areas.                         |
 
-Inside a program, use `playbook/` for screens or adapters that compose areas and `shared/` for code used by several areas that belongs to none of them.
+A program has its entry file at its top, and everything else in a folder of an area, in `playbook/` for what composes areas, or in `shared/` for code of several areas that belongs to none of them.
 
 ## Public entry points
 
@@ -130,13 +156,13 @@ A Playbook or extension imports only the public entry points:
 | `src/cli.ts`               | `software-atelier/cli`         | The command line                                           |
 | `src/playbooks/index.ts`   | `software-atelier/playbooks`   | The embedded Playbook bundle for library callers           |
 
-Inside this repository a Playbook imports the same public files, such as `../../model/index.ts` and `../../client.ts`. No module in `src/model/`, `src/application/`, or `src/infrastructure/` imports a concrete Playbook. `src/bin.ts` passes the embedded bundle to the CLI, and callers of the library pass the bundles they want. The files of an extension and its routes are described in [Extend Atelier](../../user/how-to/extend-atelier.md).
+Inside this repository a Playbook imports the same public files, such as `../../model/index.ts` and `../../client.ts`. No module in `src/model/`, `src/application/`, or `src/infrastructure/` imports a concrete Playbook. `src/bin.ts` passes the embedded bundle to the CLI, `adapters/build-client.ts` builds its screens, and callers of the library pass the bundles they want. `src/application/index.ts` has only types and imports no `infrastructure/`, so the `application/` of a Playbook can use it. The entry files at the top of `src/` only export and start. The files of an extension and its routes are described in [Extend Atelier](../../user/how-to/extend-atelier.md).
 
 ## Names, tests, and checks
 
 - Use glossary terms in types, functions, filenames, commands, routes, and documentation. `test/names.test.ts` rejects old names, and its list of replacements is in `test/support/old-names.ts`.
 - Keep tests of one file next to the file they test as `<name>.test.ts`. Tests that span several areas or programs live in `test/`, and shared helpers and fixtures live in `test/support/`. None of them are published.
-- The architectural checks are in `test/architecture.test.ts`. They guard the Core and Playbook boundary, layer and I/O rules, public-only imports and no filesystem access for Playbooks, Pi isolation, a second custom Playbook, and the uniform record primitives. When you add a boundary or a new area of leakage, add a check there.
+- `test/architecture.test.ts` checks the layers and areas, the ports of use cases, what imports a program, what Playbooks import and do, Hyperagentic terms in all of Core, the agent SDK, what commands, the listener, and `export` load, and that another Playbook works. Whether a module is deep stays a matter of review. When you add a boundary, add a check there.
 - `test/docs.test.ts` checks the glossary page, links between documentation pages, and the examples in the guides.
 
 Run these checks before you finish a change:

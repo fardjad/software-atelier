@@ -14,7 +14,8 @@ const LOADERS: Readonly<Record<string, "ts" | "tsx" | "js" | "jsx">> = {
   ".mts": "ts",
   ".cts": "ts",
   ".tsx": "tsx",
-  ".js": "js",
+  // Bun allows JSX in `.js`, but not in `.mjs` and `.cjs`.
+  ".js": "jsx",
   ".mjs": "js",
   ".cjs": "js",
   ".jsx": "jsx",
@@ -23,19 +24,30 @@ const LOADERS: Readonly<Record<string, "ts" | "tsx" | "js" | "jsx">> = {
 const isEnvFile = (path: string) =>
   /(^|[\\/])\.env[^\\/]*(?:[\\/]|$)/.test(path);
 
+/** Whether a package of this name is installed here, or is the one that the folder is part of. */
+function hasPackage(name: string, folder: string): boolean {
+  for (let at = folder; ; at = dirname(at)) {
+    if (existsSync(join(at, "node_modules", name))) return true;
+    try {
+      const own = JSON.parse(readFileSync(join(at, "package.json"), "utf8"));
+      if (own?.name === name) return true;
+    } catch {
+      // No package here, or one that cannot be read.
+    }
+    if (dirname(at) === at) return false;
+  }
+}
+
 /** The file that an import names, or undefined if there is none now. */
 function resolveImport(specifier: string, folder: string): string | undefined {
-  if (!specifier.startsWith(".") && !isAbsolute(specifier)) {
+  // `#name` is an import that the package declares for itself.
+  if (!/^[.#]/.test(specifier) && !isAbsolute(specifier)) {
     // Asking Bun for a package that is not there can make it look for it online.
     const name = specifier
       .split("/")
       .slice(0, specifier.startsWith("@") ? 2 : 1)
       .join("/");
-    let at = folder;
-    while (!existsSync(join(at, "node_modules", name))) {
-      if (dirname(at) === at) return undefined;
-      at = dirname(at);
-    }
+    if (!hasPackage(name, folder)) return undefined;
   }
   try {
     return Bun.resolveSync(specifier, folder);

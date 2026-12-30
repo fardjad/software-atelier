@@ -1,0 +1,60 @@
+# Run Atelier while you work on it
+
+This repository is a project with an Atelier workspace of its own, in `.atelier/`. So you run Atelier while you change it.
+
+## Processes in Herdr
+
+If `HERDR_ENV` is `1`, look for a tab named "Software Atelier Processes" in your Herdr workspace, and create it if it does not exist. It is yours to manage: start, stop, and restart what runs there when needed, without asking. Run `herdr --skill` to learn the commands.
+
+Each process has its own pane with this label:
+
+| Pane         | Command                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `web app`    | `bun run dev:self`                                                                                                            |
+| `controller` | `bun run atelier controller --initiative <id>`                                                                                |
+| `listener`   | `bun run atelier listen --agent claude-code --name "Claude Code" --initiative <id> --workspace .atelier --once \| tee <file>` |
+
+- Find the panes by tab name and label, because their IDs change. Create the ones that are missing.
+- Start the web app first. It restarts by itself when the code changes, but the controller and the listener do not. Restart those when code that they use has changed. The listener waits while the web app is away, and ends if it is older than the web app: then start it again.
+- Check that no agent is working before you stop the controller.
+- Give the listener your own name with `--agent`, such as `claude-code` for Claude Code.
+- Start the listener without `--target`, so that it gets both workspace and Self-Dev signals. While the controller runs, the built-in agents take the ones that they can handle, and the listener gets the rest and what the user chose it for.
+- Keep one listener running. It ends after each signal, so watch its file in the background, start it again, and then handle the signal.
+- Keep the output of each process visible in its pane, so that the user can follow the logs. If you also need it in a file, use `tee` instead of redirecting it.
+- Only manage this tab. Leave other tabs and panes alone.
+
+## While you change the data format
+
+As soon as the code in your working tree expects the data of the workspace in another form, it cannot open the workspace: the web app does not start, and commands stop. So before you start such a change, run Atelier from a copy of a commit that works with the data as it is.
+
+1. Make a Git worktree outside the project, in a folder that stays after a restart of the machine, and install its packages:
+
+   ```bash
+   git worktree add --detach ~/atelier-known-good <commit>
+   cd ~/atelier-known-good
+   bun install
+   ```
+
+2. Stop the web app, the controller, and the listener that run from the working tree.
+3. Run the web app, the controller, the listener, and every command from the worktree, and name the workspace of the project. In the Herdr panes, too:
+
+   ```bash
+   bun --no-env-file --config=/dev/null ~/atelier-known-good/src/bin.ts serve --workspace <project>/.atelier
+   bun --no-env-file --config=/dev/null ~/atelier-known-good/src/bin.ts outline --workspace <project>/.atelier
+   ```
+
+   Do not use `--self-dev` there, because it builds from the source of the worktree. A command from the working tree stops against this web app, because it runs other code.
+
+4. Try the new code only on disposable copies of the workspace. Copy `.atelier/`, without `.env` files and without the address of the running web app, into a temporary folder, and run the code of the working tree on the copy:
+
+   ```bash
+   copy=$(mktemp -d)
+   rsync -a --exclude='.env*' --exclude='*.env' --exclude=web-app.json .atelier "$copy/"
+   bun run atelier serve --workspace "$copy/.atelier" --port 0
+   ```
+
+   The web app prints the upgrade instructions if the copy needs them. Follow them on the copy, as in [Upgrade a workspace](../../user/how-to/upgrade-a-workspace.md), start the web app again, and check it with `validate` and `drift`. Name the copy with `--workspace` in every command.
+
+5. When the change is finished, stop what runs from the worktree, upgrade the workspace of the project in the same way, start Atelier from the working tree again, and remove the worktree with `git worktree remove ~/atelier-known-good`.
+
+[Releasing Atelier](releasing.md) says what else a new data version needs.
