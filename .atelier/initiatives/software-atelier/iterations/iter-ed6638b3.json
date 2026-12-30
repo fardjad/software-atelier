@@ -241,7 +241,9 @@
   "artifacts": {
     "executedStepTitles": [],
     "reportStatus": "passed",
-    "reportSummary": "Executed all 4 plan steps: GrillingTreeBlock 4-status inline popover, Align DriftPreviewModal, derived Open/Aligned/Settled iteration states (with execution + measurement gate) & full removal of legacy DocumentStatus/propagateDecisionStaleness, and global Close Iteration + per-record Iterations/History archive."
-  },
-  "impactSummary": "Both post-cutover success-criteria measures verified: 0 production references to legacy DocumentStatus/propagateDecisionStaleness, and 0 Open/Aligned pages removed by Close Iteration."
+    "reportSummary": "Executed all 4 plan steps: GrillingTreeBlock 4-status inline popover, Align DriftPreviewModal, derived Open/Aligned/Settled iteration states (with execution + measurement gate) & full removal of legacy DocumentStatus/propagateDecisionStaleness, and global Close Iteration + per-record Iterations/History archive.",
+    "assessment": {
+      "summary": "Both post-cutover success-criteria measures verified: 0 production references to legacy DocumentStatus/propagateDecisionStaleness, and 0 Open/Aligned pages removed by Close Iteration."
+    }
+  }
 }

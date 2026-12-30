@@ -169,7 +169,9 @@
       "Review everything together"
     ],
     "reportStatus": "passed",
-    "reportSummary": "Code, browser, commands, routes, instructions, and documentation now use the words of the glossary. All 14 steps are done, all 7 checks pass, and Codex passed the final review. The number of old words without a written reason was 2,333 at the start and is 0 now. Whether the words are clear to you is measured by your comments in the two weeks after this plan."
-  },
-  "impactSummary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    "reportSummary": "Code, browser, commands, routes, instructions, and documentation now use the words of the glossary. All 14 steps are done, all 7 checks pass, and Codex passed the final review. The number of old words without a written reason was 2,333 at the start and is 0 now. Whether the words are clear to you is measured by your comments in the two weeks after this plan.",
+    "assessment": {
+      "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    }
+  }
 }

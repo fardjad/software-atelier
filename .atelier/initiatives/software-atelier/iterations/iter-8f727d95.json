@@ -128,7 +128,9 @@
   "artifacts": {
     "executedStepTitles": [],
     "reportStatus": "passed",
-    "reportSummary": "Completed all 6 steps of the Core, Uniform CLI, and Zero-Privilege Embedded Playbook Refactor (v2.0.0) plus post-audit boundary hardening and UI parity restoration. Core now owns strictly methodology-agnostic persistence, uniform atelier record CLI, open PhaseId/DocumentType/CommentTarget/SignalAction, 2 document blocks plus public client registries (including Playbook contextActions, formatSignalLabel, phase-nested SidebarViewSpec, and archiveStageExtras), namespaced /api/ext/<namespace>/ sub-routers, Archive lifecycle contract, and automatic version-skew migration dispatcher. The Embedded Hyperagentic Playbook runs 100% on the public PlaybookBundle contract with verified zero-privilege parity."
-  },
-  "impactSummary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    "reportSummary": "Completed all 6 steps of the Core, Uniform CLI, and Zero-Privilege Embedded Playbook Refactor (v2.0.0) plus post-audit boundary hardening and UI parity restoration. Core now owns strictly methodology-agnostic persistence, uniform atelier record CLI, open PhaseId/DocumentType/CommentTarget/SignalAction, 2 document blocks plus public client registries (including Playbook contextActions, formatSignalLabel, phase-nested SidebarViewSpec, and archiveStageExtras), namespaced /api/ext/<namespace>/ sub-routers, Archive lifecycle contract, and automatic version-skew migration dispatcher. The Embedded Hyperagentic Playbook runs 100% on the public PlaybookBundle contract with verified zero-privilege parity.",
+    "assessment": {
+      "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    }
+  }
 }

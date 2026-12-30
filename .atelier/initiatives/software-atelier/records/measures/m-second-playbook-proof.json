@@ -1,0 +1,16 @@
+{
+  "id": "m-second-playbook-proof",
+  "collection": "measures",
+  "data": {
+    "id": "m-second-playbook-proof",
+    "name": "Custom 2-phase RFC Playbook E2E test with zero Core edits",
+    "target": "100% passing (0 Core file edits)",
+    "observed": "100% passing: custom rfcs collection, declarative alignment settlement, archive snapshot, /api/ext/rfc-workflow/ping isolation, and duplicate-namespace rejection",
+    "status": "met",
+    "evidence": "bun test m-second-playbook-proof passed",
+    "numericValue": 100,
+    "numericTarget": 100,
+    "unit": "%"
+  },
+  "updatedAt": "2026-12-28T11:29:43.945Z"
+}

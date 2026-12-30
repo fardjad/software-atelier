@@ -85,7 +85,9 @@
       }
     ],
     "reportStatus": "partial",
-    "reportSummary": "The release plan \"Plan the release of version 0.3.0\" is in progress. The sensitive data check (`release-checks`) is done; `release-upgrade-trial` was stopped with changes kept; the other four steps are pending. The plan's checks have not run yet, so there is no final build report for 0.3.0."
-  },
-  "impactSummary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    "reportSummary": "The release plan \"Plan the release of version 0.3.0\" is in progress. The sensitive data check (`release-checks`) is done; `release-upgrade-trial` was stopped with changes kept; the other four steps are pending. The plan's checks have not run yet, so there is no final build report for 0.3.0.",
+    "assessment": {
+      "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    }
+  }
 }

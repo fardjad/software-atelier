@@ -535,7 +535,9 @@
       }
     ],
     "reportStatus": "passed",
-    "reportSummary": "Atelier shows the chain of each problem: its discussion, its model, its steps in the plan, and what is missing first. All 15 steps are done, and all 6 checks pass. A separate agent reviewed the work twice. The first review found four defects, which are corrected. All 14 open problems of this workspace have chains, and three of them are finished."
-  },
-  "impactSummary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    "reportSummary": "Atelier shows the chain of each problem: its discussion, its model, its steps in the plan, and what is missing first. All 15 steps are done, and all 6 checks pass. A separate agent reviewed the work twice. The first review found four defects, which are corrected. All 14 open problems of this workspace have chains, and three of them are finished.",
+    "assessment": {
+      "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    }
+  }
 }

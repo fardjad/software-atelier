@@ -296,7 +296,9 @@
       "Compare one model with a model for each agent"
     ],
     "reportStatus": "passed",
-    "reportSummary": "Atelier runs its own agents. All 25 steps are done, and all checks pass: 232 tests, with a simulated model. In one small comparison with real models, a model for each agent cost more than Claude Sonnet 5.6 for everything: $0.46 and $0.29. The goal was at least 40% less. Gemini 4 Neon as the architect caused this. The other agents together cost 62% less."
-  },
-  "impactSummary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    "reportSummary": "Atelier runs its own agents. All 25 steps are done, and all checks pass: 232 tests, with a simulated model. In one small comparison with real models, a model for each agent cost more than Claude Sonnet 5.6 for everything: $0.46 and $0.29. The goal was at least 40% less. Gemini 4 Neon as the architect caused this. The other agents together cost 62% less.",
+    "assessment": {
+      "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+    }
+  }
 }
