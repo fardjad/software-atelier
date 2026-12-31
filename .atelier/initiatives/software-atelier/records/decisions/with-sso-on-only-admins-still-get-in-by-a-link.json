@@ -1,0 +1,32 @@
+{
+  "id": "with-sso-on-only-admins-still-get-in-by-a-link",
+  "collection": "decisions",
+  "data": {
+    "id": "with-sso-on-only-admins-still-get-in-by-a-link",
+    "title": "With SSO on, only admins still get in by a link",
+    "verdict": "Where an SSO extension is on, everybody signs in through it. Only the people whom you named admin in Atelier can also use a link, so that a broken extension cannot lock you out.",
+    "rationale": "One place decides who gets in, so closing somebody's account there shuts them out. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T03:25:46.037Z",
+    "approval": {
+      "confirmedAt": "2026-12-31T03:36:50.013Z",
+      "kind": "question",
+      "id": "q-auth-48-links-with-sso",
+      "quote": "No, only through SSO. okay so let's document this as well and the answer to the question is no, only through sso",
+      "at": "2026-12-31T03:25:45.000Z",
+      "answeredIn": "cli"
+    }
+  },
+  "updatedAt": "2026-12-31T03:36:50.013Z"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "your-block-list-also-counts-for-sso-people",
+  "collection": "decisions",
+  "data": {
+    "id": "your-block-list-also-counts-for-sso-people",
+    "title": "Your block list also counts for SSO people",
+    "verdict": "For somebody who comes through SSO, the extension says what they may do, and the block list that Atelier keeps for them is taken away from that.",
+    "rationale": "See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T03:29:34.144Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-50-sso-blocks",
+      "quote": "Yes, your block wins",
+      "at": "2026-12-31T03:29:10.527Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T03:29:34.144Z"
+}

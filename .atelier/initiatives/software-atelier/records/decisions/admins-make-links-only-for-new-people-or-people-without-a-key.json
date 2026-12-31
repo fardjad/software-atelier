@@ -32,11 +32,12 @@
         "admin-is-the-one-role-above-everybody-else"
       ],
       "approval": {
+        "confirmedAt": "2026-12-31T02:22:27.771Z",
         "kind": "quote",
         "quote": "don't overcomplicate things. admin can do anything",
         "at": "2026-12-31T01:54:45.167Z"
       }
     }
   },
-  "updatedAt": "2026-12-31T01:54:45.167Z"
+  "updatedAt": "2026-12-31T02:22:27.770Z"
 }

@@ -21,10 +21,11 @@
     ],
     "updatedAt": "2026-12-31T01:19:51.503Z",
     "approval": {
+      "confirmedAt": "2026-12-31T02:19:50.994Z",
       "kind": "quote",
       "quote": "Keys are per workspace! A key for workspace 1 should not work for workspace 2",
       "at": "2026-12-31T01:19:51.503Z"
     }
   },
-  "updatedAt": "2026-12-31T01:19:51.503Z"
+  "updatedAt": "2026-12-31T02:19:50.994Z"
 }

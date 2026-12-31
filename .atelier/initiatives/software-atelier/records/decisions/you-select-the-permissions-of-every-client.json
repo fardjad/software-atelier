@@ -13,7 +13,6 @@
     ],
     "topic": "Workspace and initiatives",
     "dependsOn": [
-      "atelier-gets-authentication-and-the-cli-uses-oauth",
       "several-people-can-use-one-web-app"
     ],
     "linkedPhases": [
@@ -27,5 +26,5 @@
       "at": "2026-12-30T12:15:59.493Z"
     }
   },
-  "updatedAt": "2026-12-30T12:15:59.493Z"
+  "updatedAt": "2026-12-31T02:59:52.893Z"
 }

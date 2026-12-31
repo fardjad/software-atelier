@@ -12,265 +12,204 @@
     "status": "clear",
     "repeat": true,
     "maxRounds": 20,
-    "startedAt": "2026-12-31T01:49:20.921Z",
-    "finishedAt": "2026-12-31T02:10:12.880Z",
+    "startedAt": "2026-12-31T03:09:46.145Z",
+    "finishedAt": "2026-12-31T04:28:47.402Z",
     "rounds": [
       {
         "by": "interview",
-        "summary": "Fixed the points of the last check that had one right answer, and asked about four choices.",
+        "summary": "A fresh agent checked the design, model pages, and plan. Its points with one right answer are corrected, and building SSO now is a question.",
         "found": [
-          "A new key did not copy the initiative scope of the browser key that made it.",
-          "A replaced signing key did not end keys in the registry, and the page did not say that it ends keys in every workspace.",
-          "The status of another person's comment was unprotected.",
-          "It was not said whether a person is the same actor in every workspace.",
-          "Smaller gaps: links bound to a workspace, what names a web app, a missing key store, program keys, waiting tasks of roles, controller keys of admins, role names in commands, and seeing agent output.",
-          "Open: admins relinking after ending keys, keys made from admin links, the CLI removing comments, and drift during an upgrade."
+          "WebSocket actions and controller calls declared no needs.",
+          "Text typed in a built-in agent's console had no sender.",
+          "Naming a task could not work for built-in agents, whose claim belongs to the controller.",
+          "Built-in agents could read the CLI login file in the configuration folder.",
+          "The SSO plugin interface gave no identity and could fall back to Core's rules.",
+          "Filtering of live events, closing consoles, per-person state, and trust by an admin were in no plan step.",
+          "Smaller points: who a printed link signs in, the kind of an access request, the address a proof signs, follow-ups of old work, step order, and tests without a terminal."
         ],
         "questions": [
-          "q-auth-37-end-then-relink",
-          "q-auth-38-keys-made-from-admin-links",
-          "q-auth-39-cli-resolves-comments",
-          "q-auth-40-drift-on-a-copy"
+          "q-auth-47-sso-now"
         ],
-        "at": "2026-12-31T01:49:54.900Z",
+        "at": "2026-12-31T03:14:32.426Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "A second fresh check found that nobody could have written an SSO extension with the interface as designed. It is now defined, and whether links keep working for others beside SSO is a question.",
+        "found": [
+          "An extension could not register an SSO provider or serve its callback.",
+          "The browser got no key after a provider's callback, and a POST callback was refused.",
+          "An outside identity had no place in the registry, so it could take over a person by name.",
+          "Who may get in with a plugin was undefined, and admins could be locked out.",
+          "Groups learned at sign-in were lost, and removed users kept their browser key.",
+          "No step proved that the interface can be used.",
+          "Agent state needed see-output, although others may see whether agents work.",
+          "Smaller points: needs of opening an initiative and the inbox, private agents and old work without a sender, and finishing another person's claim."
+        ],
+        "questions": [
+          "q-auth-48-links-with-sso"
+        ],
+        "at": "2026-12-31T03:21:41.245Z",
         "changes": {
           "items": [
             {
-              "before": "09bdca7b63be",
-              "after": "b8ae20373c7e",
-              "id": "Signing key storage"
+              "before": "a2f438c0d3e4",
+              "after": "58f73f52de3f",
+              "id": "Signing keys and plugins"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "A third fresh check found holes only in SSO. Three are corrected, and two are choices.",
+        "found": [
+          "Program keys and queued work of somebody without an identity kept working with SSO on.",
+          "With SSO on, a non-admin with an identity could still make and use device links.",
+          "Turning SSO off or switching it was not designed.",
+          "Linking an own identity could not be built safely, so it is dropped: admins use links anyway.",
+          "It was unclear whether Atelier's lists count for somebody who comes through SSO."
+        ],
+        "questions": [
+          "q-auth-49-sso-off",
+          "q-auth-50-sso-blocks"
+        ],
+        "at": "2026-12-31T03:27:52.456Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded both answers. A fourth fresh check found one hole, now closed.",
+        "found": [
+          "A key made from a link could keep working after SSO was turned on again."
+        ],
+        "minor": [
+          "An admin here means one named in Atelier.",
+          "Open connections are also checked again when a key reaches its end."
+        ],
+        "questions": [],
+        "at": "2026-12-31T03:31:07.585Z",
+        "changes": {
+          "items": [
+            {
+              "before": "e8701c36c28b",
+              "after": "6bccd228380f",
+              "id": "Signing keys and plugins"
+            }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A fifth fresh check found five points, now corrected. A removed admin's controller keys now end.",
+        "found": [
+          "A new workspace could not know which person in the registry is you.",
+          "The advice after a stolen link did not remove what the thief had added.",
+          "A removed admin kept a working controller key.",
+          "Somebody else's shared agent could take a task that nobody chose an agent for.",
+          "`role set-tools` with a CLI key was both allowed and refused."
+        ],
+        "minor": [
+          "Starting value of allowed role lists, releasing claims, moved folders, the configuration folder variable, a sender with only a role, and two missing registry fields."
+        ],
+        "questions": [],
+        "at": "2026-12-31T03:35:33.828Z",
+        "changes": {
+          "items": [
+            {
+              "before": "daca0270a311",
+              "after": "e368b9618d63",
+              "id": "First sign-in"
             },
             {
-              "before": "8f8954779fd7",
-              "after": "e3770573273a",
-              "id": "Key registry (storage adapter)"
-            },
-            {
-              "before": "2d75426194af",
-              "after": "4e12cd79d33b",
-              "id": "Owner bootstrap"
-            },
-            {
-              "before": "c674b52f916c",
-              "after": "09279643fe30",
-              "id": "Issuing keys for browsers, CLI, listeners, and other people"
-            },
-            {
-              "before": "224a532646bb",
-              "after": "8912fa12db07",
+              "before": "38ba326c7824",
+              "after": "b3bc25b69fe3",
               "id": "The key of the CLI"
             },
             {
-              "before": "a0675d2188e6",
-              "after": "0b82edae80b4",
-              "id": "Permissions and owner-only rights"
-            },
-            {
-              "before": "4ea13ffef47c",
-              "after": "a49bfd97a37e",
-              "id": "Who sent a task, and when it waits"
-            },
-            {
-              "before": "f12bc6cba777",
-              "after": "85c4c3af7fe0",
+              "before": "eb76cad9d672",
+              "after": "7f35a024ea88",
               "id": "Admins"
             },
             {
-              "before": "0501acaadb5f",
-              "after": "bf670d83527c",
-              "id": "Everybody else"
-            },
-            {
-              "before": "7ee3a2947f71",
-              "after": "b53b242000a9",
-              "id": "What changes for what exists"
+              "before": "e780d158d2cf",
+              "after": "6fe66e2f83f6",
+              "id": "Whose agent is it"
             }
           ]
         }
       },
       {
         "by": "interview",
-        "summary": "Applied the four answers and corrected what followed from them. No new choice is open.",
+        "summary": "A sixth fresh check found one point, a tool name that a model provider would reject after the renaming of roles. Corrected.",
         "found": [
-          "The one rule and the permission dialog of extensions did not say that lists do not limit an admin's browser key.",
-          "Listing drift without a web app needs the code of the Playbook, which for an extension must not run unless it was allowed.",
-          "The page did not say that this command is an exception to commands being clients of the web app, or from which versions it applies."
-        ],
-        "questions": [],
-        "at": "2026-12-31T01:58:51.421Z",
-        "changes": {
-          "items": [
-            {
-              "before": "464d803c6da4",
-              "after": "ac7946616817",
-              "id": "The one rule"
-            },
-            {
-              "before": "db2e42ba3f02",
-              "after": "81283a0af61d",
-              "id": "Decisions"
-            },
-            {
-              "before": "9f0346bfc678",
-              "after": "37360559a858",
-              "id": "Permissions and admin rights"
-            },
-            {
-              "before": "de38d490a437",
-              "after": "2254ab19e8ec",
-              "id": "Everybody else"
-            },
-            {
-              "before": "6a24e7af4b8e",
-              "after": "71da2c426ea8",
-              "id": "Extensions and security boundaries"
-            },
-            {
-              "before": "b53b242000a9",
-              "after": "7eefa26d65d2",
-              "id": "What changes for what exists"
-            }
-          ]
-        }
-      },
-      {
-        "by": "fresh",
-        "summary": "A separate agent without earlier knowledge of the page checked it against its decisions and the code, and changed nothing.",
-        "found": [
-          "The diagram of how a key ends says a key ends when its maker stops being an admin, against the Admins section.",
-          "The answers about admin links and the signing key are still shown without a note that they no longer count.",
-          "Removing somebody's admin role has no defined result, and their allow list would stay at everything.",
-          "The rule for changes of a comment's status would stop somebody who may send work from sending another person's waiting comment.",
-          "A task whose sender an older Atelier dropped would count as yours."
+          "After roles get namespaced ids, the tool that asks a helper role would have a dot in its name, which model providers reject."
         ],
         "minor": [
-          "After a new signing key, `serve` should print a new link right away, and a replaced environment variable needs a restart.",
-          "Logging in again leaves the old key working.",
-          "A role left out of a new permission gets it again in a new initiative."
+          "Start sets of roles, the role settings route, decisions saved by roles, the format of the signing key variable, and controller keys in an invariant."
         ],
         "questions": [],
-        "at": "2026-12-31T02:01:49.718Z",
+        "at": "2026-12-31T03:39:04.531Z",
         "changes": {
           "items": []
         }
       },
       {
-        "by": "interview",
-        "summary": "Corrected the points of the last check. All had one right answer.",
+        "by": "fresh",
+        "summary": "A seventh fresh check found two points, now corrected.",
         "found": [
-          "The key diagram, two answers that no longer count, the removal of an admin, sending another person's comment, and tasks that lost their sender are corrected.",
-          "Also covered: the link after a new signing key, the key replaced by a new login, and roles in new initiatives."
+          "An answer typed in a built-in agent's console would no longer count as said by the person.",
+          "The check of the binary in CI would break, and no step of the plan said so."
+        ],
+        "minor": [
+          "The list of public routes, and what an access request saves."
         ],
         "questions": [],
-        "at": "2026-12-31T02:02:18.112Z",
+        "at": "2026-12-31T03:43:16.022Z",
         "changes": {
           "items": [
             {
-              "before": "576f5ec59497",
-              "after": "4774d5deae72",
-              "id": "When a key ends"
+              "before": "c7c57abafc6d",
+              "after": "4b0ba9148cbb",
+              "id": "What changes for what exists"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "An eighth fresh check also went through the steps of the plan. It found five points, now corrected.",
+        "found": [
+          "The export check could not pass before this workspace is upgraded, and CI would fail if only the code were pushed.",
+          "The renaming of roles missed several places that save a role id.",
+          "Whether a role may ask the researcher was contradictory, and the starting sets of roles were incomplete.",
+          "Somebody with only `write` could lift the daily cost limit.",
+          "`scripts/compare-agent-models.ts` would break, and nothing said so."
+        ],
+        "minor": [
+          "The binary check after the renaming, the name of a field, marking old tasks once, machines without IPv6, and the configuration folder of tests."
+        ],
+        "questions": [],
+        "at": "2026-12-31T03:48:23.817Z",
+        "changes": {
+          "items": [
+            {
+              "before": "0927f387d56c",
+              "after": "e38eec62c0d4",
+              "id": "Browser storage: why `localStorage` instead of cookies"
             },
             {
-              "before": "d5f8c1783472",
-              "after": "bd30c9f859ca",
-              "id": "Issuing keys for browsers, CLI, listeners, and other people"
-            },
-            {
-              "before": "32b64df0900a",
-              "after": "467da1e8c306",
-              "id": "The key of the CLI"
-            },
-            {
-              "before": "37360559a858",
-              "after": "05411c5c7ff9",
-              "id": "Permissions and admin rights"
-            },
-            {
-              "before": "a49bfd97a37e",
-              "after": "1533ba4eb69a",
+              "before": "c25943b55456",
+              "after": "494a5f2b86b5",
               "id": "Who sent a task, and when it waits"
             },
             {
-              "before": "b6b5d24ca907",
-              "after": "760c9f96fded",
-              "id": "Admins"
-            },
-            {
-              "before": "2254ab19e8ec",
-              "after": "8aff0e039121",
-              "id": "Everybody else"
-            },
-            {
-              "before": "ddf801b3ec79",
-              "after": "8c34254afaee",
-              "id": "Identity on models and UI"
-            }
-          ]
-        }
-      },
-      {
-        "by": "fresh",
-        "summary": "A separate agent without earlier knowledge of the page checked it against its decisions and the code, and changed nothing.",
-        "found": [
-          "Finishing a task that a comment was sent as resolves the comment (`finish-tasks/settlement.ts`), and the rule on who resolves comments would refuse that for a role or somebody who may not decide."
-        ],
-        "minor": [
-          "Only comments not yet sent should wait at the update.",
-          "It is not said whether the key that a new login replaces counts as logged out.",
-          "The shell check compares only admins' CLI keys, also after the person who runs the web app stops being an admin.",
-          "`[::1]` is missing from the addresses that are accepted.",
-          "The open initiative has to be stored on the server side, because commands use it.",
-          "Controllers also stop until they have a key."
-        ],
-        "questions": [],
-        "at": "2026-12-31T02:06:35.459Z",
-        "changes": {
-          "items": []
-        }
-      },
-      {
-        "by": "interview",
-        "summary": "Corrected the point and the minor ones of the last check. All had one right answer.",
-        "found": [
-          "Finishing the task of a comment resolves it, whoever does the task. Six smaller points are corrected too."
-        ],
-        "questions": [],
-        "at": "2026-12-31T02:06:58.572Z",
-        "changes": {
-          "items": [
-            {
-              "before": "467da1e8c306",
-              "after": "b033aecce71e",
-              "id": "The key of the CLI"
-            },
-            {
-              "before": "7f3fc2a1eeb3",
-              "after": "a0c3b2e922ee",
-              "id": "When the shell of a role is blocked"
-            },
-            {
-              "before": "05411c5c7ff9",
-              "after": "36803d74b082",
-              "id": "Permissions and admin rights"
-            },
-            {
-              "before": "1533ba4eb69a",
-              "after": "ad66333a0ab3",
-              "id": "Who sent a task, and when it waits"
-            },
-            {
-              "before": "783ecbabfe2f",
-              "after": "add39b1ee273",
-              "id": "Multi-user boundaries"
-            },
-            {
-              "before": "89e9f3320d5c",
-              "after": "c6c50230cf53",
-              "id": "Reaching Atelier from other machines"
-            },
-            {
-              "before": "7eefa26d65d2",
-              "after": "055a32e3954f",
+              "before": "4b0ba9148cbb",
+              "after": "b9d414ed7460",
               "id": "What changes for what exists"
             }
           ]
@@ -278,43 +217,256 @@
       },
       {
         "by": "fresh",
-        "summary": "A separate agent without earlier knowledge of the page checked it and found nothing that matters.",
-        "found": [],
+        "summary": "A ninth fresh check found four points, all in the corrections of the round before. Corrected.",
+        "found": [
+          "The renaming of roles missed the agents that a running grilling saves.",
+          "Roles that an extension defines had no upgrade.",
+          "The page said that `serve` marks old open tasks, but upgrades are done by the coding agent, so nothing would be marked.",
+          "The two scripts need a CLI key, and an ordinary one would block the shells that they depend on."
+        ],
         "minor": [
-          "`init` cannot use an extension's Playbook once commands stop loading extension code.",
-          "An extension's new permissions may only be known after its code has run."
+          "Which script has a test extension, which roles lose their shell, and how to test that model keys are kept."
         ],
         "questions": [],
-        "at": "2026-12-31T02:09:56.056Z",
+        "at": "2026-12-31T03:52:35.825Z",
+        "changes": {
+          "items": [
+            {
+              "before": "494a5f2b86b5",
+              "after": "2b65fb475d8a",
+              "id": "Who sent a task, and when it waits"
+            },
+            {
+              "before": "b9d414ed7460",
+              "after": "e21969d06304",
+              "id": "What changes for what exists"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "A tenth fresh check found one point, now corrected.",
+        "found": [
+          "Somebody who may edit records but not decide could accept a decision or answer a question through the route for records."
+        ],
+        "minor": [
+          "Who renames saved model keys, the mark of old tasks on follow-ups, a second data version, the owner of agents saved in comments and grillings, and old comments as approvals."
+        ],
+        "questions": [],
+        "at": "2026-12-31T03:57:20.601Z",
+        "changes": {
+          "items": [
+            {
+              "before": "2b65fb475d8a",
+              "after": "99ebf257a2e3",
+              "id": "Who sent a task, and when it waits"
+            }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "An eleventh fresh check found four points, three of them in the corrections of the round before. Corrected.",
+        "found": [
+          "A client could post the mark of old work or a sender with a task, and so reach somebody's private agent.",
+          "Somebody who may decide but not edit could not answer or accept.",
+          "A role could accept a decision with a comment of somebody who may not decide.",
+          "A grilling that waited for answers at the update would wait again."
+        ],
+        "minor": [
+          "Removing an approval, who may list keys and people, and a third script."
+        ],
+        "questions": [],
+        "at": "2026-12-31T04:00:58.691Z",
+        "changes": {
+          "items": [
+            {
+              "before": "99ebf257a2e3",
+              "after": "ec89600bc098",
+              "id": "Who sent a task, and when it waits"
+            },
+            {
+              "before": "e21969d06304",
+              "after": "7403d7cbaecd",
+              "id": "What changes for what exists"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "A twelfth fresh check found four points, three of them in the corrections of the round before. Corrected.",
+        "found": [
+          "Two pages contradicted each other on where permissions are checked.",
+          "The key planned for `scripts/measure-agent-workflow.ts` could not do its work.",
+          "An ended key could be removed while a finished task still names it as sender.",
+          "A step of the plan had to prove something that a later step builds."
+        ],
+        "minor": [
+          "A name that exists already, who sends follow-ups of a person's action, and the need of choosing another agent."
+        ],
+        "questions": [],
+        "at": "2026-12-31T04:04:22.155Z",
+        "changes": {
+          "items": [
+            {
+              "before": "36803d74b082",
+              "after": "249cc62e57b9",
+              "id": "Permissions and admin rights"
+            },
+            {
+              "before": "7403d7cbaecd",
+              "after": "f0832bcabb96",
+              "id": "What changes for what exists"
+            }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A thirteenth fresh check found three points in the corrections of the round before. The special case for saving is now one general rule: an action declares what it saves.",
+        "found": [
+          "The check inside the interface refused saves that an action makes itself, so the last answer of a grilling round was lost.",
+          "No page said what a program that uses Atelier as a library may do.",
+          "The way that `scripts/measure-agent-workflow.ts` should sign in did not match the script."
+        ],
+        "minor": [
+          "Saving the result of a claimed task, who sends the next grilling round, other methods of the interface, and the order of two steps."
+        ],
+        "questions": [],
+        "at": "2026-12-31T04:07:26.451Z",
+        "changes": {
+          "items": [
+            {
+              "before": "249cc62e57b9",
+              "after": "d4e6ba3c974a",
+              "id": "Permissions and admin rights"
+            },
+            {
+              "before": "f0832bcabb96",
+              "after": "db579d3747a9",
+              "id": "What changes for what exists"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "A fourteenth fresh check found two points, now corrected.",
+        "found": [
+          "The pages disagreed on who sends the next grilling round after an answer.",
+          "Programs that host the web app through the exports of the package had no first sign-in, and the login could be missed there."
+        ],
+        "minor": [
+          "The shape of `saves`, reconciling inside an action, the signing key of a script, and extension code outside a request."
+        ],
+        "questions": [],
+        "at": "2026-12-31T04:11:04.904Z",
+        "changes": {
+          "items": [
+            {
+              "before": "ec89600bc098",
+              "after": "72255e3c34ee",
+              "id": "Who sent a task, and when it waits"
+            },
+            {
+              "before": "db579d3747a9",
+              "after": "817432931ca7",
+              "id": "What changes for what exists"
+            }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A fifteenth fresh check found one point, now corrected.",
+        "found": [
+          "Two functions that the package exports for hosting the web app could not have a login as described."
+        ],
+        "minor": [
+          "Loading extensions from a program, how an operation says that a task follows another, saves of Core itself, a hook for choosing another agent, the interface without an actor, a new link for hosting programs, and internal arguments."
+        ],
+        "questions": [],
+        "at": "2026-12-31T04:14:28.727Z",
         "changes": {
           "items": []
         }
       },
       {
         "by": "interview",
-        "summary": "Corrected the two small points.",
-        "found": [],
+        "summary": "A sixteenth fresh check found three points in the corrections of the round before. Atelier now finds the earlier task itself, so no client can name it.",
+        "found": [
+          "A CLI could send a grilling round as somebody else by naming their task.",
+          "An external agent that names no task had no defined sender for the next round.",
+          "A second loader of extensions, also used by an exported function, had no check for approval."
+        ],
         "minor": [
-          "`init` takes a built-in Playbook, and an extension's new permissions are confirmed after its code has loaded."
+          "The sender after a series of tasks, and the upgrade text for the removed functions."
         ],
         "questions": [],
-        "at": "2026-12-31T02:10:12.880Z",
+        "at": "2026-12-31T04:17:51.445Z",
         "changes": {
-          "items": [
-            {
-              "before": "8aff0e039121",
-              "after": "e00d36bb95d3",
-              "id": "Everybody else"
-            },
-            {
-              "before": "71da2c426ea8",
-              "after": "656370fd4fdd",
-              "id": "Extensions and security boundaries"
-            }
-          ]
+          "items": []
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A seventeenth fresh check found one point, now corrected.",
+        "found": [
+          "The controller loads the code of an extension that supplies a model key by a path of its own, which the approval missed."
+        ],
+        "minor": [
+          "Files of an extension without code are read without approval."
+        ],
+        "questions": [],
+        "at": "2026-12-31T04:20:46.526Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "An eighteenth fresh check found one point, now corrected.",
+        "found": [
+          "Nobody said what the controller does with an extension that supplies a key while the web app restarts, and today's code would then stop the agents."
+        ],
+        "minor": [
+          "Restarting the controller after an extension changed, the second bundler, a route without a need, and extensions in the export."
+        ],
+        "questions": [],
+        "at": "2026-12-31T04:24:03.538Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A nineteenth fresh check found nothing that leads to a wrong result.",
+        "found": [],
+        "minor": [
+          "When an extension is approved while the controller runs, restarting `serve` after an extension changed, what the digest leaves out, loading the bundle with a key, and which route gives the proof."
+        ],
+        "questions": [],
+        "at": "2026-12-31T04:28:29.773Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the small points of the last fresh check on the code layout page.",
+        "found": [],
+        "minor": [
+          "The controller asks again when an approval changes, serve restarts too, the digest leaves out files of Atelier, the browser fetches the bundle with its key, and GET /api/web-app gives the proof."
+        ],
+        "questions": [],
+        "at": "2026-12-31T04:28:47.402Z",
+        "changes": {
+          "items": []
         }
       }
     ]
   },
-  "updatedAt": "2026-12-31T02:10:13.102Z"
+  "updatedAt": "2026-12-31T04:28:47.592Z"
 }

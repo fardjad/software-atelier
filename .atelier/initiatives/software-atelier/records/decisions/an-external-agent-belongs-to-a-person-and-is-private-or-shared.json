@@ -1,0 +1,40 @@
+{
+  "id": "an-external-agent-belongs-to-a-person-and-is-private-or-shared",
+  "collection": "decisions",
+  "data": {
+    "id": "an-external-agent-belongs-to-a-person-and-is-private-or-shared",
+    "title": "An external agent belongs to a person, and is private or shared",
+    "verdict": "Atelier shows whose each external agent is. An agent is private or shared: only its owner can send work to a private one, and everybody who may send work can send it to a shared one. The agent announces that it is shared when it connects.",
+    "rationale": "Two people's agents with the same name stay apart, and nobody's machine runs another person's work unless the owner shared the agent. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Signals and tasks",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T02:56:51.888Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "1. it should be clear who is adding which (external) agent\n2. each external agent can be private or shared. Shared means others who can send work to agents can send work to it and private means only the owner of the agent can\n3. choosing private and shared can be done when connecting the agent (it can announce that it is shared)",
+      "at": "2026-12-31T02:56:51.888Z"
+    },
+    "replacement": {
+      "by": [
+        "admins-can-send-work-to-a-private-agent-too"
+      ],
+      "approval": {
+        "confirmedAt": "2026-12-31T02:58:51.992Z",
+        "kind": "quote",
+        "quote": "admin should be able to",
+        "at": "2026-12-31T02:57:37.967Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-31T02:58:51.992Z"
+}

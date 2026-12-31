@@ -30,11 +30,12 @@
         "atelier-uses-bearer-tokens-and-pluggable-authorization"
       ],
       "approval": {
+        "confirmedAt": "2026-12-31T02:22:32.553Z",
         "kind": "quote",
         "quote": "I think authentication should be done with bearer tokens and authorization should come from plugins (e.g. SSO and permission mapping and such)",
         "at": "2026-12-30T17:39:03.947Z"
       }
     }
   },
-  "updatedAt": "2026-12-30T17:39:03.947Z"
+  "updatedAt": "2026-12-31T02:22:32.552Z"
 }

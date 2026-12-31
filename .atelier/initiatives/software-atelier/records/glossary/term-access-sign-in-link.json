@@ -1,0 +1,14 @@
+{
+  "id": "term-access-sign-in-link",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-sign-in-link",
+    "area": "Access",
+    "term": "Sign-in link",
+    "definition": "A link that works once and gives a browser a key of its own.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:49.096Z"
+  },
+  "updatedAt": "2026-12-31T02:19:49.096Z"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "only-its-owner-sends-work-to-a-private-agent",
+  "collection": "decisions",
+  "data": {
+    "id": "only-its-owner-sends-work-to-a-private-agent",
+    "title": "Only its owner sends work to a private agent",
+    "verdict": "Atelier shows whose each external agent is. An agent is private or shared: only its owner can send work to a private one, also not an admin, and everybody who may send work can send it to a shared one. The agent announces that it is shared when it connects, and only its owner changes that.",
+    "rationale": "Chosen over letting admins send work to private agents, which complicates things. This is the one thing that an admin cannot do. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Signals and tasks",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T02:56:51.888Z",
+    "approval": {
+      "confirmedAt": "2026-12-31T03:07:36.029Z",
+      "kind": "quote",
+      "quote": "I want to revert a decision. I think admin sending things to private agents complicates things so, admin should not be able to send things to private agents. Only shared. Let's update the decision, pages and the questions (or close the ones not needed)",
+      "at": "2026-12-31T03:06:23.827Z"
+    }
+  },
+  "updatedAt": "2026-12-31T03:07:36.028Z"
+}

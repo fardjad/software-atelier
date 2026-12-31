@@ -33,11 +33,12 @@
         "admin-is-the-one-role-above-everybody-else"
       ],
       "approval": {
+        "confirmedAt": "2026-12-31T02:23:09.348Z",
         "kind": "quote",
         "quote": "there is just admin. There shouldn't be a second role above admin",
         "at": "2026-12-31T01:52:46.733Z"
       }
     }
   },
-  "updatedAt": "2026-12-31T01:52:46.732Z"
+  "updatedAt": "2026-12-31T02:23:09.348Z"
 }

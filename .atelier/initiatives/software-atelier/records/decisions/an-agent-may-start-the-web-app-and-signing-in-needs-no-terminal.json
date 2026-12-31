@@ -1,0 +1,33 @@
+{
+  "id": "an-agent-may-start-the-web-app-and-signing-in-needs-no-terminal",
+  "collection": "decisions",
+  "data": {
+    "id": "an-agent-may-start-the-web-app-and-signing-in-needs-no-terminal",
+    "title": "An agent may start the web app, and signing in needs no terminal",
+    "verdict": "You can sign in with only an agent. An agent may start the web app after you allow that command. Without a terminal, `serve` opens the sign-in link in your browser and never prints it, and a CLI asks for its key with `atelier auth request`, which you allow by typing its code into a signed-in browser. Where `serve prints a link at each address where you are not signed in` says that it prints the link, it opens it instead when there is no terminal.",
+    "rationale": "Chosen over an app icon that only you start, and over requiring a terminal. Somebody who only has an agent open can use Atelier, and neither a link nor a key reaches the agent. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "serve-prints-a-link-where-you-are-not-signed-in"
+    ],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T02:50:09.592Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-41-without-a-terminal",
+      "quote": "Yes, Claude may start it",
+      "at": "2026-12-31T02:49:21.559Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T02:50:09.592Z"
+}

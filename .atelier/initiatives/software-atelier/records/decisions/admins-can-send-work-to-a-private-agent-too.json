@@ -1,0 +1,41 @@
+{
+  "id": "admins-can-send-work-to-a-private-agent-too",
+  "collection": "decisions",
+  "data": {
+    "id": "admins-can-send-work-to-a-private-agent-too",
+    "title": "An external agent belongs to a person, and admins can use private ones too",
+    "verdict": "Atelier shows whose each external agent is. An agent is private or shared: its owner and admins can send work to a private one, and everybody who may send work can send it to a shared one. The agent announces that it is shared when it connects.",
+    "rationale": "Two people's agents with the same name stay apart, and nobody's machine runs another person's work unless the owner shared the agent. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Signals and tasks",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T02:56:51.888Z",
+    "approval": {
+      "confirmedAt": "2026-12-31T02:58:44.091Z",
+      "kind": "quote",
+      "quote": "admin should be able to",
+      "at": "2026-12-31T02:57:37.490Z"
+    },
+    "replacement": {
+      "by": [
+        "only-its-owner-sends-work-to-a-private-agent"
+      ],
+      "approval": {
+        "confirmedAt": "2026-12-31T03:07:32.243Z",
+        "kind": "quote",
+        "quote": "I want to revert a decision. I think admin sending things to private agents complicates things so, admin should not be able to send things to private agents. Only shared. Let's update the decision, pages and the questions (or close the ones not needed)",
+        "at": "2026-12-31T03:06:24.304Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-31T03:07:32.243Z"
+}

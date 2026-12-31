@@ -1,0 +1,14 @@
+{
+  "id": "term-access-sender",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-sender",
+    "area": "Access",
+    "term": "Sender",
+    "definition": "The person or role that waiting work comes from. The work waits if they may no longer send it.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:50.465Z"
+  },
+  "updatedAt": "2026-12-31T02:19:50.465Z"
+}

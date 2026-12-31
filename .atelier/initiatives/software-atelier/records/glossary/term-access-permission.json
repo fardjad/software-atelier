@@ -1,0 +1,14 @@
+{
+  "id": "term-access-permission",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-permission",
+    "area": "Access",
+    "term": "Permission",
+    "definition": "One thing that somebody may do, such as sending work to agents. Atelier looks it up for every request.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:46.769Z"
+  },
+  "updatedAt": "2026-12-31T02:19:46.769Z"
+}

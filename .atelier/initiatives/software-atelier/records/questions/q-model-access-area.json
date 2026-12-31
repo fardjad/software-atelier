@@ -1,0 +1,39 @@
+{
+  "id": "q-model-access-area",
+  "collection": "questions",
+  "data": {
+    "id": "q-model-access-area",
+    "phase": "model",
+    "title": "Does sign-in get a code area of its own, called Access?",
+    "prompt": "Code is split into areas that match the glossary: Workspace, Signals, Agents, and Extending Atelier. Each may only use the ones before it.\n\n**Example:** comments (Signals), pages (Workspace), and roles (Agents) all need to know who did something. So that type has to sit before all three.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "access",
+        "label": "A new area, Access",
+        "description": "People, keys, and permissions get `model/access` and `application/access`, before the other areas. It is one more area in the glossary and in the boundary checks.",
+        "recommended": true
+      },
+      {
+        "id": "workspace",
+        "label": "Inside Workspace",
+        "description": "No new area, but Workspace grows by sign-in, keys, people, and permissions, which have little to do with pages.",
+        "recommended": false
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "access"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T02:29:58.581Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T02:19:42.599Z",
+    "updatedAt": "2026-12-31T02:29:58.581Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T02:29:58.679Z"
+}

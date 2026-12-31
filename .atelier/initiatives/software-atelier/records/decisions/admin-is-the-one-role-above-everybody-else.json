@@ -18,10 +18,11 @@
     ],
     "updatedAt": "2026-12-31T01:52:45.571Z",
     "approval": {
+      "confirmedAt": "2026-12-31T02:22:15.633Z",
       "kind": "quote",
       "quote": "don't overcomplicate things. admin can do anything",
       "at": "2026-12-31T01:54:44.580Z"
     }
   },
-  "updatedAt": "2026-12-31T01:55:11.333Z"
+  "updatedAt": "2026-12-31T02:22:15.633Z"
 }

@@ -1,0 +1,45 @@
+{
+  "id": "q-model-write-permission",
+  "collection": "questions",
+  "data": {
+    "id": "q-model-write-permission",
+    "phase": "model",
+    "title": "Which permission lets somebody change pages and records?",
+    "prompt": "The design has permissions to read, comment, decide, and send work, but none for changing content. Today the CLI changes pages with `page patch`, and you do it in the browser.\n\n**Example:** you invite Ann to decide things with you. Can Ann also rewrite a page? And can your own Claude Code still save a page once you block `send-work` on your CLI key?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "write",
+        "label": "A permission of its own, `write`",
+        "description": "`write` covers pages, records, and initiatives, also deleting them. It is in the set \"Decide and send work\" and in what a CLI key starts with, and you can block it apart from sending work.",
+        "recommended": true
+      },
+      {
+        "id": "send-work",
+        "label": "Part of sending work",
+        "description": "One permission fewer. Blocking `send-work` on your CLI then also stops it from saving pages.",
+        "recommended": false
+      },
+      {
+        "id": "comment",
+        "label": "Part of commenting",
+        "description": "Everybody who can comment can rewrite and delete pages.",
+        "recommended": false
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "write"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T02:28:23.986Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T02:19:42.117Z",
+    "updatedAt": "2026-12-31T02:28:23.986Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T02:28:24.096Z"
+}

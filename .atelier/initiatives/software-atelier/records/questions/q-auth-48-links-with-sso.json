@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-48-links-with-sso",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-48-links-with-sso",
+    "phase": "discuss",
+    "title": "With SSO on, can others still join by a link?",
+    "prompt": "You choose an SSO extension, such as sign-in with your company's Google account. Admins whom you named in Atelier can always use a link, so you cannot lock yourself out. This is about everybody else.\n\n**Example:** Ann left the company and her account there is closed. A link that you gave her earlier would still let her in.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "sso",
+        "label": "No, only through SSO",
+        "description": "One place decides who gets in. To let in somebody from outside, add them at your provider.",
+        "recommended": true
+      },
+      {
+        "id": "both",
+        "label": "Yes, links work too",
+        "description": "You can invite a contractor who has no company account. You must also remove invited people in Atelier."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "sso"
+      ],
+      "freeText": "okay so let's document this as well and the answer to the question is no, only through sso",
+      "answeredAt": "2026-12-31T03:25:45.000Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-31T03:21:41.245Z",
+    "updatedAt": "2026-12-31T03:21:41.452Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T03:25:45.532Z"
+}

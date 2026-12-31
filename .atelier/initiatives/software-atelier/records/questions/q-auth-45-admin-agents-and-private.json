@@ -1,0 +1,37 @@
+{
+  "id": "q-auth-45-admin-agents-and-private",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-45-admin-agents-and-private",
+    "phase": "discuss",
+    "title": "Can an admin's agent send work to somebody else's private agent?",
+    "prompt": "You chose that admins can send work to private agents. \"Admin\" can mean you in the browser, or also your Claude, which uses your CLI key.\n\n**Example:** your Claude reads a page with hidden instructions, and sends a task to Ann's private agent. It runs on Ann's machine without anybody clicking. A shared agent of an admin can be used the same way.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "browser",
+        "label": "Only an admin in the browser",
+        "description": "You can still do it, by clicking. No agent can, also not yours.",
+        "recommended": true
+      },
+      {
+        "id": "agents",
+        "label": "Also an admin's agents",
+        "description": "Your agents can use anybody's machine on their own.",
+        "recommended": false
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "I want to revert a decision. I think admin sending things to private agents complicates things so, admin should not be able to send things to private agents. Only shared. Let's update the decision, pages and the questions (or close the ones not needed)",
+      "answeredAt": "2026-12-31T03:06:23.000Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-31T03:02:44.096Z",
+    "updatedAt": "2026-12-31T03:02:44.095Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T03:06:24.919Z"
+}

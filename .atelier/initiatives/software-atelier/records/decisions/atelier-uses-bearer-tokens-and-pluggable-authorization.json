@@ -21,10 +21,11 @@
     ],
     "updatedAt": "2026-12-30T17:38:45.539Z",
     "approval": {
+      "confirmedAt": "2026-12-31T02:22:35.534Z",
       "kind": "quote",
       "quote": "I think authentication should be done with bearer tokens and authorization should come from plugins (e.g. SSO and permission mapping and such). The core should have a default simple implementation that eventually signs a JWT with the name of the actor which is input (user/cli/client,etc.) and the permissions granted to that token and of course some things like expiry and such. ... we can then put it in the secure os key store. ... we can go with B but make sure to not depend directly on fs and use the same/similar storage adapter mechanism",
       "at": "2026-12-30T17:38:45.539Z"
     }
   },
-  "updatedAt": "2026-12-30T17:38:45.539Z"
+  "updatedAt": "2026-12-31T02:22:35.534Z"
 }

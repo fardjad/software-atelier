@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-49-sso-off",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-49-sso-off",
+    "phase": "discuss",
+    "title": "What happens to people's keys when you turn SSO off?",
+    "prompt": "While SSO is on, people come in through your provider and get keys in Atelier.\n\n**Example:** Ann left the company, so her account there is closed. A month later you turn SSO off. If her keys stay, she can get in again.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "end",
+        "label": "End them",
+        "description": "Every key of a non-admin who came through SSO ends. You invite those who still belong with a link.",
+        "recommended": true
+      },
+      {
+        "id": "keep",
+        "label": "Keep them",
+        "description": "Nobody has to sign in again. You remove people who left, one by one."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "end"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T03:28:51.448Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T03:27:52.456Z",
+    "updatedAt": "2026-12-31T03:28:51.448Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T03:28:51.559Z"
+}

@@ -31,11 +31,12 @@
         "the-owner-bootstraps-with-a-token-and-issues-keys"
       ],
       "approval": {
+        "confirmedAt": "2026-12-31T02:23:11.969Z",
         "kind": "quote",
         "quote": "The owner (admin) issues a key and uses that to connect to atelier ... sure and make sure the reasons are recorded as well",
         "at": "2026-12-30T17:39:04.756Z"
       }
     }
   },
-  "updatedAt": "2026-12-30T17:39:04.756Z"
+  "updatedAt": "2026-12-31T02:23:11.969Z"
 }

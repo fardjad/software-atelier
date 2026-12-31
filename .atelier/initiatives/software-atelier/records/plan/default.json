@@ -2,23 +2,364 @@
   "id": "default",
   "collection": "plan",
   "data": {
-    "title": "Align the code with the domain",
-    "intent": "Split src/ by layer and then by glossary area, in Core and in the embedded Playbook, keep the Playbook's concepts out of Core, give each program of infrastructure its folder, and send commands and the listener through the web app, as decided on `solution-code-layout` and modeled on `areas-use-cases-and-boundaries`.",
+    "title": "Sign-in, keys, and permissions",
+    "intent": "Today everything that reaches the port counts as you. Build the login and permissions of [How you and the CLI sign in](page:solution-sign-in), as modeled on `sign-in-model` and `sign-in-code-layout`, so that Atelier knows who asks and can be used by several people and from other machines.",
     "constraints": [
-      "Run Atelier for this plan from a copy of the project as it was before the first step, with `--workspace` on this project's `.atelier`, as the page `plan-align-code-with-domain` says. The steps change the program and its data format. Do not restart these programs from the project, also not after a change of their code, as `AGENTS.md` otherwise says. If you follow an upgrade prompt for a copy of the workspace, do not stop them, because they do not use the copy.",
-      "Run the changed program only on a temporary workspace or a copy of this one, and never edit the files of this project's `.atelier`. Records and pages change only through Atelier's operations.",
-      "Keep the decisions of `solution-code-layout` and the names and boundaries of `areas-use-cases-and-boundaries`. If one cannot be kept, ask the user.",
-      "Commit each finished step, as the user chose (question `q-cd1ff453`): after its checks pass, add only the files that the step changed, by name, and commit only these. A review and the build report commit only files that they changed themselves. Do not push.",
-      "Never read or print real `.env` files or other secrets."
+      "Run Atelier for this plan from a known-good copy, as the maintainer how-to says, because the steps change the program and the data format.",
+      "Run the changed program only on temporary workspaces or copies of this one, and never edit `.atelier/` by hand.",
+      "No release from `access-model` until the findings of `access-review-security` are fixed.",
+      "Editing what agents read, and containers or other isolation of agents, are not part of this plan.",
+      "Where an older decision says that a key carries permissions, `a-key-holds-no-permissions` wins.",
+      "From `access-names`, the program refuses this workspace until it is upgraded, so the export check runs on an upgraded copy. Do not push the code before `.atelier/` is upgraded as the maintainer how-to says, and push both together, because CI and the pages workflow export this workspace."
     ],
     "invariants": [
-      "Each step ends with a project that works, and behavior changes only where a decision or the model says so.",
-      "Core names no concept of a Playbook, and the Playbook uses only public entry points of Core.",
-      "Documentation of changed behavior is updated in the same step, and a rule is written once.",
-      "Steps run the relevant tests and their own checks. The full suite runs once in the final report, with a command timeout of at least 600s (never 120s); only `align-test-layout` also runs it, because it moves every test.",
-      "Each step that changes files also runs the tests that read the whole project: `docs.test.ts`, `names.test.ts`, `extension-interface.test.ts`, and, once it exists, `architecture.test.ts` (in `src/` before `align-test-layout`, in `test/` after it). `names.test.ts` lists paths, which move with the files, and `extension-interface.test.ts` wants each export that is gone since 0.2.0 named in the `extensions` instructions of Core's upgrade entry."
+      "The accepted decisions and the model pages say what behaves how. A step that finds them wrong asks, and does not choose by itself.",
+      "Each step ends with a project that works.",
+      "Core names no concept of a Playbook.",
+      "Documentation of changed behavior is updated in the same step."
     ],
-    "steps": [],
+    "steps": [
+      {
+        "id": "access-gaps",
+        "title": "Close the four gaps of 0.4.0",
+        "description": "The section \"Gaps in 0.4.0 to fix\" of [How you and the CLI sign in](page:solution-sign-in). A command that finds no web app runs no code of extensions. The guides drop the sandbox rules for `bun run atelier` and `bunx software-atelier`, and leave `serve`, `controller`, and `recovery` out of the rule for `atelier`. `SECURITY.md` and the guide say that trust is not asked again when `.pi/mcp.json` changes.",
+        "status": "pending",
+        "role": "implementer",
+        "dependsOn": [],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "A test shows that a command without a web app loads no extension code.",
+          "The guides and `SECURITY.md` say what the four rows of the table say.",
+          "`bun test test/docs.test.ts` passes."
+        ]
+      },
+      {
+        "id": "access-names",
+        "title": "Give names from outside Core their namespace",
+        "description": "Roles, permissions, and sets of a Playbook or extension are `<namespace>.<name>`. Upgrade the Hyperagentic data in every place that saves a role id, as the upgrade table of [code layout](page:sign-in-code-layout) lists them. Rename `application/agents/manage-keys` to `manage-model-keys`. Model tool names are made from role ids, so replace `.` in them (`controller/instance/tools.ts`). `scripts/check-agents-binary.ts` and `scripts/compare-agent-models.ts` take the new names. Roles that extensions define are renamed by an entry in `CORE_UPGRADES`. A short role name in the code of an extension still resolves to a role of its Playbook or its own.",
+        "status": "pending",
+        "role": "implementer",
+        "dependsOn": [
+          "access-gaps"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "An upgraded copy of a workspace keeps each role's settings, also of a role from an extension, and a test with a fake password store keeps its model key.",
+          "`listen --role` and `role set-tools` take the new names.",
+          "`bun test` for roles, upgrades, and names passes.",
+          "Every tool name that a built-in agent gets matches `^[A-Za-z0-9_-]{1,64}$`.",
+          "In an upgraded copy, open tasks, comments, plan steps, and running grillings with a chosen role still reach it.",
+          "`bun run check:binary` passes."
+        ]
+      },
+      {
+        "id": "access-extension-approval",
+        "title": "Ask before running a new or changed extension",
+        "description": "Not built today. The approval covers all code an extension runs, is saved outside the workspace, and is given in the browser. The browser bundle of extensions is built from the allowed code, kept in memory, and separate from `client.js`. No browser code is served from a file in the project. See [code layout](page:sign-in-code-layout). Change `scripts/check-agents-binary.ts` and `scripts/compare-agent-models.ts` so that each builds a program with a fixed temporary configuration folder. The first also allows its test extension. The check is where a server module is imported, where browser code is bundled, and where the controller imports one for a model key (`key-suppliers.ts`), so that `buildClient` and programs that host the web app have it too.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-names",
+          "access-storage"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "A new or changed extension does not run, on the server or in the browser, until allowed.",
+          "Changing an imported file asks again.",
+          "`serve` serves nothing from `.atelier/.local/client-cache/`.",
+          "`bun run check:binary` passes, without an option in released programs that skips the login or moves the configuration folder.",
+          "An extension with both `server.ts` and `client.tsx` that is not approved runs in neither place, also not through `buildClient` or the export.",
+          "The controller does not run a key-supplying extension whose imported package changed, until it is allowed again.",
+          "A test fails if a file in `src/` that code layout does not name imports a path that is not fixed.",
+          "While `serve` restarts, a key that has to be renewed waits, and the roles that use it work again afterwards without a click.",
+          "An extension with only `client.tsx` that is not approved is in no bundle, also not in that of the standalone program."
+        ]
+      },
+      {
+        "id": "access-model",
+        "title": "Add the Access area and its rules",
+        "description": "`model/access` as on [keys, people, and permissions](page:sign-in-model) and its three child pages: actors, kinds, lists, `may` and `covers`, Core permissions and sets, keys, links, and rights. Add the area to the glossary, the code organization page, and `test/architecture.test.ts`. The starting sets of every role, also of the assistant in Core, are on that page.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-names"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "Each of the seven rules on the model page that the model can decide has a test.",
+          "`model/access` imports no other area.",
+          "`bun test test/architecture.test.ts test/docs.test.ts` passes."
+        ]
+      },
+      {
+        "id": "access-storage",
+        "title": "Store keys and prove who the web app is",
+        "description": "Ports and adapters of [person, key, and link](page:sign-in-model-person-key) and [parts and flows](page:sign-in-architecture): the registry with a file lock and unknown fields kept, the signing key in the password store or `ATELIER_SIGNING_KEY`, Ed25519 tokens without permissions, and the signed proof of the web app. Add the sign-in, key, people, and signing key use cases in `application/access`. Tests pass their own configuration folder by a path that no environment variable sets.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-model"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "Two processes cannot swap one link code twice or bring back an ended key.",
+          "A proof never passes as a token, and a token carries no permission.",
+          "The tests of `application/access` and its adapters pass."
+        ]
+      },
+      {
+        "id": "access-review-core",
+        "title": "Review the extension approval and the key core",
+        "description": "Security and boundaries of the approval, the registry, the tokens, and the proof, before anything builds on them.",
+        "status": "pending",
+        "role": "reviewer",
+        "dependsOn": [
+          "access-extension-approval",
+          "access-storage"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "Every finding is fixed or answered."
+        ]
+      },
+      {
+        "id": "access-gate",
+        "title": "Check every request in one place",
+        "description": "Each route and operation declares its need, as the table on [code layout](page:sign-in-code-layout) says. One gate and the `Atelier` interface enforce it. The actor from the key replaces the origin `browser`, `cli`, and `agent`. Until `access-turn-on`, enforcement has an internal switch that only tests and the next steps use. This covers WebSocket actions and controller calls too, and filters live events and lists by permission and initiative. The CLI and tests follow the same internal switch. The record rules for decisions and questions learn whether the actor may `decide`. Routes and operations declare a need and what they save (`saves`), as code layout says. Saving work as waiting comes with `access-senders`. `createAtelierApp` and `mountContributorRoutes` are no longer exported.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-review-core"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "A test lists all routes and operations and fails on one without a declared need.",
+          "With enforcement on, each request without a working key is refused, apart from the public routes.",
+          "With it off, today's tests pass.",
+          "A restricted key receives no event, console output, or list entry that it may not read.",
+          "A browser key and a CLI key with `write` but without `decide` cannot accept, confirm, replace, or answer, neither through the record routes nor with `record upsert`.",
+          "A person with only `read`, `comment`, and `decide` can answer and accept, and a route that declares only `read` cannot save for them.",
+          "For each action in the `saves` table, a person with only `read` and the need of the action can do it to its end, also the last answer of a grilling round and executing a plan.",
+          "An extension route that declares no need gets no use of `saves`.",
+          "The web app of `serve`, `startAtelierServer`, and `createAtelierAppWithExtensions` refuses a request without a key on every path but the public ones."
+        ]
+      },
+      {
+        "id": "access-browser",
+        "title": "Sign in a browser",
+        "description": "The link that `serve` prints, the sign-in screen, the key on every request and on WebSockets as the first message, `[::1]`, the accepted `Host` and `Origin`, and `fetch` calls of Playbook and extension code. Open connections close when a key ends. Without a terminal, `serve` opens the link in the browser through a private file and prints only the address, and it takes the signing key from the variable only where there is no password store. Consoles close when `see-output` goes, and the open initiative and seen marks are kept for each person. `startAtelierServer` and `createAtelierAppWithExtensions` give their caller the first sign-in link.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-gate"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "A first start signs in through the printed link, and the link works once.",
+          "Ending a key closes its WebSockets.",
+          "A real browser session is checked with screenshots.",
+          "Run without a terminal, `serve` prints no link and no key."
+        ]
+      },
+      {
+        "id": "access-cli",
+        "title": "Give the CLI and the listener a key",
+        "description": "`auth login`, `whoami`, and `logout`, one login for each web app, the proof check before a key is sent, the environment variables, and messages that say how to log in. Add `auth request`: a code that a person types in a signed-in browser, as decided in `an-agent-may-start-the-web-app-and-signing-in-needs-no-terminal`. The **Allow** screen is part of this step. The ask rule for `serve` and the form of `auth request` follow the section \"What agents may start\". Without a password store, the login is saved in a `0600` file.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-browser"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "The CLI sends no key to a web app that fails the proof.",
+          "`listen` stops with the login message without a key that works.",
+          "Command and listener tests pass.",
+          "Signing in works from start to end with only an agent and a browser.",
+          "Without a terminal, no flag of `serve` prints a link, and the variables an agent sets cannot move the configuration folder."
+        ]
+      },
+      {
+        "id": "access-controller",
+        "title": "Limit built-in agents to their roles",
+        "description": "The controller key, role tokens with `initiative` and `controllerKeyId`, role lists and what was allowed, the shell check, and the file tool guard, as [role permissions](page:sign-in-model-role-lists) says. The controller can ask for its key with a code that only an admin allows, and the guides make an agent ask before it starts the controller. Only an admin answers trust, in the browser, and the terminal question goes. Console input is attributed to the admin who types.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-cli"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "An agent process receives no token or key.",
+          "A wider role list from a file waits until an admin allows it.",
+          "A shell is refused while an admin's CLI key may do more than the role.",
+          "Built-in agents can be started with only an agent and a browser."
+        ]
+      },
+      {
+        "id": "access-people",
+        "title": "Manage keys and people in the web app",
+        "description": "Keys and links, invitations, the permission dialog with sets, allow and block lists, admins, removing somebody, a new signing key, and who gets a new permission when an extension is allowed.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-controller"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "A second person can be invited, limited, and removed in the web app alone.",
+          "An admin can do each of these, also to another admin.",
+          "The screens are checked in a real browser with screenshots.",
+          "Removing somebody as admin ends their controller keys."
+        ]
+      },
+      {
+        "id": "access-senders",
+        "title": "Know who work comes from",
+        "description": "[Senders and names](page:sign-in-model-sender): senders on tasks, `--task`, waiting work, the comment rules, `ActorRef` on records, the activity log, the plan step actor, and presence. External agents get an owner from their key and are private or shared (`listen --shared`), as decided in `only-its-owner-sends-work-to-a-private-agent`.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-people"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "No task runs for a sender who may not send work when it is claimed.",
+          "A CLI cannot accept, answer, or comment as a person.",
+          "Sender and name tests pass.",
+          "Two people's agents with the same name stay apart, and only the owner can send work to a private one, also not an admin.",
+          "A task that nobody chose an agent for is never claimed by somebody else's agent.",
+          "An answer typed in a built-in agent's console is saved as said by the admin who typed it, and any other answer of a controller key is not.",
+          "A `sender` or `beforeLogin` that a client posts is ignored, and work that is sent again carries only its new sender.",
+          "An approval that links to a comment of somebody who may not decide is refused, also from a role.",
+          "Work that follows an answer or acceptance of somebody without `send-work` waits.",
+          "A grilling round that starts because of an answer is sent by whoever answered.",
+          "The next round after a round without questions runs, although the role that finished it has no `send-work`.",
+          "An external agent that saves a grilling round without questions, and names no task, sends the next round with the sender of the round that it claimed.",
+          "A CLI without `send-work` that names somebody else's task cannot send a grilling round as that person."
+        ]
+      },
+      {
+        "id": "access-remote",
+        "title": "Serve other machines, plugins, and CI",
+        "description": "The SSO plugin interface, the public address behind a proxy, `serve --export` with `--allow-extensions`, the workflow of the export, and the command that lists drift on a copy. The SSO interface follows \"How SSO works\" on the code layout page: `auth` on the server module, choosing it in the approval dialog, Core's start and callback routes, and identities on a person. Core gets no code or dependency of any provider. An admin chooses and clears the plugin under Keys and people, the sign-in screen offers it, and the one-time link of the callback never gives admin.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "access-senders"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "The export of an upgraded copy works with no key.",
+          "A plugin that does not load leaves only the admins named in Atelier.",
+          "A public address without `https` is refused.",
+          "A small redirect test extension, using only the public `software-atelier` types, signs in a new person, refuses another, and cannot give admin rights to a CLI key.",
+          "With the test SSO extension on, a link and a key of somebody without an identity are refused, except for admins named in Atelier.",
+          "With SSO on, no key or queued work of a non-admin without an identity is accepted, and only named admins use links.",
+          "Choosing a plugin ends every earlier key of non-admins, and clearing or changing it ends every key of non-admins who came through it; admins means those named in Atelier.",
+          "A permission blocked in Atelier stays blocked for an SSO person."
+        ]
+      },
+      {
+        "id": "access-turn-on",
+        "title": "Require the login and document it",
+        "description": "Remove the switch. Add the `CORE_UPGRADES` entry with which the coding agent marks all saved tasks in `signals.json`, the new upgrade instructions, and the statements that become wrong then: `SECURITY.md`, `README.md`, the maintainer how-to, agent instructions, and the changelog. The full documentation is the next step. The guides' sandbox rules allow `auth request`, ask before `serve` and `controller`, and forbid `recovery`, `auth login`, and `auth logout`. `scripts/check-agents-binary.ts` and `scripts/compare-agent-models.ts` sign in with the link that `serve` prints in a pseudo-terminal. Both make a CLI key that may only read, so that no shell of a role is blocked. `scripts/measure-agent-workflow.ts` keeps its web app in its own process, with a temporary configuration folder passed by path and a temporary signing key. It swaps a link code there, sends its comments over HTTP with that key, and gives its agent an ordinary CLI key in the environment. This entry raises the Core data version again, after the one of `access-names`, so a workspace that was upgraded in between is upgraded a second time. The upgrade instructions for extensions say that `createAtelierApp` and `mountContributorRoutes` are gone, and the older entry in `core-upgrades.ts` no longer points to the second.",
+        "status": "pending",
+        "role": "implementer",
+        "dependsOn": [
+          "access-remote"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "No option turns authentication off.",
+          "An upgraded copy of this workspace opens, validates, and runs a comment to its result after sign-in.",
+          "`bun test test/docs.test.ts` passes.",
+          "`bun run check:binary` passes, without an option in released programs that skips the login or moves the configuration folder.",
+          "`scripts/compare-agent-models.ts --simulated` runs to its end.",
+          "In an upgraded copy, a grilling that waited for answers goes on after them.",
+          "`scripts/measure-agent-workflow.ts` runs to its end."
+        ]
+      },
+      {
+        "id": "access-docs",
+        "title": "Write the documentation in all four Diátaxis kinds",
+        "description": "Comprehensive user and maintainer documentation of sign-in, linked from `docs/README.md`, each page of one kind.\nTutorial: from a first start to inviting a second person who connects an agent; getting started includes signing in.\nHow-to guides: sign in with a terminal and with only an agent; connect your agent, private or shared; invite, limit, and remove people; make, change, and end keys; recover after a lost or leaked key; reach Atelier from another machine behind a proxy; run in a container and in CI; allow an extension; declare permissions in an extension; plug in SSO; upgrade a workspace.\nReference: commands and options, permissions and sets, kinds of keys and what each can never do, environment variables, files outside the workspace, what each route needs, and the glossary area Access.\nExplanation: how signing in works, what the login protects and what it does not, built-in agents and their roles, and the Access area in the architecture. The explanation says that an admin who makes a link in somebody's name can act as that person, also with their private agents.\nThe explanation says what of SSO is in Core and what an extension brings, and that with SSO on, only admins still use links. The guides for extension authors say to set `keysEndAt`. The container how-to says how to make the value of `ATELIER_SIGNING_KEY`, and `access-storage` defines its format. The extension guide covers `saves`, and that `createAtelier` works without a login. The guide for hosting the web app from a program (`docs/user/how-to/extend-atelier.md`) covers the first sign-in.",
+        "status": "pending",
+        "role": "editor",
+        "dependsOn": [
+          "access-turn-on"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "Each of the four Diátaxis kinds covers sign-in, and `docs/README.md` links every new page.",
+          "Following the tutorial and each how-to on a temporary workspace gives the result that it says.",
+          "No page says something that the built behavior does not do.",
+          "`bun test test/docs.test.ts` passes."
+        ]
+      },
+      {
+        "id": "access-review-security",
+        "title": "Review the security of the whole login",
+        "description": "Try to get around it: routes, WebSockets, extensions, agents, the CLI, and the registry, against the rules of the model and the threat table of the design.",
+        "status": "pending",
+        "role": "reviewer",
+        "dependsOn": [
+          "access-docs"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "Every finding is fixed or answered."
+        ]
+      },
+      {
+        "id": "access-review-product",
+        "title": "Walk through it as a user",
+        "description": "In a real browser and terminal: first start, invite, restrict, remove, a built-in agent, and an upgrade. Check clarity of every message and screen, and the code layout. Follow the new tutorial and how-to guides as written.",
+        "status": "pending",
+        "role": "reviewer",
+        "dependsOn": [
+          "access-review-security"
+        ],
+        "carriesOut": [
+          "problem-web-app-does-not-know-who-asks"
+        ],
+        "acceptance": [
+          "Every finding is fixed or answered, with screenshots of the screens."
+        ]
+      }
+    ],
     "archivedSteps": [
       {
         "id": "align-glossary",
@@ -1512,83 +1853,74 @@
     ],
     "checks": [
       {
-        "id": "chk-align-full-suite",
-        "label": "Full test suite (timeout >= 600s)",
-        "description": "Run with a command timeout of at least 600s (never 120s).",
+        "id": "chk-access-tests",
+        "label": "Full test suite, with a timeout of at least 600s",
         "command": "bun test",
         "kind": "acceptance"
       },
       {
-        "id": "chk-align-typecheck",
+        "id": "chk-access-types",
         "label": "Typecheck",
         "command": "bun run typecheck",
         "kind": "invariant"
       },
       {
-        "id": "chk-align-lint",
+        "id": "chk-access-lint",
         "label": "Lint and format",
         "command": "bun run check",
         "kind": "invariant"
       },
       {
-        "id": "chk-align-architecture",
-        "label": "Layers, areas, programs, use cases, and the Playbook boundary",
+        "id": "chk-access-layers",
+        "label": "Boundaries, and a declared need for every route and operation",
         "command": "bun test test/architecture.test.ts",
         "kind": "fitness-function"
       },
       {
-        "id": "chk-align-binary",
+        "id": "chk-access-binary",
         "label": "Standalone program",
         "command": "bun run check:binary",
         "kind": "acceptance"
       },
       {
-        "id": "chk-align-upgrade",
-        "label": "An upgraded copy of this workspace is valid",
-        "description": "In a temporary copy of the project, upgrade `.atelier` by following the prompt that the new code prints, start its web app, and run `validate --strict` there.",
-        "command": "bun run src/bin.ts validate --strict",
-        "kind": "acceptance"
-      },
-      {
-        "id": "chk-align-export",
-        "label": "Static export as in CI",
-        "description": "Run in the upgraded copy of `chk-align-upgrade`.",
-        "command": "bun run export:pages",
+        "id": "chk-access-export",
+        "label": "Export without a key, on an upgraded copy of this workspace",
+        "command": "bun run build:client:prod && bun scripts/export-pages.ts --workspace <upgraded-copy>/.atelier --out dist/pages",
         "kind": "acceptance"
       }
     ],
     "measures": [
       {
-        "id": "meas-align-core-terms",
-        "name": "Hyperagentic concepts named in Core",
-        "target": "None, in every folder of Core",
-        "timeframe": "Before the final report",
-        "dataSource": "The term check of `test/architecture.test.ts` and its named exceptions"
-      },
-      {
-        "id": "meas-align-import-rules",
-        "name": "Imports that break a rule of layers, areas, programs, use cases, or public entry points",
+        "id": "meas-access-open",
+        "name": "Requests without a key that succeed outside the public list",
         "target": "None",
         "timeframe": "Before the final report",
-        "dataSource": "`bun test test/architecture.test.ts`"
+        "dataSource": "The route test with enforcement on"
       },
       {
-        "id": "meas-align-large-files",
-        "name": "Lines of the largest file in `model/` and `application/`, of Core and the Playbook",
-        "target": "Under 800, instead of 2,495",
+        "id": "meas-access-rules",
+        "name": "Rules on the model pages with a test",
+        "target": "All",
         "timeframe": "Before the final report",
-        "dataSource": "`wc -l`"
+        "dataSource": "The tests of the Access area"
       },
       {
-        "id": "meas-align-flat-playbook",
-        "name": "Files at the top of the embedded Playbook",
-        "target": "Only its entry files, instead of 42 files",
+        "id": "meas-access-secrets",
+        "name": "Keys or link codes under `.atelier/` after a full sign-in run",
+        "target": "None",
         "timeframe": "Before the final report",
-        "dataSource": "`ls src/playbooks/hyperagentic`"
+        "dataSource": "An end-to-end test"
+      },
+      {
+        "id": "meas-access-findings",
+        "name": "Open findings of the two final reviews",
+        "target": "None",
+        "timeframe": "Before the final report",
+        "dataSource": "The review steps"
       }
     ],
-    "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-30T02:53:52.021Z"
+    "reportInstruction": "Run each check once in the project, the upgrade and `validate --strict` in a temporary copy, submit the build report with how each measure came out, and tell the user how to upgrade and sign in.",
+    "updatedAt": "2026-12-31T04:24:02.303Z"
   },
-  "updatedAt": "2026-12-30T02:53:52.099Z"
+  "updatedAt": "2026-12-31T04:24:02.303Z"
 }

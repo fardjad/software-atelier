@@ -1,0 +1,31 @@
+{
+  "id": "turning-sso-off-ends-the-keys-of-people-who-came-through-it",
+  "collection": "decisions",
+  "data": {
+    "id": "turning-sso-off-ends-the-keys-of-people-who-came-through-it",
+    "title": "Turning SSO off ends the keys of people who came through it",
+    "verdict": "When an admin clears the SSO plugin or chooses another, every key of a non-admin who came through it ends.",
+    "rationale": "See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T03:29:32.269Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-49-sso-off",
+      "quote": "End them",
+      "at": "2026-12-31T03:28:51.448Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T03:29:32.269Z"
+}

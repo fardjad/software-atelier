@@ -1,0 +1,14 @@
+{
+  "id": "term-access-admin",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-admin",
+    "area": "Access",
+    "term": "Admin",
+    "definition": "A person who can do anything in a workspace, except send work to another person's private agent. No role is above admin.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T03:06:40.124Z"
+  },
+  "updatedAt": "2026-12-31T03:06:40.124Z"
+}

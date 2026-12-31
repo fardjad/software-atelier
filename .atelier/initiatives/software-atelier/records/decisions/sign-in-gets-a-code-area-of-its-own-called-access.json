@@ -1,0 +1,29 @@
+{
+  "id": "sign-in-gets-a-code-area-of-its-own-called-access",
+  "collection": "decisions",
+  "data": {
+    "id": "sign-in-gets-a-code-area-of-its-own-called-access",
+    "title": "Sign-in gets a code area of its own, called Access",
+    "verdict": "People, keys, and permissions are a new Core area, Access, with `model/access` and `application/access`. It comes before Workspace, Signals, Agents, and Extending Atelier, and is an area of the glossary and of the boundary checks.",
+    "rationale": "Chosen over putting it inside Workspace, which would grow by things that have little to do with pages. See [code layout](page:sign-in-code-layout).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "model"
+    ],
+    "updatedAt": "2026-12-31T02:30:10.444Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-model-access-area",
+      "quote": "A new area, Access",
+      "at": "2026-12-31T02:29:58.581Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T02:30:10.444Z"
+}

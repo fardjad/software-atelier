@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-47-sso-now",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-47-sso-now",
+    "phase": "discuss",
+    "title": "Does this plan build SSO?",
+    "prompt": "SSO means that people sign in with an account from elsewhere, such as their company's Google or Okta. The design has a plugin interface for it, and no plugin of its own.\n\n**Example:** you work alone or with a few people whom you invite with links. Nothing here needs SSO.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "later",
+        "label": "No, only keep room for it",
+        "description": "Core keeps its own rules behind one internal interface. No plugin interface, no fallback rules to test. Added when somebody needs it.",
+        "recommended": true
+      },
+      {
+        "id": "now",
+        "label": "Yes, build the plugin interface",
+        "description": "Extensions can add SSO from the start. More to build and review, with no user of it yet."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "now"
+      ],
+      "freeText": "but SSO was something I wanted to allow other to add with extensions. Is that still going to be the case?",
+      "answeredAt": "2026-12-31T03:18:34.000Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-31T03:14:32.426Z",
+    "updatedAt": "2026-12-31T03:14:32.597Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T03:18:34.664Z"
+}

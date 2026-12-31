@@ -1,0 +1,30 @@
+{
+  "id": "changing-pages-and-records-is-a-permission-of-its-own",
+  "collection": "decisions",
+  "data": {
+    "id": "changing-pages-and-records-is-a-permission-of-its-own",
+    "title": "Changing pages and records is a permission of its own",
+    "verdict": "Core has a permission `write` for changing pages, records, and initiatives, also deleting them. It is in the set \"Decide and send work\" and in what a key of a CLI starts with, and it can be blocked apart from sending work.",
+    "rationale": "Chosen over making it part of sending work or of commenting. See [keys, people, and permissions](page:sign-in-model).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model"
+    ],
+    "updatedAt": "2026-12-31T02:28:36.486Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-model-write-permission",
+      "quote": "A permission of its own, `write`",
+      "at": "2026-12-31T02:28:23.986Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T02:28:36.486Z"
+}

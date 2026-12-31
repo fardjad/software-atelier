@@ -1,0 +1,31 @@
+{
+  "id": "the-controller-asks-for-its-key-with-a-code-that-an-admin-allows",
+  "collection": "decisions",
+  "data": {
+    "id": "the-controller-asks-for-its-key-with-a-code-that-an-admin-allows",
+    "title": "The controller asks for its key with a code that an admin allows",
+    "verdict": "`atelier controller` without a key shows a code, only an admin can allow it in a signed-in browser, and the key goes into the password store. An agent may start the controller after you allow that command.",
+    "rationale": "Chosen over needing a terminal for built-in agents. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T03:04:23.192Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-44-controller-key",
+      "quote": "The same code, for the controller",
+      "at": "2026-12-31T03:04:00.837Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T03:04:23.192Z"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "term-access-key-registry",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-key-registry",
+    "area": "Access",
+    "term": "Key registry",
+    "definition": "The list, kept outside the workspace, of people, keys, links, and what was allowed.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:50.015Z"
+  },
+  "updatedAt": "2026-12-31T02:19:50.015Z"
+}

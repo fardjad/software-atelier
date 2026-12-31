@@ -33,11 +33,12 @@
         "the-owner-bootstraps-with-a-token-and-issues-keys"
       ],
       "approval": {
+        "confirmedAt": "2026-12-31T02:23:07.143Z",
         "kind": "quote",
         "quote": "From the web ui, it's also possible to issue more keys with permissions and these should not be shared in git obviously.",
         "at": "2026-12-30T17:39:05.589Z"
       }
     }
   },
-  "updatedAt": "2026-12-30T17:39:05.589Z"
+  "updatedAt": "2026-12-31T02:23:07.143Z"
 }

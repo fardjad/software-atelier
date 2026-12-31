@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-50-sso-blocks",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-50-sso-blocks",
+    "phase": "discuss",
+    "title": "Does your block list also count for people who come through SSO?",
+    "prompt": "The extension says what each person may do. Atelier also has a block list for each person.\n\n**Example:** the extension gives Ann the right to run agents. You block it for Ann in Atelier.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "apply",
+        "label": "Yes, your block wins",
+        "description": "The extension says what a person may do, and you can always take something away in Atelier.",
+        "recommended": true
+      },
+      {
+        "id": "plugin",
+        "label": "No, the extension alone decides",
+        "description": "Atelier shows the rights of these people and you cannot change them."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "apply"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T03:29:10.527Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T03:27:52.456Z",
+    "updatedAt": "2026-12-31T03:29:10.527Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T03:29:10.628Z"
+}

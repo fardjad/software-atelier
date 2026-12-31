@@ -1,0 +1,14 @@
+{
+  "id": "term-access-signing-key",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-signing-key",
+    "area": "Access",
+    "term": "Signing key",
+    "definition": "The secret with which the web app signs keys, so that it can tell its own from others. Replacing it ends every key.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:49.510Z"
+  },
+  "updatedAt": "2026-12-31T02:19:49.510Z"
+}

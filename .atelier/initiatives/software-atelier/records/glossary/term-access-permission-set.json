@@ -1,0 +1,14 @@
+{
+  "id": "term-access-permission-set",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-permission-set",
+    "area": "Access",
+    "term": "Permission set",
+    "definition": "A named group of permissions that you give at once. Core, a Playbook, or an extension defines it.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:47.224Z"
+  },
+  "updatedAt": "2026-12-31T02:19:47.224Z"
+}

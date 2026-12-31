@@ -1,0 +1,32 @@
+{
+  "id": "extensions-can-add-sso-from-the-start",
+  "collection": "decisions",
+  "data": {
+    "id": "extensions-can-add-sso-from-the-start",
+    "title": "Extensions can add SSO from the start",
+    "verdict": "Atelier builds the plug-in interface for sign-in and permissions in this plan, so that an extension can add SSO. Atelier ships no SSO plugin of its own.",
+    "rationale": "You want others to be able to add SSO with extensions. Chosen over only keeping room for it. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T03:19:00.368Z",
+    "approval": {
+      "confirmedAt": "2026-12-31T03:36:41.098Z",
+      "kind": "question",
+      "id": "q-auth-47-sso-now",
+      "quote": "Yes, build the plugin interface. but SSO was something I wanted to allow other to add with extensions. Is that still going to be the case?",
+      "at": "2026-12-31T03:18:34.000Z",
+      "answeredIn": "cli"
+    }
+  },
+  "updatedAt": "2026-12-31T03:36:41.098Z"
+}

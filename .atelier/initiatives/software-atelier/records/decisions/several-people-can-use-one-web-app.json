@@ -12,9 +12,7 @@
       "problem-web-app-does-not-know-who-asks"
     ],
     "topic": "Workspace and initiatives",
-    "dependsOn": [
-      "atelier-gets-authentication-and-the-cli-uses-oauth"
-    ],
+    "dependsOn": [],
     "linkedPhases": [
       "discuss"
     ],
@@ -27,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-30T07:52:19.219Z"
+  "updatedAt": "2026-12-31T02:59:53.806Z"
 }

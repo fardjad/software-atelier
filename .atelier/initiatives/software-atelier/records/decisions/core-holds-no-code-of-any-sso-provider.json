@@ -1,0 +1,30 @@
+{
+  "id": "core-holds-no-code-of-any-sso-provider",
+  "collection": "decisions",
+  "data": {
+    "id": "core-holds-no-code-of-any-sso-provider",
+    "title": "Core holds no code of any SSO provider",
+    "verdict": "Core has no Google, Okta, SAML, or other SSO provider code and no dependency for one. It has only the generic plug-in point: the interface, the start and callback routes, the identity saved on a person, and the rules that an extension cannot override. With no SSO extension on, nothing about signing in changes.",
+    "rationale": "Keeps provider code and its upkeep outside Core. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "model",
+      "plan"
+    ],
+    "updatedAt": "2026-12-31T03:25:46.550Z",
+    "approval": {
+      "confirmedAt": "2026-12-31T03:36:37.201Z",
+      "kind": "quote",
+      "quote": "okay so let's document this as well and the answer to the question is no, only through sso",
+      "at": "2026-12-31T03:25:46.550Z"
+    }
+  },
+  "updatedAt": "2026-12-31T03:36:37.201Z"
+}

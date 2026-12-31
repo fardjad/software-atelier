@@ -1,0 +1,39 @@
+{
+  "id": "q-auth-44-controller-key",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-44-controller-key",
+    "phase": "discuss",
+    "title": "How do built-in agents get started without a terminal?",
+    "prompt": "The controller is the program that runs Atelier's built-in agents. It needs a key of its own, and the design says nowhere how it gets one. Today's commands for keys take CLI keys only, and agents may not run `atelier controller`.\n\n**Example:** you only have Claude open and want built-in agents to carry out a plan.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "request",
+        "label": "The same code, for the controller",
+        "description": "`atelier controller` shows a code, only an admin can allow it, and the key goes into the password store. An agent may start the controller after asking you.",
+        "recommended": true
+      },
+      {
+        "id": "terminal",
+        "label": "Built-in agents need a terminal",
+        "description": "With only an agent, that agent does all the work itself.",
+        "recommended": false
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "request"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T03:04:00.837Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T03:02:43.629Z",
+    "updatedAt": "2026-12-31T03:04:00.837Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T03:04:01.028Z"
+}

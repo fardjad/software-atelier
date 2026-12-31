@@ -1,0 +1,14 @@
+{
+  "id": "term-access-person",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-person",
+    "area": "Access",
+    "term": "Person",
+    "definition": "Somebody who can sign in to a workspace. They have rights there, and their keys act for them.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:45.837Z"
+  },
+  "updatedAt": "2026-12-31T02:19:45.837Z"
+}

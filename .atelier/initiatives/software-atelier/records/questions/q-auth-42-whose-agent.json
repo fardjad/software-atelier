@@ -1,0 +1,37 @@
+{
+  "id": "q-auth-42-whose-agent",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-42-whose-agent",
+    "phase": "discuss",
+    "title": "Whose agent gets your work?",
+    "prompt": "An external agent is one that somebody runs themselves, such as Claude Code. Atelier knows it today only by the name that it gives, such as `claude-code`, in each initiative. With several people, two of those are the same entry: the second listener overwrites the first, and either one can take the next task.\n\n**Example:** you and Ann both run Claude Code as `claude-code`. You comment on a page and send it.\n\nAll agents of one person on one machine share a key, so Atelier can tell people apart, and not those agents.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "own",
+        "label": "Your agents, unless you pick another",
+        "description": "An agent belongs to the person of its key, and shows as \"Claude Code (Ann)\". Your comment goes to yours. You can choose Ann's by name. With none of yours listening, it waits or goes to a built-in agent, as today.",
+        "recommended": true
+      },
+      {
+        "id": "shown",
+        "label": "Anybody's agent, and show whose it is",
+        "description": "Both show apart, and either can take your comment. It then runs on Ann's machine, with Ann's copy of the code, unless you choose yours.",
+        "recommended": false
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "1. it should be clear who is adding which (external) agent\n2. each external agent can be private or shared. Shared means others who can send work to agents can send work to it and private means only the owner of the agent can\n3. choosing private and shared can be done when connecting the agent (it can announce that it is shared)",
+      "answeredAt": "2026-12-31T02:56:51.000Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-31T02:52:03.535Z",
+    "updatedAt": "2026-12-31T02:52:03.535Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T02:56:51.398Z"
+}

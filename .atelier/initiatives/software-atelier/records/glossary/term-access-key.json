@@ -1,0 +1,14 @@
+{
+  "id": "term-access-key",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-key",
+    "area": "Access",
+    "term": "Key",
+    "definition": "What a client sends with each request to say who it is. It works in one workspace and can be ended on its own.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:46.266Z"
+  },
+  "updatedAt": "2026-12-31T02:19:46.266Z"
+}

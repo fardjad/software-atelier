@@ -52,6 +52,15 @@ dependsOn:
   - only-the-author-or-a-decider-resolves-or-deletes-a-comment
   - your-cli-resolves-and-deletes-comments-as-you
   - an-upgrade-lists-drift-without-a-web-app
+  - an-agent-may-start-the-web-app-and-signing-in-needs-no-terminal
+  - only-its-owner-sends-work-to-a-private-agent
+  - without-a-password-store-the-cli-keeps-its-login-in-a-file
+  - the-controller-asks-for-its-key-with-a-code-that-an-admin-allows
+  - extensions-can-add-sso-from-the-start
+  - with-sso-on-only-admins-still-get-in-by-a-link
+  - core-holds-no-code-of-any-sso-provider
+  - turning-sso-off-ends-the-keys-of-people-who-came-through-it
+  - your-block-list-also-counts-for-sso-people
 title: How you and the CLI sign in
 summary: Every client sends a bearer key with its identity, and Atelier looks up
   its permissions; browsers get their key from a link that works once. Every
@@ -59,7 +68,7 @@ summary: Every client sends a bearer key with its identity, and Atelier looks up
   its person as a live link, only a browser key speaks in your name, a wider
   list of a role waits for you, a role has no shell while your CLI may do more
   than it, and work waits once its sender may no longer send it.
-updatedAt: 2026-12-31T02:10:12.282Z
+updatedAt: 2026-12-31T04:11:02.950Z
 ---
 
 Solves [The web app does not know who sends a request](page:problem-web-app-does-not-know-who-asks).
@@ -68,189 +77,15 @@ Every client authenticates with an `Authorization: Bearer <jwt>` token carrying 
 
 On this page, you are the person who runs the web app: its files, agents, and model keys are on your machine. You are an [admin](#admins), like anybody whom you name. There is no role above admin.
 
-## Keys, permissions, and roles at a glance
+## In short
 
-A **key** says who is asking. **Permissions** say what they may do, and are looked up for every request. A **role** is what a built-in agent works as, such as `hyperagentic.editor`. None of this is built yet.
+A key says who is asking, and permissions say what they may do. `serve` looks the permissions up for every request. A person, a key, and a role each have an allow list and a block list. A key never does more than its person, and a role has no parent. Admins can do anything.
 
-A permission, permission set, role, or other such name that a Playbook or an extension defines is written `<namespace>.<name>`, such as `hyperagentic.editor` or `jira-sync.import-tickets`. The namespace is the id of the Playbook or extension that defines it. Names of Core have no prefix. Atelier adds the prefix, so an extension cannot take a name of Core or of another. Commands, routes, and placeholders already name the Playbook or extension in a part of their own, and stay as they are ([decision](/initiatives/software-atelier/views/decisions#record-names-from-outside-core-start-with-their-namespace)).
+The diagrams and data are in the Model phase:
 
-### Who has what
-
-```mermaid
-flowchart LR
-  P["<b>Person</b><br/>allow list + block list"]
-  P --> B["Browser key<br/>allow list + block list"]
-  P --> C["CLI key<br/>allow list + block list"]
-  S["Program key<br/>allow list + block list"]
-  P --> S
-  R["<b>Role</b><br/>allow list + block list<br/>no parent"] -. permissions of .-> T["Role token<br/>short-lived"]
-  K["Controller key<br/>fixed rights, no lists"] -- asks for --> T
-  B --> V(["serve checks<br/>every request"])
-  C --> V
-  S --> V
-  T --> V
-  K --> V
-```
-
-An arrow from a person to a key means that the person is the **parent** of the key. The link is live.
-
-### The one rule
-
-**May do = what the parent may do ∩ allow list − block list** ([decision](/initiatives/software-atelier/views/decisions#record-every-key-person-and-role-has-an-allow-list-and-a-block-list))
-
-```mermaid
-flowchart TD
-  Q(["May this key or role do X?"]) --> W{"Does the key still work?"}
-  W -- no --> N["❌ Refused"]
-  W -- yes --> K{"May this kind of key<br/>ever do X?"}
-  K -- no --> N
-  K -- yes --> PA{"May its parent do X?<br/>(only if it has one)"}
-  PA -- no --> N
-  PA -- yes --> BL{"Is X on the<br/>block list?"}
-  BL -- yes --> N
-  BL -- no --> AL{"Does the allow list cover X?<br/>everything, a set with X, or X"}
-  AL -- no --> N
-  AL -- yes --> Y["✅ Allowed"]
-```
-
-A key or person can also be limited to some initiatives. The browser key of an [admin](#admins) is the exception to this rule: it may do anything. For somebody who may send work, this limit is [no boundary](#multi-user-boundaries). The lists of a role count only as far as [its file and this machine both allow](#where-the-lists-of-a-role-are-saved), and its shell only [while your CLI may do no more than the role](#when-the-shell-of-a-role-is-blocked).
-
-### What an allow list is made of
-
-```mermaid
-flowchart LR
-  BL["<b>Block list</b><br/>permissions taken away"] == always wins ==> A["<b>Allow list</b>"]
-  A -- either --> E["Everything"]
-  A -- or --> SEL["A selection"]
-  SEL --> CS["One set of Core"]
-  SEL --> PS["One set for each Playbook"]
-  SEL --> XS["One set for each extension<br/>without a Playbook"]
-  SEL --> SP["Single permissions"]
-```
-
-A set can gain permissions later. Everybody who has the set then gains them too, unless their block list names them.
-
-### Example: Ann and her keys
-
-Ann may read, comment, decide, send work, and see what agents print. She blocked sending work for her CLI, and gave her script the allow list it started with.
-
-| | Ann | Her browser | Her CLI | Her script |
-| --- | --- | --- | --- | --- |
-| **Allow list** | read, comment, decide, send work, see output | everything | everything | read, comment |
-| **Block list** | empty | empty | send work | empty |
-| Read | ✅ | ✅ | ✅ | ✅ |
-| Comment | ✅ | ✅ | ✅ (as an agent) | ✅ (as an agent) |
-| Accept or answer as Ann | ✅ | ✅ | ❌ kind of key | ❌ kind of key |
-| Send work | ✅ | ✅ | ❌ blocked | ❌ not allowed |
-| See what agents print | ✅ | ✅ | ✅ | ❌ not allowed |
-
-If an admin takes "see what agents print" from Ann, her browser and her CLI lose it at their next request, because she is their parent.
-
-### Starting values
-
-| Who | Parent | Allow list starts as | Who can change the lists |
-| --- | --- | --- | --- |
-| Admin, as a person | none | everything | admins |
-| Other people | none | read and comment | admins |
-| Browser key | its person | everything | its person, admins |
-| CLI key | its person | everything | its person, admins |
-| Program key | its person | read and comment | its person, admins |
-| Role | none | the sets its Playbook names | admins |
-| Controller key | none | fixed, no lists | nobody |
-
-Block lists start empty. A key made by a restricted browser key gets the same limits copied into its lists. None of this binds an [admin](#admins): their browser key may do anything, whatever its lists say.
-
-### What the kind of a key decides
-
-No list can change this.
-
-An admin's browser key may do anything, so it has no limits.
-
-| | Browser key of an admin | Browser key of others | CLI key | Program key | Role | Controller key |
-| --- | --- | --- | --- | --- | --- | --- |
-| Admin rights: invite, allow extensions and wider role lists, trust, enter provider keys, type in a console | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Accept, answer, or comment as a person | ✅ | ✅ if they may | ❌ | ❌ | ❌ | ❌ |
-| Make, change, or end keys and links | ✅ | ✅ their own | ❌ only its own logout | ❌ | ❌ | ❌ |
-
-### How a person and their CLI get a key
-
-```mermaid
-sequenceDiagram
-  actor U as You
-  participant B as Browser
-  participant S as serve
-  participant C as CLI
-  S->>U: Sign-in link, works once
-  U->>B: Open the link and click
-  B->>S: Swap the code
-  S-->>B: Browser key
-  U->>B: Make a CLI key
-  B->>S: Ask for it
-  S-->>B: Key and public half of the signing key
-  U->>C: atelier auth login with both
-  C->>S: Prove that you are this web app
-  S-->>C: Proof
-  C->>S: Request with the key
-  S->>S: Look up the lists of key and person
-  S-->>C: Allowed or refused
-```
-
-A person makes a program key in the same way, and puts it into their program. An admin makes the controller key.
-
-### How a built-in agent works as a role
-
-```mermaid
-sequenceDiagram
-  participant A as Agent
-  participant C as Controller
-  participant S as serve
-  C->>S: Controller key, I run hyperagentic.editor
-  S-->>C: Short-lived token for the role
-  A->>C: Call a tool
-  C->>S: The call, with the token
-  S->>S: Look up the lists of the role
-  S-->>C: Allowed or refused
-  C-->>A: Result
-  A->>C: Run a shell command
-  C->>S: May this role use its shell now?
-  S->>S: Compare with what your CLI keys may do
-  S-->>C: Only if they may do no more
-```
-
-The agent never gets the token, and the role does not inherit from whoever runs the controller. A shell runs as you and can call `atelier` with your CLI key, so [the shell of a role is blocked](#when-the-shell-of-a-role-is-blocked) while your CLI may do anything that the role may not.
-
-**Limit:** the lists of a role bind only built-in agents: your own agent that takes a role works with the key of your CLI, and its lists.
-
-### When a key ends
-
-```mermaid
-stateDiagram-v2
-  state "Sign-in link" as L
-  state "Working key" as W
-  state "Ended" as E
-  [*] --> L: for a browser
-  [*] --> W: for a CLI, program, or controller
-  L --> W: used once
-  L --> E: too old, or the key that made it ends
-  W --> E: 30 days without use
-  W --> E: reaches its end date
-  W --> E: ended by its person, an admin, or logout
-  W --> E: the access of its person ends
-  W --> E: new signing key
-  E --> [*]
-```
-
-A role token ends with the controller key.
-
-### Who gets a new permission
-
-```mermaid
-flowchart TD
-  X["A new or changed extension<br/>adds a permission"] --> D["Whoever allows it sees every person,<br/>key, and role that would get it"]
-  D -- leave one out --> BL["Added to its block list"]
-  D -- keep --> GET["Gets it"]
-  UP["An update of Atelier<br/>adds a permission"] --> ALL["Everybody whose lists<br/>allow it, at once"]
-```
+- [Parts and flows](page:sign-in-architecture): processes, secrets, sign-in, a request, an agent at work
+- [Keys, people, and permissions](page:sign-in-model): the permission rule, the kinds of keys, an example, and what must always be true
+- [Code layout](page:sign-in-code-layout): where it goes, what each route needs, and what is missing today
 
 ## Decisions
 
@@ -263,6 +98,8 @@ flowchart TD
 - [A new key of a CLI starts with all that you may do](/initiatives/software-atelier/views/decisions#record-a-new-cli-key-starts-with-all-that-you-may-do)
 - [Every key, person, and role has an allow list and a block list](/initiatives/software-atelier/views/decisions#record-every-key-person-and-role-has-an-allow-list-and-a-block-list) (replaces "You choose an allow list or a block list, for keys and for people", "A key of your CLI follows what you may do", and "A key for a program of your own has what you selected for it")
 - [The CLI keeps one access for each web app](/initiatives/software-atelier/views/decisions#record-the-cli-keeps-one-access-for-each-web-app) (replaces "The CLI has one access for a machine")
+- [Only its owner sends work to a private agent](/initiatives/software-atelier/views/decisions#record-only-its-owner-sends-work-to-a-private-agent)
+- [An agent may start the web app, and signing in needs no terminal](/initiatives/software-atelier/views/decisions#record-an-agent-may-start-the-web-app-and-signing-in-needs-no-terminal)
 
 - [Names from outside Core start with their namespace](/initiatives/software-atelier/views/decisions#record-names-from-outside-core-start-with-their-namespace)
 - [An update of Atelier gives its new permissions at once](/initiatives/software-atelier/views/decisions#record-an-update-of-atelier-gives-its-new-permissions-at-once)
@@ -292,69 +129,44 @@ These earlier decisions still apply:
 - [Sandboxed agents let `atelier` through](/initiatives/software-atelier/views/decisions#record-agents-let-atelier-through-their-sandbox) and [Without the web app, a command stops and says how to start it](/initiatives/software-atelier/views/decisions#record-a-command-without-the-web-app-stops-and-says-how-to-start-it).
 - [Editing what agents read waits for the login](/initiatives/software-atelier/views/decisions#record-editing-what-agents-read-waits-for-the-login). After that, only signed-in people who may decide can change `AGENTS.md`.
 
-## Authentication: bearer tokens (JWT)
+## Signing keys and plugins
 
-Every request to `/api` carries `Authorization: Bearer <token>`, also those to routes of extensions. Core checks it before any code of an extension runs. Browser WebSockets cannot set custom `Authorization` headers, so WebSockets authenticate via first-message auth or `Sec-WebSocket-Protocol`. The server keeps checking an open connection: when a key ends or loses a permission, its WebSockets and waiting `atelier listen` calls are closed or narrowed at once.
+The signing key is in the password store of the system, with `ATELIER_SIGNING_KEY` as fallback, and only `serve` reads it. Where there is neither, `serve` does not start. An SSO plugin can replace how a browser signs in and say what a person may do. The registry saves which plugin a workspace uses. If it does not load, Core refuses everybody but the admins whom you named in Atelier, and does not fall back to its own rules.
 
-What works without a key:
+[Extensions can add SSO from the start](/initiatives/software-atelier/views/decisions#record-extensions-can-add-sso-from-the-start): Atelier builds the plug-in interface, and ships no SSO plugin of its own.
 
-- The files of Atelier's own web app, because the browser loads the page, its scripts, and its styles without any header.
-- The route where a browser swaps a sign-in link for a key, and the routes that an SSO plugin needs to sign a browser in.
-- `GET /api/web-app`, which then says only what the CLI needs to find the right web app.
-- A static export. It has no server, no sign-in, and contains no keys.
+[[hyperagentic:question:q-auth-47-sso-now]]
 
-The code of workspace extensions is not on this list. The page loads it with `import` today (`src/infrastructure/web-ui/main.tsx`), which cannot send a header, so it has to be loaded in another way. Only the standalone program serves it on its own today, at `/assets/extensions.js` and `/assets/extensions.css`. In other installs, `adapters/build-client.ts` builds it into `client.js`, `styles.css`, and the source map, which are served without a key. So every install builds the code of extensions as a bundle of its own, from the code that was allowed, and gives it out only with a key, also its stylesheet, which a `<link>` cannot load. `serve` also serves no browser code from a file in the project: today a workspace with extensions gets its client from `.atelier/.local/client-cache/`, which a sandboxed agent can overwrite to read the key in `localStorage`. `serve` keeps what it builds in memory. Code of extensions and Playbooks in the browser also calls `fetch` itself, for example in `questions.tsx`, so Core has to add the key to these calls.
+**What of SSO is in Core.** [Core holds no code of any SSO provider](/initiatives/software-atelier/views/decisions#record-core-holds-no-code-of-any-sso-provider), and no dependency for one. It has only the plug-in point:
 
-### Default Core implementation
+- the interface that an extension implements: start the sign-in, finish it, and say what that person may do;
+- the start and callback routes, which pass the request to the extension;
+- the identity that the extension returns, saved on the person and not interpreted;
+- the rules that an extension cannot override: the admins whom you named in Atelier always get in, and no CLI or program key gets admin rights.
 
-Core ships a default auth provider that signs JWTs containing:
+With no SSO extension on, nothing changes. With one on, [only admins still get in by a link](/initiatives/software-atelier/views/decisions#record-with-sso-on-only-admins-still-get-in-by-a-link). Somebody whom you invited by a link before signs in through SSO as a new person. An admin turns SSO on and off under **Keys and people**.
 
-- `sub` / `actorId`: stable identifier of the actor
-- `name`: display name of the actor (input when issuing the key)
-- `kind`: actor kind: `user` for a browser, `cli`, `controller`, `client` for a program of your own, and `agent` for a role. It also decides what counts as said by a person, see [Permissions and admin rights](#permissions-and-admin-rights)
-- `role` (optional): built-in agent role when `kind` is `agent`
-- `jti` / `keyId`: unique key identifier
-- `iat` and `exp`: issued-at and expiry timestamps
+[[hyperagentic:question:q-auth-48-links-with-sso]]
 
-The token carries no permissions, permission sets, or initiative scope. `serve` looks them up for each request from the key registry, for a key and its person, and from what Atelier saves about the role, for a role.
+[Turning SSO off ends the keys](/initiatives/software-atelier/views/decisions#record-turning-sso-off-ends-the-keys-of-people-who-came-through-it) of everybody except admins who came through it, so you invite those who still belong with a link.
 
-### Signing key storage
+[[hyperagentic:question:q-auth-49-sso-off]]
 
-- The signing key is a key pair, so that the CLI can check a web app without knowing the secret half. It lives in the **OS secure key store** by default, with an **environment variable fallback** (e.g. `ATELIER_SIGNING_KEY`) for headless Linux, Docker, CI, or SSH environments without an OS keystore. Where there is neither, `serve` does not start and says how to set the variable.
-- **Only `serve` reads the signing key.** No CLI command reads the signing key directly to mint tokens. The key is also out of `.env` and `.atelier/`, where a sandboxed agent could read it. This alone does not stop an agent: one that may start `serve` reads the key that `serve` prints. See [Agents must not start the web app](#agents-must-not-start-the-web-app-or-the-controller).
-- There is one signing key for each user of a machine, not one for each workspace. Its signature does not make a key work everywhere: the key registry says for which workspace a key counts.
+[Your block list also counts](/initiatives/software-atelier/views/decisions#record-your-block-list-also-counts-for-sso-people) for people who come through SSO: the extension gives, and you can take away.
 
-### Key registry (storage adapter)
-
-- Issued keys (`keyId`, actor metadata, the allow and block lists of the key, optional initiative scope, `createdAt`, `lastUsedAt`, `expiresAt`, `revokedAt`, who issued them, its workspace, the signing key that signed it, and for a browser key the addresses where it was used) are tracked in a local key registry accessed through a **storage adapter** (no direct `fs` dependency, matching Atelier's existing storage adapter pattern).
-- The default adapter stores the registry in the configuration folder of the user (`~/.config/atelier/`, where project trust is saved today), and not in `.atelier/`. A sandboxed agent can usually write in the project, and could otherwise bring a revoked key back or give its own key more permissions. A copy of the workspace has no logins.
-- [A key works in one workspace only](/initiatives/software-atelier/views/decisions#record-a-key-works-in-one-workspace-only), the one whose web app it was made in, also a key of an admin. The registry holds that workspace for each key, and every other web app refuses it. For a key of a program, you choose the sets and single permissions in its allow and block lists from the Playbooks and extensions of the workspace where you make it, and nothing from another workspace reaches the program.
-- The registry also holds who is an admin of which workspace, what this machine [allowed of the lists of each role](#where-the-lists-of-a-role-are-saved) and of its [MCP tools and extensions of Pi](#when-the-shell-of-a-role-is-blocked), and the sign-in links that nobody has used yet. It keeps only a hash of the code of a link. It keeps an ended key as long as a task that the key sent is open.
-- The registry knows a workspace by the path of its folder with links resolved, as project trust does today, and not by anything in the workspace, which a sandboxed agent or a clone could copy. A moved or copied folder is a new workspace, and needs new keys, also those of admins.
-- Web apps of different versions of Atelier can share the registry. A version keeps the names and fields that it does not know, so that saving never drops a block.
-- Checking `jti` against the registry on verification gives **instant per-key revocation**, Web UI key listing, and `lastUsedAt` tracking to spot stale keys. A key that is not in the registry is refused. The exception is the short-lived token of a role, which holds only as long as the key of the controller.
-- An admin has no lists, initiative scope, or end date that bind them. For each other person and workspace, the registry holds their rights: their permission sets, initiative scope, and the date when their access ends, and both an allow list and a block list. An allow list is either everything or selected permission sets and single permissions. A block list names permissions that were taken away, and it wins, also over a set that gains them later. A person has no parent, so only their own two lists bound them, and never admin rights. For each key the registry holds both lists too. A key may do what its parent may do, its allow list names, and its block list does not. The parent of a key is its person, as a live link. At the start the allow list of an admin, of a browser key, and of a CLI key is everything, the one of a program key and of another person is read and comment, and the one of a role has the sets that its Playbook names; block lists start empty. A key that a browser key makes has at most what that browser key may do then, and those limits are copied into the lists of the new key. Its initiative scope is copied too, and that browser key cannot widen it. This copying does not apply to admins. Both lists can be changed at any time without a new key, and where a key works does not change. The key of the controller has fixed rights and no lists.
-- **The registry counts, not the token.** Permissions, initiative scope, expiry, and revocation, of the key and of its person, are read from the registry for each request. So a change applies at once, and nobody needs a new token.
-- A key ends after 30 days without use, and at the latest at its `exp`. The key that a browser gets for a link that `serve` prints has no dialog, and its `exp` is one year ahead.
-- In a container, this folder and the signing key have to outlast the container, or everybody signs in again after each restart.
-
-### Pluggable authorization
-
-- Authorization is behind a plugin interface so extensions can plug in **SSO / OIDC**, external IdPs, or custom permission mapping without changing Core.
-- An SSO plugin can override the browser sign-in flow (redirecting to the IdP and exchanging for/issuing a bearer token) and resolve permissions from IdP claims or external directories. It can also map a group of the IdP to admins. It says what a person may do now, and not only at sign-in, because a key that they made for a CLI or a program works without one. A plugin that learns this only at sign-in gives such keys an end, a time after the last sign-in that it sets. Core, and not the plugin, keeps admin rights away from every key that is not the browser key of a person.
-- If such a plugin does not load, for example because its code changed and nobody has allowed it yet, Core refuses everybody but the admins whom you named in Atelier, so that an admin can still allow it. An admin who is one only through a group of the IdP is refused too. Core does not fall back to its own rules, which could give more.
+[[hyperagentic:question:q-auth-50-sso-blocks]]
 
 ## Bootstrapping, issuing keys, and signing in
 
 ### First sign-in
 
-- At each start, `serve` looks in the key registry for a browser key of yours that still works and that a browser used at the address of its links, for this workspace. If there is none, as on the first start, in a new worktree on another port, or after 30 days without use, it prints a sign-in link (`#token=…`) in its own terminal. With a recovery flag (e.g. `atelier serve --bootstrap-token`) it prints one anyway. No other command prints one. A key of your CLI or controller does not count here: agents keep it in use, while the one of your browser can end unused.
+- At each start, `serve` looks in the key registry for a browser key of yours that still works and that a browser used at the address of its links, for this workspace. If there is none, as on the first start, in a new worktree on another port, or after 30 days without use, it makes a sign-in link (`#token=…`), and prints it in its terminal or, [without a terminal](#without-a-terminal), opens it in your browser. With a recovery flag (e.g. `atelier serve --bootstrap-token`) it makes one anyway, and prints it only in a terminal. No other command prints one. A key of your CLI or controller does not count here: agents keep it in use, while the one of your browser can end unused.
 - The address of a link is the public address if there is one, and `http://localhost:<port>` otherwise.
 - `serve` cannot see into your browser. If you cleared its data, or use another browser, paste a link that you made in a browser that is signed in, or restart with the recovery flag.
 - The browser that signs in with a link that `serve` printed is an admin's, so whoever can use the terminal of `serve` can always get back in. On the first sign-in, you enter a name. A person is one actor in the registry for all workspaces, with rights for each one, so in a new workspace your link signs you in as that same person and asks for no name. Atelier suggests the one from Git. Later links sign you in as the same person.
 - **A link works once, for a short time** ([A sign-in link works once, for a short time](/initiatives/software-atelier/views/decisions#record-a-sign-in-link-works-once)), such as 10 minutes for yours and one day for an invitation. It holds a code and not a key. It works only in the web app of the workspace where it was made. The browser swaps the code for a key of its own, stores this key in `localStorage`, and clears the fragment. Pasting the link into the sign-in screen does the same. So each browser is listed and can be ended alone. The page swaps a code only after you click, so that a scanner that opens links cannot use it up, and a browser that is signed in already says that the link replaces its key.
 - The `#` fragment is never sent to the server or proxy logs. It is still in the terminal, and in the logs of whatever keeps its output, but it is worth nothing once it is used or too old.
-- If somebody else used a link first, it fails for you. Start `serve` with the recovery flag, sign in, and end all your other keys, because they had your rights and may have made more. If they may have run code on your machine, also [make a new signing key](#admins).
+- If somebody else used a link first, it fails for you. Start `serve` with the recovery flag, sign in, and end all your other keys, because they had your rights and may have made more. With an admin's rights they could also have added admins, people, keys, links, extensions, and role permissions, so check the lists, which show who made each, and remove what you did not make. If they may have run code on your machine, also [make a new signing key](#admins).
 
 [[hyperagentic:question:q-auth-18-printed-link]]
 
@@ -407,15 +219,15 @@ In the next question, you chose one of the two lists for each key and person. Yo
 
 ### The key of the CLI
 
-- `atelier auth login` takes the address of the web app and what you copied when you made the key: the key and the public half of the signing key. It saves them in the password store, [apart for each web app](/initiatives/software-atelier/views/decisions#record-the-cli-keeps-one-access-for-each-web-app). Where there is none, as often in a container or in CI, they come from environment variables, which win over every saved login. Such a key counts in one workspace too: in another one the command is refused, and says that the key comes from the variable.
-- **Which login a command uses.** In a workspace folder with a running web app on this machine, it uses a login that this web app proves and that works for its workspace. That is at most one of your logins, because a key works in one workspace. Each workspace needs its own `atelier auth login`, also a new worktree. In another folder, it uses the one that you logged in to from there, so run `atelier auth login` in the project, or name it with `--workspace`. A new copy or worktree of a project whose web app is elsewhere needs a login from there. Which folder uses which login is saved in the configuration folder of your user, and not in `.atelier/`.
+- `atelier auth login` takes the address of the web app and what you copied when you made the key: the key and the public half of the signing key. It saves them in the password store, [apart for each web app](/initiatives/software-atelier/views/decisions#record-the-cli-keeps-one-access-for-each-web-app). Where there is none, as often in a container or in CI, [the CLI saves them in a file](/initiatives/software-atelier/views/decisions#record-without-a-password-store-the-cli-keeps-its-login-in-a-file) in your configuration folder that only your user can read. Environment variables win over every saved login. Such a key counts in one workspace too: in another one the command is refused, and says that the key comes from the variable.
+- **Which login a command uses.** In a workspace folder with a running web app on this machine, it uses a login that this web app proves and that works for its workspace. That is at most one of your logins, because a key works in one workspace. Each workspace needs its own `atelier auth login`, also a new worktree. A moved or renamed folder counts as new, with its own people and allowances. In another folder, it uses the one that you logged in to from there, so run `atelier auth login` in the project, or name it with `--workspace`. A new copy or worktree of a project whose web app is elsewhere needs a login from there. Which folder uses which login is saved in the configuration folder of your user, and not in `.atelier/`.
 - A login is saved under its web app, which is named by the signing key and the workspace together. The signing key alone does not name one, because there is one for each user of a machine, so all projects of a colleague have the same one. Logging in to a web app again replaces only its login, and ends the key that it replaces, as a logout does, so its tasks do not wait.
 - The CLI sends the key to that address. Before it sends a key to an address on this machine, also the one that it logged in to, or that of a new worktree, the web app there has to prove that it holds the signing key and name its own address and workspace, because another program, or the web app of another project of yours, can have taken the port. A key pair lets the CLI check this without the secret. Because the public half comes with the key that you copied, and not from the web app, the CLI can check already before it sends the key for the first time. Today it trusts the address in `.atelier/.local/web-app.json`, a file that a cloned project can bring and a sandboxed agent can write.
 - It sends a key over plain HTTP only to `127.0.0.1`, `[::1]`, or `localhost`.
 - It only takes a key of kind `cli`. All agents on the machine use these logins, so a browser key there would give each of them your rights.
 - `atelier listen` uses the same login. A program of your own that calls the API gets its own key.
 - `atelier auth whoami` and `atelier auth logout` are about the login of the folder. `whoami` shows the actor, `keyId`, permissions, initiative scope, and expiry. `logout` ends that key in the web app and deletes it, also for every other folder that used it. Ending it stops your agents in this workspace only. If the web app does not run, it deletes the key and says that you still have to end it in the browser.
-- Without a key that works, a command changes nothing and says how to log in, and that an agent asks you to do it.
+- Without a key that works, a command changes nothing and says how to log in, and that an agent uses `auth request`, [which you allow in the browser](#without-a-terminal).
 
 When you make a key for a CLI, its allow list starts as everything: it may do [all that its person may do and a CLI can have](/initiatives/software-atelier/views/decisions#record-a-new-cli-key-starts-with-all-that-you-may-do), and its block list starts empty. You can take permissions away in its block list in the same dialog. For your own, the allow list includes sending work and seeing what agents print. Admin rights, making keys, and accepting or answering in your name are never among them. Both lists can be changed later without a new key.
 
@@ -437,17 +249,34 @@ Your agents share these logins. You first chose one login for a machine. Your an
 
 [[hyperagentic:question:q-auth-3-agents]]
 
+### Without a terminal
+
+[An agent may start the web app, and signing in needs no terminal](/initiatives/software-atelier/views/decisions#record-an-agent-may-start-the-web-app-and-signing-in-needs-no-terminal). You type in the chat and in the browser, and the agent sees no link and no key.
+
+- When `serve` runs in a terminal, it prints the sign-in link as before. Without one, as when an agent starts it, it opens the link in your browser and prints only the address. It opens a file that only your user can read and that forwards to the link, so the link is not in the list of processes, and deletes the file once the link is used or too old. The file is in a folder under your home folder that is not hidden, because some browsers cannot read the others. Where there is no display or it can open no browser, it says so and asks you to run `serve` in a terminal. All of this holds with the recovery flag and after a new signing key too: "in a terminal" means that both input and output are one.
+- The agent runs `atelier auth request`, like the [device flow of OAuth](https://www.rfc-editor.org/rfc/rfc8628). The command shows a short code and waits. You type the code into a signed-in browser and click **Allow**, and the CLI saves its key in the password store. The web app never asks by itself, so that a stranger's request does not appear for you to allow. A request lasts 10 minutes, several can wait at once, each with its own code, so nobody can block the others, and it never replaces a working login by itself. The **Allow** screen says that the agent will act as you, names the workspace, and lets you take permissions away. Behind an SSH tunnel, where the CLI has neither your configuration folder nor `https`, it uses `auth login`.
+- On this machine, `auth request` needs no copied public half: `serve` writes it into the configuration folder of your user, and the command works only with a web app that proves it holds that key. For a web app elsewhere, `https` proves the address that you named.
+- Where there is no password store, the CLI [saves its login in a file](/initiatives/software-atelier/views/decisions#record-without-a-password-store-the-cli-keeps-its-login-in-a-file), so `auth request` works there too. A web app there still needs `ATELIER_SIGNING_KEY`. A web app that an agent started gets its environment from the agent. So the signing key comes from the variable only where there is no password store. Without a terminal, `serve` takes the configuration folder from your account and not from a variable, ignores `BROWSER`, and calls the opener of the system by its full path.
+
+This does not protect against an agent that controls your browser, or that runs without a sandbox as your user. Such an agent could click Allow itself, as it can already act in your signed-in web app. Nor does it hide the file with the link from a sandboxed agent that reads your files and reaches the port: it could use the link before your browser does. You then see the link fail, and follow [First sign-in](#first-sign-in). A pseudo-terminal could also make `serve` print the link.
+
+[[hyperagentic:question:q-auth-43-no-password-store]]
+
+[[hyperagentic:question:q-auth-44-controller-key]]
+
+[[hyperagentic:question:q-auth-41-without-a-terminal]]
+
 ### Browser storage: why `localStorage` instead of cookies
 
 - **Cross-port cookie leak on `127.0.0.1`:** Cookies are scoped by host, not port ([RFC 6265, section 8.5](https://www.rfc-editor.org/rfc/rfc6265#section-8.5)). A cookie set on `127.0.0.1:4173` is automatically sent to `127.0.0.1:3000` (for example, any dev server started by an agent). `localStorage` is scoped to the exact origin (`scheme + host + port`), so other ports cannot read it. The browser keeps one key for each workspace, because two projects can use the same port after each other.
-- **Both loopback addresses:** `serve` listens on `127.0.0.1` and on `[::1]`, and takes a port only if it is free on both. Today it listens on `127.0.0.1` only, so another program can listen on `[::1]` at the same port while Atelier runs, and `http://localhost:4173`, the address that `serve` prints, then reaches that program. `vite preview`, for example, uses port 4173. Such a program could read your key or use your link.
+- **Both loopback addresses:** `serve` listens on `127.0.0.1` and on `[::1]`, and takes a port only if it is free on both. On a machine without IPv6, it leaves out `[::1]`. Today it listens on `127.0.0.1` only, so another program can listen on `[::1]` at the same port while Atelier runs, and `http://localhost:4173`, the address that `serve` prints, then reaches that program. `vite preview`, for example, uses port 4173. Such a program could read your key or use your link.
 - **What stays:** on another port, you sign in again. A program that takes the port while Atelier does not run can read the key of a browser that opens the page. `--port` prevents the first, and the second stays a risk.
 - **CSRF immunity:** Sending `Authorization: Bearer` from `localStorage` is immune to cross-site request forgery.
 - **XSS tradeoff & mitigations:** Any JavaScript running in Atelier's own origin can read `localStorage`. This is mitigated by strict CSP, sanitized markdown/HTML rendering, and requiring the approval of an admin before running any new or changed Atelier extension.
 
 ## Controller and built-in agent roles
 
-- The `controller` authenticates to `serve` with a key of kind `controller`. You or an admin issue it like any other key. The controller keeps it in the password store under a name of its own, not the CLI's, with one for each workspace, so that the controller of a second project does not replace it. Or it reads it from an environment variable. It runs on the machine of the web app, because its agents work on the files there.
+- The `controller` authenticates to `serve` with a key of kind `controller`. You or an admin issue it like any other key, or [the controller asks for it with a code that an admin allows](/initiatives/software-atelier/views/decisions#record-the-controller-asks-for-its-key-with-a-code-that-an-admin-allows), as `auth request` does, also without a terminal. Without a password store, it takes the key from the variable. The controller keeps it in the password store under a name of its own, not the CLI's, with one for each workspace, so that the controller of a second project does not replace it. Or it reads it from an environment variable. It runs on the machine of the web app, because its agents work on the files there.
 - The controller finds the web app through `.atelier/.local/web-app.json`, which a cloned project or a sandboxed agent can write. So it checks the web app as [the CLI does](#the-key-of-the-cli) before it sends its key: the web app proves that it holds the signing key and names its address and workspace. The public half comes with the controller key, also in an environment variable. Without the proof, the controller sends nothing. A stolen controller key could otherwise get the token of any role.
 - The key of the controller itself only does what running the agents needs, such as to connect for its initiative, get the tokens of roles, report what the agents print, and clean up the names of saved keys. Its rights are fixed and it has no allow or block list: what agents do goes by the permissions of their roles.
 - When spawning a built-in agent run for a role (e.g. `hyperagentic.researcher`, `hyperagentic.architect`, `hyperagentic.reviewer`), the controller exchanges its token with `serve` for a **short-lived role-scoped JWT** carrying `{ kind: "agent", role, actorId, name, keyId }`. The token holds no permissions or initiative scope: for a role, `serve` looks them up in what Atelier saves about the role, [see below](#where-the-lists-of-a-role-are-saved) (its allow list starts with the sets named by its Playbook, it also has a block list, and admins can change both; a role has no parent). It only covers the initiative of the controller, follows changes of the role at once, and ends with the key of the controller.
@@ -464,7 +293,7 @@ The lists of a role are saved with its other settings in `.atelier/initiatives/<
 - A role may do what both the lists in the file and the lists that this machine allowed let it do. A block that the file gains, or a set or permission that it drops, counts at once. What adds a permission counts only after an admin allows it in the browser, and until then the web app shows that it waits.
 - What counted here once holds until you allow more. A block that came with a pull and then disappears from the file still counts.
 - A change that you make in the web app is allowed already, but only what you changed. What else still waits in the file is not allowed along with it.
-- A set that gains a permission is no change of a list, and neither are other sets that a Playbook names for a role that has no lists of its own. Both follow the rules for [new permissions](#who-gets-a-new-permission). A rename in an update goes into the file and into what was allowed, so it asks for nothing.
+- A set that gains a permission is no change of a list, and neither are other sets that a Playbook names for a role that has no lists of its own. Both follow the rules for [new permissions](#everybody-else). A rename in an update goes into the file and into what was allowed, so it asks for nothing.
 - The key registry saves what was allowed, for the folder of the workspace. In a new clone or worktree, blocks count at once, and you allow wider lists once.
 
 [[hyperagentic:question:q-auth-28-role-lists]]
@@ -496,7 +325,7 @@ That answer covers what a shell may do through `atelier`. For a shell that is tu
 
 ## Permissions and admin rights
 
-- **Where Core checks:** where a change is made, also inside what `atelier` offers to a route, so that a route of a Playbook or an extension cannot save, send work, or answer for a caller who may not. Whatever sends work, such as running a plan or starting a grilling, also needs the permission to send work, so that blocking it cannot be gone around. An answer or a comment is saved without it, and [what it would send waits](#who-sent-a-task-and-when-it-waits). A route also names the permission that it needs, as an operation does. A route that names none, and uses a method other than `GET`, needs the permission to send work, because Atelier cannot know what its code does. An operation that names none needs it too, so the existing operations of extensions need it until they name one.
+- **Where Core checks:** where a change is made, also inside what `atelier` offers to a route, so that a route of a Playbook or an extension cannot save, send work, or answer for a caller who may not. A route or operation can also name what it saves as part of its own work, such as the question for an answer, or the state of a grilling that somebody starts. Its caller needs no right to change records for that. Whatever it does not name needs that right. Whatever sends work, such as running a plan or starting a grilling, also needs the permission to send work, so that blocking it cannot be gone around. An answer or a comment is saved without it, and [what it would send waits](#who-sent-a-task-and-when-it-waits). A route also names the permission that it needs, as an operation does. A route that names none, and uses a method other than `GET`, needs the permission to send work, because Atelier cannot know what its code does. An operation that names none needs it too, so the existing operations of extensions need it until they name one.
 - **Taking work** is a permission too, and read and comment do not have it. Without it, `atelier listen` is refused. Otherwise somebody who may only comment could take your tasks and report them as done.
 - [You select the permissions of every client](/initiatives/software-atelier/views/decisions#record-you-select-the-permissions-of-every-client), choosing a permission set for Core, one for each Playbook, and one for each extension without a Playbook, plus individual additions or removals. Each person, key, and role has both an allow list and a block list. An allow list is either everything or selected sets and single permissions; a block list names permissions taken away and wins, also over a set that gains them later. Admin rights are never in a block list.
 - **Admin rights** ([Admin is the one role above everybody else](/initiatives/software-atelier/views/decisions#record-admin-is-the-one-role-above-everybody-else)): inviting people and selecting permissions, allowing an extension, a wider list of a role, or more tools for it, trusting the project, entering provider and MCP keys, and typing in an agent's console. The browser that signs in with the printed link has them, so for one person nothing changes. They belong to the person, so a further browser of yours, or of an admin, has them too. Only the browser key of a person (kind `user`) can have them. Core never gives them to a key of kind `cli`, `agent`, or `controller`, or to the key of a program of your own. A browser key comes only from a sign-in link or an SSO plugin, and the web app never shows it. A key works for whoever holds it, so such a key must not reach an agent.
@@ -512,9 +341,9 @@ Work can wait for an agent long after it was sent, so [it waits for somebody who
 
 - What your own words or clicks send, such as a comment, an answer that no agent waits for, or running a plan, is sent by you. If you may answer but not send work, your answer is saved, and its task waits.
 - What Atelier sends by itself to go on with work, such as the next round of a grilling or the findings of a review, comes from whoever sent the work that it follows. Otherwise ending somebody's access would not stop what they started.
-- What an agent sends while it works on a task counts for both: the agent needs to be allowed to send work, and the task also carries the sender of the task that it came from. This goes for a role that it asks, too. An agent that does not say which task it works on sends with its key alone.
+- What an agent sends while it works on a task counts for both: the agent needs to be allowed to send work, and the task also carries the sender of the task that it came from. Asking a helper role, such as the researcher, is not sending work: it makes no task, stays inside the controller, and needs no permission. If the helper sends work itself, it needs the right, and that task carries the same senders. An agent that does not say which task it works on sends with its key alone. What somebody types in the console of a built-in agent is sent by the admin who types it.
 - A task waits when its person or key loses the right to send work there, the person's access ends, or somebody ends the key in the web app. You can also end a key that ran out or was logged out, so that whoever stole one cannot save their tasks by logging out. A new signing key ends every key, so your own waiting work waits too. A task that a role sent waits when the role loses the right to send work, or somebody ends the controller key, and not when that key only runs out.
-- A task does not wait because a key runs out or you log out. A task whose sender the registry does not know waits. At the update, `serve` once marks the open tasks as sent before the login, and they count as yours. A task without a sender and without this mark waits, also one that an older Atelier saved again. So does a comment of a person that was written before the login and not sent yet.
+- A task does not wait because a key runs out or you log out. A task whose sender the registry does not know waits. At the update, all saved tasks are marked as sent before the login, and they count as yours. Finished ones are marked too, because work can still follow from them. A round of a grilling that starts because somebody answered is sent by whoever answered. One that Atelier sends after a round without questions takes the sender of that round. Your coding agent does this as part of the upgrade of `.atelier/.local/signals.json`, before it writes the new version of the data. `serve` never marks a task by itself. Comments from before the login, which name nobody, also count as yours, so they can still approve a decision. A task without a sender and without this mark waits, also one that an older Atelier saved again. So does a comment of a person that was written before the login and not sent yet.
 - The web app lists each waiting task with who sent it and with which key. Somebody who may send work sends it, and is then its sender, or cancels it.
 - A task that an agent already works on goes on. You can stop one of a built-in agent in its console.
 
@@ -522,10 +351,10 @@ Work can wait for an agent long after it was sent, so [it waits for somebody who
 
 ### Admins
 
-[An admin can do anything](/initiatives/software-atelier/views/decisions#record-admin-is-the-one-role-above-everybody-else) in their workspace, also to other admins: name and remove them, end their keys, make links in anybody's name, and make a new signing key. Somebody whose admin role is removed gets the lists of a new person, read and comment, unless the admin chooses others. Their keys follow at the next request. All admins are equal, and there is no role above them. Whoever can use the terminal of `serve` can always print a sign-in link and get back in as an admin.
+[An admin can do anything](/initiatives/software-atelier/views/decisions#record-admin-is-the-one-role-above-everybody-else) in their workspace, also to other admins: name and remove them, end their keys, make links in anybody's name, and make a new signing key. Somebody whose admin role is removed gets the lists of a new person, read and comment, unless the admin chooses others. Their keys follow at the next request. The one exception: [an admin cannot send work to somebody else's private agent](/initiatives/software-atelier/views/decisions#record-only-its-owner-sends-work-to-a-private-agent). All admins are equal, and there is no role above them. Whoever can use the terminal of `serve` can always print a sign-in link and get back in as an admin.
 
 - Admins answer the questions of agents that are meant for a person with admin rights, such as whether an agent may add a skill that it downloaded, or whether a task may cost more than its limit. Other people see these questions and cannot answer them, and the CLI cannot either.
-- When somebody stops being an admin, the links that they made and nobody used yet stop working. Keys that they made stay, and the list shows who made each.
+- When somebody stops being an admin, the links that they made and nobody used yet stop working. Keys that they made stay, and the list shows who made each. Their controller keys end, because those can do more than a person who is not an admin.
 
 You answered these two by saying that an admin can do anything:
 
@@ -576,32 +405,31 @@ Two earlier answers no longer count. Permission sets replaced the first, and [ad
 
 [[hyperagentic:question:q-auth-11-owner-only]]
 
-## Identity on models and UI
+## Who did what
 
-Because `serve` verifies the bearer token on every request, it automatically stamps server-verified actor identity (`{ actorId, name, kind, role?, keyId }`) onto models — never taking this identity from what a client says about itself. All identity fields are optional, so they need no new data version. An older Atelier that saves such data again drops them.
+Atelier saves who did something from the key, never from what a client says about itself. Your own agents share one key, so it also saves the name that a command gives, marked as not checked. The names are in the workspace, so everybody who can read the repository sees them. A name is information and no proof. [Senders and names](page:sign-in-model-sender) lists what records it.
 
-Your own agents share one key, so the verified actor is the CLI and not Claude Code or Codex. Atelier therefore also records the name that a command gives, such as with `--agent`, and marks it as not checked.
+### Whose agent is it
 
-The names are saved in the workspace. If it is in Git, everybody who can read the repository sees them, and `atelier export` includes them. A name is information and no proof: somebody who can change the files can write any name.
+[Only its owner sends work to a private agent](/initiatives/software-atelier/views/decisions#record-only-its-owner-sends-work-to-a-private-agent).
 
-Models and surfaces that record actor identity:
+- The owner is the person of the key that the agent connects with, never what the agent says. The web app shows it, such as "Claude Code (Ann)", to everybody.
+- An agent is told apart by its owner, its name, and the initiative, so your `claude-code` and Ann's are two agents.
+- It is private unless it says otherwise: `atelier listen --shared`. Tasks and claims record the owner and the name. Agents that were saved before the upgrade are forgotten until they listen again, and a task that was chosen for one waits. Only the owner can also change this in the web app. An admin can still remove the agent or end its key.
+- Only the owner sends work to a private agent, also not an admin. Everybody with `send-work` can send work to a shared one, by choosing it.
+- **Auto** uses only your own agents, so a shared agent of somebody else gets your work only when you choose it. So does a task that nobody chose an agent for. A reply in a thread goes to the agent that handled it last only if that is your own.
+- Your answer to a question of your private agent goes straight back to it. The answer of somebody else is saved, and goes to the agent when you send it.
+- A task for an agent that became private waits until somebody chooses another.
 
-- **Comments:** author (`actor`)
-- **Decisions:** who proposed, who accepted/rejected/replaced (`approval` / `decidedBy`)
-- **Questions:** who asked and who answered
-- **Signals & task finishes:** who triggered a signal, who claimed and finished each task
-- **Plan steps (and Plan UI):** who is currently working on a step (`in-progress`) and who completed it (on `result`), **displayed in the Plan UI**
-- **Plan review rounds & findings:** who sent a step back for rework (`ReviewRounds.sent[].by`, `PlanStep.findings`)
-- **Grillings:** who started a grilling and who answered/resolved rounds
-- **Iterations:** who closed an iteration
-- **Reconcile:** who confirmed/reconciled drifted artifacts
-- **Measures & Assessment:** who recorded an observed measure value or signed off on an assessment
-- **Initiatives:** `createdBy`
-- **All pages & records:** `createdBy` and `updatedBy` (covering `chains`, `glossary`, `diagrams`, `sources`, `report`, etc.)
-- **Agent inputs & extension approvals:** who imported/re-adopted a skill, MCP server, or Pi extension into `.atelier/agents/`, and who allowed a new/changed Atelier extension
-- **Unified worker attribution:** says *who did the work* in [Delivery cost and outcome measures](page:solution-delivery-cost-and-outcomes) for humans and built-in roles, and for external agents as far as the name that they give is right
-- **Activity / audit log:** lightweight local log (behind the storage adapter) of mutating operations with `{ actorId, name, kind, keyId, action, at }`
-- **Live presence:** authenticated WebSockets show who is currently viewing an initiative or connected in the Web UI
+A shared agent runs other people's work with its owner's files and tools, so share one only with people whom you trust with them. It can also call Atelier with your key, so they can reach what you can.
+
+Making private agents private also from admins closed these two questions:
+
+[[hyperagentic:question:q-auth-45-admin-agents-and-private]]
+
+[[hyperagentic:question:q-auth-46-answers-to-private]]
+
+[[hyperagentic:question:q-auth-42-whose-agent]]
 
 ## Extensions and security boundaries
 
@@ -613,13 +441,13 @@ Models and surfaces that record actor identity:
 
 [[hyperagentic:question:q-auth-8-extensions]]
 
-### Agents must not start the web app or the controller
+### What agents may start
 
-[Sandboxed agents let `atelier` through](/initiatives/software-atelier/views/decisions#record-agents-let-atelier-through-their-sandbox), and the rule in the guides lets every `atelier` command run outside the sandbox. With that rule, an agent could run `atelier serve --bootstrap-token` and read a key with admin rights. So:
+[Sandboxed agents let `atelier` through](/initiatives/software-atelier/views/decisions#record-agents-let-atelier-through-their-sandbox), and the rule in the guides lets every `atelier` command run outside the sandbox. With that rule, an agent could run `atelier serve` without asking you. So:
 
-- The rules in the guides leave out `serve`, `controller`, `recovery` (`recovery activate --stop` stops the web app, controllers, and listeners), `auth login`, with which an agent could replace your saved login or point a folder to another web app, and `auth logout`, which would stop your agents. You run `auth login` yourself. In Codex, a second rule forbids them. Claude Code has to deny them.
+- The rule that lets `atelier` through leaves out `serve`, `controller`, `recovery` (`recovery activate --stop` stops the web app, controllers, and listeners), `auth login`, with which an agent could replace your saved login or point a folder to another web app, and `auth logout`, which would stop your agents. The guides add a rule that makes the agent ask you each time that it starts `serve`, also where it approves sandboxed commands by itself, and `serve` runs outside the sandbox: in Claude Code an `ask` rule, in Codex a `prompt` rule. [No link is printed to the agent](#without-a-terminal). The rule allows `auth request` for a web app on this machine. With an address, the agent asks first, because another server could allow its own request and bind your folder to it. The agent also asks you before it starts `controller`, by the same kind of rule. `recovery`, `auth login`, and `auth logout` stay forbidden: in Codex by a second rule, and in Claude Code by denying them.
 - The rules only allow an `atelier` that is installed outside the project. `bun run atelier` and `bunx software-atelier` run what the project contains, which a sandboxed agent can change.
-- The instructions for agents, and the message of a command that finds no web app, say how to start it and tell an agent to ask you instead of starting it.
+- The instructions for agents, and the message of a command that finds no web app, say how to start it, and an agent starts it only once you allow that.
 
 ### What the login protects
 
@@ -655,14 +483,15 @@ Models and surfaces that record actor identity:
 
 ## What changes for what exists
 
-- **Saved roles and permissions** that a Playbook or an extension saved under a short name get the prefix `<namespace>.` in workspace data, such as `hyperagentic.editor`. Names of Core stay as they are. Commands that take the name of a role, such as `listen --role` and `role set-tools`, take the new name. This is an [upgrade of the data](/initiatives/software-atelier/views/decisions#record-only-changed-data-needs-an-upgrade) of each such Playbook. What this machine saves under the old name of a role, such as your own model for it and a model key of its own in the password store, moves to the new name too. Atelier does this itself, because the upgrade is done by your coding agent, which must not touch the password store.
+- **Saved roles and permissions** that a Playbook or an extension saved under a short name get the prefix `<namespace>.` in workspace data, such as `hyperagentic.editor`. Names of Core stay as they are. Commands that take the name of a role, such as `listen --role` and `role set-tools`, take the new name. This is an [upgrade of the data](/initiatives/software-atelier/views/decisions#record-only-changed-data-needs-an-upgrade): of Hyperagentic for its roles, and of Core for the roles that extensions define, because an extension of a Playbook has no upgrades of its own. In the code of an extension, a short name still finds a role of the Playbook that it extends, or its own. What this machine saves under the old name of a role, such as your own model for it and a model key of its own in the password store, moves to the new name too. Atelier does this itself, because the upgrade is done by your coding agent, which must not touch the password store.
+- **The check of the binary in CI** (`scripts/check-agents-binary.ts`) starts `serve` without a login and points `HOME` at a temporary folder, which `serve` will ignore. It builds a program of its own, whose configuration folder is fixed when it is built and which uses no password store. It signs in with the link that `serve` prints in a pseudo-terminal, and allows its test extension like an admin does. A released program has no such setting, and no option skips the login. `scripts/compare-agent-models.ts` also starts `serve` and a controller, and changes in the same way. For the commands that they run, both make a CLI key that may only read. Every role may read, so this key blocks no shell. `scripts/measure-agent-workflow.ts` runs no built-in agents, but its agent takes and finishes work, so it uses an ordinary CLI key. It starts the web app inside its own process and not with `serve`, so it passes that web app a temporary configuration folder and signing key, and swaps a link code there. It sends its comments over HTTP with that browser key.
 - **Commands and listeners** need a key. After the update, each one stops once and names `atelier auth login`, in every workspace and every new Git worktree. A controller stops too, until it has a controller key.
 - **Tasks** that are open at the update have no sender, and count as yours.
 - **Agents in a sandbox** keep a rule for `atelier`, without `serve`, `controller`, `recovery`, `auth login`, and `auth logout`. The command then runs outside and reaches the password store. An agent that may only connect from inside the sandbox may not reach it, and needs the key in an environment variable.
-- **Upgrade instructions** (`check-versions/upgrade-gate.ts`) today tell your coding agent to start `serve` and then run `validate`, `drift`, and `reconcile`. They now tell it to ask you to start the web app, sign in, make a key for the CLI, and run `atelier auth login`. An agent that started `serve` would have no key, and could read your sign-in link. The instructions also check drift on a copy of the workspace, which is a new workspace. [One command lists that drift without a web app or a login](/initiatives/software-atelier/views/decisions#record-an-upgrade-lists-drift-without-a-web-app):
+- **Upgrade instructions** (`check-versions/upgrade-gate.ts`) today tell your coding agent to start `serve` and then run `validate`, `drift`, and `reconcile`. They now tell it to start the web app once you allow it, and to sign in with `atelier auth request`, [which you allow in the browser](#without-a-terminal). The instructions also check drift on a copy of the workspace, which is a new workspace. [One command lists that drift without a web app or a login](/initiatives/software-atelier/views/decisions#record-an-upgrade-lists-drift-without-a-web-app):
 
 [[hyperagentic:question:q-auth-40-drift-on-a-copy]]
-- **Shells of built-in agents:** once you have a CLI key, the shell of each role with less than your CLI is [blocked](#when-the-shell-of-a-role-is-blocked), and again in each new initiative. A role starts with the sets that its Playbook names, so this is likely every role. Until you change that, they cannot run tests, Git, or scripts of skills, also not the researcher that runs checks for others.
+- **Shells of built-in agents:** once you have a CLI key, the shell of each role with less than your CLI is [blocked](#when-the-shell-of-a-role-is-blocked), and again in each new initiative. A role starts with the sets that its Playbook names, so with a CLI key that may do everything, this is every role but the architect, which starts with all permissions of Core. Until you change that, they cannot run tests, Git, or scripts of skills, also not the researcher that runs checks for others.
 - **CI**, such as `scripts/export-pages.ts` and the user guide for exporting, starts a web app and runs `atelier export`. Nobody can sign in there, and no command issues a key. So `serve` writes the export itself and stops, with `atelier serve --export <dir>`. It opens no port, reads no signing key, prints no link, and needs no key. It runs an extension of the workspace only if somebody allowed it on this machine, which nobody can in CI. The workflow of a workspace with extensions adds `--allow-extensions`, which [allows them for this export only](/initiatives/software-atelier/views/decisions#record-a-flag-allows-extensions-for-one-export) and saves nothing. Without the flag, the export stops and names the extensions that are not allowed, and does not leave them out.
 
 [[hyperagentic:question:q-auth-21-ci-extensions]]
@@ -679,22 +508,3 @@ These are in the released version and do not wait for the login. They matter whe
 | The guide describes rules for `bun run atelier` and `bunx software-atelier`, which run what the project contains | Remove the two rules, or name the risk |
 | The rule for `atelier` also allows `serve`, `controller`, and `recovery` | The guide leaves these out |
 | Trust is not asked again when `.pi/mcp.json` changes | Say so in `SECURITY.md` and the guide |
-
-## Does it need a model?
-
-Yes. Before implementation, a model page should specify:
-
-- the JWT claims (identity only), token verification flow, lookup of permissions and initiative scope from the key registry and from what Atelier saves about roles, and pluggable authz interface
-- what a task records about who sent it, how follow-up work and the calls of a helper carry it, and how a waiting task is shown, sent, and cancelled
-- what the registry saves of the lists of each role, and how the lists of a file are compared with it, also for the MCP tools and extensions of Pi that are turned on
-- how each call of a shell is checked and reported, also one from a script, and how the file tools are kept out of the configuration folder of the user and of `.atelier/`, but not its `extensions/`
-- which permission lets a key take work
-- the key registry storage adapter contract and revocation/hygiene semantics (`lastUsedAt`, `initiatives`, `whoami`), and how the web apps of one user share the registry, so that a write never undoes a revocation and a change in one also closes connections of the others
-- how the CLI saves a login for each web app and finds the one for a folder
-- the controller token-to-role-JWT exchange
-- which permission each operation and route needs, and where Core checks it
-- what the CLI's check of a web app signs, so that a proof can never pass as a token
-- how the CLI on another machine names its workspace (today it sends the path of the folder), and how `serve` exports on its own in CI
-- the codes of sign-in links, how `serve` knows the address of a browser key, how the rights of a person and each role limit their keys, how every key, person, and role has an allow list and a block list, how the block list wins, and how they can change, how `serve` makes a new signing key, and how the controller gets its key into the password store
-- the shared `ActorRef` (`{ actorId, name, kind, role?, keyId }`) schema and where each Core/Playbook model attaches it
-- the Web UI key management, sign-in, Plan step actor display, activity log, and presence views

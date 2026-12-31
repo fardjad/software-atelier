@@ -1,0 +1,45 @@
+{
+  "id": "q-auth-41-without-a-terminal",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-41-without-a-terminal",
+    "phase": "discuss",
+    "title": "Can you sign in when you only have Claude open?",
+    "prompt": "Today's design needs your terminal twice: `serve` prints the sign-in link there, and you paste the CLI key into `atelier auth login` there. Pasting either into the chat would hand it to the agent.\n\nThe proposal, step by step:\n\n1. You say \"open Atelier\". Claude asks your permission to run `atelier serve`.\n2. `serve` opens the sign-in link in your browser itself and prints only the address, so Claude never sees the link.\n3. Claude runs `atelier auth request`. It shows a short code, such as `KX4P`.\n4. In your browser, under **Keys**, you type the code and click Allow.\n5. The CLI receives its key and saves it in the password store. It is never printed.\n\nSomebody who connects to a web app on another machine still gets a sign-in link from an admin. Steps 3 to 5 then work for them too.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "claude",
+        "label": "Yes, Claude may start it",
+        "description": "All five steps. The rule that agents never start the web app is dropped for starting it without a printed link.",
+        "recommended": true
+      },
+      {
+        "id": "launcher",
+        "label": "Yes, but you start it from an app icon",
+        "description": "Steps 2 to 5. Agents still never start the web app, but Atelier has to install a launcher on each system.",
+        "recommended": false
+      },
+      {
+        "id": "terminal",
+        "label": "No, signing in needs a terminal",
+        "description": "Nothing more to build. Somebody without a terminal cannot use Atelier.",
+        "recommended": false
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "claude"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T02:49:21.559Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T02:40:06.308Z",
+    "updatedAt": "2026-12-31T02:49:21.559Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T02:49:21.688Z"
+}

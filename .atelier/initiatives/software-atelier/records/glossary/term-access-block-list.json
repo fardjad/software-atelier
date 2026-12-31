@@ -1,0 +1,14 @@
+{
+  "id": "term-access-block-list",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-block-list",
+    "area": "Access",
+    "term": "Block list",
+    "definition": "Permissions taken away from a person, key, or role. It wins over the allow list.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:48.143Z"
+  },
+  "updatedAt": "2026-12-31T02:19:48.143Z"
+}

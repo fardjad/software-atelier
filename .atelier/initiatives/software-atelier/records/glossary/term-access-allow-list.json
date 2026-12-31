@@ -1,0 +1,14 @@
+{
+  "id": "term-access-allow-list",
+  "collection": "glossary",
+  "data": {
+    "id": "term-access-allow-list",
+    "area": "Access",
+    "term": "Allow list",
+    "definition": "What a person, key, or role may do: everything, or selected sets and single permissions.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-31T02:19:47.670Z"
+  },
+  "updatedAt": "2026-12-31T02:19:47.670Z"
+}
