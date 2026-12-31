@@ -14,7 +14,7 @@
     "topic": "Workspace and initiatives",
     "dependsOn": [
       "you-select-the-permissions-of-every-client",
-      "you-can-name-other-people-as-admins",
+      "admin-is-the-one-role-above-everybody-else",
       "each-person-makes-keys-for-their-own-devices",
       "the-cli-keeps-one-access-for-each-web-app"
     ],
@@ -30,5 +30,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-30T22:39:14.827Z"
+  "updatedAt": "2026-12-31T01:52:58.340Z"
 }

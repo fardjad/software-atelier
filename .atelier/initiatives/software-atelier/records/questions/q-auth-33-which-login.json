@@ -1,0 +1,53 @@
+{
+  "id": "q-auth-33-which-login",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-33-which-login",
+    "phase": "discuss",
+    "title": "When your CLI has two logins that both work in a folder, which one does it use?",
+    "prompt": "This is about the `atelier` command once Atelier has a login.\n\n**The pieces.** None of this is built yet; it is the design on the sign-in page.\n\n- A **workspace** is the `.atelier` folder next to your code. `shop` and `blog` below are two workspaces. A Git worktree of `shop` has its own `.atelier` folder, so it is a third one.\n- An **initiative** is one larger effort inside a workspace. A workspace can hold several. Initiatives play no part in this question: a key that works for a workspace works for all its initiatives, unless you limit it when you make it.\n- The **web app** is the server that `atelier serve` starts. You have one for each workspace that you work on.\n- A **key** is a long text that the CLI sends with every command. It says who is asking, for example \"Fardjad's CLI, key number 17\", and it is signed so that nobody can make one up. It does not say what you may do.\n- A **login** is a key that `atelier auth login` has saved in the password store of your system.\n- The **signing key** is the secret with which a web app signs keys and checks them. There is one for your user account on this machine, not one for each workspace.\n- The **key list** is a file in `~/.config/atelier/`, also one for your user account. For each key number it holds what that key may do and whether it was ended.\n\n**Why your key works in another workspace.** Say you make a key in the web app of `shop`. Later the web app of `blog` receives it:\n\n1. Is it signed with the signing key? Yes, because `shop` and `blog` use the same one.\n2. Is key 17 in the key list? Yes, because they read the same file.\n3. So `blog` accepts it, with the same permissions.\n\nBoth secrets belong to you on this machine and not to a workspace, so every web app that *you* run accepts *your* keys. The point is that one `auth login` is enough, also for a new worktree. A key that you give to another person is marked in the key list for one workspace only.\n\nThis part was not your choice. An agent wrote it into the design while correcting the page, so you can also change it (last option below).\n\n**How it goes wrong, step by step.**\n\n1. In workspace `shop`, you run `atelier auth login`. You give this key everything except sending work, because you do not want an agent in `shop` to start other agents.\n2. Later, in workspace `blog`, you run `atelier auth login` again. This key may do everything.\n3. You make a Git worktree of `shop` (a second folder with the same code, and so a new workspace) and start its web app. You never ran `auth login` in this new folder.\n4. An agent there runs an `atelier` command.\n\n| Saved login | Made in | May send work | Accepted by the web app of the new folder |\n| --- | --- | --- | --- |\n| first | `shop` | no | yes |\n| second | `blog` | yes | yes |\n\nThe CLI has to pick one. If it picks the `blog` key, the agent can send work in a copy of `shop`, which you meant to prevent.\n\nIf you only ever log in once, or never limit a key, this cannot hurt you.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "one-own",
+        "label": "You only ever have one login for your own workspaces",
+        "description": "Running `auth login` for another of your workspaces replaces the saved login instead of adding one. There is never anything to pick. Logins to other people's web apps stay separate. In the example, the `blog` login replaces the `shop` one, and Atelier tells you so and that the new one may do more. You cannot give your agents different limits in different workspaces through the CLI key.",
+        "recommended": true
+      },
+      {
+        "id": "only-blocked",
+        "label": "Keep several, and use the most limited one",
+        "description": "The CLI takes the `shop` key, because it may do less, and prints which one it took. If neither is more limited than the other (one may not send work, the other may not comment), it stops and asks you to log in in this folder."
+      },
+      {
+        "id": "same-repo",
+        "label": "Keep several, and use the one from the same repository",
+        "description": "The new folder is a worktree of `shop`, so the CLI takes the `shop` key. In a folder that Git does not connect to an earlier login, such as a fresh clone, you log in yourself."
+      },
+      {
+        "id": "ask",
+        "label": "Keep several, and ask you",
+        "description": "The command stops and tells you to run `atelier auth login` in the new folder. You make a new key in the browser for every new worktree."
+      },
+      {
+        "id": "per-project",
+        "label": "A key works only in the workspace where you made it",
+        "description": "`blog` refuses the key of `shop`, so there is never more than one login that works. The cost: every workspace, also each new worktree, needs its own key from the browser and its own `auth login`."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "per-project"
+      ],
+      "freeText": "Keys are per workspace! A key for workspace 1 should not work for workspace 2",
+      "answeredAt": "2026-12-31T01:19:50.000Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-31T00:49:06.105Z",
+    "updatedAt": "2026-12-31T00:49:06.282Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T01:19:50.866Z"
+}

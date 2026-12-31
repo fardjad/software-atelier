@@ -1,0 +1,32 @@
+{
+  "id": "a-new-key-ends-after-one-year",
+  "collection": "decisions",
+  "data": {
+    "id": "a-new-key-ends-after-one-year",
+    "title": "A new key ends after one year unless you choose another date",
+    "verdict": "The dialog for a new key starts with an end date one year ahead. You can change it. A key also ends after 30 days without use.",
+    "rationale": "Chosen over 90 days and over an end date far in the future. A forgotten key that stays in use stops within a year, and you renew each CLI, controller, and program key once a year. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Keys and signing in",
+    "dependsOn": [
+      "you-issue-keys-only-in-the-browser",
+      "each-person-makes-keys-for-their-own-devices"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T00:40:10.079Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-32-key-end-date",
+      "quote": "One year",
+      "at": "2026-12-31T00:36:02.610Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T00:40:10.079Z"
+}

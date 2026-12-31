@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-35-new-signing-key",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-35-new-signing-key",
+    "phase": "discuss",
+    "title": "Who may make a new signing key",
+    "prompt": "A new signing key ends every key, also yours. The page says that `serve` has a way to make one, not who may use it. It also says that nobody can end your keys.\n\n**Example:** an admin presses such a button in the browser. You and your agents are signed out, and you sign in again from the terminal of `serve`.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "terminal",
+        "label": "Only you, in the terminal",
+        "description": "A flag of `serve`, as for the recovery link. Admins end single keys of other people, and ask you for the rest.",
+        "recommended": true
+      },
+      {
+        "id": "admins",
+        "label": "Admins too, in the browser",
+        "description": "Faster after a theft when you are away. It is then the one way in which an admin ends your keys."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "terminal"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T01:10:47.242Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T00:49:06.105Z",
+    "updatedAt": "2026-12-31T01:10:47.242Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T01:10:47.351Z"
+}

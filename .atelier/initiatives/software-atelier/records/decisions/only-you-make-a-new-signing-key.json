@@ -1,0 +1,41 @@
+{
+  "id": "only-you-make-a-new-signing-key",
+  "collection": "decisions",
+  "data": {
+    "id": "only-you-make-a-new-signing-key",
+    "title": "Only you make a new signing key, in the terminal",
+    "verdict": "A new signing key is made only by you, with a flag of `serve` in its terminal. Admins end single keys of other people and ask you for the rest.",
+    "rationale": "Chosen over admins doing it in the browser too. A new signing key ends every key, also yours, so admins cannot do it. The cost is that after a theft, this waits for you. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "you-can-name-other-people-as-admins"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T01:20:22.600Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-35-new-signing-key",
+      "quote": "Only you, in the terminal",
+      "at": "2026-12-31T01:10:47.242Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "a-new-signing-key-is-made-only-in-the-terminal"
+      ],
+      "approval": {
+        "kind": "quote",
+        "quote": "there is just admin. There shouldn't be a second role above admin",
+        "at": "2026-12-31T01:52:47.300Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-31T01:52:47.300Z"
+}

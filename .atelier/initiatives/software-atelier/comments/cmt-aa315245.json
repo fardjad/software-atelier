@@ -1,0 +1,32 @@
+{
+  "id": "cmt-aa315245",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myavg61c",
+    "label": "\"But a key of your own works in all your projects…\"",
+    "artifactId": "record:questions:q-auth-33-which-login",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "But a key of your own works in all your projects, not only in the one where you saved it",
+      "prefix": "in for each web app that you log in to.",
+      "suffix": ". So after logging in twice, you have tw",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "body": "So the part I don't understand/know is key of own. How? Like explain these concepts",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "But a key of your own works in all your projects, not only in the one where you saved it"
+  },
+  "createdAt": "2026-12-31T01:14:53.729Z",
+  "signalId": "sig-47929154",
+  "resolutionNote": "The question now explains the web app, key, login, signing key, and key list first, then shows in three steps why your key works in another project. That rule was written by an agent, so I added an option to change it.",
+  "resolvedAt": "2026-12-31T01:15:14.954Z",
+  "handledBy": "claude-code"
+}

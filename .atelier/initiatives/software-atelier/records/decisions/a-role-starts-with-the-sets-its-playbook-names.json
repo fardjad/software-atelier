@@ -16,7 +16,7 @@
       "roles-have-permissions-too",
       "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
       "each-playbook-and-extension-without-one-has-its-own-sets",
-      "you-can-name-other-people-as-admins",
+      "admin-is-the-one-role-above-everybody-else",
       "you-see-who-gets-a-new-permission-when-you-allow-an-extension"
     ],
     "linkedPhases": [
@@ -31,5 +31,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-30T18:01:36.508Z"
+  "updatedAt": "2026-12-31T01:52:58.911Z"
 }

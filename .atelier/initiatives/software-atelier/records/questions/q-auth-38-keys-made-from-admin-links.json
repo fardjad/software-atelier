@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-38-keys-made-from-admin-links",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-38-keys-made-from-admin-links",
+    "phase": "discuss",
+    "title": "What happens to keys made from a link that an admin made?",
+    "prompt": "Links and keys that an admin made for others end when that person stops being an admin.\n\n1. An admin makes a link for a new person, Bob, and Bob signs in on a laptop.\n2. With that browser, Bob makes a second link for a phone and a key for the CLI.\n3. The admin stops being an admin.\n\nThe laptop key ends. The phone and CLI keys count as made by Bob, so they stay. An admin who opened the first link themself could keep acting as Bob this way.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "chain",
+        "label": "They end too",
+        "description": "Everything that came from the admin's link ends, also the phone and CLI. A real Bob needs a new link from another admin.",
+        "recommended": true
+      },
+      {
+        "id": "list",
+        "label": "They stay, and the removing admin is shown them",
+        "description": "When an admin is removed, the web app lists every key that came from their links, and the remaining admin ends the ones they do not trust."
+      },
+      {
+        "id": "accept",
+        "label": "They stay, as keys that the person made",
+        "description": "Real people keep working. An admin who planned this keeps a way in."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "accept"
+      ],
+      "freeText": "don't overcomplicate things. admin can do anything",
+      "answeredAt": "2026-12-31T01:54:43.000Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-31T01:49:54.900Z",
+    "updatedAt": "2026-12-31T01:49:55.072Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T01:54:47.654Z"
+}

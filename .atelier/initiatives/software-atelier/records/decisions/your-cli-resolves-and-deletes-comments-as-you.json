@@ -1,0 +1,31 @@
+{
+  "id": "your-cli-resolves-and-deletes-comments-as-you",
+  "collection": "decisions",
+  "data": {
+    "id": "your-cli-resolves-and-deletes-comments-as-you",
+    "title": "A CLI resolves and deletes comments as its person may",
+    "verdict": "The CLI of somebody who may decide can resolve and delete comments, also comments that were not sent yet.",
+    "rationale": "Chosen over only the comment that a task is about, and over only a person in the browser. Nothing more to build. An agent can remove a comment that you have not sent yet. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "only-the-author-or-a-decider-resolves-or-deletes-a-comment"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T01:58:08.609Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-39-cli-resolves-comments",
+      "quote": "Yes, because you may decide",
+      "at": "2026-12-31T01:56:54.409Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T01:58:08.609Z"
+}

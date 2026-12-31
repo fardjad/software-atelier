@@ -1,0 +1,30 @@
+{
+  "id": "a-key-works-in-one-workspace-only",
+  "collection": "decisions",
+  "data": {
+    "id": "a-key-works-in-one-workspace-only",
+    "title": "A key works in one workspace only",
+    "verdict": "Every key works only in the workspace where it was made, also the keys of the owner. A key for one workspace does not work for another, and a new Git worktree is a new workspace.",
+    "rationale": "Chosen over keys of the owner that work in every workspace on the machine, which an agent had written into the design and which left open which of several logins a command uses. The cost is a new key and `atelier auth login` for each workspace, also each new worktree. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "a-key-holds-no-permissions",
+      "the-cli-keeps-one-access-for-each-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T01:19:51.503Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "Keys are per workspace! A key for workspace 1 should not work for workspace 2",
+      "at": "2026-12-31T01:19:51.503Z"
+    }
+  },
+  "updatedAt": "2026-12-31T01:19:51.503Z"
+}

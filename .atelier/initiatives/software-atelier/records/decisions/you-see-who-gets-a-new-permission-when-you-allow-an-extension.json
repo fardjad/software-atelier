@@ -17,7 +17,7 @@
       "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
       "atelier-asks-before-it-runs-a-new-or-changed-extension",
       "roles-have-permissions-too",
-      "you-can-name-other-people-as-admins"
+      "admin-is-the-one-role-above-everybody-else"
     ],
     "linkedPhases": [
       "discuss"
@@ -31,5 +31,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-30T18:01:36.508Z"
+  "updatedAt": "2026-12-31T01:53:00.583Z"
 }

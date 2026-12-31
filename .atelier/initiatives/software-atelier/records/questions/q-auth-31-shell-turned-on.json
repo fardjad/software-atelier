@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-31-shell-turned-on",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-31-shell-turned-on",
+    "phase": "discuss",
+    "title": "Whether a shell that is turned on in the file also waits for you",
+    "prompt": "A shell call is refused while your CLI may do more than the role. That comparison only looks at Atelier permissions, and it blocks nothing if you have no CLI key.\n\n**Example:** you turn off the shell of the researcher and have no CLI key, or your CLI keys may do no more than the role. A sandboxed agent or a `git pull` sets `\"shell\": true` in `.atelier/initiatives/<id>/roles/`. The role then has a shell at once. That shell runs as you: it can read `.env` files and `~/.config/atelier/`, which the file tools of the role cannot.\n\nMCP tools and extensions of Pi that are turned on again already wait until you allow them.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "wait-too",
+        "label": "It waits, and is also compared",
+        "description": "Turning a shell on counts only after you or an admin allow it in the browser, like a wider list. Turning it off counts at once. Each call is still compared with your CLI. The cost: in a new clone or worktree, you allow once any shell that the file turns on for a role you had turned off on this machine.",
+        "recommended": true
+      },
+      {
+        "id": "compare-only",
+        "label": "Only the comparison, as the page says now",
+        "description": "Turning a shell on counts at once. Nothing more to build. A role whose shell you turned off can get it back through the file whenever your CLI may do no more than the role."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "compare-only"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T00:39:49.967Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T00:14:43.774Z",
+    "updatedAt": "2026-12-31T00:39:49.967Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T00:39:50.104Z"
+}

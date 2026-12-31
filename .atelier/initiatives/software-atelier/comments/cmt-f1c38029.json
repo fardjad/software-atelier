@@ -1,0 +1,32 @@
+{
+  "id": "cmt-f1c38029",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myavhzg6",
+    "label": "\"project\"",
+    "artifactId": "record:questions:q-auth-33-which-login",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "project",
+      "prefix": "Why your key works in another",
+      "suffix": ". Say you make a key in the web app of s",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "body": "What's project?! I thought we had workspace and initaitve?",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "project"
+  },
+  "createdAt": "2026-12-31T01:16:18.547Z",
+  "signalId": "sig-d4e640a2",
+  "resolutionNote": "You're right: the Atelier terms are workspace and initiative. \"Project\" meant the folder with your code, whose .atelier folder is the workspace. The question now says workspace throughout and defines both; initiatives play no part in this choice.",
+  "resolvedAt": "2026-12-31T01:16:45.546Z",
+  "handledBy": "claude-code"
+}

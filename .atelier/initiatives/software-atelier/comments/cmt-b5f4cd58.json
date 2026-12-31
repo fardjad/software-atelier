@@ -1,0 +1,22 @@
+{
+  "id": "cmt-b5f4cd58",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-sign-in",
+    "label": "How you and the CLI sign in"
+  },
+  "author": "human",
+  "body": "Let's start by addressing the open points",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-sign-in"
+  },
+  "createdAt": "2026-12-31T00:13:32.120Z",
+  "signalId": "sig-3de4ead6",
+  "handledBy": "claude-code",
+  "resolutionNote": "Fixed three gaps from the last review, and recorded your two answers as decisions on the page: a shell turned on in a role file counts at once, and a new key ends after one year by default.",
+  "resolvedAt": "2026-12-31T00:40:21.455Z"
+}

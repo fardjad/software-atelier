@@ -25,12 +25,12 @@ dependsOn:
   - built-in-agents-load-only-from-the-directory
   - own-mcp-servers-are-imported-like-the-rest
   - editing-what-agents-read-waits-for-the-login
-  - you-can-name-other-people-as-admins
+  - admin-is-the-one-role-above-everybody-else
 title: How to edit what agents read
 summary: You edit AGENTS.md in Atelier first. Skills, MCP servers, and
   extensions get a directory of Atelier. You import what agents should use, and
   Atelier reports when a copy differs from its origin.
-updatedAt: 2026-12-30T18:03:19.119Z
+updatedAt: 2026-12-31T01:53:01.275Z
 ---
 
 Discusses [Make it easy to edit AGENTS.md in Agents section](page:make-it-easy-to-edit-agents-md-in-agents-section).
@@ -66,7 +66,7 @@ What I added, and you did not write:
 
 - Agents load only what is in the folder of Atelier. "Only shown" suggests it, and you [confirmed it](/initiatives/software-atelier/views/decisions#record-built-in-agents-load-only-from-the-directory).
 - Global MCP servers: you named extensions and skills as global, and MCP servers only for the project. You chose to [import them like the rest](/initiatives/software-atelier/views/decisions#record-own-mcp-servers-are-imported-like-the-rest).
-- Keys in MCP entries are kept out of the folder, importing waits for the login, and changing the folder is a permission that the owner or an admin selects for each client, not one that stays with the owner and admins alone. These follow from earlier decisions and from Git tracking the folder.
+- Keys in MCP entries are kept out of the folder, importing waits for the login, and changing the folder is a permission that an admin selects for each client, not one that stays with admins alone. These follow from earlier decisions and from Git tracking the folder.
 - Adopting from a URL stays as you decided before, and now saves into the folder of Atelier.
 - `AGENTS.md` is not part of this comment. You still edit the file itself.
 
@@ -125,7 +125,7 @@ You can import the servers in the `.pi/mcp.json` of the project and [those of yo
 
 An entry can contain keys as plain text, in `env`, `headers`, `oauth.clientSecret`, `args`, or `url`. The directory never gets a key that Atelier recognizes. References such as `${DOCS_TOKEN}` are copied as they are. For a plain value in `env`, `headers`, or `oauth.clientSecret`, Atelier offers to move it to [the password store of your system](/initiatives/software-atelier/views/decisions#record-keys-stay-in-the-password-store-of-the-system) and saves only a reference to it. It cannot recognize every key in `args` or `url`, so you see the entry before it is saved.
 
-The browser never gets the values of `env`, `headers`, and `oauth.clientSecret`, only their names. `args` and the path of an address are only for the owner and admins, and before the login for nobody. **Connections** shows more than that today, and has to follow the same rule.
+The browser never gets the values of `env`, `headers`, and `oauth.clientSecret`, only their names. `args` and the path of an address are only for admins, and before the login for nobody. **Connections** shows more than that today, and has to follow the same rule.
 
 ### When the origin differs
 
@@ -165,7 +165,7 @@ These steps are instructions, and text in a downloaded skill can tell the agent 
 
 [Each role has its own skills and tools](/initiatives/software-atelier/views/decisions#record-each-agent-has-its-own-skills-and-tools), as today. A new skill or MCP server is on for every role, and [a new extension is off](/initiatives/software-atelier/views/decisions#record-you-choose-which-pi-extensions-an-agent-loads). These settings use names, so a copy with the same name keeps them. If you remove an extension, Atelier also turns its name off, so that a later one with this name does not run by itself.
 
-An extension is code that runs with your rights. For [Atelier's own extensions](/initiatives/software-atelier/views/decisions#record-atelier-asks-before-it-runs-a-new-or-changed-extension), you decided that the owner or an admin allows new and changed code. I suggest the same for Pi extensions in the directory. Importing one yourself allows exactly this code. If an agent or a `git pull` changes it, it stops running until the owner or an admin allows it again.
+An extension is code that runs with your rights. For [Atelier's own extensions](/initiatives/software-atelier/views/decisions#record-atelier-asks-before-it-runs-a-new-or-changed-extension), you decided that an admin allows new and changed code. I suggest the same for Pi extensions in the directory. Importing one yourself allows exactly this code. If an agent or a `git pull` changes it, it stops running until an admin allows it again.
 
 Skills and MCP servers in the directory need your trust in the project, as those in `.agents/skills/` and `.pi/` do today. The controller checks this only when it starts (`src/infrastructure/adapters/project-trust.ts`), so it has to check again with every reload.
 
@@ -175,7 +175,7 @@ After a change, instances need a reload, and after a change to an extension that
 
 [Editing what agents read waits for the login](/initiatives/software-atelier/views/decisions#record-editing-what-agents-read-waits-for-the-login). Until it works, the web app shows `AGENTS.md` and you can comment on it, but it cannot save, add, or remove it. Once the login works, editing `AGENTS.md` comes first, and only signed-in people who may decide can change it. Changing MCP servers, removing skills and extensions, importing, and adopting come after, because they also save programs through the web app. The changes now stay in one project, but these programs still run with your rights.
 
-[You can name other people as admins](/initiatives/software-atelier/views/decisions#record-you-can-name-other-people-as-admins). Changing MCP servers, removing skills and extensions, importing, and adopting are not among the rights that stay with the owner and admins. They are permissions that the owner or an admin selects for each client, so they can give them to a client too. The rights that stay with the owner and admins in the browser are: inviting people and selecting permissions, allowing an extension, trusting the project, entering keys, and typing in the console of an agent. Only the browser key of a person can have them; no CLI, agent, or controller gets them. A CLI never accepts a decision or answers in your name.
+[Admin is the one role above everybody else](/initiatives/software-atelier/views/decisions#record-admin-is-the-one-role-above-everybody-else). Changing MCP servers, removing skills and extensions, importing, and adopting are not among the rights that stay with admins. They are permissions that an admin selects for each client, so they can give them to a client too. The rights that stay with admins in the browser are: inviting people and selecting permissions, allowing an extension, trusting the project, entering keys, and typing in the console of an agent. Only the browser key of a person can have them; no CLI, agent, or controller gets them. A CLI never accepts a decision or answers in your name.
 
 [[hyperagentic:question:q-agent-inputs-write-protection]]
 
@@ -183,10 +183,10 @@ Under the earlier decisions, who could change these was fixed:
 
 | Who | `AGENTS.md` | Directory of Atelier |
 | --- | --- | --- |
-| Owner or admin | Edit, add, remove | Everything |
-| May decide and send work | Edit, add, remove | View. If they send a URL, only the owner or an admin can agree to what the agent found |
+| Admin | Edit, add, remove | Everything |
+| May decide and send work | Edit, add, remove | View. If they send a URL, only an admin can agree to what the agent found |
 | May only comment | Read | View |
-| CLI | No | Hand over what an agent downloaded. The owner or an admin agrees in the browser |
+| CLI | No | Hand over what an agent downloaded. An admin agrees in the browser |
 
 An agent with a shell and without a sandbox can still change the files directly, as it can today. Atelier then shows them as changed.
 
@@ -212,5 +212,5 @@ Yes. Before somebody can build it, a page has to say:
 - what the file with the origins contains, and what of it is only true on one machine
 - how an extension that needs npm packages gets them, and what happens to one that loads files from outside its own folder
 - whether the web app or the controller compares and copies the files, and what works without a controller
-- how a question of an agent is marked as one that only the owner or an admin can answer
+- how a question of an agent is marked as one that only an admin can answer
 - how the instances of all initiatives learn that they should reload

@@ -1,0 +1,31 @@
+{
+  "id": "only-the-author-or-a-decider-resolves-or-deletes-a-comment",
+  "collection": "decisions",
+  "data": {
+    "id": "only-the-author-or-a-decider-resolves-or-deletes-a-comment",
+    "title": "A comment is resolved or deleted by its author or somebody who may decide",
+    "verdict": "Only its author, or somebody who may decide, resolves or deletes the comment of a person. Others can reply.",
+    "rationale": "Chosen over anybody who may comment, as today. Somebody who may only comment cannot remove your requests, and you can still clean up theirs. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T01:20:24.479Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-36-others-comments",
+      "quote": "Its author, or somebody who may decide",
+      "at": "2026-12-31T01:11:47.309Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T01:20:24.479Z"
+}

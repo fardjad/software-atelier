@@ -1,0 +1,32 @@
+{
+  "id": "a-shell-that-is-turned-on-counts-at-once",
+  "collection": "decisions",
+  "data": {
+    "id": "a-shell-that-is-turned-on-counts-at-once",
+    "title": "A shell that is turned on in a role file counts at once",
+    "verdict": "Turning on the shell of a role in `.atelier/initiatives/<id>/roles/` counts at once and does not wait for you. Each call of the shell is still compared with what your CLI keys may do.",
+    "rationale": "Chosen over also waiting until you or an admin allow it in the browser. There is nothing more to build. The cost is that a sandboxed agent or a `git pull` can turn a shell back on that you turned off, whenever your CLI may do no more than the role or you have no CLI key, and that shell runs as you. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "a-shell-is-blocked-while-your-cli-may-do-more-than-its-role",
+      "a-wider-list-of-a-role-waits-for-you"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T00:40:09.654Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-31-shell-turned-on",
+      "quote": "Only the comparison, as the page says now",
+      "at": "2026-12-31T00:39:49.967Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T00:40:09.654Z"
+}

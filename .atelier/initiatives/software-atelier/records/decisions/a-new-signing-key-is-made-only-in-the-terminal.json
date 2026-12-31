@@ -1,0 +1,39 @@
+{
+  "id": "a-new-signing-key-is-made-only-in-the-terminal",
+  "collection": "decisions",
+  "data": {
+    "id": "a-new-signing-key-is-made-only-in-the-terminal",
+    "title": "A new signing key is made only in the terminal",
+    "verdict": "A new signing key is made with a flag of `serve` in its terminal, and not in the browser.",
+    "rationale": "Chosen over admins doing it in the browser. A new signing key ends every key in every workspace. Whoever can use the terminal of the machine can do it, which is not a role. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "admin-is-the-one-role-above-everybody-else"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T01:52:46.025Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "there is just admin. There shouldn't be a second role above admin",
+      "at": "2026-12-31T01:52:46.025Z"
+    },
+    "replacement": {
+      "by": [
+        "admin-is-the-one-role-above-everybody-else"
+      ],
+      "approval": {
+        "kind": "quote",
+        "quote": "don't overcomplicate things. admin can do anything",
+        "at": "2026-12-31T01:54:45.784Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-31T01:54:45.784Z"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-37-end-then-relink",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-37-end-then-relink",
+    "phase": "discuss",
+    "title": "May an admin end somebody's keys and then make a link for them?",
+    "prompt": "An **admin** can do everything that another admin can. A **key** is what a browser or CLI shows to the web app. A **link** signs a browser in and gives it a key.\n\nYou decided that an admin makes a link for another person only if that person has no working key. But an admin may also end that person's keys.\n\n1. Ann has a laptop with a working key. Ann can be an admin or not.\n2. An admin ends it. Ann now has no working key.\n3. That admin makes a link for Ann, opens it, and accepts a decision. It carries Ann's name.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "other-relinks",
+        "label": "The admin who ended the keys cannot make the new link",
+        "description": "Ann asks another admin, or whoever has the terminal of `serve`. With only one admin, the link comes from the terminal. One admin alone can no longer do all three steps.",
+        "recommended": true
+      },
+      {
+        "id": "accept",
+        "label": "Leave it, and record who made the link",
+        "description": "The page says that the rule stops mistakes and not a determined admin, who can run code on the machine anyway."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "accept"
+      ],
+      "freeText": "don't overcomplicate things. admin can do anything",
+      "answeredAt": "2026-12-31T01:54:43.000Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-31T01:49:54.900Z",
+    "updatedAt": "2026-12-31T01:49:55.072Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T01:54:47.126Z"
+}

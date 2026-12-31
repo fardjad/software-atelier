@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-34-links-for-others",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-34-links-for-others",
+    "phase": "discuss",
+    "title": "Whether an admin can make a sign-in link for another person",
+    "prompt": "The owner and admins make keys and links for a new person or one that exists. Only the owner is protected.\n\n**Example:** an admin makes a link for Ann, or for a second admin, opens it, and accepts a decision. It carries Ann's name. The key still works after that person stops being an admin.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "only-new",
+        "label": "Links only for new people, or for somebody without a working key",
+        "description": "An admin can still let somebody back in who lost every device. The list shows who made each link, and the person sees it. Such keys end when the maker stops being an admin.",
+        "recommended": true
+      },
+      {
+        "id": "owner-only",
+        "label": "Only you make links for existing people",
+        "description": "No admin can act in the name of another. A person who lost every device has to ask you."
+      },
+      {
+        "id": "allow",
+        "label": "Admins can, and it is recorded",
+        "description": "As the page says now. An admin can already run code on your machine, so the name on a decision is not proof against them."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "only-new"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T01:09:35.108Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T00:49:06.105Z",
+    "updatedAt": "2026-12-31T01:09:35.108Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T01:09:35.229Z"
+}

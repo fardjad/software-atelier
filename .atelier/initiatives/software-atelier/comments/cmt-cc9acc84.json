@@ -1,0 +1,30 @@
+{
+  "id": "cmt-cc9acc84",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myavdj6g",
+    "label": "\"Which of your logins a command uses when a web a…\"",
+    "artifactId": "record:questions:q-auth-33-which-login",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "Which of your logins a command uses when a web app accepts several CHEAP Your keys work in every workspace, and all your projects share one signing key. The CLI saves one login for each web app. So in a new worktree, the web app there can prove several saved logins. Example: you blocked sending work on the login of project A, and the login of project C may do everything. An agent works in a new wo",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "I did not understand this at all. You need to give me a way better explanation.",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "Which of your logins a command uses when a web app accepts several CHEAP Your keys work in every workspace, and all your projects share one signing key. The CLI saves one login for each web app. So in a new worktree, the web app there can prove several saved logins. Example: you blocked sending work on the login of project A, and the login of project C may do everything. An agent works in a new wo"
+  },
+  "createdAt": "2026-12-31T01:12:50.793Z",
+  "signalId": "sig-4f09b900",
+  "resolutionNote": "Rewrote the question with the words explained, a step-by-step example, and a simpler first option: only one login for your own projects. Answer it when it makes sense, or comment again.",
+  "resolvedAt": "2026-12-31T01:13:17.332Z",
+  "handledBy": "claude-code"
+}

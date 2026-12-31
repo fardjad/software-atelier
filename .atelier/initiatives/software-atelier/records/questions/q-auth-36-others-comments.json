@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-36-others-comments",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-36-others-comments",
+    "phase": "discuss",
+    "title": "Who may resolve or delete the comment of another person",
+    "prompt": "The words of a comment are changed only by its author. Resolving or deleting it is a separate action.\n\n**Example:** somebody who may only comment deletes your queued comment before you press Send. The work is never sent, and you may not notice.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "author-or-decide",
+        "label": "Its author, or somebody who may decide",
+        "description": "Others can reply. A tester cannot remove your requests, and you can still clean up theirs.",
+        "recommended": true
+      },
+      {
+        "id": "anyone",
+        "label": "Anybody who may comment",
+        "description": "As today. Less to build, and comments of others can get lost."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "author-or-decide"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T01:11:47.309Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T00:49:06.105Z",
+    "updatedAt": "2026-12-31T01:11:47.309Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T01:11:47.406Z"
+}

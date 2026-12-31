@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-40-drift-on-a-copy",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-40-drift-on-a-copy",
+    "phase": "discuss",
+    "title": "How does an upgrade check drift on a copy of the workspace?",
+    "prompt": "**Drift** marks pages whose sources changed. When Atelier changes its data format, your coding agent first copies the workspace and lists the drift of the copy with the old version, which starts `serve` for the copy. From a version with a login on, the copy is a new workspace: it needs a sign-in and a CLI login, and the agent may not start `serve`.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "no-server",
+        "label": "The upgrade lists the drift without a web app",
+        "description": "One command reads the copy and prints the drifted pages, with no `serve` and no login. More to build, once.",
+        "recommended": true
+      },
+      {
+        "id": "you-sign-in",
+        "label": "You start and sign in for the copy",
+        "description": "The agent asks you to run `serve` on the copy, sign in, and make a key. Nothing to build, and several manual steps at each such upgrade."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "no-server"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T01:57:49.930Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T01:49:54.900Z",
+    "updatedAt": "2026-12-31T01:57:49.930Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T01:57:50.025Z"
+}

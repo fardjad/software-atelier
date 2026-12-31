@@ -1,0 +1,31 @@
+{
+  "id": "an-upgrade-lists-drift-without-a-web-app",
+  "collection": "decisions",
+  "data": {
+    "id": "an-upgrade-lists-drift-without-a-web-app",
+    "title": "An upgrade lists drift on a copy without a web app",
+    "verdict": "During an upgrade, one command reads the copy of the workspace and prints its drifted pages, with no web app and no login.",
+    "rationale": "Chosen over you starting and signing in to a web app for the copy. More to build once, and no manual steps at each upgrade. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "the-cli-and-the-listener-are-clients-of-the-server"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T01:58:10.373Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-40-drift-on-a-copy",
+      "quote": "The upgrade lists the drift without a web app",
+      "at": "2026-12-31T01:57:49.930Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T01:58:10.373Z"
+}

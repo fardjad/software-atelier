@@ -1,0 +1,27 @@
+{
+  "id": "admin-is-the-one-role-above-everybody-else",
+  "collection": "decisions",
+  "data": {
+    "id": "admin-is-the-one-role-above-everybody-else",
+    "title": "An admin can do anything, and no role is above admin",
+    "verdict": "There is one role above other people: admin. An admin can do anything in their workspace, also to other admins: name and remove them, end their keys, make links in anybody's name, and make a new signing key. The person who runs the web app is an admin like any other. No CLI, agent, or controller can be given admin rights, and a CLI never accepts a decision or answers in a person's name. Where an earlier decision says owner, it means an admin.",
+    "rationale": "Chosen over protections between admins, which made the design more complicated. An admin can act in your name and lock you out in the web app. Whoever can use the terminal of `serve` can print a sign-in link and get back in. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T01:52:45.571Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "don't overcomplicate things. admin can do anything",
+      "at": "2026-12-31T01:54:44.580Z"
+    }
+  },
+  "updatedAt": "2026-12-31T01:55:11.333Z"
+}

@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-32-key-end-date",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-32-key-end-date",
+    "phase": "discuss",
+    "title": "Which end date is selected when you make a key",
+    "prompt": "Every key has an end date (`exp`), and also ends after 30 days without use. The page does not say which date the dialog for a new key starts with. You can change it in the dialog.\n\n**Example:** your script or CI listener runs every week. It never reaches 30 days without use, so the end date is the only thing that ends a forgotten or stolen key, unless you end it yourself.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "year",
+        "label": "One year",
+        "description": "You renew each CLI, controller, and program key once a year. A forgotten key stops working within that time.",
+        "recommended": true
+      },
+      {
+        "id": "quarter",
+        "label": "90 days",
+        "description": "A stolen key that stays in use works for less long. You make new keys four times a year, for each device and program."
+      },
+      {
+        "id": "never",
+        "label": "Far in the future",
+        "description": "Keys end only after 30 days without use, or when you end them. Nothing to renew, and a stolen key that is used stays valid until you notice it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "year"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T00:36:02.610Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T00:14:44.184Z",
+    "updatedAt": "2026-12-31T00:36:02.610Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T00:36:02.733Z"
+}

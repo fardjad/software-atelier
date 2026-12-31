@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-39-cli-resolves-comments",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-39-cli-resolves-comments",
+    "phase": "discuss",
+    "title": "May your CLI resolve or delete your comments?",
+    "prompt": "You decided that a comment is resolved or deleted by its author or somebody who may decide. Your agents use the key of your CLI, and you may decide.\n\n1. You write a comment and leave it in the queue.\n2. An agent runs a command that deletes it.\n\nAgents do resolve comments today, when they finish a task that a comment asked for.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "task-only",
+        "label": "Only the comment that its task is about",
+        "description": "An agent resolves a comment by finishing the task that came from it. It cannot delete comments of a person, or resolve other ones.",
+        "recommended": true
+      },
+      {
+        "id": "person-only",
+        "label": "No, only a person in the browser",
+        "description": "Finishing a task leaves the comment open with a summary, and you resolve it yourself."
+      },
+      {
+        "id": "as-you",
+        "label": "Yes, because you may decide",
+        "description": "Nothing more to build. An agent can remove a comment that you have not sent yet."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "as-you"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T01:56:54.409Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T01:49:54.900Z",
+    "updatedAt": "2026-12-31T01:56:54.409Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T01:56:54.509Z"
+}

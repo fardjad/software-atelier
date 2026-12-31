@@ -1,0 +1,42 @@
+{
+  "id": "admins-make-links-only-for-new-people-or-people-without-a-key",
+  "collection": "decisions",
+  "data": {
+    "id": "admins-make-links-only-for-new-people-or-people-without-a-key",
+    "title": "Admins make links only for new people or people without a working key",
+    "verdict": "An admin makes a sign-in link or key for another person only if that person is new or has no working key. The list shows who made it, and the person sees it. It ends when its maker stops being an admin.",
+    "rationale": "Chosen over links for existing people that only you make, and over admins making them freely. An admin can still let somebody back in who lost every device. An admin who runs code on your machine is not stopped by this. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "admin-is-the-one-role-above-everybody-else",
+      "each-person-makes-keys-for-their-own-devices"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T01:20:20.867Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-34-links-for-others",
+      "quote": "Links only for new people, or for somebody without a working key",
+      "at": "2026-12-31T01:09:35.108Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "admin-is-the-one-role-above-everybody-else"
+      ],
+      "approval": {
+        "kind": "quote",
+        "quote": "don't overcomplicate things. admin can do anything",
+        "at": "2026-12-31T01:54:45.167Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-31T01:54:45.167Z"
+}
