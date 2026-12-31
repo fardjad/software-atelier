@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-14-sets-of-playbooks",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-14-sets-of-playbooks",
+    "phase": "discuss",
+    "title": "Which sets you choose with several Playbooks or extensions",
+    "prompt": "You choose a set for Core and one for the Playbook. But a workspace can have initiatives with different Playbooks, and an extension without a Playbook adds its operations to every initiative.\n\n**Example:** you invite Ann to a workspace with Hyperagentic, a second Playbook, and the extension `jira-sync`, which adds the operation `import-tickets`. What do you choose for her?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "each",
+        "label": "A set for Core, each Playbook, and each such extension",
+        "description": "What each one brings stays apart, and its sets name only its own permissions. An extension for a Playbook adds to the sets of that Playbook. The invitation grows with each source.",
+        "recommended": true
+      },
+      {
+        "id": "single",
+        "label": "Sets for Core and Playbooks, single permissions for other extensions",
+        "description": "A small extension needs no sets, but you tick each of its permissions."
+      },
+      {
+        "id": "same-names",
+        "label": "One choice by name for all",
+        "description": "You pick a name such as \"Decide and send work\" once. The shortest way, but all Playbooks and extensions have to use the same names, and their code decides what a name gives."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "each"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T12:21:45.545Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T12:19:00.000Z",
+    "updatedAt": "2026-12-30T12:21:45.545Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T12:21:45.638Z"
+}

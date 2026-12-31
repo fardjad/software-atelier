@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-28-role-lists",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-28-role-lists",
+    "phase": "discuss",
+    "title": "Where the permission lists of a role are saved",
+    "prompt": "Each role has an allow list and a block list, and only the owner and admins change them. The settings that a role has today are files in `.atelier/initiatives/<id>/roles/`, tracked by Git. Whoever can write the project can change them.\n\n**Example:** you block sending work for the role of the editor. An agent in a sandbox removes that entry from `editor.json`, or a `git pull` brings a file that allows the editor everything. May the editor send work then?\n\nTechnically: a key and a person have their lists in the registry in `~/.config/atelier/`, outside the project. A list in the workspace travels with Git to each clone and worktree. A list in the registry belongs to one folder on one machine.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "ask-wider",
+        "label": "In Git, and a wider list waits for you",
+        "description": "The lists stay with the other settings of the role. What takes permissions away counts at once. What adds some counts only after the owner or an admin allows it in the browser, as for a changed extension; a change that you make in the web app is allowed already. Blocks reach each clone and new worktree. The cost: Atelier has to save on each machine what was allowed, and you confirm wider lists once in each new folder.",
+        "recommended": true
+      },
+      {
+        "id": "machine",
+        "label": "On this machine, with the rights of people",
+        "description": "The registry holds them, so no agent and no `git pull` can change them, and there is nothing new to confirm. The cost: they are not shared through Git, and a new clone or worktree starts from the sets of the Playbook, so what you blocked for a role works there until you block it again."
+      },
+      {
+        "id": "git",
+        "label": "In Git, with nothing to confirm",
+        "description": "As all settings of a role today, and the least to build. Only the web app checks that the owner or an admin changes them. An agent that can write the project, or a `git pull`, can give a role any permission that a list can name."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "ask-wider"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T23:34:59.515Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T23:28:44.942Z",
+    "updatedAt": "2026-12-30T23:34:59.515Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T23:34:59.773Z"
+}

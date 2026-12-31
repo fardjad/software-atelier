@@ -1,0 +1,36 @@
+{
+  "id": "cmt-388839ea",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myaq6ql5",
+    "label": "\"A key of your CLI follows what you may do A key …\" (Decisions)",
+    "selector": "#page-solution-sign-in",
+    "textSelection": {
+      "quote": "A key of your CLI follows what you may do A key for a program of your own has what you selected for it",
+      "prefix": "f a CLI starts with all that you may do",
+      "suffix": "The CLI keeps one access for each web a",
+      "containerComponent": "markdown-viewer",
+      "heading": "Decisions",
+      "pageSlug": "solution-sign-in",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "So I'm thinking, wouldn't it be better if we supported both whitelist and blacklist and let the owner/issuer either of them?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-sign-in",
+    "targetExcerpt": "A key of your CLI follows what you may do A key for a program of your own has what you selected for it"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-30T22:47:36.109Z",
+  "signalId": "sig-be5bab4f",
+  "resolutionNote": "Yes, for keys of a CLI or a program I'd offer both lists, preset as today: Atelier has to build both anyway, and it lets you keep a container agent narrow or let a trusted script keep up with you. I wouldn't extend it to people's rights, because they would get new permissions that nobody selected for them; please answer the new question under [Issuing keys](/initiatives/software-atelier/pages/solution-sign-in), and your two earlier decisions stay until then.",
+  "resolvedAt": "2026-12-30T22:48:32.028Z",
+  "handledBy": "architect"
+}

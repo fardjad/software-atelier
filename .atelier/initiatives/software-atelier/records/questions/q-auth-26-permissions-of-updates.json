@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-26-permissions-of-updates",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-26-permissions-of-updates",
+    "phase": "discuss",
+    "title": "Who gets a permission that an update of Atelier adds",
+    "prompt": "You see who gets a new permission when you allow an extension. An update of Atelier can add one too, in Core or in a Playbook that comes with Atelier, and there is nothing to allow then.\n\nWho it would reach follows from [the allow and block list of each key, person, and role](/initiatives/software-atelier/views/decisions#record-every-key-person-and-role-has-an-allow-list-and-a-block-list): those whose allow list is everything or has a set with it, as far as their parent may. What is open is whether they have it at once, or only after you have seen it.\n\n**Example:** you update Atelier, and the new version has a command that deletes pages. Its permission is in a set that the role of the editor and a script of yours have in their allow lists. The allow lists of Ann and of your CLI key are everything. May they use it right away?\n\nTechnically: to wait for you, the registry has to keep for each workspace which permissions you have seen, and one that it does not know counts only for the browsers of you and admins until one of you answers.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "ask",
+        "label": "You see who gets it after the update",
+        "description": "A second check on top of the lists: the web app lists each new permission and who would get it, and you can leave any of them out, as for an extension. Until you or an admin answer, your agents cannot use the new command. This follows \"Nobody gets a new permission without the owner seeing it\"."
+      },
+      {
+        "id": "sets",
+        "label": "Everybody whose lists allow it gets it",
+        "description": "The two lists alone decide, with nothing more to build or to answer, and new commands work for your agents at once. You installed the update yourself. The cost: somebody can get it before you have seen it, and you can only block it afterwards.",
+        "recommended": true
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "sets"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T23:23:16.269Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T22:45:39.452Z",
+    "updatedAt": "2026-12-30T23:23:16.269Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T23:23:16.406Z"
+}

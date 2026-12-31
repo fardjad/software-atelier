@@ -1,0 +1,34 @@
+{
+  "id": "a-new-cli-key-starts-with-all-that-you-may-do",
+  "collection": "decisions",
+  "data": {
+    "id": "a-new-cli-key-starts-with-all-that-you-may-do",
+    "title": "A new key of a CLI starts with all that you may do",
+    "verdict": "When you make a key for a CLI, all that its person may do and a CLI can have is selected. For your own key this includes sending work and seeing what agents print, and for somebody else it is all of their rights. You can take permissions away in the same dialog. A CLI still never accepts or answers in your name.",
+    "rationale": "Chosen over all but sending work, and over only read and comment. Your agents can do what they do today. The cost is that an agent in a sandbox that runs `atelier` outside of it can have a built-in agent run commands that the sandbox would block, until you take sending work away. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "you-select-the-permissions-of-every-client",
+      "you-can-name-other-people-as-admins",
+      "each-person-makes-keys-for-their-own-devices",
+      "the-cli-keeps-one-access-for-each-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T22:39:14.827Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-22-cli-rights",
+      "quote": "All that you may do and a CLI can have",
+      "at": "2026-12-30T21:07:22.277Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T22:39:14.827Z"
+}

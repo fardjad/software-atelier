@@ -1,0 +1,32 @@
+{
+  "id": "controller-uses-per-role-scoped-tokens",
+  "collection": "decisions",
+  "data": {
+    "id": "controller-uses-per-role-scoped-tokens",
+    "title": "Controller uses per-role scoped tokens",
+    "verdict": "The controller authenticates with a controller token and exchanges it with serve for a short-lived role-scoped JWT for each built-in agent run, carrying that role's identity and granted permissions through the same authorization plugin as all other clients.",
+    "rationale": "Keeps bearer-token auth and authz 100% uniform across humans, external CLIs, and built-in roles. Prevents a built-in agent with a shell from escalating to controller or another role's permissions, and makes server-side actor identity stamping automatic.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-uses-bearer-tokens-and-pluggable-authorization",
+      "roles-have-permissions-too",
+      "a-role-starts-with-the-sets-its-playbook-names",
+      "one-controller-runs-the-agents-of-an-initiative"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T17:38:47.133Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "okay let's go with A",
+      "at": "2026-12-30T17:38:47.133Z"
+    }
+  },
+  "updatedAt": "2026-12-30T17:38:47.133Z"
+}

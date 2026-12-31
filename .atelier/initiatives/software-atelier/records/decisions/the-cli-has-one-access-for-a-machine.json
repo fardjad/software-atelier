@@ -7,7 +7,7 @@
     "verdict": "You run `atelier auth login` once on a machine, and all agents and terminals there use this access. Ending it stops all of them.",
     "rationale": "Chosen over one access for each agent. An agent without a sandbox could use the key of another one anyway. As today, nothing checks the name in `--agent`. See [How you and the CLI sign in](page:solution-sign-in).",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "problems": [
       "problem-web-app-does-not-know-who-asks"
     ],
@@ -19,14 +19,26 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-30T07:52:19.219Z",
+    "updatedAt": "2026-12-30T22:39:14.827Z",
     "approval": {
       "kind": "question",
       "id": "q-auth-3-agents",
       "quote": "One access for the CLI on a machine",
       "at": "2026-12-30T07:45:39.211Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "the-cli-keeps-one-access-for-each-web-app"
+      ],
+      "approval": {
+        "kind": "question",
+        "id": "q-auth-24-several-web-apps",
+        "quote": "One access for each web app",
+        "at": "2026-12-30T22:34:29.455Z",
+        "answeredIn": "browser"
+      }
     }
   },
-  "updatedAt": "2026-12-30T07:52:19.219Z"
+  "updatedAt": "2026-12-30T22:39:14.827Z"
 }

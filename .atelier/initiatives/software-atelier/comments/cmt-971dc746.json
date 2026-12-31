@@ -1,0 +1,32 @@
+{
+  "id": "cmt-971dc746",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myashjri",
+    "label": "\"Whether turning a role's shell back on waits for…\"",
+    "artifactId": "record:questions:q-auth-30-role-shell",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "Whether turning a role's shell back on waits for you",
+      "suffix": "Cheap",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "So I have an idea to fix this. We check as an invariant what shell will bring vs. what the current role has and if it's wider, we block the call and report this to be fixed. Fix is adjusting shell access or the permissions of the role",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "Whether turning a role's shell back on waits for you"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-30T23:51:59.474Z",
+  "signalId": "sig-b9655c82",
+  "resolutionNote": "Your idea works, and I added it to [Whether turning a role's shell back on waits for you](/initiatives/software-atelier/views/questions#questions-q-auth-30-role-shell) in two forms, because checked strictly it would block the shell on every role with less than your CLI from the start. Choose an answer there; I recommend counting only what you took from the role, and no decision or page has changed yet.",
+  "resolvedAt": "2026-12-30T23:53:15.028Z",
+  "handledBy": "architect"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "models-record-actor-identity",
+  "collection": "decisions",
+  "data": {
+    "id": "models-record-actor-identity",
+    "title": "Models record actor identity",
+    "verdict": "Core and Playbook models record optional server-verified actor identity ({ actorId, name, kind, role?, keyId }) from the bearer token across: comments, decisions, questions, signals/tasks, plan steps (claimed and completed, shown in the Plan UI), plan review rounds/findings, grillings, iterations, reconcile, measures/assessment, initiatives, all pages and records (createdBy/updatedBy), agent inputs/extension approvals, a local activity/audit log (via storage adapter), live WebSocket presence, and unified worker attribution for delivery cost and outcomes.",
+    "rationale": "Every request carries verified identity in the bearer token, so stamping models is automatic and trustworthy. All fields are optional so existing data needs no version upgrade. Directly satisfies worker attribution in solution-delivery-cost-and-outcomes and shows who is working on plan steps in the UI.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks",
+      "problem-brief-delivery-cost-and-outcomes"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-uses-bearer-tokens-and-pluggable-authorization",
+      "controller-uses-per-role-scoped-tokens",
+      "only-changed-data-needs-an-upgrade"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T17:38:47.953Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "Then we should update the models to include this identity where it makes sense. ... also who is doing the tasks in the plans (is it already covered?) and we should show it in the UI too ... all. ... yes",
+      "at": "2026-12-30T17:38:47.953Z"
+    }
+  },
+  "updatedAt": "2026-12-30T17:38:47.953Z"
+}

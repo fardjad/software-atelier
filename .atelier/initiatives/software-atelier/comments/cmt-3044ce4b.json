@@ -1,0 +1,32 @@
+{
+  "id": "cmt-3044ce4b",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myaql9k7",
+    "label": "\"Who gets a permission that an update of Atelier …\"",
+    "artifactId": "record:questions:q-auth-26-permissions-of-updates",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "Who gets a permission that an update of Atelier adds",
+      "suffix": "Cheap",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "We just had a discussion about allow list and block list for permissions, With that, is this question up to date?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "Who gets a permission that an update of Atelier adds"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-30T22:58:53.502Z",
+  "signalId": "sig-03f53820",
+  "resolutionNote": "It wasn't up to date: it was written before you chose allow or block lists, so it only spoke of sets. I updated [the question](/initiatives/software-atelier/views/questions#record-q-auth-26-permissions-of-updates), and it's still open because your decision covers new permissions from extensions, not from Atelier updates, so please answer it there.",
+  "resolvedAt": "2026-12-30T22:59:27.172Z",
+  "handledBy": "architect"
+}

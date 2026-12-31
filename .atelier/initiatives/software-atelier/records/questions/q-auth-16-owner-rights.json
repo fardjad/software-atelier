@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-16-owner-rights",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-16-owner-rights",
+    "phase": "discuss",
+    "title": "Whether another person can get the rights that are yours",
+    "prompt": "The page proposed an `admin` set that you can give to other people. Your decision **Some rights stay with the owner** says nobody else gets these: inviting people and selecting permissions, allowing an extension, trusting the project, entering keys, and typing in the console of an agent. No CLI, agent, or controller gets them in either option.\n\n**Example:** you are away and Ann works on the project. An extension changed after a pull. Can Ann allow it, or invite a new colleague?\n\nAllowing an extension runs its code with your rights on your machine.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "owner",
+        "label": "Only you",
+        "description": "As decided. While you are away, a new or changed extension does not run and nobody can be invited. Nobody but you can put new code on your machine through Atelier's approvals.",
+        "recommended": true
+      },
+      {
+        "id": "admins",
+        "label": "You can name other people as admins",
+        "description": "Ann gets all of these rights, and an SSO plugin could map a group to them. An admin can then run any code on your machine by allowing an extension, and can invite others. This replaces part of your decision."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "admins"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T17:57:37.986Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T17:51:12.155Z",
+    "updatedAt": "2026-12-30T17:57:37.986Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T17:57:38.083Z"
+}

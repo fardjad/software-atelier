@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-22-cli-rights",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-22-cli-rights",
+    "phase": "discuss",
+    "title": "What a new key of your CLI may do",
+    "prompt": "All agents on your machine use the key of the CLI. You select its permissions when you make it, but the page does not say what is selected before you change anything.\n\n**Example:** you make a key, run `atelier auth login`, and your agent sends a task to apply a decision (`request-decision-task`). With the right to send work, it works as today. Without it, the command is refused.\n\nThe catch: an agent in a sandbox that runs `atelier` outside of it can, with this right, have a built-in agent run commands that the sandbox would block.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "all",
+        "label": "All that you may do and a CLI can have",
+        "description": "Your agents can do what they do today, including sending work and seeing what other agents print. A CLI still never accepts or answers. You can take permissions away in the same dialog. For somebody else, it is all of their rights.",
+        "recommended": true
+      },
+      {
+        "id": "no-send",
+        "label": "All but sending work",
+        "description": "Agents read, change, listen, and finish tasks. They cannot send a task or start a grilling until you add this, so a sandboxed agent cannot use a built-in agent to get out."
+      },
+      {
+        "id": "read",
+        "label": "Read and comment, as for a new person",
+        "description": "Nothing is given that you did not choose. Agents cannot save changes or finish tasks until you pick a set."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T21:07:22.277Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T20:09:01.139Z",
+    "updatedAt": "2026-12-30T21:07:22.277Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T21:07:22.391Z"
+}

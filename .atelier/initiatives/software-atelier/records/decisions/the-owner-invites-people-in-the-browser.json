@@ -7,7 +7,7 @@
     "verdict": "The owner of the web app enters the name of a person in the browser and gets a code to send to them. It works once, and for one day. Each further browser of this person needs a new one. The browsers of the owner still use a code from the terminal.",
     "rationale": "Chosen over showing the code for another person in the terminal. An agent that reads the terminal cannot get in as somebody else. Somebody who reads the message with the code before it is used can. See [How you and the CLI sign in](page:solution-sign-in).",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "problems": [
       "problem-web-app-does-not-know-who-asks"
     ],
@@ -20,14 +20,24 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-30T07:55:48.955Z",
+    "updatedAt": "2026-12-30T17:39:05.589Z",
     "approval": {
       "kind": "question",
       "id": "q-auth-6-invitations",
       "quote": "You invite her in the browser",
       "at": "2026-12-30T07:54:30.669Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "the-owner-bootstraps-with-a-token-and-issues-keys"
+      ],
+      "approval": {
+        "kind": "quote",
+        "quote": "From the web ui, it's also possible to issue more keys with permissions and these should not be shared in git obviously.",
+        "at": "2026-12-30T17:39:05.589Z"
+      }
     }
   },
-  "updatedAt": "2026-12-30T07:55:48.955Z"
+  "updatedAt": "2026-12-30T17:39:05.589Z"
 }

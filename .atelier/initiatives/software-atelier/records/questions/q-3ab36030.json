@@ -1,0 +1,38 @@
+{
+  "id": "q-3ab36030",
+  "collection": "questions",
+  "data": {
+    "id": "q-3ab36030",
+    "phase": "discuss",
+    "title": "How Atelier guards AGENTS.md",
+    "prompt": "You want this gap closed. The login is designed but not built, and until it is, the web app cannot tell you apart from any other program on your machine. So a check in between has to be one of the following. Which do you mean?\n\nNeither stops a program with a shell and no sandbox from writing the file directly. Atelier cannot prevent that, it can only show the change.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Editing AGENTS.md waits for the login",
+        "description": "Same rule as for MCP servers. Until then Atelier shows the file and you can comment on it, but the web app cannot save it. Afterwards only signed-in people who may decide can change it. Nothing is built that gets thrown away.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Edit earlier, with a code from the terminal",
+        "description": "`atelier serve` prints a code, and the web app saves AGENTS.md only after you enter it. The login replaces this later. A program that can read that terminal can get the code."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T12:10:29.787Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T12:10:09.577Z",
+    "updatedAt": "2026-12-30T12:10:29.787Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T12:10:29.918Z"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "atelier-uses-bearer-tokens-and-pluggable-authorization",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-uses-bearer-tokens-and-pluggable-authorization",
+    "title": "Atelier uses bearer tokens and pluggable authorization",
+    "verdict": "Every client (browser, CLI, listener, controller) authenticates with an Authorization: Bearer JWT carrying actor identity, key id, permissions, optional initiative scope, and expiry. Authorization is pluggable (for SSO, permission mapping, etc.); Core ships a default implementation that signs JWTs with a key stored in the OS keystore (with an env var fallback for headless/CI/Docker, read only by serve) and tracks issued keys in a key registry behind a storage adapter (no direct fs dependency) for listing, lastUsedAt, and instant revocation.",
+    "rationale": "Simpler and more uniform than OAuth + separate terminal codes + invite links. One bearer token path works for browsers, CLI, listeners, controller, and remote clients, and cleanly separates Core token verification from pluggable SSO/authz. Keeping the signing key in the OS keystore (read only by serve, with env var fallback) prevents sandboxed agents from reading it from project files or minting tokens directly. A storage-adapter-backed key registry enables instant revocation and Web UI key management without tying Core to fs.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "the-cli-and-the-listener-are-clients-of-the-server",
+      "keys-stay-in-the-password-store-of-the-system"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T17:38:45.539Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "I think authentication should be done with bearer tokens and authorization should come from plugins (e.g. SSO and permission mapping and such). The core should have a default simple implementation that eventually signs a JWT with the name of the actor which is input (user/cli/client,etc.) and the permissions granted to that token and of course some things like expiry and such. ... we can then put it in the secure os key store. ... we can go with B but make sure to not depend directly on fs and use the same/similar storage adapter mechanism",
+      "at": "2026-12-30T17:38:45.539Z"
+    }
+  },
+  "updatedAt": "2026-12-30T17:38:45.539Z"
+}

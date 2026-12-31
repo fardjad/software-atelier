@@ -9,85 +9,852 @@
     "dependsOn": [
       "page:solution-sign-in"
     ],
-    "status": "clear",
+    "status": "stopped",
+    "reason": "limit",
     "repeat": true,
-    "maxRounds": 5,
-    "startedAt": "2026-12-30T09:11:13.417Z",
-    "finishedAt": "2026-12-30T09:15:46.404Z",
+    "maxRounds": 10,
+    "startedAt": "2026-12-30T17:43:48.486Z",
+    "finishedAt": "2026-12-31T00:08:12.052Z",
     "rounds": [
       {
         "by": "interview",
-        "summary": "Checked the page against its decisions, today's decisions about the directory of Atelier, and the code. The three latest corrections are right. Two of them, and the table of rights, did not consider the directory yet, and are corrected.",
+        "summary": "Checked the page against its decisions, its earlier version, and the code, and corrected what had only one right answer. Much of this had been lost when the page was rewritten for bearer tokens. Three choices are yours.",
         "found": [
-          "What this protects: it named only .pi/ and .agents/skills/ as places where an agent can add a program. Built-in agents will load only from .atelier/agents/, so forbidding to write to .atelier/ then covers skills and MCP servers. The page now says this, and that it does not cover AGENTS.md or scripts of the project.",
-          "What each one may do: the table did not say who may edit AGENTS.md. People who may send work may, and the CLI and people who may only comment may not, as on the page How to edit what agents read.",
-          "What this protects: it said that a person who may only comment can read everything in the workspace. The arguments and paths of MCP servers, which are in .atelier/agents/ in the future, are only for the owner."
+          "An agent could get the owner's rights: the sandbox rule lets every atelier command run outside the sandbox, so it could run `atelier serve --bootstrap-token`. The rule now leaves out serve, controller, and recovery.",
+          "The page said a built-in agent with a shell cannot escalate. It can: it runs as you, and \"Roles have permissions too\" says so. The controller's environment also reaches agent shells today. The decision \"Controller uses per-role scoped tokens\" still gives this wrong reason.",
+          "The key registry was in `.atelier/.local/`, which a sandboxed agent can write. It now is in the user's configuration folder, and the registry, not the token, says what a key may do.",
+          "A registry per workspace broke \"one access for a machine\". The owner's keys now work for each web app on the machine.",
+          "Nothing kept the CLI from sending its key to another program named in `web-app.json`, or from storing a browser key that every agent would then use.",
+          "The rule that a CLI never accepts a decision or answers in your name was missing.",
+          "It was open how the controller gets its key, what role tokens cover, and what ending a key does to open connections.",
+          "\"Every HTTP request\" needs a key was wrong: the app's files, the sign-in, and the static export work without one, and extension code loaded by `import` needs another way.",
+          "The verified identity cannot tell your own agents apart, because they share one key. Their given name is now recorded as not checked.",
+          "Missing again after the rewrite: gaps in 0.4.0, extension approval rules, what happens to comments of people who may not send work, what a public address needs, names in Git and exports, CI, and documentation.",
+          "The placeholders of the 14 answered sign-in questions were gone."
         ],
         "minor": [
-          "What each one may do: the CLI hands over what an agent downloaded, and the owner agrees in the browser. The table only said No.",
-          "What each one may do: signing in to MCP servers is now named as something that only the owner does.",
-          "No code for an agent: the example about the controller no longer names .pi/mcp.json, because agents will stop loading it."
+          "It is not said which permission set a new CLI or controller key starts with in the dialog for issuing keys."
         ],
-        "questions": [],
-        "at": "2026-12-30T09:13:19.338Z",
+        "questions": [
+          "q-auth-16-owner-rights",
+          "q-auth-17-terminal-keys",
+          "q-auth-18-printed-link"
+        ],
+        "at": "2026-12-30T17:51:12.155Z",
         "changes": {
           "items": [
             {
-              "before": "e2cc9963f62e",
-              "after": "4d39b517ff4d",
-              "id": "No code for an agent"
+              "before": "9b4dab16e869",
+              "after": "fefbca800951",
+              "id": ""
             },
             {
-              "before": "7c03e1922fa4",
-              "after": "428e382040c8",
-              "id": "What each one may do"
+              "before": "4934ab2d71e9",
+              "after": "445694ac30cb",
+              "id": "Decisions"
             },
             {
-              "before": "c3d454f54ead",
-              "after": "f4e8e31d094d",
-              "id": "What this protects"
+              "before": "0e1345aba35b",
+              "after": "5ce41c55cb9e",
+              "id": "Authentication: bearer tokens (JWT)"
+            },
+            {
+              "before": "837b1632702f",
+              "after": "c7812c522a5d",
+              "id": "Signing key storage"
+            },
+            {
+              "before": "7694e9cd601e",
+              "after": "815eb4128f62",
+              "id": "Key registry (storage adapter)"
+            },
+            {
+              "before": "7a813c11abff",
+              "after": "fd5d33fd7af2",
+              "id": "Pluggable authorization"
+            },
+            {
+              "before": "77a0a975e2a7",
+              "after": "ae5f3e11cf1b",
+              "id": "Owner bootstrap"
+            },
+            {
+              "before": "cb8971d98986",
+              "after": "27370b296c04",
+              "id": "Issuing keys for browsers, CLI, listeners, and other people"
+            },
+            {
+              "before": "866736d4b268",
+              "after": "d1baf7238328",
+              "id": "Browser storage: why `localStorage` instead of cookies"
+            },
+            {
+              "before": "8ff53056961f",
+              "after": "93185e1a8e4c",
+              "id": "Controller and built-in agent roles"
+            },
+            {
+              "before": "8dd844ad17da",
+              "after": "2fc066362555",
+              "id": "Permissions and owner-only rights"
+            },
+            {
+              "before": "b7e6a0ffb0e5",
+              "after": "ddf801b3ec79",
+              "id": "Identity on models and UI"
+            },
+            {
+              "before": "de0f38bb288e",
+              "after": "7af4514a24ec",
+              "id": "Extensions and security boundaries"
+            },
+            {
+              "before": "8f28d74d6010",
+              "after": "adff08393393",
+              "id": "Multi-user boundaries"
+            },
+            {
+              "before": "9bc652714fea",
+              "after": "1df2aad8477e",
+              "id": "Reaching Atelier from other machines"
+            },
+            {
+              "before": "9329cac2ef8b",
+              "after": "6cc752aa1ca7",
+              "id": "Does it need a model?"
+            },
+            {
+              "after": "597c9b579531",
+              "id": "The key of the CLI"
+            },
+            {
+              "after": "160d74d0520d",
+              "id": "Agents must not start the web app or the controller"
+            },
+            {
+              "after": "db9b58951916",
+              "id": "What the login protects"
+            },
+            {
+              "after": "7387ead47230",
+              "id": "What changes for what exists"
+            },
+            {
+              "after": "544139416f20",
+              "id": "Gaps in 0.4.0 to fix"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded your three answers as decisions (admins, keys only in the browser, links that work once), replaced the two older decisions, and applied them to the page. What followed with only one right answer is corrected, and three new choices are yours.",
+        "found": [
+          "Admins: the page still let only you trust a project, answer the questions of agents meant for you, and see new permissions when an extension is allowed. An admin now can too.",
+          "Nothing kept an admin from ending your keys or making a key in your name, which would put your name on what they decide. Both are now ruled out.",
+          "Removing an admin, or anybody who could run commands on your machine, does not undo a signing key that they may have copied. `serve` now has a way to replace it.",
+          "`serve` printed a link only when no key of yours worked, and counted the keys of your CLI. A browser whose key had ended would get none. It now counts only browser keys.",
+          "Links that work once were not applied to pasting, to the route that swaps a link without a key, to what the registry keeps, or to a link that somebody else used first.",
+          "The signing key could be a shared secret, but the CLI's check of a web app needs a key pair.",
+          "CI got a key from `serve`, which contradicts keys only in the browser. `serve` now exports by itself.",
+          "A second project or a new worktree gets another port, where your browser has no key and `serve` would print no link.",
+          "Somebody who is not an admin cannot add a phone or a CLI without you, and a CLI key sent to them stays usable in the message.",
+          "CI cannot allow extensions, so exporting a workspace with extensions of its own would break."
+        ],
+        "minor": [
+          "A browser that is already signed in should ask before it uses a sign-in link, so that testing somebody else's link does not replace your key.",
+          "A mail or chat scanner that runs scripts could use up a sign-in link unless the page asks for a click first.",
+          "It is still not said which permission set a new CLI or controller key starts with in the dialog for issuing keys."
+        ],
+        "questions": [
+          "q-auth-19-browser-without-key",
+          "q-auth-20-own-devices",
+          "q-auth-21-ci-extensions"
+        ],
+        "at": "2026-12-30T18:02:30.247Z",
+        "changes": {
+          "items": [
+            {
+              "before": "fefbca800951",
+              "after": "de97a5731d37",
+              "id": ""
+            },
+            {
+              "before": "445694ac30cb",
+              "after": "6a6bd942092a",
+              "id": "Decisions"
+            },
+            {
+              "before": "5ce41c55cb9e",
+              "after": "2d9330657bbc",
+              "id": "Authentication: bearer tokens (JWT)"
+            },
+            {
+              "before": "c7812c522a5d",
+              "after": "05a6367b8802",
+              "id": "Signing key storage"
+            },
+            {
+              "before": "815eb4128f62",
+              "after": "0e83660028c6",
+              "id": "Key registry (storage adapter)"
+            },
+            {
+              "before": "fd5d33fd7af2",
+              "after": "4da5485480ee",
+              "id": "Pluggable authorization"
+            },
+            {
+              "before": "ae5f3e11cf1b",
+              "after": "d45f5d3b3e46",
+              "id": "Owner bootstrap"
+            },
+            {
+              "before": "27370b296c04",
+              "after": "a520d2d60d83",
+              "id": "Issuing keys for browsers, CLI, listeners, and other people"
+            },
+            {
+              "before": "d1baf7238328",
+              "after": "6a0a55557060",
+              "id": "Browser storage: why `localStorage` instead of cookies"
+            },
+            {
+              "before": "93185e1a8e4c",
+              "after": "5bbc74391aa1",
+              "id": "Controller and built-in agent roles"
+            },
+            {
+              "before": "2fc066362555",
+              "after": "67dd7f0e44e7",
+              "id": "Permissions and owner-only rights"
+            },
+            {
+              "before": "7af4514a24ec",
+              "after": "82a866e48669",
+              "id": "Extensions and security boundaries"
+            },
+            {
+              "before": "db9b58951916",
+              "after": "c25676bb1dae",
+              "id": "What the login protects"
+            },
+            {
+              "before": "7387ead47230",
+              "after": "868bc6ff9725",
+              "id": "What changes for what exists"
+            },
+            {
+              "before": "6cc752aa1ca7",
+              "after": "dffba950262e",
+              "id": "Does it need a model?"
+            },
+            {
+              "after": "3e29e527877c",
+              "id": "Admins"
+            },
+            {
+              "after": "0c1c79353e35",
+              "id": "Everybody else"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded your three answers as decisions (a link where you are not signed in, people add their own devices, a flag allows extensions in CI), applied them to the page, and corrected what followed with only one right answer. One new choice is yours.",
+        "found": [
+          "Atelier listens only on 127.0.0.1 but prints a localhost address. A test showed that another program on [::1] at the same port then gets the requests, and `vite preview` uses port 4173. It could read your key or use your link. `serve` now listens on both.",
+          "The CLI asked for proof only from another web app, not from the address it logged in to, where another program can take the port after `serve` stops.",
+          "A link per address did not work with owner keys that count for every workspace while the browser keeps one per workspace. `serve` now checks address and workspace.",
+          "A link used by somebody else gave them your rights, and they could make more keys, so ending one key was not enough.",
+          "A sandboxed agent that can read what `serve` prints can use a link first, and links are now printed more often. The table says so.",
+          "With people making their own keys, the agents' CLI key could make a second key that survives `auth logout`. Only browser keys make keys now.",
+          "\"At most their own rights\" had no place to live: the registry now holds each person's rights, which limit all their keys, also with SSO.",
+          "A controller key made by somebody could get more than their rights through its roles. Only you and admins make controller keys.",
+          "It was not said how `serve --export` behaves: no port, signing key, or link, and it stops at an extension that is not allowed.",
+          "A scanner could use up a link, and a test link could replace your browser key without you seeing it. The sign-in page now asks first.",
+          "The table did not say that a CLI key with the right to send work lets a sandboxed agent run commands outside its sandbox."
+        ],
+        "minor": [
+          "`GET /api/web-app` gives the folder path of the workspace to anyone who reaches the public address."
+        ],
+        "questions": [
+          "q-auth-22-cli-rights"
+        ],
+        "at": "2026-12-30T20:09:01.139Z",
+        "changes": {
+          "items": [
+            {
+              "before": "de97a5731d37",
+              "after": "af30ae680376",
+              "id": ""
+            },
+            {
+              "before": "6a6bd942092a",
+              "after": "53a34f3a50f1",
+              "id": "Decisions"
+            },
+            {
+              "before": "0e83660028c6",
+              "after": "1c5d7ae2559a",
+              "id": "Key registry (storage adapter)"
+            },
+            {
+              "before": "4da5485480ee",
+              "after": "469ab8f6c8b1",
+              "id": "Pluggable authorization"
+            },
+            {
+              "before": "d45f5d3b3e46",
+              "after": "2d75426194af",
+              "id": "Owner bootstrap"
+            },
+            {
+              "before": "a520d2d60d83",
+              "after": "c2ea0ad5a743",
+              "id": "Issuing keys for browsers, CLI, listeners, and other people"
+            },
+            {
+              "before": "597c9b579531",
+              "after": "9a6d91251669",
+              "id": "The key of the CLI"
+            },
+            {
+              "before": "6a0a55557060",
+              "after": "96c663bdae89",
+              "id": "Browser storage: why `localStorage` instead of cookies"
+            },
+            {
+              "before": "67dd7f0e44e7",
+              "after": "8e651005dcff",
+              "id": "Permissions and owner-only rights"
+            },
+            {
+              "before": "82a866e48669",
+              "after": "355f9724d073",
+              "id": "Extensions and security boundaries"
+            },
+            {
+              "before": "c25676bb1dae",
+              "after": "312bdf344962",
+              "id": "What the login protects"
+            },
+            {
+              "before": "1df2aad8477e",
+              "after": "aceee54b8063",
+              "id": "Reaching Atelier from other machines"
+            },
+            {
+              "before": "868bc6ff9725",
+              "after": "0ac6b8b6b43d",
+              "id": "What changes for what exists"
+            },
+            {
+              "before": "dffba950262e",
+              "after": "5be7c0df5558",
+              "id": "Does it need a model?"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded your answer on the rights of a new CLI key as a decision and applied it to the page. Corrected two gaps that had only one right answer; two new choices are yours.",
+        "found": [
+          "A CLI key reaches the same routes as the browser, and today the route says who speaks. An agent with that key could press the accept button, answer, or write a comment as you. The kind of the key now decides this, and only a key of a person who may decide can report an approval.",
+          "The CLI learned the public half of the signing key at `auth login` from whatever answered, so another program at that address could get the key on first use. The public half now comes with the key that you copy.",
+          "With your answer a new CLI key includes sending work, so the table of what the login protects now says that a sandboxed agent can get out by default.",
+          "It was not said whether the permissions of a key can be changed after it is made, or by whom. Each person changes their own, and the owner and admins those of others.",
+          "It is open whether a key made with everything selected also covers extensions that you allow later, other projects, and rights that its person gains.",
+          "A second `auth login`, to somebody else's web app, would replace the one for your own, so your agents would stop."
+        ],
+        "minor": [
+          "It is still not said which permission sets a controller key or a key for a program of your own starts with.",
+          "It is not said which end date is selected when you make a key."
+        ],
+        "questions": [
+          "q-auth-23-key-follows",
+          "q-auth-24-several-web-apps"
+        ],
+        "at": "2026-12-30T21:11:41.700Z",
+        "changes": {
+          "items": [
+            {
+              "before": "af30ae680376",
+              "after": "6515035eabea",
+              "id": ""
+            },
+            {
+              "before": "53a34f3a50f1",
+              "after": "070ceceba067",
+              "id": "Decisions"
+            },
+            {
+              "before": "9ddb27f7f41e",
+              "after": "67e444cb5ecc",
+              "id": "Default Core implementation"
+            },
+            {
+              "before": "c2ea0ad5a743",
+              "after": "b777dbc856d6",
+              "id": "Issuing keys for browsers, CLI, listeners, and other people"
+            },
+            {
+              "before": "9a6d91251669",
+              "after": "5ff9f5a97527",
+              "id": "The key of the CLI"
+            },
+            {
+              "before": "8e651005dcff",
+              "after": "f5f40ce087fb",
+              "id": "Permissions and owner-only rights"
+            },
+            {
+              "before": "312bdf344962",
+              "after": "413cea9d1f43",
+              "id": "What the login protects"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded your two answers as decisions (a CLI key follows what you may do, and one login for each web app, which replaces \"one access for a machine\"), applied them to the page, and corrected what followed with only one right answer. One new choice is yours.",
+        "found": [
+          "The question on several web apps named each login by the signing key, but there is one signing key for each user of a machine. A second project of a colleague would have replaced your login to their first one. A login is now saved for each web app.",
+          "Your own projects share that signing key too, so a web app that the CLI checks now has to name its workspace as well as its address.",
+          "The page did not say which login a command uses. It now does: a new copy or worktree of a project whose web app is elsewhere needs its own login, environment variables win, and which folder uses which login is not saved in `.atelier/`.",
+          "Logging out of your own login stops your agents in all your projects, not only in this folder.",
+          "A CLI key that follows you gets a new permission of an extension also when no set holds it, so the dialog that allows the extension lists such keys. An admin cannot leave your keys out.",
+          "A key made by a browser key from which something was taken away would have followed its person and got it back. The new key now lacks it too.",
+          "The rights of a person are now saved for each workspace, so that an admin of one does not change them in another.",
+          "Controllers of two projects would have saved their keys under the same name, and the second would have replaced the first.",
+          "Several web apps share one key registry. The model now has to say how a write never undoes a revocation and how a change closes connections of the other web apps."
+        ],
+        "minor": [
+          "The rule for sandboxed agents still lets `atelier auth logout` through, so an agent can end your login.",
+          "It is still not said what a controller key itself may do."
+        ],
+        "questions": [
+          "q-auth-25-program-keys"
+        ],
+        "at": "2026-12-30T22:39:59.888Z",
+        "changes": {
+          "items": [
+            {
+              "before": "6515035eabea",
+              "after": "21474d127295",
+              "id": ""
+            },
+            {
+              "before": "070ceceba067",
+              "after": "338123dfcd14",
+              "id": "Decisions"
+            },
+            {
+              "before": "67e444cb5ecc",
+              "after": "9deb42bb6fca",
+              "id": "Default Core implementation"
+            },
+            {
+              "before": "1c5d7ae2559a",
+              "after": "5f3574928697",
+              "id": "Key registry (storage adapter)"
+            },
+            {
+              "before": "b777dbc856d6",
+              "after": "cc9b288c2e3c",
+              "id": "Issuing keys for browsers, CLI, listeners, and other people"
+            },
+            {
+              "before": "5ff9f5a97527",
+              "after": "00455aaa73d1",
+              "id": "The key of the CLI"
+            },
+            {
+              "before": "5bbc74391aa1",
+              "after": "d72a6e7d5140",
+              "id": "Controller and built-in agent roles"
+            },
+            {
+              "before": "0c1c79353e35",
+              "after": "c4d0ba56ceaf",
+              "id": "Everybody else"
+            },
+            {
+              "before": "413cea9d1f43",
+              "after": "1fec35dd26e6",
+              "id": "What the login protects"
+            },
+            {
+              "before": "adff08393393",
+              "after": "783ecbabfe2f",
+              "id": "Multi-user boundaries"
+            },
+            {
+              "before": "5be7c0df5558",
+              "after": "87aaf8b91f02",
+              "id": "Does it need a model?"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded your answer as the decision \"A key for a program of your own has what you selected for it\" and applied it to the page. What followed with only one right answer is corrected, and one new choice is yours.",
+        "found": [
+          "Your keys worked for every web app that you run, so a script's key would have reached all your projects, although its sets are selected from the Playbooks of one. A key for a program now works for the workspace where you make it.",
+          "A restricted browser key could change its own permissions, or those of your other keys, and give back what was taken from it. A change now gives at most what that browser key may do.",
+          "The dialog that allows an extension did not list keys of programs that get a new permission through a set.",
+          "It was not said what a controller key itself may do. It only does what running the agents needs, and what agents do goes by their roles.",
+          "An SSO plugin's end date covered keys for a CLI only, so a program's key could have outlived the person's access.",
+          "The rule for sandboxed agents let `atelier auth logout` through, so an agent could end your login in all your projects. The rule now leaves it out.",
+          "It was open who gets a permission that an update of Atelier adds, where there is no extension to allow."
+        ],
+        "minor": [
+          "It is not said which end date is selected when you make a key."
+        ],
+        "questions": [
+          "q-auth-26-permissions-of-updates"
+        ],
+        "at": "2026-12-30T22:45:39.452Z",
+        "changes": {
+          "items": [
+            {
+              "before": "21474d127295",
+              "after": "21f8218596d1",
+              "id": ""
+            },
+            {
+              "before": "338123dfcd14",
+              "after": "8f9ea8a001f4",
+              "id": "Decisions"
+            },
+            {
+              "before": "5f3574928697",
+              "after": "c9e18acd35a9",
+              "id": "Key registry (storage adapter)"
+            },
+            {
+              "before": "469ab8f6c8b1",
+              "after": "0a5a70a08840",
+              "id": "Pluggable authorization"
+            },
+            {
+              "before": "cc9b288c2e3c",
+              "after": "fb27adc5dea0",
+              "id": "Issuing keys for browsers, CLI, listeners, and other people"
+            },
+            {
+              "before": "d72a6e7d5140",
+              "after": "5b0c549dc5d3",
+              "id": "Controller and built-in agent roles"
+            },
+            {
+              "before": "c4d0ba56ceaf",
+              "after": "32d1d861e930",
+              "id": "Everybody else"
+            },
+            {
+              "before": "160d74d0520d",
+              "after": "ffaca8b71ffb",
+              "id": "Agents must not start the web app or the controller"
+            },
+            {
+              "before": "0ac6b8b6b43d",
+              "after": "9707a961631e",
+              "id": "What changes for what exists"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded your answer as the decision \"An update of Atelier gives its new permissions at once\" and applied it to the page. Corrected what had only one right answer, and two new choices are yours.",
+        "found": [
+          "With permissions given at once, an update that renames or splits a permission would have lifted the blocks that name the old one. Block lists now get the new names too, and keep the old one.",
+          "Permissions were only described for operations. Routes of Playbooks and extensions also send work, run plans, and accept decisions. Core now checks where the change is made, whatever sends work also needs that permission, and a changing route that names none needs it too.",
+          "The starting values gave every person read and comment, also you. Your own CLI key, bounded by its person, could then not have sent work. The owner now has a row of their own with everything.",
+          "Restricting a browser key of the owner or an admin protects nothing, because the key keeps the owner and admin rights. The page now says so.",
+          "It was not said how the registry knows a workspace. It goes by the folder's real path, not by anything in the workspace that could be copied, so a moved folder is a new workspace.",
+          "Web apps of different versions can share one key registry, so an older one could drop a block that it does not know when it saves.",
+          "The role prefix is an upgrade of workspace data, and it would have lost your own model and a role's saved model key, which are stored on this machine under the old name.",
+          "Role settings are saved in the workspace and tracked by Git, so permission lists saved there could be changed by a sandboxed agent or a git pull. This is a question now.",
+          "Nothing said whether work that somebody sent still runs after they lose the right to send it, such as tasks queued with a stolen key. This is a question now."
+        ],
+        "questions": [
+          "q-auth-28-role-lists",
+          "q-auth-29-waiting-work"
+        ],
+        "at": "2026-12-30T23:28:44.942Z",
+        "changes": {
+          "items": [
+            {
+              "before": "21f8218596d1",
+              "after": "55c7d5b2af20",
+              "id": ""
+            },
+            {
+              "before": "e35f70a49210",
+              "after": "f14fbc82ea19",
+              "id": "Starting values"
+            },
+            {
+              "before": "201504dd0382",
+              "after": "ec67d92e2132",
+              "id": "What the kind of a key decides"
+            },
+            {
+              "before": "844e5abd2941",
+              "after": "6b0c0cb9d5be",
+              "id": "Who gets a new permission"
+            },
+            {
+              "before": "1ccb250b5c94",
+              "after": "3adef41e47e7",
+              "id": "Decisions"
+            },
+            {
+              "before": "aa53cc454057",
+              "after": "1d54124262ff",
+              "id": "Key registry (storage adapter)"
+            },
+            {
+              "before": "dbecc3e78b4d",
+              "after": "540ff9ea66a5",
+              "id": "Controller and built-in agent roles"
+            },
+            {
+              "before": "a41bbc9cbc80",
+              "after": "fbb287db7499",
+              "id": "Permissions and owner-only rights"
+            },
+            {
+              "before": "82a2f9a2fe27",
+              "after": "b4eedeafccec",
+              "id": "Everybody else"
+            },
+            {
+              "before": "bbc7cecbbc07",
+              "after": "1281f32b5a0a",
+              "id": "What changes for what exists"
+            },
+            {
+              "before": "2d3ad4968c2e",
+              "after": "358ce8e5f279",
+              "id": "Does it need a model?"
+            },
+            {
+              "after": "f4f2bd9eb011",
+              "id": "Where the lists of a role are saved"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded your two answers as the decisions \"A wider list of a role waits for you\" and \"Waiting work waits for somebody who may send it\", applied them to the page, and corrected what followed with only one right answer. One new choice is yours: whether turning a role's shell back on waits too.",
+        "found": [
+          "Waiting only when the sender may no longer send said nothing about follow-up work, so a grilling or plan run that somebody started would have gone on through the agents. Each follow-up now carries its sender.",
+          "An answer can send a task, so somebody who may answer but not send work could have sent work. The answer is saved and its task waits.",
+          "A task that stops for a question, or whose claim ran out, is taken again later. Atelier now checks its sender each time.",
+          "Whoever stole a key could log it out, and their tasks would then run. An ended key can still be ended in the web app, and a new signing key counts too.",
+          "The send button and every reply send all queued comments, also those of others, so a waiting comment would have gone along as yours. It now sends only your own.",
+          "An agent gets earlier comments of a thread as said by the user, also ones that nobody sent. The page now rules this out, and says that agents can still find them by a search.",
+          "Nothing said which permission taking tasks needs, so somebody who may only comment could have taken your tasks and reported them done. Read and comment no longer include it.",
+          "A block that arrived through Git could be removed again with nothing to confirm. What counted on a machine once now holds until you allow more.",
+          "Saving role settings in the web app could have allowed a wider list that was still waiting. A save now allows only what you changed.",
+          "Every role starts with a shell on, and the shell setting is in the same file as the lists, so an agent can turn it back on and get around them. This is a question now."
+        ],
+        "minor": [
+          "A role that another asks, such as the researcher, has its own lists, so a block of the asking role does not reach it. The page now says so.",
+          "The lists of a role bind only built-in agents. Your own agent that takes a role uses the CLI key, and the page now says so."
+        ],
+        "questions": [
+          "q-auth-30-role-shell"
+        ],
+        "at": "2026-12-30T23:42:58.141Z",
+        "changes": {
+          "items": [
+            {
+              "before": "55c7d5b2af20",
+              "after": "7af6fdf3985f",
+              "id": ""
+            },
+            {
+              "before": "9df8ae97f02a",
+              "after": "5d0c7aa53461",
+              "id": "The one rule"
+            },
+            {
+              "before": "ec67d92e2132",
+              "after": "07abfad73a97",
+              "id": "What the kind of a key decides"
+            },
+            {
+              "before": "d36f2c4339b7",
+              "after": "c7a60c227c7f",
+              "id": "How a built-in agent works as a role"
+            },
+            {
+              "before": "3adef41e47e7",
+              "after": "f451bf3aa50c",
+              "id": "Decisions"
+            },
+            {
+              "before": "1d54124262ff",
+              "after": "a99f29785fe3",
+              "id": "Key registry (storage adapter)"
+            },
+            {
+              "before": "540ff9ea66a5",
+              "after": "fec1348822ca",
+              "id": "Controller and built-in agent roles"
+            },
+            {
+              "before": "f4f2bd9eb011",
+              "after": "a6c0d59f9e82",
+              "id": "Where the lists of a role are saved"
+            },
+            {
+              "before": "fbb287db7499",
+              "after": "3eac2d3df090",
+              "id": "Permissions and owner-only rights"
+            },
+            {
+              "before": "ed8f008d8096",
+              "after": "c61b78b54ca3",
+              "id": "Everybody else"
+            },
+            {
+              "before": "355f9724d073",
+              "after": "23cba9e6e857",
+              "id": "Extensions and security boundaries"
+            },
+            {
+              "before": "1fec35dd26e6",
+              "after": "e4d59e62b0be",
+              "id": "What the login protects"
+            },
+            {
+              "before": "aceee54b8063",
+              "after": "89e9f3320d5c",
+              "id": "Reaching Atelier from other machines"
+            },
+            {
+              "before": "1281f32b5a0a",
+              "after": "0ed6beb4e1f0",
+              "id": "What changes for what exists"
+            },
+            {
+              "before": "358ce8e5f279",
+              "after": "6479f711df8c",
+              "id": "Does it need a model?"
+            },
+            {
+              "after": "1307d5e12f75",
+              "id": "Who sent a task, and when it waits"
+            }
+          ]
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded your answer as the decision \"A shell is blocked while your CLI may do more than its role\", applied it to the page, and corrected what followed from it. No new choice is open; note that once you have a CLI key, likely every built-in role has no shell until you give it all that your CLI has or take the rest from your CLI.",
+        "found": [
+          "It was not said which keys count as your CLI. Every CLI key of the owner that works for the workspace counts, also one made for another machine, because `serve` cannot tell where a key is saved.",
+          "A new CLI key starts with everything, and a new permission of an extension or update can reach your CLI and not a role, so shells can become blocked again later. The page now says so, and the dialog that allows an extension names these roles.",
+          "Counted strictly, what only the kind of a key can do, such as reporting an approval, would block every shell while your CLI may decide, and no role list could fix it. Only permissions are compared, not initiatives or projects either, and the page names this as a limit.",
+          "The cost for existing setups was not on the page: without their shell, agents cannot run tests, Git, or scripts of skills, also the researcher that runs checks for others, and this repeats in each new initiative.",
+          "Extensions of Pi can run any code, and which are on for a role is saved in a file in the project that a sandboxed agent can write. Turning one on now waits, like MCP tools that come back.",
+          "A built-in agent with its shell off or blocked still has file tools that nothing keeps out of the key registry or `.atelier/`, so it could lift its own blocks or save a task in your name. The file tools now stay out of both, except `.atelier/extensions/`, whose code waits to be allowed anyway."
+        ],
+        "minor": [
+          "Work that a role sends through `atelier` in its shell, without naming its task, is sent by your CLI alone, so ending the access of the person behind the task does not stop it. The page names this as a limit."
+        ],
+        "questions": [],
+        "at": "2026-12-31T00:01:55.423Z",
+        "changes": {
+          "items": [
+            {
+              "before": "7af6fdf3985f",
+              "after": "836eab90295d",
+              "id": ""
+            },
+            {
+              "before": "5d0c7aa53461",
+              "after": "464d803c6da4",
+              "id": "The one rule"
+            },
+            {
+              "before": "c7a60c227c7f",
+              "after": "f7797b4b8872",
+              "id": "How a built-in agent works as a role"
+            },
+            {
+              "before": "f451bf3aa50c",
+              "after": "7fa3245d1637",
+              "id": "Decisions"
+            },
+            {
+              "before": "a99f29785fe3",
+              "after": "5c6c894a0bd9",
+              "id": "Key registry (storage adapter)"
+            },
+            {
+              "before": "fec1348822ca",
+              "after": "f8ac8067f36a",
+              "id": "Controller and built-in agent roles"
+            },
+            {
+              "before": "a6c0d59f9e82",
+              "after": "d4128e2c0e19",
+              "id": "Where the lists of a role are saved"
+            },
+            {
+              "before": "3eac2d3df090",
+              "after": "cfa80f7bf8e3",
+              "id": "Permissions and owner-only rights"
+            },
+            {
+              "before": "e4d59e62b0be",
+              "after": "a857f30bf56b",
+              "id": "What the login protects"
+            },
+            {
+              "before": "0ed6beb4e1f0",
+              "after": "e4a34ec1a128",
+              "id": "What changes for what exists"
+            },
+            {
+              "before": "6479f711df8c",
+              "after": "5e123bef2796",
+              "id": "Does it need a model?"
+            },
+            {
+              "after": "06d17f9a7e79",
+              "id": "When the shell of a role is blocked"
             }
           ]
         }
       },
       {
         "by": "fresh",
-        "summary": "Fresh check of the page against its decisions, the answered questions, the page How to edit what agents read, and the code. Nothing contradicts a decision or leads to a wrong result. One small point about a command that needs no key.",
-        "found": [],
-        "minor": [
-          "What changes for what exists, and No code for an agent: `recovery activate` needs no key, and the rule for `atelier` still allows it. With `--stop`, it stops the web app, the controllers, and the listeners of the workspace (`src/infrastructure/adapters/handoff/cutover.ts`), although the table of rights says that the CLI may not shut down agents. It only does this while recovery is not active yet, and after built-in agents finished their tasks. The rules in the guides can leave it out too, like `serve` and `controller`."
+        "summary": "Fresh-eyes check of `solution-sign-in` against the codebase and linked decisions found four security and behavior gaps: `atelier auth login` omitted from sandbox deny rules, missing web-app signing-key verification for the controller, `shell: false` to `true` in role files not waiting when no CLI key blocks it, and unspecified handling of the existing `atelier role set-tools --enable` CLI command for MCP tools and Pi extensions.",
+        "found": [
+          "`atelier auth login` is missing from the sandbox deny list in \"Agents must not start the web app or the controller\" (and \"Agents in a sandbox\"). The rules only leave out `serve`, `controller`, `recovery`, and `auth logout`, so a sandboxed agent can run `atelier auth login` outside its sandbox to overwrite the saved CLI login in the password store or point the folder's saved login in `~/.config/atelier/` to an attacker's web app.",
+          "The controller (`src/infrastructure/controller/controller-command.ts`) finds `serve` through `.atelier/.local/web-app.json` (`findWebApp`), the same file a cloned project or sandboxed agent can write. The page specifies that the CLI verifies the web app with the public half of the signing key before sending its key, but never specifies this for the controller, which would otherwise send its controller key (capable of minting tokens for any built-in role) to an unverified local port.",
+          "\"When the shell of a role is blocked\" says \"Turning a shell on in the file does not have to wait, because each call is compared\" and \"With no such key, nothing is blocked.\" If the owner turned `shell: false` for a role and either has no CLI key or their CLI keys have no more Atelier permissions than the role, a `git pull` or sandboxed agent can flip `\"shell\": true` in `.atelier/initiatives/<id>/roles/<role>.json` and immediately gain OS shell execution (bypassing the `.env`, `.atelier/`, and `~/.config/atelier/` file-tool restrictions) without waiting, even though turning an MCP tool or Pi extension back on waits.",
+          "The existing CLI command `atelier role set-tools <role> --enable mcp:...,extension:...` (`src/infrastructure/web-server/role-command.ts`) runs through `serve` and calls `manageRoles.changeRoleTools`. The page says only a browser key of the owner or an admin may allow more tools for a role and that changes made in the web app are allowed already, but never says whether `atelier role set-tools --enable` for MCP tools or Pi extensions is refused for a `cli` key or saved as waiting; following the page without this risks letting a CLI key auto-allow Pi extensions or MCP tools."
         ],
         "questions": [],
-        "at": "2026-12-30T09:15:26.242Z",
+        "at": "2026-12-31T00:08:12.052Z",
         "changes": {
           "items": []
-        }
-      },
-      {
-        "by": "interview",
-        "summary": "Corrected the one small point of the fresh check, after checking cutover.ts.",
-        "found": [],
-        "minor": [
-          "The rules in the guides also leave out recovery, because recovery activate --stop stops the web app, controllers, and listeners."
-        ],
-        "questions": [],
-        "at": "2026-12-30T09:15:46.404Z",
-        "changes": {
-          "items": [
-            {
-              "before": "4d39b517ff4d",
-              "after": "92326af9b95c",
-              "id": "No code for an agent"
-            },
-            {
-              "before": "fb30b874f84e",
-              "after": "381c78106992",
-              "id": "What changes for what exists"
-            }
-          ]
         }
       }
     ]
   },
-  "updatedAt": "2026-12-30T09:15:46.540Z"
+  "updatedAt": "2026-12-31T00:08:12.268Z"
 }

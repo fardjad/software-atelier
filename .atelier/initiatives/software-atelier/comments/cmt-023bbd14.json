@@ -1,0 +1,31 @@
+{
+  "id": "cmt-023bbd14",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mya39uqz",
+    "label": "\"AGENTS.md Comment on this section Atelier edits …\" (AGENTS.md)",
+    "selector": "#page-solution-edit-agent-inputs",
+    "textSelection": {
+      "quote": "AGENTS.md Comment on this section Atelier edits AGENTS.md as the file itself. It does not wait for the login. Until then, a local process can change the file through the web app. The change stays in this project, and Git shows it if the file is tracked. How AGENTS.md appears in Atelier You answered: As the file itself Atelier offers a fixed set of files, starting with the AGENTS.md at the root of ",
+      "containerComponent": "page-card",
+      "heading": "AGENTS.md",
+      "pageSlug": "solution-edit-agent-inputs"
+    }
+  },
+  "author": "human",
+  "body": "Ah let's actually fix this. Atelier should edit that file and be in between so this won't become a problem",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-edit-agent-inputs",
+    "targetExcerpt": "AGENTS.md Comment on this section Atelier edits AGENTS.md as the file itself. It does not wait for the login. Until then, a local process can change the file through the web app. The change stays in this project, and Git shows it if the file is tracked. How AGENTS.md appears in Atelier You answered: As the file itself Atelier offers a fixed set of files, starting with the AGENTS.md at the root of "
+  },
+  "createdAt": "2026-12-30T12:06:09.945Z",
+  "signalId": "sig-3a8efb05",
+  "handledBy": "architect",
+  "resolutionNote": "You chose that editing AGENTS.md waits for the login, so I recorded the decision \"Editing what agents read waits for the login\", which replaces the earlier one about MCP servers and skills. I sent a task to update \"How to edit what agents read\"; this means the login has to be built before AGENTS.md can be edited in Atelier.",
+  "resolvedAt": "2026-12-30T12:10:49.251Z"
+}

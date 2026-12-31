@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-29-waiting-work",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-29-waiting-work",
+    "phase": "discuss",
+    "title": "What happens to waiting work when its sender loses the right",
+    "prompt": "A task that somebody sends waits until an agent takes it, which can be days later. Meanwhile they can lose the right to send work, or you can end their key.\n\n**Example:** Ann sends a task on Friday, while the controller is off. You end her access on Saturday. You start the controller on Monday. Does her task run on your machine? The same goes for tasks that somebody sent with a stolen key of yours before you ended it.\n\nA task that an agent already started goes on in both options. You can stop one of a built-in agent in its console. Work sent before the login counts as yours.\n\nTechnically: with the login, a task records the person and the key that sent it, so `serve` can check them when an agent takes it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "wait",
+        "label": "It waits until somebody who may sends it",
+        "description": "This is what the page already proposes for a comment of somebody who may not send work. It counts when the person or key loses the right, the person's access ends, or somebody ends the key in the web app, and not when a key only runs out or you log out. The cost: after a normal change, such as a contract that ends, you send their open tasks again.",
+        "recommended": true
+      },
+      {
+        "id": "run",
+        "label": "It runs as it was sent",
+        "description": "The right is checked only when the work is sent. There is less to build, and nothing stops by surprise. To shut somebody out, you also have to find and cancel their waiting tasks, and one that you miss runs on your machine."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "wait"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T23:37:28.834Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T23:28:44.942Z",
+    "updatedAt": "2026-12-30T23:37:28.834Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T23:37:28.946Z"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "you-select-the-permissions-of-every-client",
+  "collection": "decisions",
+  "data": {
+    "id": "you-select-the-permissions-of-every-client",
+    "title": "You select the permissions of every client",
+    "verdict": "Core has permissions of its own, and extensions can add permissions for their operations. For every kind of client that connects, you select which permissions it has.",
+    "rationale": "You expect this to be simpler and more consistent than rights that are fixed for each kind of client, and that the permissions match the use cases well. \"We should be able to select\" is read as: the owner of the web app selects them. Seeing what agents do stays a permission of its own and is one of these. The CLI has one access for a machine, so one selection counts for all agents that use it there. What stays open is asked on the page [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-gets-authentication-and-the-cli-uses-oauth",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T12:15:59.493Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-7c515ae6",
+      "quote": "So extensions can introduce permissions for operations (I think there will be a good alignment with use-cases) and core will have some permissions too. We should be able to select those for all kinds of clients that are connecting. That way things will be simpler and more consistent",
+      "at": "2026-12-30T12:15:59.493Z"
+    }
+  },
+  "updatedAt": "2026-12-30T12:15:59.493Z"
+}

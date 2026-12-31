@@ -1,0 +1,23 @@
+{
+  "id": "cmt-7c515ae6",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-sign-in",
+    "label": "How you and the CLI sign in"
+  },
+  "author": "human",
+  "body": "So extensions can introduce permissions for operations (I think there will be a good alignment with use-cases) and core will have some permissions too. We should be able to select those for all kinds of clients that are connecting. That way things will be simpler and more consistent",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-sign-in"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-30T12:13:37.855Z",
+  "signalId": "sig-c39740df",
+  "resolutionNote": "I recorded your direction as the accepted decision \"You select the permissions of every client\" and sent a task to update the sign-in page. Please answer the four new questions on [How you and the CLI sign in](page:solution-sign-in): ready-made sets, rights that stay with you, permissions for built-in agent roles, and who gets a new permission of an extension.",
+  "resolvedAt": "2026-12-30T12:16:04.833Z",
+  "handledBy": "architect"
+}

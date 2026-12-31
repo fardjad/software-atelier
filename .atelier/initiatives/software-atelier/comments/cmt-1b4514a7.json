@@ -1,0 +1,23 @@
+{
+  "id": "cmt-1b4514a7",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-sign-in",
+    "label": "How you and the CLI sign in"
+  },
+  "author": "human",
+  "body": "About these questions, I just want to be fully sure they are up to date (they might be) but I want you to check these are not about old stuff",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-sign-in"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-30T23:32:05.338Z",
+  "signalId": "sig-316269bf",
+  "resolutionNote": "I checked all 29 sign-in questions: the two open ones (lists of a role, waiting work) are still about the current design, and I fixed two wording errors in the waiting-work one. Some answered ones were replaced later or predate admins, and the [page](/initiatives/software-atelier/pages/solution-sign-in) now says so next to them. Your next step is to answer the two open questions; the page still shows as drifted.",
+  "resolvedAt": "2026-12-30T23:33:46.504Z",
+  "handledBy": "architect"
+}

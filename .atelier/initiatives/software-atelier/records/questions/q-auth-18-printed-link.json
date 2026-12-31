@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-18-printed-link",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-18-printed-link",
+    "phase": "discuss",
+    "title": "Whether the printed link works once",
+    "prompt": "`serve` prints a link in its terminal, and you send links to people. As the page says now, the link holds the key itself. Whoever reads it later, in the scrollback, a log, or a chat, has the same rights until the key ends, and Atelier cannot tell a second user from the first.\n\n**Example:** you run `serve` in Docker. `docker logs` keeps the link from the first start. Three weeks later, somebody pastes these logs into an issue.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "once",
+        "label": "A link works once, for a short time",
+        "description": "For example 10 minutes for yours and one day for an invitation. The browser swaps it for a key of its own, so each browser is listed and can be ended alone. If somebody used your link first, it fails for you and you notice. Keys that you copy for a CLI or controller stay as they are. This changes the decision on bootstrapping, which avoided one-time codes.",
+        "recommended": true
+      },
+      {
+        "id": "key",
+        "label": "The link holds the key",
+        "description": "As the page says. One step less to build, and one link signs in several of your browsers. Anyone who reads it has its rights until you end the key, which also signs those browsers out."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "once"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T17:52:45.171Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T17:51:12.155Z",
+    "updatedAt": "2026-12-30T17:52:45.171Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T17:52:45.270Z"
+}

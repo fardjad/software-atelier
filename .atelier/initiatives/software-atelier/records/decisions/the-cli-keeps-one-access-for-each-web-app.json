@@ -1,0 +1,31 @@
+{
+  "id": "the-cli-keeps-one-access-for-each-web-app",
+  "collection": "decisions",
+  "data": {
+    "id": "the-cli-keeps-one-access-for-each-web-app",
+    "title": "The CLI keeps one access for each web app",
+    "verdict": "`atelier auth login` adds an access for one web app, and `atelier auth logout` ends only the one of the folder. All agents and terminals on the machine share these accesses. In a folder with a running web app on this machine, the CLI uses the access that this web app proves, and in another folder the one that you logged in to from there. Environment variables win over both.",
+    "rationale": "Chosen over one access for a machine, where a second login replaces the first. Somebody who uses the web apps of several people keeps all of them. It replaces \"The CLI has one access for a machine\", and you still do not log in for each agent. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "keys-stay-in-the-password-store-of-the-system"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T22:39:14.827Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-24-several-web-apps",
+      "quote": "One access for each web app",
+      "at": "2026-12-30T22:34:29.455Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T22:39:14.827Z"
+}

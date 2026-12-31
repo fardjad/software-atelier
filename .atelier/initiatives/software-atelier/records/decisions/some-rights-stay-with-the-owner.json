@@ -1,0 +1,44 @@
+{
+  "id": "some-rights-stay-with-the-owner",
+  "collection": "decisions",
+  "data": {
+    "id": "some-rights-stay-with-the-owner",
+    "title": "Some rights stay with the owner",
+    "verdict": "Inviting people and selecting permissions, allowing an extension, trusting the project, entering keys, and typing in the console of an agent stay with the owner in the browser. No other client can be given these rights. A CLI never accepts a decision or answers in your name. Everything else can be selected.",
+    "rationale": "Chosen over letting every right be selected, with a warning. These rights let a client get all the others, and agents use the CLI, so a CLI with them could let an agent approve its own work. One wrong tick could give an agent or another person everything. This is an exception to \"You select the permissions of every client\". The list is fixed: other actions that the earlier decisions kept with the owner, such as changing the MCP servers of agents, are not on it. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "you-select-the-permissions-of-every-client",
+      "you-choose-a-permission-set-for-core-and-one-for-the-playbook"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T18:01:36.508Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-11-owner-only",
+      "quote": "A short fixed list stays with you",
+      "at": "2026-12-30T12:19:21.576Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "you-can-name-other-people-as-admins"
+      ],
+      "approval": {
+        "kind": "question",
+        "id": "q-auth-16-owner-rights",
+        "quote": "You can name other people as admins",
+        "at": "2026-12-30T17:57:37.986Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-30T18:01:36.508Z"
+}

@@ -7,7 +7,7 @@
     "verdict": "There is no password. For each new browser, you sign in with a new code from the terminal that works once.",
     "rationale": "Chosen over a password and a passkey. You need the terminal for each new browser, also for your phone. Somebody who can read this terminal can sign in as you. See [How you and the CLI sign in](page:solution-sign-in).",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "problems": [
       "problem-web-app-does-not-know-who-asks"
     ],
@@ -18,14 +18,24 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-30T07:52:19.219Z",
+    "updatedAt": "2026-12-30T17:39:04.756Z",
     "approval": {
       "kind": "question",
       "id": "q-auth-1-sign-in",
       "quote": "A new code from the terminal for each browser",
       "at": "2026-12-30T07:41:33.284Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "the-owner-bootstraps-with-a-token-and-issues-keys"
+      ],
+      "approval": {
+        "kind": "quote",
+        "quote": "The owner (admin) issues a key and uses that to connect to atelier ... sure and make sure the reasons are recorded as well",
+        "at": "2026-12-30T17:39:04.756Z"
+      }
     }
   },
-  "updatedAt": "2026-12-30T07:52:19.219Z"
+  "updatedAt": "2026-12-30T17:39:04.756Z"
 }

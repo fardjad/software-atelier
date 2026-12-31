@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-23-key-follows",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-23-key-follows",
+    "phase": "discuss",
+    "title": "Whether a key of your CLI keeps up with what you may do",
+    "prompt": "A new key of a CLI starts with all that you may do. The key itself [holds no permissions](/initiatives/software-atelier/views/decisions#record-a-key-holds-no-permissions): Atelier looks them up at each request. What is open is what it saves for the key: *all that you may do*, or the list of sets that you saw when you made it. The two differ later.\n\n**Example:** you make your CLI key today. Next week you allow a new extension with operations of its own, such as `atelier jira sync`. Or you run `atelier` in another project of yours, which has another Playbook. Can your agent use these?\n\nTechnically: the key registry saves for a key either *all that its person may do, except what you took away*, or the sets and permissions that were selected. A change needs no new key in either case. It counts for others too: if you later let Ann send work, a key of hers that follows her rights gets it as well.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "follow",
+        "label": "It follows what you may do",
+        "description": "A new extension still shows you who gets its permissions when you allow it, with your CLI in the list, and you can leave it out. Your other projects work with the same key. The cost: what a person gains later, their CLI gains too.",
+        "recommended": true
+      },
+      {
+        "id": "list",
+        "label": "It has what you saw when you made it",
+        "description": "Nothing is given that you did not see in the dialog. A new extension, or a project with other sets, refuses your agents until you add these to the key in the web app."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "follow"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T22:35:26.637Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T21:11:41.700Z",
+    "updatedAt": "2026-12-30T22:35:26.637Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T22:35:26.734Z"
+}

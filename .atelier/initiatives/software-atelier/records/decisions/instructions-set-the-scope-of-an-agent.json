@@ -7,7 +7,7 @@
     "verdict": "Instructions tell an agent the scope of its work. Atelier does not check or enforce it for now. Different roles exist mainly so that you can use different models. Better security comes later.",
     "rationale": "This is much simpler, and an agent with shell access could get around checks in Atelier anyway. It replaces the earlier decision that operations check capabilities. The check that an accepted decision links to your approval stays.",
     "reversalCost": "one-way",
-    "status": "accepted",
+    "status": "replaced",
     "problems": [
       "problem-no-permissions"
     ],
@@ -19,13 +19,25 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-27T22:55:09.406Z",
+    "updatedAt": "2026-12-30T12:21:18.146Z",
     "approval": {
       "kind": "question",
       "id": "q-model-place",
       "quote": "No, only capabilities and instances",
       "at": "2026-12-27T22:38:29.187Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "roles-have-permissions-too"
+      ],
+      "approval": {
+        "kind": "question",
+        "id": "q-auth-12-agent-roles",
+        "quote": "Yes, each role has its permissions",
+        "at": "2026-12-30T12:20:08.464Z",
+        "answeredIn": "browser"
+      }
     },
     "noWorkApproval": {
       "kind": "question",
@@ -35,5 +47,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T11:05:22.721Z"
+  "updatedAt": "2026-12-30T12:21:18.310Z"
 }

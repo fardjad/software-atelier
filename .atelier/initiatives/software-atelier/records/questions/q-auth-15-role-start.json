@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-15-role-start",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-15-role-start",
+    "phase": "discuss",
+    "title": "What a role may do before you select anything",
+    "prompt": "Roles now have permissions, and Atelier checks their calls. Each role needs a start, for new roles and after the update. A person without a choice may only read and comment.\n\n**Example:** you update Atelier and send a comment to the editor. May it change the page right away?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "playbook",
+        "label": "The sets that its Playbook names for it",
+        "description": "The Playbook names the start sets for each of its roles, and Core does so for the assistant. You can change them. Agents work right away, and each role gets only what its work needs, but code of the Playbook decides the start.",
+        "recommended": true
+      },
+      {
+        "id": "all",
+        "label": "Everything a role may have",
+        "description": "All permissions except those that stay with you. Agents work as today, but nothing is stopped until you remove permissions yourself."
+      },
+      {
+        "id": "read",
+        "label": "Only read and comment",
+        "description": "The same start as for a person. No agent can change pages until you selected permissions for its role."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "playbook"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T12:23:44.224Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T12:21:18.146Z",
+    "updatedAt": "2026-12-30T12:23:44.224Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T12:23:44.454Z"
+}

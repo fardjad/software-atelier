@@ -1,0 +1,43 @@
+{
+  "id": "the-owner-bootstraps-with-a-token-and-issues-keys",
+  "collection": "decisions",
+  "data": {
+    "id": "the-owner-bootstraps-with-a-token-and-issues-keys",
+    "title": "The owner bootstraps with a token and issues keys",
+    "verdict": "On first start (or with a recovery flag if all tokens are lost), serve prints a bootstrap bearer token / #token=... link in its terminal. Additional keys for users, CLIs, and listeners are issued via the Web UI, API, or CLI (using an admin token) with chosen permission sets and optional initiative scope, and shared as a copyable token or #token=... link. Browsers store the token in localStorage and send Authorization: Bearer; WebSockets authenticate via first-message auth or Sec-WebSocket-Protocol. SSO plugins can override the browser sign-in flow.",
+    "rationale": "Avoids separate OAuth PKCE/Device-Code and one-time invite-code flows. localStorage is scoped by exact origin (scheme + host + port), whereas cookies ignore port (RFC 6265 section 8.5) and would leak a 127.0.0.1:4173 login to any dev server on another port. Authorization: Bearer is also immune to CSRF. XSS risk is mitigated by strict CSP, sanitized rendering, and owner approval for extensions.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-uses-bearer-tokens-and-pluggable-authorization",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T18:01:36.508Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "From the web ui, it's also possible to issue more keys with permissions and these should not be shared in git obviously. ... sure and make sure the reasons are recorded as well",
+      "at": "2026-12-30T17:38:46.298Z"
+    },
+    "replacement": {
+      "by": [
+        "you-issue-keys-only-in-the-browser",
+        "a-sign-in-link-works-once"
+      ],
+      "approval": {
+        "kind": "question",
+        "id": "q-auth-17-terminal-keys",
+        "quote": "Only in the browser",
+        "at": "2026-12-30T17:56:58.392Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-30T18:01:36.508Z"
+}

@@ -1,0 +1,35 @@
+{
+  "id": "you-see-who-gets-a-new-permission-when-you-allow-an-extension",
+  "collection": "decisions",
+  "data": {
+    "id": "you-see-who-gets-a-new-permission-when-you-allow-an-extension",
+    "title": "You see who gets a new permission when you allow an extension",
+    "verdict": "When a new or changed extension brings a new permission and puts it into a set that some clients already have, Atelier shows each new permission when the owner allows the extension, together with each person, CLI, and role that would get it through a set. The owner can leave any of them out. Nobody gets a new permission without the owner seeing it. Rights that stay with the owner cannot be given away this way either.",
+    "rationale": "Chosen over keeping every new permission with the owner until the owner gives it, and over giving it to everybody whose set names it. Showing each new permission while allowing the extension keeps the sets meaningful without letting code from an extension decide what people and agents may do in the web app. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "you-select-the-permissions-of-every-client",
+      "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
+      "atelier-asks-before-it-runs-a-new-or-changed-extension",
+      "roles-have-permissions-too",
+      "you-can-name-other-people-as-admins"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T18:01:36.508Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-13-new-permissions",
+      "quote": "You see who gets it when you allow the extension",
+      "at": "2026-12-30T12:22:51.365Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T18:01:36.508Z"
+}

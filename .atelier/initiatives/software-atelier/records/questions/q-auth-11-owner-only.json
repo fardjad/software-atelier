@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-11-owner-only",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-11-owner-only",
+    "phase": "discuss",
+    "title": "Whether some rights can never be given away",
+    "prompt": "Some rights let a client get all the others: inviting people and selecting permissions, allowing an extension, trusting the project, entering keys, and typing in the console of an agent. Agents use the CLI, so a CLI that may accept decisions or answer in your name lets an agent approve its own work.\n\n**Example:** can you give your CLI the permission to allow extensions? An agent could then write one and allow it itself.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "fixed",
+        "label": "A short fixed list stays with you",
+        "description": "The rights above stay with the owner in the browser, and a CLI never accepts or answers in your name. Everything else can be selected. This keeps what the page says today.",
+        "recommended": true
+      },
+      {
+        "id": "all",
+        "label": "Every right can be selected",
+        "description": "One rule without exceptions, and Atelier warns for these rights. One wrong tick can give an agent or another person everything."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "fixed"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T12:19:21.576Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T12:15:59.493Z",
+    "updatedAt": "2026-12-30T12:19:21.576Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T12:19:21.713Z"
+}

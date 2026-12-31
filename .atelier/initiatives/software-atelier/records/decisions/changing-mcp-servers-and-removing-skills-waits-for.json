@@ -7,7 +7,7 @@
     "verdict": "Editing `AGENTS.md` comes first. Changing MCP servers and removing skills and extensions in Atelier comes after authentication works.",
     "rationale": "Without a login, any program that reaches the port of the web app could change what your agents run, in every project. Waiting builds nothing that is thrown away later. Showing MCP servers, skills, and extensions does not have to wait.",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "problems": [
       "make-it-easy-to-edit-agents-md-in-agents-section"
     ],
@@ -20,14 +20,27 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-30T08:10:57.708Z",
+    "updatedAt": "2026-12-30T12:10:45.319Z",
     "approval": {
       "kind": "question",
       "id": "q-agent-inputs-write-protection",
       "quote": "Wait for the login",
       "at": "2026-12-30T07:44:04.293Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "editing-what-agents-read-waits-for-the-login"
+      ],
+      "reason": "`AGENTS.md` now waits for the login too, so that a local process cannot change it through the web app.",
+      "approval": {
+        "kind": "question",
+        "id": "q-3ab36030",
+        "quote": "Editing AGENTS.md waits for the login",
+        "at": "2026-12-30T12:10:29.787Z",
+        "answeredIn": "browser"
+      }
     }
   },
-  "updatedAt": "2026-12-30T08:10:57.708Z"
+  "updatedAt": "2026-12-30T12:10:45.319Z"
 }

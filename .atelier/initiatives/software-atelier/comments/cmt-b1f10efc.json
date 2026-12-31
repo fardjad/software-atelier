@@ -1,0 +1,33 @@
+{
+  "id": "cmt-b1f10efc",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mya3syvf",
+    "label": "\"Who gets a new permission of an extension\" (solution-sign-in)",
+    "artifactId": "record:questions:q-auth-13-new-permissions",
+    "selector": "#page-solution-sign-in",
+    "textSelection": {
+      "quote": "Who gets a new permission of an extension",
+      "suffix": "Cheap",
+      "containerComponent": "markdown-viewer",
+      "pageSlug": "solution-sign-in"
+    }
+  },
+  "author": "human",
+  "body": "This probably ties to an answer I gave previously. Make sure the question is up to date",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-sign-in",
+    "targetExcerpt": "Who gets a new permission of an extension"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-30T12:21:01.740Z",
+  "signalId": "sig-4aba2bfc",
+  "resolutionNote": "You were right: the question was written before your answers on permission sets, fixed owner rights, and role permissions, so I rewrote it to match. It now asks whether a new permission that joins a set reaches your CLI, other people, and roles right away; please answer it on [How you and the CLI sign in](page:solution-sign-in), where my recommendation is that you see who gets it when you allow the extension.",
+  "resolvedAt": "2026-12-30T12:22:04.253Z",
+  "handledBy": "architect"
+}

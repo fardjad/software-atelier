@@ -1,0 +1,32 @@
+{
+  "id": "each-playbook-and-extension-without-one-has-its-own-sets",
+  "collection": "decisions",
+  "data": {
+    "id": "each-playbook-and-extension-without-one-has-its-own-sets",
+    "title": "Each Playbook and each extension without one has its own permission sets",
+    "verdict": "When you select permissions, you choose a set for Core, one for each Playbook, and one for each extension without a Playbook. A set names only the permissions of its source. An extension for a Playbook adds to the sets of that Playbook.",
+    "rationale": "Chosen over single permissions for extensions without a Playbook, and over one choice by name for all. What each source brings stays apart, and Playbooks and extensions do not have to use the same set names. The cost is that an invitation grows with each source. This completes \"You choose a permission set for Core and one for the Playbook\" for workspaces with several Playbooks or with such extensions.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
+      "you-select-the-permissions-of-every-client"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T12:22:22.131Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-14-sets-of-playbooks",
+      "quote": "A set for Core, each Playbook, and each such extension",
+      "at": "2026-12-30T12:21:45.545Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T12:22:22.131Z"
+}

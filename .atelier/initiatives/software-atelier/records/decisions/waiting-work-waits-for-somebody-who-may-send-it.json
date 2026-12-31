@@ -1,0 +1,32 @@
+{
+  "id": "waiting-work-waits-for-somebody-who-may-send-it",
+  "collection": "decisions",
+  "data": {
+    "id": "waiting-work-waits-for-somebody-who-may-send-it",
+    "title": "Waiting work waits for somebody who may send it",
+    "verdict": "Work that somebody sent and no agent has started does not run once they may no longer send it. It waits until somebody who may sends it. This counts when the person or key loses the right, the person's access ends, or somebody ends the key in the web app, and not when a key only runs out or you log out. A task that an agent already started goes on. Work sent before the login counts as yours.",
+    "rationale": "Chosen over checking the right only when the work is sent. Nothing that somebody shut out sent starts later, also not what was sent with a stolen key. The cost is that after a normal change, such as a contract that ends, you send their open tasks again. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "every-key-person-and-role-has-an-allow-list-and-a-block-list",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T23:42:12.700Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-29-waiting-work",
+      "quote": "It waits until somebody who may sends it",
+      "at": "2026-12-30T23:37:28.834Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T23:42:12.700Z"
+}

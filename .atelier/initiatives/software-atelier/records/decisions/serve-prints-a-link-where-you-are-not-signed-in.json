@@ -1,0 +1,31 @@
+{
+  "id": "serve-prints-a-link-where-you-are-not-signed-in",
+  "collection": "decisions",
+  "data": {
+    "id": "serve-prints-a-link-where-you-are-not-signed-in",
+    "title": "serve prints a link at each address where you are not signed in",
+    "verdict": "At each start, serve looks in its key registry for a browser key of the owner that still works and was used at this address for this workspace. If there is none, it prints a sign-in link, also when this is not the first start and there is no recovery flag. With the recovery flag it prints one anyway.",
+    "rationale": "Chosen over a button on the sign-in page that asks for a link, and over the recovery flag alone. A new worktree on another port gets a link right away. The link is in the terminal and in any log of it, so whoever reads it first can use it; your sign-in then fails and you notice. serve cannot see into the browser, so cleared browser data still needs the recovery flag. This adds to \"A sign-in link works once, for a short time\", which names the first start and the recovery flag. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "a-sign-in-link-works-once"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T20:08:33.597Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-19-browser-without-key",
+      "quote": "A link for each address where you are not signed in",
+      "at": "2026-12-30T18:07:19.144Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T20:08:33.597Z"
+}

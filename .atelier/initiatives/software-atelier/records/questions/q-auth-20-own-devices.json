@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-20-own-devices",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-20-own-devices",
+    "phase": "discuss",
+    "title": "Whether people can add their own devices",
+    "prompt": "Only you and admins can make keys and links. So for each further browser or CLI of somebody, one of you makes it and sends it. A key for a CLI works until it ends, so it stays usable in the message that you send it in.\n\n**Example:** Ann, who is no admin, is signed in on her laptop and wants to use `atelier` in her terminal there.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "self",
+        "label": "Each person makes them for themselves",
+        "description": "In the web app, Ann makes a link for her phone and a key for her CLI, with at most her own rights and never those of you or an admin. Her key travels to nobody else, and you see it in the list and can end it. When her rights shrink or end, these do too. Somebody who steals her browser key can make more, so shutting her out means ending all her keys.",
+        "recommended": true
+      },
+      {
+        "id": "owner",
+        "label": "Only you and admins",
+        "description": "As now. You know of every key before it exists. Ann asks you each time, and her CLI key reaches her in a message."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "self"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T18:06:34.853Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T18:02:30.247Z",
+    "updatedAt": "2026-12-30T18:06:34.853Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T18:06:35.232Z"
+}

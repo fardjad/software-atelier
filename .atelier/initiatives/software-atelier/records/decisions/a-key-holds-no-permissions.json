@@ -1,0 +1,31 @@
+{
+  "id": "a-key-holds-no-permissions",
+  "collection": "decisions",
+  "data": {
+    "id": "a-key-holds-no-permissions",
+    "title": "A key holds no permissions",
+    "verdict": "A key says who sends a request, and not what they may do. Its JWT carries no permission sets, single permissions, or initiative scope, and neither does the short-lived token of a role. `serve` looks these up for each request: for a key and its person in the key registry, and for a role in what Atelier saves about the role. Where [Atelier uses bearer tokens and pluggable authorization](/initiatives/software-atelier/views/decisions#record-atelier-uses-bearer-tokens-and-pluggable-authorization) and [Controller uses per-role scoped tokens](/initiatives/software-atelier/views/decisions#record-controller-uses-per-role-scoped-tokens) say that a token carries permissions or an initiative scope, this decision counts instead.",
+    "rationale": "Atelier saves each key, and what is saved already counts over what the token says. A copy of the permissions in the token is not used, and is out of date as soon as somebody changes them. The initiative scope is read as part of the permissions. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-uses-bearer-tokens-and-pluggable-authorization",
+      "controller-uses-per-role-scoped-tokens"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T22:34:25.443Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-eaff963d",
+      "quote": "Okay so now that we are storing keys, permissions should not be in the keys, is that already the case/assumption here?",
+      "at": "2026-12-30T22:34:25.444Z"
+    }
+  },
+  "updatedAt": "2026-12-30T22:34:25.443Z"
+}

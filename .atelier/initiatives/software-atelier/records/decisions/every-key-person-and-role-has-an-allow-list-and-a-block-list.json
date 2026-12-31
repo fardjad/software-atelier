@@ -1,0 +1,37 @@
+{
+  "id": "every-key-person-and-role-has-an-allow-list-and-a-block-list",
+  "collection": "decisions",
+  "data": {
+    "id": "every-key-person-and-role-has-an-allow-list-and-a-block-list",
+    "title": "Every key, person, and role has an allow list and a block list",
+    "verdict": "Every key of a browser, a CLI, or a program of your own, every person, and every role of built-in agents has an allow list and a block list. It may do what its parent may do, its allow list names, and its block list does not. An allow list is either everything, or selected permission sets and single permissions. A block list names permissions that were taken away, and it wins, also over a set that gains them later. There are no two kinds of list to switch between, and both can be changed at any time without a new key.\n\nThe parent of a key is its person, as a live link: what the person gains or loses counts at the next request. A person and a role have no parent, so only their own two lists bound them. The key of the controller has fixed rights and no lists.\n\nAt the start, the allow list of a browser key and of a CLI key is everything, the one of a program key and of a person is read and comment, and the one of a role has the sets that its Playbook names. Block lists start empty. A key that a browser key makes has at most what that browser key may do then, so those limits are copied into the lists of the new key.\n\nThe kind of a key still bounds it, and no list changes that: only the browser key of a person has the rights of the owner and admins, and accepts or answers in your name. Where a key works does not change.\n\nWhoever allows an extension sees everybody who would get a new permission, also those whose allow list is everything, and leaving one out adds the permission to its block list. This extends [You see who gets a new permission when you allow an extension](/initiatives/software-atelier/views/decisions#record-you-see-who-gets-a-new-permission-when-you-allow-an-extension).",
+    "rationale": "Chosen over one list for each key, either an allow list or a block list, with a switch between the two. You asked for one consistent mechanism, where any key \"gets an allow list and and a block list and is bounded by parent permissions\". Roles have no parent, because the same role would otherwise behave differently depending on who issued the key of the controller. The cost is that what a person gains later reaches each of their keys whose allow list is everything. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "a-key-holds-no-permissions",
+      "you-select-the-permissions-of-every-client",
+      "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
+      "a-new-cli-key-starts-with-all-that-you-may-do",
+      "each-person-makes-keys-for-their-own-devices",
+      "you-see-who-gets-a-new-permission-when-you-allow-an-extension",
+      "roles-have-permissions-too",
+      "a-role-starts-with-the-sets-its-playbook-names"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T23:06:29.243Z",
+    "approval": {
+      "kind": "message",
+      "id": "run-d5a1a791.1",
+      "quote": "yes and make sure decisions/replacements and pages are up to date and have the final way",
+      "at": "2026-12-30T23:05:03.060Z"
+    }
+  },
+  "updatedAt": "2026-12-30T23:06:29.243Z"
+}

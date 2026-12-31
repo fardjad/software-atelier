@@ -1,0 +1,33 @@
+{
+  "id": "roles-have-permissions-too",
+  "collection": "decisions",
+  "data": {
+    "id": "roles-have-permissions-too",
+    "title": "Roles of built-in agents have permissions too",
+    "verdict": "Each role of built-in agents has permissions. They are selected as for people and the CLI, and Atelier checks the calls of a role to its operations. Instructions still set the scope of what these checks do not cover. A role with a shell can still call the CLI and use the permissions of the CLI.",
+    "rationale": "Chosen over permissions only for clients that sign in. Atelier knows which role calls an operation, so it can, for example, stop the editor from sending work to other agents. For operations of Atelier, this replaces \"Instructions set the scope of an agent\", under which Atelier checked no scope. It is no protection against a role with a shell. A role start before you select anything is asked on the page [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "you-select-the-permissions-of-every-client",
+      "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
+      "you-can-name-other-people-as-admins"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T18:01:36.508Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-12-agent-roles",
+      "quote": "Yes, each role has its permissions",
+      "at": "2026-12-30T12:20:08.464Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T18:01:36.508Z"
+}

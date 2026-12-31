@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-17-terminal-keys",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-17-terminal-keys",
+    "phase": "discuss",
+    "title": "Whether a terminal command can issue keys",
+    "prompt": "Two of your decisions differ. **The owner bootstraps with a token and issues keys** says you can issue keys with the CLI, using an admin token. **Some rights stay with the owner** keeps selecting permissions in the browser. The CLI's own key never has this right, so a command could only work with your key, given for that one command.\n\n**Example:** you set up a new agent in a container. Do you open the web app to make its key, or run a command?\n\nThe web app cannot tell whether a request with your key comes from a browser or a program.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "browser",
+        "label": "Only in the browser",
+        "description": "Your key never goes into a terminal that an agent may read. A server without a display is reached from a browser through the public address or an SSH tunnel. The CLI part of the first decision is replaced.",
+        "recommended": true
+      },
+      {
+        "id": "command",
+        "label": "Also with a command that asks for your key each time",
+        "description": "`atelier auth issue` asks you to paste your key and never saves it. Useful for setup scripts. Your key then passes through a terminal, and an agent that reads it has your rights."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "browser"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T17:56:58.392Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T17:51:12.155Z",
+    "updatedAt": "2026-12-30T17:56:58.392Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T17:56:58.602Z"
+}

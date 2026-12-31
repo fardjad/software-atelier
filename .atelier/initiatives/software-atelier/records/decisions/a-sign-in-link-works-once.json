@@ -1,0 +1,32 @@
+{
+  "id": "a-sign-in-link-works-once",
+  "collection": "decisions",
+  "data": {
+    "id": "a-sign-in-link-works-once",
+    "title": "A sign-in link works once, for a short time",
+    "verdict": "A link that signs in a browser works once, for a short time, such as 10 minutes for the owner and one day for an invitation. The browser swaps it for a key of its own. Keys that you copy for a CLI or controller stay as they are. serve prints such a link for the owner in its terminal on the first start, or with a recovery flag. Browsers keep their key in localStorage and send Authorization: Bearer, WebSockets authenticate with a first message or Sec-WebSocket-Protocol, and SSO plugins can override the browser sign-in.",
+    "rationale": "Chosen over a link that holds the key. A link that somebody reads later in a log or a chat is worth nothing, each browser is listed and can be ended alone, and you notice when somebody used your link first. localStorage is kept apart for each port, unlike cookies, and a bearer header is immune to cross-site request forgery. The part about printing the link, keeping the key, and SSO is carried over from \"The owner bootstraps with a token and issues keys\", which this replaces together with \"Keys are issued only in the browser\". See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-uses-bearer-tokens-and-pluggable-authorization",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T18:01:36.508Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-18-printed-link",
+      "quote": "A link works once, for a short time",
+      "at": "2026-12-30T17:52:45.171Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T18:01:36.508Z"
+}

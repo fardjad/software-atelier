@@ -1,0 +1,48 @@
+{
+  "id": "q-auth-30-role-shell",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-30-role-shell",
+    "phase": "discuss",
+    "title": "Whether turning a role's shell back on waits for you",
+    "prompt": "Every role starts with a shell on. A role with a shell can call `atelier` with the key of your CLI, so its lists hold nothing back unless the shell is off. The shell is a setting in the same file in `.atelier/initiatives/<id>/roles/` as the lists, and whoever can write the project can change it.\n\n**Example:** you block sending work for the editor and turn off its shell. An agent in a sandbox, or a `git pull`, sets `\"shell\": true` again. May the editor use the shell, and with it send work as your CLI?\n\n**Your idea:** Atelier compares what the shell brings with what the role has. If the shell brings more, it blocks the call and reports it, and you change the shell or the permissions of the role. This works, and Atelier has to save nothing about the shell. It would work like this:\n\n- **What the shell brings** is what your CLI keys may do in this workspace. A shell runs as you and can reach more, such as your password store, or a sign-in link from `serve`. If that counted, every shell would be too wide, because no role may have the rights of the owner. So the check catches settings that give more than you meant. It does not stop an agent that goes after more.\n- **Only shell calls are blocked.** The other tools of the agent still work. Atelier checks each call, so it also notices when your CLI gains a permission later.\n- **A third fix** is to take the permission from your CLI key.\n- **MCP tools** are not covered, because Atelier cannot tell what they run. Those that were taken from a role and come back would wait, as a wider list does.\n\n**What \"the role has\" decides how much is blocked.** A role starts with the sets that its Playbook names, and a CLI key starts with all that you may do. So if everything that a role lacks counts, a shell is blocked from the start on every role that has less than your CLI. If only what you took from the role counts, nothing is blocked until you take something away.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "block-taken",
+        "label": "Your check, for what you took from the role",
+        "description": "A shell call is blocked if your CLI may do something that you took from the role: it is on its block list, or you removed it from the sets that the role started with. Agents keep their shell and work right away, and your blocks hold. The cost: a shell still gives a role what its Playbook never named, such as sending work, and nothing reports it.",
+        "recommended": true
+      },
+      {
+        "id": "block-all",
+        "label": "Your check, for everything that the role lacks",
+        "description": "A shell call is blocked if your CLI may do anything that the role may not. What a role may do is then what it can really do. The cost: after the update, the shell is blocked on each role with less than your CLI, until you turn it off, give the role all that your CLI has, or take the rest from your CLI. Skills that run scripts stop until then."
+      },
+      {
+        "id": "wait",
+        "label": "It waits, like a wider list",
+        "description": "Turning the shell back on, or giving back MCP tools that were taken from the role, counts only after you or an admin allow it in the browser. Turning them off counts at once. Nothing is compared, so a role with a shell and a block can still go around the block."
+      },
+      {
+        "id": "as-today",
+        "label": "It counts at once, as today",
+        "description": "Only the lists wait. There is nothing more to build. The blocks of a role then hold against an agent that can write the project only as long as it leaves the shell and MCP settings alone, and the page says so."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "block-all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T23:55:22.383Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T23:42:58.141Z",
+    "updatedAt": "2026-12-30T23:55:22.383Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T23:55:22.504Z"
+}

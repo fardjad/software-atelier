@@ -1,0 +1,32 @@
+{
+  "id": "cmt-eaff963d",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myaporfg",
+    "label": "\"Whether a key of your CLI keeps up with what you…\"",
+    "artifactId": "record:questions:q-auth-23-key-follows",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "Whether a key of your CLI keeps up with what you may do",
+      "suffix": "Cheap",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "Okay so now that we are storing keys, permissions should not be in the keys, is that already the case/assumption here?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "Whether a key of your CLI keeps up with what you may do"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-30T22:33:37.013Z",
+  "signalId": "sig-63adfa4e",
+  "resolutionNote": "Only partly: Atelier already read permissions from its key registry, but the page and two accepted decisions still put a copy of them in the key. I recorded your comment as the decision \"A key holds no permissions\" (counting initiative scope as a permission), sent a task to update the page, and reworded this question, which is still open: does the registry save \"all that you may do\" or the list you saw? With no permissions in it, a key also no longer obviously needs to be a JWT; I left that as decided.",
+  "resolvedAt": "2026-12-30T22:34:30.829Z",
+  "handledBy": "architect"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "names-from-outside-core-start-with-their-namespace",
+  "collection": "decisions",
+  "data": {
+    "id": "names-from-outside-core-start-with-their-namespace",
+    "title": "Names from outside Core start with their namespace",
+    "verdict": "A permission, permission set, role, or other such name that a Playbook or an extension defines is written `<namespace>.<name>`, such as `hyperagentic.editor` or `jira-sync.import-tickets`. The namespace is the id of the Playbook or extension that defines it. Names of Core have no prefix. Atelier adds the prefix, so an extension cannot take a name of Core or of another. Commands, routes, and placeholders already name the Playbook or extension in a part of their own, and stay as they are.",
+    "rationale": "You see at once what comes from where, also in one list of permissions or roles. It applies [What a Playbook adds is recognizable](/initiatives/software-atelier/views/decisions#record-what-a-playbook-adds-is-recognizable) to the names themselves, and to extensions too. The cost is longer names, and roles that are saved under a short name today have to be renamed in workspace data. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "what-a-playbook-adds-is-recognizable",
+      "extensions-without-a-playbook-have-their-own-place",
+      "each-playbook-and-extension-without-one-has-its-own-sets",
+      "roles-have-permissions-too"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T23:18:12.133Z",
+    "approval": {
+      "kind": "message",
+      "id": "run-53174c68.1",
+      "quote": "okay and there's one more thing, so permissions and roles and whatever that comes from outside of core should be prefixed with <namespace>.<whatever> or something that makes it clear what is what",
+      "at": "2026-12-30T23:17:44.344Z"
+    }
+  },
+  "updatedAt": "2026-12-30T23:18:12.133Z"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "an-update-of-atelier-gives-its-new-permissions-at-once",
+  "collection": "decisions",
+  "data": {
+    "id": "an-update-of-atelier-gives-its-new-permissions-at-once",
+    "title": "An update of Atelier gives its new permissions at once",
+    "verdict": "A permission that an update of Atelier adds, in Core or in a Playbook that comes with Atelier, reaches at once every person, key, and role whose allow list covers it, as far as its parent may, unless its block list names it. Atelier does not ask first. Where [You see who gets a new permission when you allow an extension](/initiatives/software-atelier/views/decisions#record-you-see-who-gets-a-new-permission-when-you-allow-an-extension) says that nobody gets a new permission without the owner seeing it, this counts for extensions of a workspace, and not for updates of Atelier.",
+    "rationale": "Chosen over listing each new permission after an update, for you or an admin to answer before anybody else gets it. The two lists alone decide, with nothing more to build or to answer, and new commands work for your agents at once. You installed the update yourself. The cost is that somebody can get a permission before you have seen it, and you can only block it afterwards. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "every-key-person-and-role-has-an-allow-list-and-a-block-list",
+      "you-see-who-gets-a-new-permission-when-you-allow-an-extension"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T23:28:00.160Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-26-permissions-of-updates",
+      "quote": "Everybody whose lists allow it gets it",
+      "at": "2026-12-30T23:23:16.269Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T23:28:00.160Z"
+}

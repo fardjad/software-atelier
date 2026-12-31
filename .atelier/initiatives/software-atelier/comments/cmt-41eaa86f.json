@@ -1,0 +1,30 @@
+{
+  "id": "cmt-41eaa86f",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myag2ymu",
+    "label": "\"At each start, serve checks whether a browser of…\"",
+    "artifactId": "record:questions:q-auth-19-browser-without-key",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "At each start, serve checks whether a browser of yours has a working key for this workspace and address, and prints a link if not. A new worktree just works. An agent that can read this terminal could use the link first, and you then see it fail. Cleared browser data still needs a restart with --bootstrap-token.",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "body": "This needs more explanation",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "At each start, serve checks whether a browser of yours has a working key for this workspace and address, and prints a link if not. A new worktree just works. An agent that can read this terminal could use the link first, and you then see it fail. Cleared browser data still needs a restart with --bootstrap-token."
+  },
+  "createdAt": "2026-12-30T18:04:43.389Z",
+  "signalId": "sig-16fcfcbb",
+  "resolutionNote": "Expanded the explanation in the option description of the open question \"How your browser signs in at another address\" (q-auth-19-browser-without-key): how serve checks the registry, why a new worktree gets a link, the terminal-reader risk and what happens when the link is taken, and why cleared browser data needs --bootstrap-token.",
+  "resolvedAt": "2026-12-30T18:05:07.078Z",
+  "handledBy": "editor"
+}

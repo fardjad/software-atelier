@@ -1,0 +1,32 @@
+{
+  "id": "you-issue-keys-only-in-the-browser",
+  "collection": "decisions",
+  "data": {
+    "id": "you-issue-keys-only-in-the-browser",
+    "title": "Keys are issued only in the browser",
+    "verdict": "Keys are issued in the web app, with chosen permission sets and an optional initiative scope. No command in the terminal issues them. A server without a display is reached from a browser through the public address or an SSH tunnel.",
+    "rationale": "Chosen over a command that asks for your key each time. Your key never goes into a terminal that an agent may read. This replaces the CLI part of \"The owner bootstraps with a token and issues keys\". See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-uses-bearer-tokens-and-pluggable-authorization",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T18:01:36.508Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-17-terminal-keys",
+      "quote": "Only in the browser",
+      "at": "2026-12-30T17:56:58.392Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T18:01:36.508Z"
+}

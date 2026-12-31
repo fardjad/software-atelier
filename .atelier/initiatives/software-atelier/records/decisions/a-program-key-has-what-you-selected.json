@@ -1,0 +1,45 @@
+{
+  "id": "a-program-key-has-what-you-selected",
+  "collection": "decisions",
+  "data": {
+    "id": "a-program-key-has-what-you-selected",
+    "title": "A key for a program of your own has what you selected for it",
+    "verdict": "When you make a key for a program of your own, such as a script that calls the HTTP API, you select its permission sets and single permissions, starting from read and comment. Unlike a key of a CLI, it does not follow what you may do: at each request it has what was selected for it and its person may still do. When an extension adds a permission to a set that the key has, you see the key in the list when you allow the extension, and can leave it out.",
+    "rationale": "Chosen over following its person as a key of a CLI does, so that nothing else reaches the script. The cost is that a right that you gain, or a permission in a set that the key does not have, reaches it only when you select it. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "a-key-holds-no-permissions",
+      "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
+      "each-person-makes-keys-for-their-own-devices",
+      "you-see-who-gets-a-new-permission-when-you-allow-an-extension"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T23:06:29.244Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-25-program-keys",
+      "quote": "It has what you selected for it",
+      "at": "2026-12-30T22:42:21.495Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "every-key-person-and-role-has-an-allow-list-and-a-block-list"
+      ],
+      "approval": {
+        "kind": "message",
+        "id": "run-d5a1a791.1",
+        "quote": "yes and make sure decisions/replacements and pages are up to date and have the final way",
+        "at": "2026-12-30T23:05:03.060Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-30T23:06:29.244Z"
+}

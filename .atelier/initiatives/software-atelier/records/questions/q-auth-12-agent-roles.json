@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-12-agent-roles",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-12-agent-roles",
+    "phase": "discuss",
+    "title": "Whether roles of built-in agents have permissions too",
+    "prompt": "Built-in agents reach Atelier through the controller and get no key. Atelier knows which role calls an operation. You decided earlier that only instructions set the scope of an agent, and that Atelier does not enforce it for now.\n\n**Example:** can you stop the editor from sending work to other agents by not selecting that permission for its role?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "roles",
+        "label": "Yes, each role has its permissions",
+        "description": "Roles are selected like people and the CLI, and Atelier checks their calls. This replaces the earlier decision for operations of Atelier. A role with a shell can still call the CLI and use its permissions.",
+        "recommended": true
+      },
+      {
+        "id": "logins",
+        "label": "No, only clients that sign in",
+        "description": "Permissions count for browsers and CLIs. Roles keep their settings for tools as today, and instructions set their scope."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "roles"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T12:20:08.464Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T12:15:59.493Z",
+    "updatedAt": "2026-12-30T12:20:08.464Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T12:20:08.593Z"
+}

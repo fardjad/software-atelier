@@ -1,0 +1,42 @@
+{
+  "id": "q-auth-19-browser-without-key",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-19-browser-without-key",
+    "phase": "discuss",
+    "title": "How your browser signs in at another address",
+    "prompt": "A browser keeps its key for one address, and `serve` takes the first free port from 4173. Your link now works once, and `serve` prints a new one only when no browser of yours has a key that still works. So at a new address it prints none, and you have nothing to paste.\n\n**Example:** you run `atelier serve` in a new Git worktree. It gets `http://localhost:4174`, where your browser asks you to sign in, although it is signed in on port 4173.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "address",
+        "label": "A link for each address where you are not signed in",
+        "description": "At each start, `serve` checks its key registry for a browser key of yours that is still valid for this workspace and this address. It cannot see inside your browser; it only knows whether such a key was issued and has not ended. If there is none, it prints a sign-in link. A new worktree on a new port thus gets a link right away, without the recovery flag.\n\nThat link is in the terminal and in any log that keeps its output, so an agent or another program that can read it could use it first. Because the link works once, your own sign-in then fails and you see that it did. You can end the key the other user got in the key list and restart `serve` with `--bootstrap-token` to print a new link.\n\nIf you cleared your browser data, the registry still has the old key as valid, so `serve` prints no link. Restart it with `--bootstrap-token` to print one anyway."
+      },
+      {
+        "id": "ask",
+        "label": "The sign-in page asks for a link",
+        "description": "A button makes `serve` print a new link in its terminal. Covers every case without a restart. Everybody who reaches the address can make links appear, and an agent that reads your terminal or its log can get your rights at any time. `serve` limits how often."
+      },
+      {
+        "id": "flag",
+        "label": "Only with the recovery flag",
+        "description": "Nothing more to build, and no link appears that you did not ask for. Each new port or worktree needs a restart with `--bootstrap-token`, or a port that you fix with `--port`."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "address"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T18:07:19.144Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T18:02:30.247Z",
+    "updatedAt": "2026-12-30T18:07:19.144Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T18:07:19.338Z"
+}

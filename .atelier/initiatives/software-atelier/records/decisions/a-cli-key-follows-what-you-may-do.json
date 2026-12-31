@@ -1,0 +1,44 @@
+{
+  "id": "a-cli-key-follows-what-you-may-do",
+  "collection": "decisions",
+  "data": {
+    "id": "a-cli-key-follows-what-you-may-do",
+    "title": "A key of your CLI follows what you may do",
+    "verdict": "Atelier saves no list of permissions for a key of a CLI, only what was taken away from it. At each request the key has all that its person may do then and a CLI can have, except that. This counts for keys of other people too, and in every project that the key works for. Who allows an extension sees each such key that would get a new permission, and can leave it out.",
+    "rationale": "Chosen over the list that you saw when you made the key. New extensions and your other projects work with the same key. The cost is that what a person gains later, their CLI gains too. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "a-key-holds-no-permissions",
+      "a-new-cli-key-starts-with-all-that-you-may-do",
+      "you-see-who-gets-a-new-permission-when-you-allow-an-extension"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T23:06:29.244Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-23-key-follows",
+      "quote": "It follows what you may do",
+      "at": "2026-12-30T22:35:26.637Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "every-key-person-and-role-has-an-allow-list-and-a-block-list"
+      ],
+      "approval": {
+        "kind": "message",
+        "id": "run-d5a1a791.1",
+        "quote": "yes and make sure decisions/replacements and pages are up to date and have the final way",
+        "at": "2026-12-30T23:05:03.060Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-30T23:06:29.244Z"
+}

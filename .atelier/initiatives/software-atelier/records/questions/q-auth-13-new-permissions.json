@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-13-new-permissions",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-13-new-permissions",
+    "phase": "discuss",
+    "title": "Who gets a new permission of an extension",
+    "prompt": "For each person, your CLI, and each role of built-in agents, you now choose a set for Core and one for the Playbook, and can add or remove single permissions. A new or changed extension can bring a new permission and put it into a set that some of them already have. Only you can allow that extension, and Atelier asks you before it runs it. The rights that stay with you cannot be given away this way either.\n\n**Example:** an update of Hyperagentic adds the operation `publish` and puts its permission into a set that your CLI, Ann, and the role of the editor already have. You allow the update. May they publish right away?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "ask",
+        "label": "You see who gets it when you allow the extension",
+        "description": "Atelier shows each new permission there, and each person, CLI, and role that would get it through a set. You can leave any of them out. Nobody gets it without you seeing it.",
+        "recommended": true
+      },
+      {
+        "id": "owner",
+        "label": "Only you, until you give it to others",
+        "description": "Nothing extra to decide when you allow it. No person, CLI, or role gets the new permission, also if their set names it, until you select it for them."
+      },
+      {
+        "id": "suggested",
+        "label": "Everybody whose set names it gets it",
+        "description": "Nothing to do, and a set means the same for everybody who has it. But code from an extension then decides what people and agents may do in your web app."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "ask"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T12:22:51.365Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T12:15:59.493Z",
+    "updatedAt": "2026-12-30T12:22:51.365Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T12:22:51.496Z"
+}

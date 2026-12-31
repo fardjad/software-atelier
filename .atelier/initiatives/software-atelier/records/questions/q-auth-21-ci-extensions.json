@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-21-ci-extensions",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-21-ci-extensions",
+    "phase": "discuss",
+    "title": "How CI exports a workspace with extensions of its own",
+    "prompt": "Atelier runs an extension of a workspace only after somebody allowed it on this machine in the browser. A CI job starts from nothing, so nobody has. Today `atelier export` includes the code of extensions, and with the login your CI would fail or leave it out.\n\n**Example:** a team publishes its workspace with GitHub Pages and has an extension with its own view.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "flag",
+        "label": "A flag in the workflow allows them for this run",
+        "description": "For example `atelier serve --export dist/pages --allow-extensions`. It allows the code of this checkout for this export only and saves nothing. Without `--export` it does nothing, so it cannot start a web app. The job runs code of the repository anyway. It is an exception to allowing in the browser.",
+        "recommended": true
+      },
+      {
+        "id": "no",
+        "label": "CI cannot export them",
+        "description": "Extensions are only ever allowed in the browser. The export of such a workspace stops in CI and says why, and you export on your own machine."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "flag"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T18:07:11.411Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T18:02:30.247Z",
+    "updatedAt": "2026-12-30T18:07:11.411Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T18:07:11.547Z"
+}

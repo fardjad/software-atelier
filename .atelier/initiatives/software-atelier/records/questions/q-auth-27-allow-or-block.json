@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-27-allow-or-block",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-27-allow-or-block",
+    "phase": "discuss",
+    "title": "Whether you choose for each key between an allow list and a block list",
+    "prompt": "Today the kind of a key decides. A key of your CLI has [all that you may do except what you took away](/initiatives/software-atelier/views/decisions#record-a-cli-key-follows-what-you-may-do), which is a block list. A key for a program of your own has [only what you selected](/initiatives/software-atelier/views/decisions#record-a-program-key-has-what-you-selected), which is an allow list. You asked whether whoever makes a key should choose one of the two.\n\n**Example:** you make a CLI key for an agent in a container that should only ever read and comment. With a block list you take everything else away, but a permission that an extension brings next month reaches the key unless you leave it out when you allow the extension. With an allow list of these two, it does not. The other way round, a script that does your chores could keep up with you with a block list.\n\nTechnically: Atelier has to build both lists anyway, and would save for each key which one it has. With either list, a key never has more than its person, and you can switch later without a new key. Where a key works does not change: a CLI key of yours in all your web apps, a key for a program in one workspace. An allow list that names a whole set still grows with that set, and you see the key when you allow an extension that adds to it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "per-key",
+        "label": "Yes, for each key of a CLI or a program",
+        "description": "Preset as today: a block list for a CLI and an allow list for a program, so you only change it when you need to. Rights of people and browser keys stay as they are. The cost: one more switch in the dialog, and you have to look at a key to know how it behaves.",
+        "recommended": true
+      },
+      {
+        "id": "people-too",
+        "label": "Yes, and for the rights of people too",
+        "description": "The owner or an admin can also give a person everything except some permissions. The cost: what a new extension or an update brings reaches that person unless somebody leaves them out, although nobody ever selected it for them."
+      },
+      {
+        "id": "by-kind",
+        "label": "No, the kind of the key decides, as now",
+        "description": "Less to explain and test. A CLI key that must not gain anything has to be left out each time, and a script that should keep up needs each new permission added by hand."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "people-too"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T22:50:34.241Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T22:48:28.251Z",
+    "updatedAt": "2026-12-30T22:50:34.241Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T22:50:34.345Z"
+}

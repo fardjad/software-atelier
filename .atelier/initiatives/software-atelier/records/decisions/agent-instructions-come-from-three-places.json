@@ -10,7 +10,7 @@
     "status": "accepted",
     "topic": "Roles and running agents",
     "dependsOn": [
-      "instructions-set-the-scope-of-an-agent",
+      "roles-have-permissions-too",
       "core-runs-agents-and-playbooks-define-them",
       "core-includes-one-general-assistant",
       "agent-defaults-are-shared-and-personal-settings-are-local"
@@ -18,7 +18,7 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-27T22:57:03.585Z",
+    "updatedAt": "2026-12-30T14:44:39.474Z",
     "approval": {
       "kind": "question",
       "id": "q-model-place",
@@ -27,5 +27,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T05:30:07.792Z"
+  "updatedAt": "2026-12-30T14:44:39.474Z"
 }

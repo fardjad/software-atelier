@@ -1,0 +1,35 @@
+{
+  "id": "a-role-starts-with-the-sets-its-playbook-names",
+  "collection": "decisions",
+  "data": {
+    "id": "a-role-starts-with-the-sets-its-playbook-names",
+    "title": "A role starts with the permission sets that its Playbook names",
+    "verdict": "Before you select anything, a role of built-in agents has the permission sets that are named for it. The Playbook names them for each of its roles, and Core does so for the assistant. This counts for new roles and for the roles that exist at the update. You can change them.",
+    "rationale": "Chosen over everything that a role may have, and over only read and comment. Agents work right away, and each role gets only what its work needs. The cost is that code of the Playbook decides the start. Rights that stay with you are in no start. Two points are my reading of earlier decisions, and not part of the choice. A role gets nothing from an extension without a Playbook until you select it, because nobody names a start for it. \"Nobody gets a new permission without the owner seeing it\" still counts, so when you allow a new or changed extension, you also see what its start sets would newly give a role. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "roles-have-permissions-too",
+      "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
+      "each-playbook-and-extension-without-one-has-its-own-sets",
+      "you-can-name-other-people-as-admins",
+      "you-see-who-gets-a-new-permission-when-you-allow-an-extension"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T18:01:36.508Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-15-role-start",
+      "quote": "The sets that its Playbook names for it",
+      "at": "2026-12-30T12:23:44.224Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T18:01:36.508Z"
+}

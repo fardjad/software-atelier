@@ -1,0 +1,32 @@
+{
+  "id": "each-person-makes-keys-for-their-own-devices",
+  "collection": "decisions",
+  "data": {
+    "id": "each-person-makes-keys-for-their-own-devices",
+    "title": "Each person makes keys for their own devices",
+    "verdict": "Every person can make sign-in links and keys for their own browsers and CLI in the web app, with at most their own rights, so somebody who is not the owner or an admin never gets the rights of those. When their rights shrink or end, those of these keys do too.",
+    "rationale": "Chosen over only the owner and admins. A key of somebody travels to nobody else, and the list shows it, so the owner or an admin can end it. The cost is that somebody who steals a browser key can make more, so shutting them out means ending all keys of that person. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "you-issue-keys-only-in-the-browser",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T20:08:33.598Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-20-own-devices",
+      "quote": "Each person makes them for themselves",
+      "at": "2026-12-30T18:06:34.853Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T20:08:33.598Z"
+}

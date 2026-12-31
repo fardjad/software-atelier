@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-10-permission-sets",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-10-permission-sets",
+    "phase": "discuss",
+    "title": "Ready-made sets of permissions",
+    "prompt": "You now select permissions for each client. There may soon be many of them, also from extensions.\n\n**Example:** you invite Ann. Do you tick each permission, or do you start from \"Read and comment\" or \"Decide and send work\"?\n\nIn both options, the new decision replaces \"The owner chooses what each person may do\", which knows only these two.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "sets",
+        "label": "Ready-made sets that you can change",
+        "description": "You pick a set and then add or remove single permissions. Without a choice, a person may only read and comment, as decided before.",
+        "recommended": true
+      },
+      {
+        "id": "single",
+        "label": "Only single permissions",
+        "description": "Nothing to name or keep up to date, but every invitation and every CLI access means going through the whole list."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "sets"
+      ],
+      "freeText": "I think then we should introduce the concept of permission sets in core, and when selecting, we should choose a set for core and a set for the playbook",
+      "answeredAt": "2026-12-30T12:18:37.645Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T12:15:59.493Z",
+    "updatedAt": "2026-12-30T12:18:37.645Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T12:18:37.879Z"
+}

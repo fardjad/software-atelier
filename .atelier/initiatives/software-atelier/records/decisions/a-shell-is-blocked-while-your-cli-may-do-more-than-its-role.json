@@ -1,0 +1,34 @@
+{
+  "id": "a-shell-is-blocked-while-your-cli-may-do-more-than-its-role",
+  "collection": "decisions",
+  "data": {
+    "id": "a-shell-is-blocked-while-your-cli-may-do-more-than-its-role",
+    "title": "A shell is blocked while your CLI may do more than its role",
+    "verdict": "Atelier compares what the shell of a role brings, which is what your CLI keys may do in this workspace, with what the role may do. If your CLI may do anything that the role may not, each call of the shell is refused and reported. You then turn the shell off, give the role all that your CLI has, or take the rest from your CLI. The other tools go on. MCP tools are not compared; those that were taken from a role and come back wait, as a wider list does.",
+    "rationale": "Chosen over counting only what was taken from a role, over letting a shell that is turned on again wait, and over counting it at once. It comes from your idea to check what the shell brings against what the role has. What a role may do is then what its shell can do through `atelier`. The cost is that each role with less than your CLI has no shell until you do one of the three things, and skills that run scripts stop until then. It catches settings that give more than you meant, and does not stop an agent that goes after more. The shell stays on by default, as in \"Agents have shell access by default\", and this narrows what \"Roles of built-in agents have permissions too\" says about a role with a shell. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "every-key-person-and-role-has-an-allow-list-and-a-block-list",
+      "roles-have-permissions-too",
+      "a-wider-list-of-a-role-waits-for-you",
+      "agents-have-shell-access-by-default"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T00:01:00.620Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-30-role-shell",
+      "quote": "Your check, for everything that the role lacks",
+      "at": "2026-12-30T23:55:22.383Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T00:01:00.620Z"
+}

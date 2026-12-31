@@ -1,0 +1,47 @@
+{
+  "id": "you-choose-an-allow-list-or-a-block-list",
+  "collection": "decisions",
+  "data": {
+    "id": "you-choose-an-allow-list-or-a-block-list",
+    "title": "You choose an allow list or a block list, for keys and for people",
+    "verdict": "For each key of a CLI or of a program of your own, you choose between an allow list and a block list. The owner or an admin makes the same choice for the rights of a person. With an allow list, only what was selected counts. With a block list, it is all except what was taken away: for a key, all that its person may do and a key of its kind can have, and for a person, all permissions, but never the rights of the owner and admins. A key of a CLI starts with a block list, and a key of a program and the rights of a person start with an allow list. You can switch later without a new key, a key never has more than its person, and where a key works does not change. Who allows an extension also sees each person and key with a block list who would get a new permission, and can leave them out as before. Where [A key of your CLI follows what you may do](/initiatives/software-atelier/views/decisions#record-a-cli-key-follows-what-you-may-do) and [A key for a program of your own has what you selected for it](/initiatives/software-atelier/views/decisions#record-a-program-key-has-what-you-selected) let the kind of the key decide, this decision counts instead: they say how each key starts.",
+    "rationale": "Chosen over a choice for keys only, and over the kind of the key deciding. An agent that should only read and comment can get an allow list, a script that should keep up with you a block list, and a person can get everything except some permissions. The cost is that what a new extension or an update brings reaches a person with a block list unless somebody leaves them out, although nobody ever selected it for them. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "a-key-holds-no-permissions",
+      "a-cli-key-follows-what-you-may-do",
+      "a-program-key-has-what-you-selected",
+      "you-select-the-permissions-of-every-client",
+      "each-person-makes-keys-for-their-own-devices",
+      "you-see-who-gets-a-new-permission-when-you-allow-an-extension"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T23:06:29.244Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-27-allow-or-block",
+      "quote": "Yes, and for the rights of people too",
+      "at": "2026-12-30T22:50:34.241Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "every-key-person-and-role-has-an-allow-list-and-a-block-list"
+      ],
+      "approval": {
+        "kind": "message",
+        "id": "run-d5a1a791.1",
+        "quote": "yes and make sure decisions/replacements and pages are up to date and have the final way",
+        "at": "2026-12-30T23:05:03.060Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-30T23:06:29.244Z"
+}

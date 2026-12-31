@@ -1,0 +1,33 @@
+{
+  "id": "you-can-name-other-people-as-admins",
+  "collection": "decisions",
+  "data": {
+    "id": "you-can-name-other-people-as-admins",
+    "title": "You can name other people as admins",
+    "verdict": "The owner can name other people as admins. An admin has the rights that stayed with the owner: inviting people and selecting permissions, allowing an extension, trusting the project, entering keys, and typing in the console of an agent, in the browser. No CLI, agent, or controller can be given these rights. A CLI never accepts a decision or answers in your name. Everything else can be selected.",
+    "rationale": "Chosen over only you. While you are away, an admin can allow a changed extension or invite a colleague. The cost is that an admin can run any code on your machine by allowing an extension. This replaces \"Some rights stay with the owner\". Where an earlier decision says that the owner does one of these things, an admin can too. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "you-select-the-permissions-of-every-client",
+      "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T18:01:36.508Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-16-owner-rights",
+      "quote": "You can name other people as admins",
+      "at": "2026-12-30T17:57:37.986Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T18:01:36.508Z"
+}

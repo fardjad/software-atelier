@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-25-program-keys",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-25-program-keys",
+    "phase": "discuss",
+    "title": "What a key for a program of your own may do later",
+    "prompt": "You chose that a key of your CLI follows what you may do. You can also make a key for a program of your own, such as a script that calls the HTTP API, and the page does not say whether it follows too.\n\n**Example:** you write a script that shows your measures on a team screen, and take everything but reading from its key. Next week you allow an extension with an operation `jira sync`. Does the script's key get it?\n\nTechnically: for a key of a CLI, the registry saves only what you took away, so everything new is included. For a program it could instead save the sets and single permissions that you selected, as it does for a person. In both cases it never has more than you, and you can change it later without a new key.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "selected",
+        "label": "It has what you selected for it",
+        "description": "You pick sets and permissions when you make it, starting from read and comment. Nothing else reaches the script. If an extension adds a permission to a set that the key has, you see the key in the list when you allow it, and can leave it out.",
+        "recommended": true
+      },
+      {
+        "id": "follow",
+        "label": "It follows you, as a key of your CLI does",
+        "description": "One rule for every key: it starts with all that you may do, and you take away. In the example, the screen's key is in the list when you allow the extension, and gets `jira sync` unless you leave it out. Rights that you gain reach it without a dialog."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "selected"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T22:42:21.495Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T22:39:59.888Z",
+    "updatedAt": "2026-12-30T22:42:21.495Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-30T22:42:21.645Z"
+}

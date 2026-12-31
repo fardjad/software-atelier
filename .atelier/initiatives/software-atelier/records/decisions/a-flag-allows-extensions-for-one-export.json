@@ -1,0 +1,31 @@
+{
+  "id": "a-flag-allows-extensions-for-one-export",
+  "collection": "decisions",
+  "data": {
+    "id": "a-flag-allows-extensions-for-one-export",
+    "title": "A flag allows the extensions of a workspace for one export",
+    "verdict": "`atelier serve --export <dir> --allow-extensions` runs the extensions of this checkout for this export only and saves nothing. Without --export the flag does nothing, so it cannot start a web app.",
+    "rationale": "Chosen over no export of such a workspace in CI. The CI job runs code of the repository anyway. It is an exception to \"Atelier asks before it runs a new or changed extension\", where extensions are allowed in the browser. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "atelier-asks-before-it-runs-a-new-or-changed-extension"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T20:08:33.598Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-21-ci-extensions",
+      "quote": "A flag in the workflow allows them for this run",
+      "at": "2026-12-30T18:07:11.411Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T20:08:33.598Z"
+}

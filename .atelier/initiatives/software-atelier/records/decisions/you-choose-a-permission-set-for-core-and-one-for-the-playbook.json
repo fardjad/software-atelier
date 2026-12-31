@@ -1,0 +1,32 @@
+{
+  "id": "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
+  "collection": "decisions",
+  "data": {
+    "id": "you-choose-a-permission-set-for-core-and-one-for-the-playbook",
+    "title": "You choose a permission set for Core and one for the Playbook",
+    "verdict": "Core has the concept of permission sets. When you select the permissions of a client, you choose a set for Core and a set for the Playbook, and can then add or remove single permissions. Without a choice, a person may only read and comment. The comments of somebody who may not send work to agents wait until the owner or somebody who may sends them.",
+    "rationale": "Chosen over selecting only single permissions. There may soon be many permissions, also from extensions, and ready-made sets save going through the whole list for each invitation and each CLI access. This replaces \"The owner chooses what each person may do\", which knew only two fixed kinds of access. Somebody who can send work to an agent with a shell can run commands on the machine of the owner. Open questions about sets with several Playbooks or extensions, and about rights that stay with the owner, are on the page [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "you-select-the-permissions-of-every-client",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T12:19:37.402Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-10-permission-sets",
+      "quote": "Ready-made sets that you can change. I think then we should introduce the concept of permission sets in core, and when selecting, we should choose a set for core and a set for the playbook",
+      "at": "2026-12-30T12:18:37.645Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T12:19:37.402Z"
+}

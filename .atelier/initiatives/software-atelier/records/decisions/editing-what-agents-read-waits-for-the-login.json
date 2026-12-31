@@ -1,0 +1,34 @@
+{
+  "id": "editing-what-agents-read-waits-for-the-login",
+  "collection": "decisions",
+  "data": {
+    "id": "editing-what-agents-read-waits-for-the-login",
+    "title": "Editing what agents read waits for the login",
+    "verdict": "The web app changes `AGENTS.md`, MCP servers, skills, and extensions only after authentication works. Until then, Atelier shows `AGENTS.md` and you can comment on it, but the web app cannot save, add, or remove it. Once the login works, editing `AGENTS.md` comes first, and only signed-in people who may decide can change it.",
+    "rationale": "Before the login, the web app takes every program that reaches its port for you, so a local process could change `AGENTS.md` through it. You asked to close this gap. An earlier code from the terminal was the other choice, which the login would have replaced. A program with a shell and without a sandbox can still write the file directly; Atelier can only show the change.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "skills-and-extensions-are-removed-or-adopted",
+      "atelier-has-a-directory-for-skills-mcp-servers-and-extensions",
+      "atelier-gets-authentication-and-the-cli-uses-oauth",
+      "atelier-edits-agents-md-as-the-file-itself"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T12:10:45.319Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-3ab36030",
+      "quote": "Editing AGENTS.md waits for the login",
+      "at": "2026-12-30T12:10:29.787Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T12:10:45.319Z"
+}
