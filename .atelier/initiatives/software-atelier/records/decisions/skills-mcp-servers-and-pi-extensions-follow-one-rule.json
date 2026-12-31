@@ -1,0 +1,32 @@
+{
+  "id": "skills-mcp-servers-and-pi-extensions-follow-one-rule",
+  "collection": "decisions",
+  "data": {
+    "id": "skills-mcp-servers-and-pi-extensions-follow-one-rule",
+    "title": "Skills, MCP servers, and Pi extensions follow one rule",
+    "verdict": "Skills, MCP servers, and Pi extensions in the directory of Atelier are handled the same way, as skills are. One permission covers adding, changing, and removing them. It is part of the set \"Decide and send work\", so people with that set, your CLI key, the architect, and the editor have it. What they add or change counts at once and is on for every role, and nobody has to click or allow it. You can turn each one off for a role, and turning it on again counts at once too. As today, nothing of a project is loaded before you trust the project. Until the directory exists, Pi extensions of your own setup stay off until you turn them on.",
+    "rationale": "Chosen over an admin who allows MCP servers and Pi extensions, which you had confirmed before. One rule is easier to understand and to build. The cost is that MCP servers and Pi extensions are programs that run with your rights. An agent that may run `atelier`, also one in a sandbox, or a `git pull` in a project that you trust, can add one that you have not seen. Such an agent can already have a built-in agent with a shell run commands. Where [An agent can also adopt extensions from a URL](/initiatives/software-atelier/views/decisions#record-an-agent-can-adopt-extensions-from-a-url-too) says that the agent asks before it installs an extension, and [A shell is blocked while your CLI may do more than its role](/initiatives/software-atelier/views/decisions#record-a-shell-is-blocked-while-your-cli-may-do-more-than-its-role) says that MCP tools that come back wait, this decision counts instead. Extensions of Atelier itself are not meant: an admin still allows those.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "you-select-the-permissions-of-every-client",
+      "a-new-cli-key-starts-with-all-that-you-may-do",
+      "atelier-has-a-directory-for-skills-mcp-servers-and-extensions",
+      "each-agent-has-its-own-skills-and-tools"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T15:23:52.165Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "there shouldn't be a difference between skills and mcp servers and pi extensions all of them should follow the same. Let's do it like skills for all of them",
+      "at": "2026-12-31T15:23:52.165Z"
+    }
+  },
+  "updatedAt": "2026-12-31T15:23:52.165Z"
+}

@@ -10,7 +10,7 @@ dependsOn:
 title: Role permissions and the shell
 summary: Which lists of a role count, what waits to be allowed, and when the
   shell is blocked.
-updatedAt: 2026-12-31T03:35:31.898Z
+updatedAt: 2026-12-31T15:57:16.433Z
 ---
 
 Part of [keys, people, and permissions](page:sign-in-model). It covers what a built-in agent may do. Your choices are in [How you and the CLI sign in](page:solution-sign-in).
@@ -21,18 +21,20 @@ Part of [keys, people, and permissions](page:sign-in-model). It covers what a bu
 // .atelier/initiatives/<id>/roles/<role>.json, shared through Git
 interface RoleSettings { /* today's fields */ allow?: "everything" | Grant[]; block?: PermissionName[] }
 
-// in the key registry, for each workspace, initiative, and role
-interface AllowedRole { lists: Lists; mcpTools: string[]; piExtensions: string[] }
+// in the key registry, for each workspace, initiative (by its local name, see Person and key), and role
+interface AllowedRole { lists: Lists }
 ```
 
-A role without lists in its file uses the sets that its Playbook names.
+Skills, MCP tools, and Pi extensions are not in it. They are saved as today, and [turning one on or off counts at once](/initiatives/software-atelier/views/decisions#record-skills-mcp-servers-and-pi-extensions-follow-one-rule).
+
+A role without lists in its file uses the sets that its Playbook names, or Core for the assistant.
 
 ## Which lists count
 
 ```text
 counts.allow = permissions(file.allow) ∩ permissions(allowed.lists.allow)
 counts.block = file.block ∪ allowed.lists.block
-// before anything is allowed, `allowed` is the Playbook's own sets
+// before anything is allowed, `allowed` is the own sets of the Playbook, or of Core for the assistant
 ``` 
 
 Whenever `serve` reads a role file, it writes new blocks and dropped allow entries into what was allowed, so that they still count after they disappear from the file.
@@ -43,7 +45,7 @@ Whenever `serve` reads a role file, it writes new blocks and dropped allow entri
 | A permission is added | Waits until an admin allows it in the browser |
 | A change saved in the web app | Allowed at once, only for what was changed |
 | A block disappears from the file | Still counts until allowed |
-| An MCP tool or Pi extension is turned on again | Waits, like a wider list |
+| A skill, an MCP tool, or a Pi extension is turned on or off | Counts at once |
 | The shell is turned on | Counts at once, because every call is compared |
 
 ## Shell check
@@ -54,6 +56,8 @@ shellAllowed(role, initiative):
     if permissions(key) is not a subset of permissions(role): refuse, naming key and difference
   allow
 ```
+
+The permissions of the key are those that both its own lists and those of its person allow.
 
 The controller asks `serve` before each shell call, also one from a script of the agent. A refusal goes to the agent as the tool result and shows on the role in the web app. Only permissions are compared, not initiatives.
 
@@ -66,6 +70,6 @@ The `read`, `edit`, and `write` tools already refuse `.env` paths in `controller
 ## Invariants
 
 1. A role has no parent: only its own lists bound it, never those of whoever runs the controller.
-2. Nothing a `git pull` or a sandboxed agent writes into a role file widens what the role may do before an admin allows it.
+2. Nothing a `git pull` or a sandboxed agent writes into a role file widens the permissions of the role before an admin allows it. Skills, MCP tools, and the shell are not permissions, and count at once.
 3. The agent process never receives a token or a key.
 4. A rename of a permission in an update is applied to the file and to what was allowed, so it asks for nothing.

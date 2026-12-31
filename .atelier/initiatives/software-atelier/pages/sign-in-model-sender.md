@@ -10,7 +10,7 @@ dependsOn:
 title: Senders and names
 summary: Who waiting work comes from, when it waits, and which models record who
   did something.
-updatedAt: 2026-12-31T10:17:50.700Z
+updatedAt: 2026-12-31T16:39:14.334Z
 ---
 
 Part of [keys, people, and permissions](page:sign-in-model). It covers who work comes from, and the names that Atelier saves. Your choices are in [How you and the CLI sign in](page:solution-sign-in).
@@ -45,7 +45,7 @@ stateDiagram-v2
   C --> [*]: finished
 ```
 
-The check runs in one place, when a task is claimed (`claim-tasks.ts`). It fails if a sender lost `send-work` there, their access ended, somebody ended their key, the key is unknown, or the signing key changed. A key that only ran out or was logged out does not fail it. A task with no sender and no `beforeLogin` mark waits. Waiting for a sender is not a new task status: the status stays `ready`, `waitsForSenderSince` marks it (`waitingSince` exists and means waiting for a record), and claiming skips it until somebody sends it again. The status `waiting` keeps its meaning, a task that awaits a record.
+The check runs in one place, when a task is claimed (`claim-tasks.ts`). It fails if a sender lost `send-work` there by [the permission rule](page:sign-in-model#the-permission-rule), which lets an admin who sent it in the browser pass, their access ended, somebody ended their key, the key is unknown, or the signing key changed. A key that only ran out or was logged out does not fail it. When an approval links to a comment, an answered question, or a console message, `actor` and `editedBy` of the comment, or `by` of the answer or message, are checked in the same way, with `decide` instead of `send-work`. One that names nobody counts as yours. A key of another workspace on this machine does not fail it either, for example after you moved the folder, if the person may decide in this one. A task of a role also waits while the person of its controller key is not an admin. If the SSO plugin does not load or `rightsOf` fails, the check has no answer: claiming skips the task without marking it, and tries again later. An approval is refused then, with a message that says why, and nothing is saved. A task with no sender and no `beforeLogin` mark waits. Waiting for a sender is not a new task status: the status stays `ready`, `waitsForSenderSince` marks it (`waitingSince` exists and means waiting for a record), and claiming skips it until somebody sends it again. The status `waiting` keeps its meaning, a task that awaits a record.
 
 ## Where the sender comes from
 
@@ -66,9 +66,10 @@ Every record of who did something takes one optional `ActorRef`, filled by `serv
 
 | Model | Field |
 | --- | --- |
-| Comment | `actor` |
+| Comment | `actor`, and `editedBy` for the last one who changed its words |
 | Decision | `proposedBy`, and `by` on each approval and rejection, also on the approval of a replacement (`replacement.by` already lists decisions) |
-| Question answer | `by` |
+| Question answer | `by`, with the prompt and the labels of the selected options as they were then, which an approval quotes |
+| Console message | `by`, which `serve` saves from the connection that typed it, and does not take from the controller |
 | Question | `askedBy` |
 | Task | `sender`, `claimedBy`, and `finishedBy` |
 | Plan step, review round, grilling, iteration, reconcile, measure | who did it |
@@ -79,7 +80,7 @@ Every record of who did something takes one optional `ActorRef`, filled by `serv
 
 Since the fields are optional, they need no new data version. An older Atelier that saves the data again drops them.
 
-A local activity log gets one line for each change: `{ actor, action, at }`. The web app also shows who works on a plan step, and who is connected (live presence, from authenticated WebSockets).
+A local activity log gets one line for each change: `{ actor: ActorRef, action, at }`. Changes to the key registry and to saved keys of providers and MCP servers have a log of their own beside the registry, so agents that work in the project do not change it by accident. **Keys and people** reads both to show what was changed with a key. The web app also shows who works on a plan step, and who is connected (live presence, from authenticated WebSockets).
 
 ## External agents
 

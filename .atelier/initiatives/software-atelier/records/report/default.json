@@ -3,7 +3,7 @@
   "collection": "report",
   "data": {
     "status": "passed",
-    "summary": "All 21 steps are done and all seven checks of the plan passed at commit 1967cc9. Measures: (1) Hyperagentic concepts named in Core: none apart from the named exceptions of the term check, which passes. (2) Imports that break a rule of layers, areas, programs, use cases, or public entry points: none, `test/architecture.test.ts` passes 16 of 16. (3) Largest file in model/ and application/ of Core and the Playbook: 741 lines (claim-tasks.ts), was 2,495, target under 800 met. (4) Files at the top of the embedded Playbook: none, only its application/, infrastructure/ and model/ folders, was 42; met. The workspace has to be upgraded (core data 7 to 8, Hyperagentic 5 to 6), after which Atelier is started from the project again.",
+    "summary": "This report is about the earlier plan \"Align the code with the domain\", not about the sign-in plan, of which nothing is built yet. All 21 steps of the earlier plan are done, and its seven checks passed at commit 1967cc9. Measures: (1) Hyperagentic concepts named in Core: none apart from the named exceptions of the term check, which passes. (2) Imports that break a rule of layers, areas, programs, use cases, or public entry points: none, `test/architecture.test.ts` passes 16 of 16. (3) Largest file in model/ and application/ of Core and the Playbook: 741 lines (claim-tasks.ts), was 2,495, target under 800 met. (4) Files at the top of the embedded Playbook: none, only its application/, infrastructure/ and model/ folders, was 42; met. The workspace has since been upgraded (core data 7 to 8, Hyperagentic 5 to 6).",
     "builtItems": [
       "Code layout: folders by layer, area, use case and program, for Core and the embedded Playbook; AtelierService replaced by the narrow Atelier interface.",
       "Generic mechanisms: task origins, series, result fields and awaited records replace Hyperagentic words in Core; measures and assessment are Playbook records.",
@@ -58,7 +58,7 @@
     ],
     "remainingWork": [],
     "machineryImprovements": [],
-    "updatedAt": "2026-12-30T02:45:33.740Z"
+    "updatedAt": "2026-12-31T14:37:24.089Z"
   },
-  "updatedAt": "2026-12-30T02:45:33.740Z"
+  "updatedAt": "2026-12-31T14:37:24.089Z"
 }

@@ -1,0 +1,32 @@
+{
+  "id": "cmt-33409a3b",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mybph6eq",
+    "label": "\"Claude Code\" (Background: two ways into Atelier)",
+    "artifactId": "record:questions:q-agent-inputs-cli",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "Claude Code",
+      "prefix": "chine. Mostly agents run these, such as",
+      "containerComponent": "markdown-viewer",
+      "heading": "Background: two ways into Atelier"
+    }
+  },
+  "author": "human",
+  "body": "What about internal agents?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "Claude Code"
+  },
+  "createdAt": "2026-12-31T15:15:29.361Z",
+  "signalId": "sig-25a7c1d3",
+  "resolutionNote": "Built-in agents are now in the background and the example. They get a pass for their role, and can also use your CLI key in their shell. With \"Only in the browser\", they need your click too. With the CLI option, the architect and the editor can add skills alone.",
+  "resolvedAt": "2026-12-31T15:15:48.845Z",
+  "handledBy": "claude-code"
+}

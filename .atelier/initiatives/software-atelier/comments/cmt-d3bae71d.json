@@ -1,0 +1,32 @@
+{
+  "id": "cmt-d3bae71d",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mybp3zmg",
+    "label": "\"without this permission\"",
+    "artifactId": "record:questions:q-agent-inputs-cli",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "without this permission",
+      "prefix": "an its role, so the shell of every role",
+      "suffix": "is blocked from then on.",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "body": "What permission?\n\nWrite this down as a step by step scenario so I can understand better",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "without this permission"
+  },
+  "createdAt": "2026-12-31T15:05:14.029Z",
+  "signalId": "sig-86b32b81",
+  "resolutionNote": "The question now names the permission (\"change what agents use\": import, adopt, and remove skills, MCP servers, and Pi extensions) and shows step by step what happens at the update, and the same steps with \"Only in the browser\".",
+  "resolvedAt": "2026-12-31T15:05:32.764Z",
+  "handledBy": "claude-code"
+}

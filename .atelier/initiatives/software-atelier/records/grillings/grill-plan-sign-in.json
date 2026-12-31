@@ -13,533 +13,244 @@
     "status": "clear",
     "repeat": true,
     "maxRounds": 20,
-    "note": "Check the plan record itself (plan:default, 17 steps), not only this page. Can a coding agent execute every step in order, with only the plan, the pages it links and the code? Look at: order and dependencies, steps that leave the repository broken or a security gap open in between, anything the design or model pages ask for that no step does, anything a step says that contradicts them or the code, checks that cannot pass or do not prove the goal, steps that are too big, and the documentation in all four kinds.",
-    "agent": "claude-code",
-    "freshAgent": "claude-code",
-    "startedAt": "2026-12-31T09:53:06.561Z",
-    "finishedAt": "2026-12-31T10:36:13.628Z",
+    "note": "The sign-in pages and the plan changed since the last grilling. Check each step of the plan against the current pages and decisions, also against the page \"How to edit what agents read\".",
+    "startedAt": "2026-12-31T16:46:26.679Z",
+    "finishedAt": "2026-12-31T17:05:28.024Z",
     "rounds": [
       {
         "by": "interview",
-        "summary": "Went through all 17 steps with the design, the models, and the code, and corrected the plan. It has 22 steps now, because three steps held work that can be checked apart.",
-        "found": [
-          "Until the login is switched on, nothing said what a request without an actor means. Its tasks would have waited forever. The plan now says what off means.",
-          "The new program uses the real key registry and password store of your account, so trying a step by hand would have changed them. A script now builds a program with its own folder and store.",
-          "Removing the switch would have broken most of the tests in one step. A step before it moves all tests to the login.",
-          "The extension approval came before the storage that it needs.",
-          "The step for the gate, for senders, and for other machines were too large. Checks inside a request, whose agent it is, who did what, and SSO are steps of their own.",
-          "An answer of somebody without the right to send work would have failed between two steps.",
-          "In no step: init and recovery activate still run extension code, questions that only an admin answers, renamed permissions, the list of waiting tasks, the button that sends only your comments, and a flag for a new signing key.",
-          "Nothing checked the sign-in through a proxy from another folder, or that an exported website asks for no key.",
-          "The upgrade of role names left out archived plan steps.",
-          "The command of the export check could not run in a shell as written."
+        "summary": "Compared all 22 steps with the current sign-in pages, the page about what agents read, and the new decisions. The order of the steps holds. The plan was already changed together with the pages.",
+        "found": [],
+        "minor": [
+          "Three things of the last corrections had no check yet: the warnings before keys and links end, a web app that still runs with an old signing key, and what the upgrade instructions say about trust and roles of extensions."
         ],
         "questions": [],
-        "at": "2026-12-31T09:56:06.638Z",
+        "at": "2026-12-31T16:47:01.590Z",
         "changes": {
           "items": [
             {
-              "before": "ea74761a28d6",
-              "after": "4be927107215",
-              "id": "access-gaps"
-            },
-            {
-              "before": "610a3b5627f3",
-              "after": "84bffe8d16a9",
-              "id": "access-names"
-            },
-            {
-              "before": "0223c2da94f8",
-              "after": "c9a3725a331e",
-              "id": "access-extension-approval"
-            },
-            {
-              "before": "672babac63fa",
-              "after": "5e9213ae570c",
-              "id": "access-model"
-            },
-            {
-              "before": "3b00d44400ac",
-              "after": "3957c7874fc7",
-              "id": "access-storage"
-            },
-            {
-              "before": "7cf60ff153bf",
-              "after": "05ff17367417",
-              "id": "access-gate"
-            },
-            {
-              "before": "c99426d00b78",
-              "after": "57fa031c4fe8",
+              "before": "f916dbb0ea6a",
+              "after": "4a97df9c86f4",
               "id": "access-browser"
             },
             {
-              "before": "cc068da67e95",
-              "after": "7678500e22b9",
-              "id": "access-cli"
-            },
-            {
-              "before": "e1b609c0eb93",
-              "after": "2b907af556cf",
-              "id": "access-controller"
-            },
-            {
-              "before": "ab92b09010ac",
-              "after": "549eedb1bbe6",
+              "before": "d05d52280049",
+              "after": "ea414cf28716",
               "id": "access-people"
             },
             {
-              "before": "154ac90c6ff7",
-              "after": "c5d9eac8eacc",
-              "id": "access-senders"
-            },
-            {
-              "before": "a56668b4fb47",
-              "after": "f2d53dd7094c",
-              "id": "access-remote"
-            },
-            {
-              "before": "4438548a912c",
-              "after": "b368e1a97943",
-              "id": "access-turn-on"
-            },
-            {
-              "before": "7b55974f38cd",
-              "after": "8d7cbe08ae18",
-              "id": "access-docs"
-            },
-            {
-              "after": "c63994840b98",
-              "id": "access-inside"
-            },
-            {
-              "after": "4d827a8d2bd9",
-              "id": "access-agents"
-            },
-            {
-              "after": "9e56dc948638",
-              "id": "access-who-did-what"
-            },
-            {
-              "after": "357e286d66c8",
-              "id": "access-sso"
-            },
-            {
-              "after": "c9bd71eb7174",
-              "id": "access-tests-sign-in"
-            }
-          ],
-          "order": {
-            "before": [
-              "access-gaps",
-              "access-names",
-              "access-extension-approval",
-              "access-model",
-              "access-storage",
-              "access-review-core",
-              "access-gate",
-              "access-browser",
-              "access-cli",
-              "access-controller",
-              "access-people",
-              "access-senders",
-              "access-remote",
-              "access-turn-on",
-              "access-docs",
-              "access-review-security",
-              "access-review-product"
-            ],
-            "after": [
-              "access-gaps",
-              "access-names",
-              "access-model",
-              "access-storage",
-              "access-extension-approval",
-              "access-review-core",
-              "access-gate",
-              "access-inside",
-              "access-browser",
-              "access-cli",
-              "access-controller",
-              "access-people",
-              "access-senders",
-              "access-agents",
-              "access-who-did-what",
-              "access-remote",
-              "access-sso",
-              "access-tests-sign-in",
-              "access-turn-on",
-              "access-docs",
-              "access-review-security",
-              "access-review-product"
-            ]
-          },
-          "plan": {
-            "before": "c2aaec9d1663",
-            "after": "4657100389d8"
-          },
-          "text": {
-            "before": "1abf11eebd6f",
-            "after": "c1b6af0a67eb"
-          }
-        }
-      },
-      {
-        "by": "fresh",
-        "summary": "Corrected five points and six small ones that a fresh check found.",
-        "found": [
-          "The editor could not send the task that applies a decision after an answer. It now starts with the same sets as the architect.",
-          "Code layout let a person who is not an admin turn on an extension of Pi, which can run any code. Only an admin may.",
-          "A variable could move the answer about whether a project is trusted, and the folder of Pi.",
-          "Two checks were about adding skills and importing, which do not exist yet.",
-          "The recovery flag of serve was in no step."
-        ],
-        "minor": [
-          "Who may create an initiative, what the boundary check covers, who allowed an extension, two proofs without a step, and guides that would be wrong for a while."
-        ],
-        "questions": [],
-        "at": "2026-12-31T10:02:13.269Z",
-        "changes": {
-          "items": [
-            {
-              "before": "57fa031c4fe8",
-              "after": "8c584af64372",
-              "id": "access-browser"
-            },
-            {
-              "before": "7678500e22b9",
-              "after": "b5b919a1390d",
-              "id": "access-cli"
-            },
-            {
-              "before": "2b907af556cf",
-              "after": "41a5097ffc32",
-              "id": "access-controller"
-            },
-            {
-              "before": "9e56dc948638",
-              "after": "dc94d93b843a",
-              "id": "access-who-did-what"
-            },
-            {
-              "before": "b368e1a97943",
-              "after": "bd1457f34b51",
+              "before": "32880b9dc1c5",
+              "after": "1bf53b98e6c1",
               "id": "access-turn-on"
             }
           ]
         }
       },
       {
-        "by": "interview",
-        "summary": "Checked the corrections of the last round against the scripts and pages, and corrected one.",
-        "found": [
-          "The scripts that check the binary and compare models name the folder of Pi in a variable, which the controller will ignore without a terminal. Their programs now have it built in."
-        ],
-        "questions": [],
-        "at": "2026-12-31T10:02:50.644Z",
-        "changes": {
-          "items": [
-            {
-              "before": "3957c7874fc7",
-              "after": "7bf63f52b392",
-              "id": "access-storage"
-            },
-            {
-              "before": "41a5097ffc32",
-              "after": "90aa7fbf88e5",
-              "id": "access-controller"
-            }
-          ]
-        }
-      },
-      {
         "by": "fresh",
-        "summary": "Corrected two points and two small ones that a second fresh check found.",
+        "summary": "An agent without the context of this plan checked all steps against the design and the code. It found one point that matters and one small one, and changed nothing.",
         "found": [
-          "Two tests that the first steps need were failing, because the glossary has terms of the login that its page and the list of old names did not know. Both are fixed now, and pass.",
-          "The step that removes two exports left their upgrade text to a much later step, so a test would have failed in between."
+          "The step for keys and people checks that tasks go on after you sign out, but only the next step saves who sent a task. The check would pass with nothing built, and no later step repeats it."
         ],
         "minor": [
-          "A check in the step for storage was about a sign-in that does not exist at that point, and two scripts need the login off until they can sign in."
+          "The prompt for connecting an agent already says to sign in while the login is still off."
         ],
         "questions": [],
-        "at": "2026-12-31T10:11:41.511Z",
-        "changes": {
-          "items": [
-            {
-              "before": "5e9213ae570c",
-              "after": "5aeb3c6ffe03",
-              "id": "access-model"
-            },
-            {
-              "before": "7bf63f52b392",
-              "after": "54d35c7b011c",
-              "id": "access-storage"
-            },
-            {
-              "before": "05ff17367417",
-              "after": "68184cc0b6da",
-              "id": "access-gate"
-            },
-            {
-              "before": "bd1457f34b51",
-              "after": "fa2ad5c2816c",
-              "id": "access-turn-on"
-            },
-            {
-              "before": "8d7cbe08ae18",
-              "after": "211934804824",
-              "id": "access-docs"
-            }
-          ]
-        }
-      },
-      {
-        "by": "interview",
-        "summary": "Read the corrected steps again and made two sentences clear about whether the login is on.",
-        "found": [],
-        "minor": [
-          "Two sentences did not say that they hold only with the login on."
-        ],
-        "questions": [],
-        "at": "2026-12-31T10:12:13.493Z",
-        "changes": {
-          "items": [
-            {
-              "before": "c9a3725a331e",
-              "after": "400ecbc312d7",
-              "id": "access-extension-approval"
-            },
-            {
-              "before": "68184cc0b6da",
-              "after": "13089608156b",
-              "id": "access-gate"
-            }
-          ]
-        }
-      },
-      {
-        "by": "fresh",
-        "summary": "Corrected three points and five small ones that a third fresh check found.",
-        "found": [
-          "Nothing said how a Playbook or an extension declares its own permissions and sets, although later steps use them. Code layout has the contract now, and a test checks that nobody gets a new permission before an admin confirms.",
-          "The prompt that you copy to connect an agent said nothing about signing in, private or shared, or a web app on another machine.",
-          "Who did work that cost something was decided, but in no step."
-        ],
-        "minor": [
-          "A script that broke one step too early, tests that could save an approval in your account, the lists of a role in the web app, seen marks from before, and settings of roles from an extension that is allowed later."
-        ],
-        "questions": [],
-        "at": "2026-12-31T10:17:52.015Z",
-        "changes": {
-          "items": [
-            {
-              "before": "84bffe8d16a9",
-              "after": "66ded3431616",
-              "id": "access-names"
-            },
-            {
-              "before": "5aeb3c6ffe03",
-              "after": "b53a7b2bf3a5",
-              "id": "access-model"
-            },
-            {
-              "before": "400ecbc312d7",
-              "after": "8253980ac0d3",
-              "id": "access-extension-approval"
-            },
-            {
-              "before": "8c584af64372",
-              "after": "d2f6ad56e10d",
-              "id": "access-browser"
-            },
-            {
-              "before": "b5b919a1390d",
-              "after": "44db75224dd2",
-              "id": "access-cli"
-            },
-            {
-              "before": "549eedb1bbe6",
-              "after": "e7139bd29286",
-              "id": "access-people"
-            },
-            {
-              "before": "4d827a8d2bd9",
-              "after": "5648baa0e498",
-              "id": "access-agents"
-            },
-            {
-              "before": "f2d53dd7094c",
-              "after": "bb2f8eb4c484",
-              "id": "access-remote"
-            },
-            {
-              "before": "c9bd71eb7174",
-              "after": "79a8deb84640",
-              "id": "access-tests-sign-in"
-            },
-            {
-              "before": "fa2ad5c2816c",
-              "after": "c6bbccc61c96",
-              "id": "access-turn-on"
-            }
-          ]
-        }
-      },
-      {
-        "by": "interview",
-        "summary": "Checked the last corrections against the code.",
-        "found": [],
-        "minor": [
-          "The type of a role is called Role in the code, and a command sends its key also while the login is off, which a script needs."
-        ],
-        "questions": [],
-        "at": "2026-12-31T10:18:18.365Z",
-        "changes": {
-          "items": [
-            {
-              "before": "44db75224dd2",
-              "after": "6f5c4c60a3c6",
-              "id": "access-cli"
-            }
-          ]
-        }
-      },
-      {
-        "by": "fresh",
-        "summary": "Corrected one point and three small ones that a fourth fresh check found.",
-        "found": [
-          "A shared agent would have become private after its first signal, because the command that it gets for listening again left out that it is shared."
-        ],
-        "minor": [
-          "A check for the drift command, whether a shell waits for an admin, and exporting while a web app runs."
-        ],
-        "questions": [],
-        "at": "2026-12-31T10:23:28.795Z",
-        "changes": {
-          "items": [
-            {
-              "before": "5648baa0e498",
-              "after": "9d18a471edff",
-              "id": "access-agents"
-            },
-            {
-              "before": "bb2f8eb4c484",
-              "after": "9314001bc299",
-              "id": "access-remote"
-            }
-          ]
-        }
-      },
-      {
-        "by": "interview",
-        "summary": "Looked for the same mistake in other places, and made one check stricter.",
-        "found": [],
-        "minor": [
-          "The check for an agent on another machine now also covers the command for listening again."
-        ],
-        "questions": [],
-        "at": "2026-12-31T10:23:54.500Z",
-        "changes": {
-          "items": [
-            {
-              "before": "9314001bc299",
-              "after": "c25b2c7daa22",
-              "id": "access-remote"
-            }
-          ]
-        }
-      },
-      {
-        "by": "fresh",
-        "summary": "Corrected one point and three small ones that a fifth fresh check found.",
-        "found": [
-          "Somebody who may write but not decide could have deleted an accepted decision or an answered question."
-        ],
-        "minor": [
-          "Whether the upgrade message still arrives, tests that would open a browser, and packages that extensions import from Atelier."
-        ],
-        "questions": [],
-        "at": "2026-12-31T10:29:35.613Z",
-        "changes": {
-          "items": [
-            {
-              "before": "8253980ac0d3",
-              "after": "d88ba106e35f",
-              "id": "access-extension-approval"
-            },
-            {
-              "before": "13089608156b",
-              "after": "00d3697411f3",
-              "id": "access-gate"
-            },
-            {
-              "before": "c63994840b98",
-              "after": "a60fc3a198b2",
-              "id": "access-inside"
-            },
-            {
-              "before": "d2f6ad56e10d",
-              "after": "77d66bae0bf9",
-              "id": "access-browser"
-            }
-          ]
-        }
-      },
-      {
-        "by": "interview",
-        "summary": "Looked for other ways to change or remove a decision or an answer: change sets and operations save through the same check, and closing an iteration only archives. Found nothing more.",
-        "found": [],
-        "questions": [],
-        "at": "2026-12-31T10:30:02.375Z",
+        "at": "2026-12-31T16:51:12.048Z",
         "changes": {
           "items": []
         }
       },
       {
-        "by": "fresh",
-        "summary": "A sixth fresh check found nothing that leads to a wrong result. Corrected the three small points that it named.",
-        "found": [],
+        "by": "interview",
+        "summary": "Checked both points of the fresh agent and corrected three steps of the plan.",
+        "found": [
+          "The check about tasks after signing out moved to the step that saves who sent a task."
+        ],
         "minor": [
-          "What `serve` does about keys and links while the login is off, in which step a role of a later allowed extension gets its settings, and which step has which side of a WebSocket."
+          "The prompt for connecting an agent says to sign in only while the login is on."
         ],
         "questions": [],
-        "at": "2026-12-31T10:35:55.778Z",
+        "at": "2026-12-31T16:51:21.897Z",
         "changes": {
           "items": [
             {
-              "before": "66ded3431616",
-              "after": "84bffe8d16a9",
-              "id": "access-names"
+              "before": "e5a062665e0b",
+              "after": "0135c2aa86a4",
+              "id": "access-cli"
             },
             {
-              "before": "d88ba106e35f",
-              "after": "7cc7a761d300",
-              "id": "access-extension-approval"
+              "before": "ea414cf28716",
+              "after": "0de56ccc5d22",
+              "id": "access-people"
             },
             {
-              "before": "00d3697411f3",
-              "after": "6712ea13b32a",
-              "id": "access-gate"
+              "before": "a2095f91a43a",
+              "after": "2a4da6041623",
+              "id": "access-senders"
             }
-          ],
-          "plan": {
-            "before": "4657100389d8",
-            "after": "8e7d256c28b2"
-          }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "Another agent without the context of this plan checked all steps against the design and the code. It found two points that matter and two small ones, and changed nothing.",
+        "found": [
+          "Four large steps do not link to the design that they build. An agent that reads only its step would miss rules, such as that a link counts as used only after a click.",
+          "Three checks about the password store pass even if nothing is built, because the program for trying the steps uses a file instead of a password store."
+        ],
+        "minor": [
+          "A step tests a web app elsewhere before one can be reached there, and only one case of a container without a user account has a check."
+        ],
+        "questions": [],
+        "at": "2026-12-31T16:56:30.933Z",
+        "changes": {
+          "items": []
         }
       },
       {
         "by": "interview",
-        "summary": "The small points of the last fresh check were corrected with it.",
-        "found": [],
+        "summary": "Checked the points of the fresh agent and corrected eight steps of the plan.",
+        "found": [
+          "Each step now links to the sections of the design that it builds.",
+          "The checks about the password store now run against a store for tests that can be there, be missing, or not open."
+        ],
+        "minor": [
+          "The two small points are corrected."
+        ],
         "questions": [],
-        "at": "2026-12-31T10:36:13.628Z",
+        "at": "2026-12-31T16:56:51.879Z",
+        "changes": {
+          "items": [
+            {
+              "before": "4a97df9c86f4",
+              "after": "5f6c43778965",
+              "id": "access-browser"
+            },
+            {
+              "before": "0135c2aa86a4",
+              "after": "7f43a0b60364",
+              "id": "access-cli"
+            },
+            {
+              "before": "0de56ccc5d22",
+              "after": "94ae33addba4",
+              "id": "access-people"
+            },
+            {
+              "before": "23ce0c4335d7",
+              "after": "95bd0ccc9608",
+              "id": "access-remote"
+            },
+            {
+              "before": "1bf53b98e6c1",
+              "after": "96ce792378a9",
+              "id": "access-turn-on"
+            },
+            {
+              "before": "70184b532421",
+              "after": "b4b2241cd1e5",
+              "id": "access-docs"
+            },
+            {
+              "before": "89866d868895",
+              "after": "c5d5b2eed884",
+              "id": "access-review-security"
+            },
+            {
+              "before": "8ee2d5b27ff1",
+              "after": "c6ad6191fd1c",
+              "id": "access-review-product"
+            }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "Another agent without the context of this plan checked all steps against the design and the code. It found five points that matter, all with the same cause: a rule of the design is on a page that the step does not name. It changed nothing.",
+        "found": [
+          "The step for the controller does not say that it has to check the web app before it sends its key.",
+          "The step for SSO does not say that the web app warns you before turning it on ends the keys of others.",
+          "The button for your comments could send comments from before the login, which it has to list apart.",
+          "The dialog for a new permission does not name the roles whose shell it would block.",
+          "Nothing limits how many logins somebody can ask for."
+        ],
+        "questions": [],
+        "at": "2026-12-31T17:01:55.293Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Checked the five points against the design and corrected five steps. A new rule for the whole plan says to read the design and the code layout before each step, so that no rule is lost because a step does not repeat it.",
+        "found": [
+          "All five rules are now in their steps, each with a check.",
+          "The plan now says to read the design and the code layout before each step."
+        ],
+        "questions": [],
+        "at": "2026-12-31T17:02:05.223Z",
+        "changes": {
+          "items": [
+            {
+              "before": "7f43a0b60364",
+              "after": "b496ca9e9393",
+              "id": "access-cli"
+            },
+            {
+              "before": "8e56a2087fc1",
+              "after": "bd6755dc9bfc",
+              "id": "access-controller"
+            },
+            {
+              "before": "94ae33addba4",
+              "after": "f01041da506e",
+              "id": "access-people"
+            },
+            {
+              "before": "2a4da6041623",
+              "after": "99adb69c4fa9",
+              "id": "access-senders"
+            },
+            {
+              "before": "0e39692cdb1f",
+              "after": "855e8e8fd5d0",
+              "id": "access-sso"
+            }
+          ],
+          "plan": {
+            "before": "8e7d256c28b2",
+            "after": "ca074062c06d"
+          }
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "Another agent without the context of this plan checked all steps against the design and the code. It found nothing that matters and one small point, and changed nothing.",
+        "found": [],
+        "minor": [
+          "While the login is still off, nobody is known who could be saved with an answer about trust."
+        ],
+        "questions": [],
+        "at": "2026-12-31T17:05:17.756Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the small point of the last check on the model page.",
+        "found": [],
+        "minor": [
+          "An answer about trust can be saved without a name while the login is off."
+        ],
+        "questions": [],
+        "at": "2026-12-31T17:05:28.024Z",
         "changes": {
           "items": []
         }
       }
     ]
   },
-  "updatedAt": "2026-12-31T10:36:13.864Z"
+  "updatedAt": "2026-12-31T17:05:28.237Z"
 }

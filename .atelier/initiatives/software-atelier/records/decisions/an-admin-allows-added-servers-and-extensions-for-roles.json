@@ -1,0 +1,41 @@
+{
+  "id": "an-admin-allows-added-servers-and-extensions-for-roles",
+  "collection": "decisions",
+  "data": {
+    "id": "an-admin-allows-added-servers-and-extensions-for-roles",
+    "title": "An admin allows MCP servers and Pi extensions that somebody else adds",
+    "verdict": "If somebody who is not an admin adds an MCP server or turns on a Pi extension, no role gets it until an admin allows it in the browser.",
+    "rationale": "More tools for a role stay with admins, so whoever may change the directory of Atelier cannot give agents more on their own. The other choice was to let it count at once for whoever has the permission to change the directory. See [How to edit what agents read](page:solution-edit-agent-inputs).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "admin-is-the-one-role-above-everybody-else",
+      "you-choose-which-pi-extensions-an-agent-loads",
+      "own-mcp-servers-are-imported-like-the-rest"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T15:23:53.360Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "admin approval is fine (I confirm)",
+      "at": "2026-12-31T14:43:23.283Z"
+    },
+    "replacement": {
+      "by": [
+        "skills-mcp-servers-and-pi-extensions-follow-one-rule"
+      ],
+      "approval": {
+        "kind": "quote",
+        "quote": "there shouldn't be a difference between skills and mcp servers and pi extensions all of them should follow the same. Let's do it like skills for all of them",
+        "at": "2026-12-31T15:23:53.360Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-31T15:23:53.360Z"
+}

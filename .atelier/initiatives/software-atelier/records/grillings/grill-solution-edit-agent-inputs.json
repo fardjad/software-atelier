@@ -11,97 +11,155 @@
     ],
     "status": "clear",
     "repeat": true,
-    "maxRounds": 5,
-    "startedAt": "2026-12-30T07:58:33.783Z",
-    "finishedAt": "2026-12-30T08:04:32.403Z",
+    "maxRounds": 20,
+    "note": "One sentence changed since the last grilling: the list of rights that stay with admins. The sign-in pages changed too. Check that the page still fits them.",
+    "startedAt": "2026-12-31T17:09:20.074Z",
+    "finishedAt": "2026-12-31T17:21:22.402Z",
     "rounds": [
       {
         "by": "interview",
-        "summary": "Compared the page with its decisions, the sign-in page, the code, and Pi 1.12. One gap was left, and it is corrected: who sees the arguments and addresses of MCP servers after the login.",
-        "found": [
-          "After the login, everybody who signs in could have seen the arguments and addresses of MCP servers, which can contain keys. Now only the owner sees them completely, also in Connections."
-        ],
+        "summary": "Compared the changed sentence and the parts about permissions, trust, and roles with the current sign-in pages. They fit together, and nothing had to change.",
+        "found": [],
         "questions": [],
-        "at": "2026-12-30T08:00:03.954Z",
+        "at": "2026-12-31T17:09:36.667Z",
         "changes": {
-          "items": [
-            {
-              "before": "77e1f62d2031",
-              "after": "45b3c1e6e4c2",
-              "id": "How an agent adopts one"
-            },
-            {
-              "before": "e78436653201",
-              "after": "c1506e3554ca",
-              "id": "What a write must not break"
-            },
-            {
-              "before": "f3be34c2dab5",
-              "after": "c13bed11de08",
-              "id": "Who may write"
-            },
-            {
-              "before": "2d96d8361ef4",
-              "after": "3f5c3ad4bfa9",
-              "id": "When a change counts"
-            }
-          ]
+          "items": []
         }
       },
       {
         "by": "fresh",
-        "summary": "Checked the page with fresh eyes against its decisions, the sign-in page, the code, and Pi 1.12. One gap can leave an adopted extension without any effect, and two small points are left. Nothing on the page was changed.",
+        "summary": "Another agent without the context of this page checked it against the changed sign-in pages. The page still fits them. It found two narrow points that matter and one small one, and changed nothing.",
         "found": [
-          "How an agent adopts one: the page only warns about `pi install`, but an extension that is published as a Pi package often does not work after it was copied to `~/.pi/agent/extensions/` either. Atelier lists a folder only if it has an `index.ts` or `index.js`, or a `package.json` whose `pi.extensions` names a file or a folder with such an index (`src/infrastructure/shared/pi-extensions.ts`). The documented layout of Pi packages, with the code in `extensions/` and no manifest, and patterns such as `extensions/*.ts` are not found. I tested a package without a manifest and one that names `./extensions`: neither is listed. So the agent reports that it is done and tells you to turn the extension on, but it never appears in Atelier, and nothing says why. The agent has to check this before it asks you, and say so if the extension would not be found as it is."
+          "You decided that what an agent adds counts at once. A server with a plain value that is no key waits until a person types it, and the page does not say that this is an exception.",
+          "A saved login to a server is not protected like a saved key. If somebody changes the oauth settings of the server, the login could go to another place."
         ],
         "minor": [
-          "How an agent adopts one: the page does not say when the agent checks whether the name of an extension is still turned on. If it checks only after installing, a new instance can already run the extension. It should check before it asks you in step 4, and say it in that question.",
-          "What a write must not break: people without full access see an address \"without its path and what follows\". An address can also have a name and a password before the host, as in `https://name:password@host`. These have to be hidden too."
+          "One older answer says that your own Pi in the terminal loads an adopted extension, and the page does not say that this no longer counts."
         ],
         "questions": [],
-        "at": "2026-12-30T08:02:18.431Z",
+        "at": "2026-12-31T17:12:53.465Z",
         "changes": {
           "items": []
         }
       },
       {
         "by": "interview",
-        "summary": "Checked the three points of the fresh agent against the code. All were right, and the page is corrected.",
+        "summary": "Checked the points of the fresh agent against the code and the decisions, and corrected the page.",
         "found": [
-          "The agent could install an extension that Atelier never lists, because many Pi packages have no index file and do not name their file in package.json. It now checks this before it asks you, and shows what it would change."
+          "The page now names the one exception to \"counts at once\", and why.",
+          "A login to a server now also ends if its oauth settings change."
         ],
         "minor": [
-          "The agent now checks before installing whether the name of an extension or a skill is still turned on or off, and says it in its question.",
-          "People other than the owner now see only the host and port of the address of an MCP server, so a name and password in it stay hidden."
+          "The small point is corrected."
         ],
         "questions": [],
-        "at": "2026-12-30T08:02:57.875Z",
+        "at": "2026-12-31T17:13:04.307Z",
         "changes": {
           "items": [
             {
-              "before": "45b3c1e6e4c2",
-              "after": "d82157b4d2c7",
-              "id": "How an agent adopts one"
+              "before": "9405563f7304",
+              "after": "a79f9b58a115",
+              "id": "MCP servers"
             },
             {
-              "before": "c1506e3554ca",
-              "after": "5d6a252e1cb9",
-              "id": "What a write must not break"
+              "before": "ab777c3cb03e",
+              "after": "a8df37af5267",
+              "id": "Adopting from a URL"
+            },
+            {
+              "before": "5545d152d191",
+              "after": "7bb80b1607cd",
+              "id": "Who may change the directory"
             }
           ]
         }
       },
       {
         "by": "fresh",
-        "summary": "Checked the page with fresh eyes against its decisions, the sign-in page, the code, and Pi 1.12. Nothing was wrong or missing that would mislead somebody who follows it. Nothing on the page was changed.",
-        "found": [],
+        "summary": "Another agent without the context of this page checked it, with the last corrections. It found one point that matters and two small ones, and changed nothing.",
+        "found": [
+          "If `AGENTS.md` is a link that leads out of the project, Atelier shows the file behind it. Somebody could make it lead to a private file of yours, and everybody who may read would see it."
+        ],
+        "minor": [
+          "The request for trust names only two of the ways to add something, and an import does not say what happens if the link itself leads to a file that it leaves out."
+        ],
         "questions": [],
-        "at": "2026-12-30T08:04:32.403Z",
+        "at": "2026-12-31T17:16:56.898Z",
         "changes": {
           "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Checked the points of the fresh agent against the code and the decisions, and corrected the page.",
+        "found": [
+          "Atelier no longer shows what is in a file outside the project that `AGENTS.md` leads to, only where the link leads."
+        ],
+        "minor": [
+          "The two small points are corrected."
+        ],
+        "questions": [],
+        "at": "2026-12-31T17:17:07.881Z",
+        "changes": {
+          "items": [
+            {
+              "before": "135989a771e9",
+              "after": "a300562e1ae2",
+              "id": "Skills, MCP servers, and extensions"
+            },
+            {
+              "before": "fe6fcdf65ac2",
+              "after": "f3dd8b79aad9",
+              "id": "Turning them on"
+            },
+            {
+              "before": "e2e5adf72a75",
+              "after": "16767e3ef218",
+              "id": "AGENTS.md"
+            }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "Another agent without the context of this page checked it, with the last corrections. It found nothing that matters and two small points, and changed nothing.",
+        "found": [],
+        "minor": [
+          "A copy with files that Git ignores would look changed for everybody else.",
+          "The page does not say that `.pi/SYSTEM.md` and `.pi/prompts/` stay as they are."
+        ],
+        "questions": [],
+        "at": "2026-12-31T17:21:11.544Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the two small points of the last check.",
+        "found": [],
+        "minor": [
+          "A file that Git ignores counts as missing for others, and not as a change.",
+          "The page says that the other files of Pi stay as they are."
+        ],
+        "questions": [],
+        "at": "2026-12-31T17:21:22.402Z",
+        "changes": {
+          "items": [
+            {
+              "before": "f5ec87c1755d",
+              "after": "6e6e503216ac",
+              "id": "What I understood from your comment"
+            },
+            {
+              "before": "a300562e1ae2",
+              "after": "d98368b086d0",
+              "id": "Skills, MCP servers, and extensions"
+            }
+          ]
         }
       }
     ]
   },
-  "updatedAt": "2026-12-30T08:04:32.561Z"
+  "updatedAt": "2026-12-31T17:21:22.644Z"
 }

@@ -1,0 +1,32 @@
+{
+  "id": "cmt-ba4cbdc1",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mybpjbos",
+    "label": "\"So \"only in the browser\" means that a person has…\" (Background: how you and agents get into Atelier)",
+    "artifactId": "record:questions:q-agent-inputs-cli",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "So \"only in the browser\" means that a person has to click",
+      "suffix": ". \"A CLI can have it\" means that an agen",
+      "containerComponent": "markdown-viewer",
+      "heading": "Background: how you and agents get into Atelier"
+    }
+  },
+  "author": "human",
+  "body": "tell me the full scenario",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "So \"only in the browser\" means that a person has to click"
+  },
+  "createdAt": "2026-12-31T15:17:09.500Z",
+  "signalId": "sig-90e4b21a",
+  "resolutionNote": "The question now has the full scenario, from signing in to agents having the skill: seven steps with \"only in the browser\", what happens if an agent tries to skip your click, and the same steps if a CLI can have the permission.",
+  "resolvedAt": "2026-12-31T15:17:30.043Z",
+  "handledBy": "claude-code"
+}

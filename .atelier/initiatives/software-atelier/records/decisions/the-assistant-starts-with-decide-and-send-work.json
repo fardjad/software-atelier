@@ -1,0 +1,35 @@
+{
+  "id": "the-assistant-starts-with-decide-and-send-work",
+  "collection": "decisions",
+  "data": {
+    "id": "the-assistant-starts-with-decide-and-send-work",
+    "title": "The assistant may also decide and send work from the start",
+    "verdict": "The assistant starts with the sets \"Edit\" and \"Decide and send work\", as the architect and the editor do. So it can add skills, MCP servers, and Pi extensions, send work to other agents, and use its shell while your CLI key may do everything. Auto still takes the assistant when you adopt something from a URL.",
+    "rationale": "Chosen over Auto taking the editor for this. With \"Edit\" alone, the assistant could neither download nor save what it should adopt, because its shell would be blocked. The cost is that the general assistant can also send work to other agents. Like every role, it never accepts a decision as a person. See [How to edit what agents read](page:solution-edit-agent-inputs) and [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section",
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "a-role-starts-with-the-sets-its-playbook-names",
+      "you-start-adopting-with-a-url-under-agents",
+      "skills-mcp-servers-and-pi-extensions-follow-one-rule",
+      "a-shell-is-blocked-while-your-cli-may-do-more-than-its-role"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T15:30:21.442Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-auto-agent",
+      "quote": "Auto keeps the assistant, and the assistant may do more",
+      "at": "2026-12-31T15:30:01.529Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-31T15:30:21.442Z"
+}

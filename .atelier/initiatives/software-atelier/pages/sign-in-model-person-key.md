@@ -10,7 +10,7 @@ dependsOn:
 title: Person, key, and sign-in link
 summary: What the key registry holds, how a key and a link live and end, and the
   storage port.
-updatedAt: 2026-12-31T10:02:11.926Z
+updatedAt: 2026-12-31T17:05:26.817Z
 ---
 
 Part of [keys, people, and permissions](page:sign-in-model). The behavior and your choices are in [How you and the CLI sign in](page:solution-sign-in).
@@ -21,16 +21,18 @@ The registry is one per user of a machine. It is not in the workspace.
 
 ```ts
 interface Registry {
+  signingKey?: { from: "store" | "variable"; fingerprint: Fingerprint };  // the current one. If serve finds another, it stops until the flag accepts it
   self?: ActorId;                              // you: the first printed link ever used
   people: Record<ActorId, Person>;
   keys: Record<KeyId, Key>;
   links: Record<CodeHash, SignInLink>;
   requests: Record<CodeHash, AccessRequest>;
-  workspaces: Record<WorkspacePath, {          // resolved folder path
+  workspaces: Record<WorkspaceKey, {           // the resolved folder path and the random id in .atelier/.local/. Another id is another entry, and the old one stays
+    trust?: { trusted: boolean; by?: ActorId }; // whether an admin trusts the project; no answer means ask
     admins: ActorId[];
     ssoPlugin?: string;                        // chosen under Keys and people
     printedLinkPerson?: ActorId;                // whom a link of serve signs in: the first one who used one
-    rights: Record<ActorId, Rights>;            // people who are not admins
+    rights: Record<ActorId, Rights>;            // also of admins, whose browser key ignores them
     allowed: AllowedRoleState;                  // see Role permissions
     extensions: Record<string, { digest: string; allowedBy?: ActorId }>;  // what is allowed
     waiting: WaitingPermission[];               // new permissions that need a second confirmation
@@ -39,19 +41,20 @@ interface Registry {
 interface Person { id: ActorId; name: string; identities?: { provider: string; externalId: string; claims?: unknown }[] }  // names are unique; SSO never matches by name
 interface Lists  { allow: "everything" | Grant[]; block: PermissionName[] }
 type Grant = { set: SetName } | { permission: PermissionName };
+type InitiativeId = string;                     // here: the local name, as in .atelier/.local/initiatives/. Only its time of creation counts (`findLocalName`), the id can change
 interface Rights { lists: Lists; initiatives?: InitiativeId[]; endsAt?: Time }
 interface Key {
   id: KeyId; person?: ActorId;                  // a controller key has a person who made it
   kind: "user" | "cli" | "client" | "controller";
-  workspace: WorkspacePath; signingKey: Fingerprint;
+  workspace: WorkspaceKey; signingKey: Fingerprint;
   lists?: Lists; initiatives?: InitiativeId[];  // none for a controller key
   madeBy: KeyId | "serve";
   createdAt: Time; expiresAt: Time; lastUsedAt?: Time;
-  endedAt?: Time; endedBy?: "person" | "admin" | "logout" | "replaced";
+  endedAt?: Time; endedBy?: "person" | "admin" | "logout" | "replaced" | "signing-key";
   addresses?: string[];                          // browser keys only
 }
 interface SignInLink {
-  codeHash: CodeHash; workspace: WorkspacePath; for: ActorId | NewPerson;
+  codeHash: CodeHash; workspace: WorkspaceKey; for: ActorId | NewPerson;
   lists: Lists; initiatives?: InitiativeId[];
   endsAt?: Time;                                 // access of a new person
   keyExpiresAt: Time;
@@ -59,10 +62,10 @@ interface SignInLink {
 }
 interface NewPerson { name: string }
 interface AccessRequest {                        // auth request, or the controller
-  kind: "cli" | "controller"; codeHash: CodeHash; workspace: WorkspacePath;
+  kind: "cli" | "controller"; codeHash: CodeHash; workspace: WorkspaceKey;
   pollHash: string;                              // only the command that asked can fetch the key
   expiresAt: Time;
-  allowed?: { by: KeyId; lists: Lists };         // the browser key that allowed it, and what it left
+  allowed?: { by: KeyId; lists: Lists; initiatives?: InitiativeId[] };  // the browser key that allowed it, and what it left
 }
 ```
 
@@ -89,16 +92,16 @@ stateDiagram-v2
 
 A link lasts 10 minutes for yourself and one day for an invitation. A key ends after one year unless you choose another date. A role token ends with the controller key.
 
-An ended key remembers how it ended, because a task it sent waits after `person` or `admin`, and not after `logout` or `replaced` (see [senders](page:sign-in-model-sender)). It is never removed from the registry, because work that follows a finished task takes its sender, and one web app does not see the tasks of the others.
+An ended key remembers how it ended, because a task it sent waits after `person`, `admin`, or `signing-key`, and not after `logout` or `replaced` (see [senders](page:sign-in-model-sender)). It is never removed from the registry, because work that follows a finished task takes its sender, and one web app does not see the tasks of the others.
 
 ## Invariants
 
 1. A link code is stored only as a hash and is swapped at most once, also when two browsers try at the same moment.
-2. A key that a non-admin's browser key makes starts with that browser key's limits copied into its lists, and ends no later than the person's access.
-3. A new key for a CLI login ends the key that it replaces.
-4. A key is accepted only by the web app of its workspace, and only while its signing key is the current one.
-5. Removing an admin gives them `read` and `comment` unless the admin who removes them chooses more, and ends their unused links and controller keys.
-6. An access request gives a CLI key, or for an admin a controller key, only after a person types its code in a browser. The Allow screen names which. The key is that person's, is fetched once, and only by the command that asked.
+2. A key that a non-admin's browser key makes starts with that browser key's limits copied, its lists and its initiatives, also through an access request, and ends no later than the person's access.
+3. A new key for a CLI login ends the key that it replaces, unless it is the same key.
+4. A key is accepted only by the web app of its workspace, and only while its signing key is the current one. When an admin makes or accepts another signing key, `serve` saves `endedAt` on the keys of the old one, with `signing-key` as the reason, also on those that ran out, were logged out, or were replaced before.
+5. Removing an admin gives them `read` and `comment` unless the admin who removes them chooses more, and ends their unused links and controller keys. For somebody whom only the SSO plugin made an admin, nobody removes anything, so `serve` checks at each use of a controller key, or of a link that only an admin can make, whether its maker is an admin now.
+6. An access request gives a CLI key, or for an admin a controller key, only after a person types its code in a browser. The Allow screen names which. The key is that person's, is fetched once, and only by the command that asked. If the browser key that allowed the request ends before that, the request ends too, as an unused link does.
 
 ## Storage port
 
@@ -114,4 +117,4 @@ interface KeyRegistry {
 
 `change` takes a file lock, reads the file again, applies the change, and replaces the file in one step. So two web apps can't both swap one code, and a write can't bring back a revoked key. `watch` lets each web app close connections that another one revoked. A version keeps fields it does not know. `lastUsedAt` is written at most once an hour for each key.
 
-The signing key and the CLI logins go through a second small port over the password store (`adapters/secret-store.ts` exists), with the environment variable as fallback. For a login of the CLI, the fallback without a password store is a file with mode `0600` in the configuration folder.
+The signing key and the CLI logins go through a second small port over the password store (`adapters/secret-store.ts` exists). The environment variable is the fallback of the signing key, and for the CLI it wins over a saved login. The registry saves whether the signing key came from the store or from the variable. If that changes in either direction, `serve` stops until you accept it with the flag for a new signing key in a terminal. For a login of the CLI, the fallback without a password store is a file with mode `0600` in the configuration folder.

@@ -1,0 +1,43 @@
+{
+  "id": "q-agent-inputs-cli",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-cli",
+    "phase": "discuss",
+    "title": "Whether agents can add skills by themselves, or you always click",
+    "prompt": "**In short:** may an agent, such as Claude Code or a built-in agent, add a skill to Atelier by itself, or do you always click to agree?\n\n### Background: how you and agents get into Atelier\n\nOnce the login is built, everything that talks to Atelier has to say who it is. There are three ways:\n\n| | Browser key | CLI key | Built-in agent |\n| --- | --- | --- | --- |\n| Who uses it | You, when you click something in the web app | Every `atelier` command on your machine. Mostly external agents run these, such as Claude Code | The agents that Atelier runs itself, such as the architect and the editor |\n| Where it is | In your browser, after you sign in | In the password store of your machine, after `atelier auth login` | Atelier gives each one a short-lived pass for its role. The agent never sees it |\n| What it may do | What you may do | What you may do, except what needs a person | What its role may do. You set this for each role |\n\n**Built-in agents have a second way in.** Most of them have a shell, and an `atelier` command in that shell uses your CLI key. So what your CLI key may do, a built-in agent with a shell could do too.\n\nSo \"only in the browser\" means that a person has to click. \"A CLI can have it\" means that an agent can do it without you, both external and built-in ones.\n\nYou already decided this for other things. Accepting a decision is only possible in the browser. Changing a page is possible with both, so Claude Code can edit pages.\n\n### What this question is about\n\nAtelier gets a folder, `.atelier/agents/`, with the skills, MCP servers, and Pi extensions that your built-in agents use. Changing what is in it is a new permission.\n\n### The full scenario with \"only in the browser\"\n\nYou found a skill for PDF files at `https://github.com/example/skills/pdf` and want your agents to have it.\n\n1. **You sign in.** You start the web app and open the link that it prints. Your browser now has your browser key, so Atelier knows that a click in it comes from you.\n2. **You ask for the skill.** Under **Agents**, you enter the URL and choose who fetches it, for example Claude Code or the assistant, which is a built-in agent.\n3. **The agent downloads it.** It puts the files in a temporary folder and runs none of them. Your agents cannot use the skill yet.\n4. **The agent hands the files over.** It runs an `atelier` command, which uses your CLI key. Atelier does not save the skill, because this key may only propose it.\n5. **You look at it.** The web app shows you the files, the scripts in them, the license, and where they come from.\n6. **You click to agree.** The click comes with your browser key, so Atelier knows that a person agreed. It saves the skill in `.atelier/agents/skills/pdf/`. If you do not agree, nothing is saved.\n7. **Your built-in agents have the skill**, except the roles for which you turn it off.\n\nWhat if somebody or something else tries it?\n\n- **An agent tries to skip your click** and runs the command that saves the skill. Atelier refuses it, because the command comes with the CLI key and not with a browser key. This is the same for a built-in agent.\n- **Your colleague Ann is signed in too.** She can agree in step 6 only if an admin gave her this permission.\n\n### The same scenario if a CLI can have it\n\nSteps 1 to 3 are the same. Then:\n\n4. **The agent saves the skill** with an `atelier` command. Your CLI key may do this, so Atelier does not ask you.\n5. **Your built-in agents have the skill.** You see it under **Agents** afterwards, and can remove it.\n\nClaude Code, the architect, and the editor can do this. Other built-in agents cannot, unless you give their role the permission. An agent can also do it without step 2, so without you asking for a skill.\n\n### What is the same in each option\n\nA skill is text that tells agents what to do, so a bad one can mislead them. MCP servers and Pi extensions are programs. If an agent adds one, it waits in each option until an admin allows it in the browser.\n\n### A side effect if a CLI can have it\n\nBecause a built-in agent could use your CLI key in its shell, you decided that it loses its shell while your CLI key may do more than its role. If your CLI key gets this new permission and the architect does not, the architect cannot even run `git status` until you give it the permission too. With \"only in the browser\", this cannot happen.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "browser",
+        "label": "Only in the browser: a person always clicks",
+        "description": "Claude Code and built-in agents can prepare a skill, but you see it and agree before Atelier saves it. No built-in agent loses its shell.",
+        "recommended": true
+      },
+      {
+        "id": "with-send",
+        "label": "Also with the CLI: agents can do it alone",
+        "description": "Claude Code, the architect, and the editor can add and remove skills with a command, without your click. They keep their shells, because all of them get the permission."
+      },
+      {
+        "id": "select",
+        "label": "Only in the browser at first, and I can turn it on for my CLI",
+        "description": "Starts like the first option. If you turn it on later, Claude Code can do it alone, and the architect and the editor have no shell until you turn it on for them too."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "with-send"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T15:20:31.787Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T14:44:36.766Z",
+    "updatedAt": "2026-12-31T15:20:31.787Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T15:20:31.918Z"
+}

@@ -1,0 +1,45 @@
+{
+  "id": "agents-can-change-what-agents-use-with-the-cli",
+  "collection": "decisions",
+  "data": {
+    "id": "agents-can-change-what-agents-use-with-the-cli",
+    "title": "Agents can change what agents use, also without your click",
+    "verdict": "Importing, adopting, and removing skills, MCP servers, and Pi extensions in the directory of Atelier is one permission, and it is part of the set \"Decide and send work\". So people with that set have it, and so do your CLI key, the architect, and the editor. An agent can save a skill with a command, and nobody has to click. An MCP server or a Pi extension that an agent adds still reaches a role only after an admin allows it in the browser.",
+    "rationale": "Chosen over allowing it only in the browser, and over a CLI that can have it but starts without it. Agents can do the whole work, and the architect and the editor keep their shells, because they get the permission together with your CLI. The cost is that an agent can add a skill that you have not seen, also one in a sandbox that may run `atelier` outside of it. A skill is text that other agents follow. See [How to edit what agents read](page:solution-edit-agent-inputs).",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "an-admin-allows-added-servers-and-extensions-for-roles",
+      "you-select-the-permissions-of-every-client",
+      "a-new-cli-key-starts-with-all-that-you-may-do",
+      "a-shell-is-blocked-while-your-cli-may-do-more-than-its-role",
+      "atelier-has-a-directory-for-skills-mcp-servers-and-extensions"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-31T15:23:53.360Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-cli",
+      "quote": "Also with the CLI: agents can do it alone",
+      "at": "2026-12-31T15:20:31.787Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "skills-mcp-servers-and-pi-extensions-follow-one-rule"
+      ],
+      "approval": {
+        "kind": "quote",
+        "quote": "there shouldn't be a difference between skills and mcp servers and pi extensions all of them should follow the same. Let's do it like skills for all of them",
+        "at": "2026-12-31T15:23:53.360Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-31T15:23:53.360Z"
+}

@@ -8,7 +8,7 @@ dependsOn:
 title: "Sign-in: parts and flows"
 summary: The processes, where each secret lives, and what happens at sign-in, on
   a request, and when an agent works.
-updatedAt: 2026-12-31T03:43:14.007Z
+updatedAt: 2026-12-31T16:39:14.334Z
 ---
 
 This page shows which processes take part in [How you and the CLI sign in](page:solution-sign-in), where each secret lives, and what happens at runtime. The data is in [keys, people, and permissions](page:sign-in-model), and the code in [code layout](page:sign-in-code-layout). Nothing here is built yet.
@@ -96,7 +96,7 @@ sequenceDiagram
 
 The CLI sends its key only after the web app proved that it holds the signing key. The signed text starts with `atelier-web-app-proof:v1`, and a token starts with `eyJ`, so a proof can never pass as a token. `serve` signs only an address of its own with its port, never the `Host` that a request names. The controller checks the web app in the same way.
 
-The CLI saves each login under the signing key and workspace, and saves which folder uses which login. It no longer has to send the path of its folder to name the workspace, because the key already belongs to one. That also works from another machine.
+The CLI saves each login under the signing key and workspace, and saves which folder uses which login, in a project together with its random id, which it saves if it is missing. It no longer has to send the path of its folder to name the workspace, because the key already belongs to one. That also works from another machine.
 
 ## Two walkthroughs
 
@@ -127,7 +127,7 @@ sequenceDiagram
 ```
 
 1. Ann has to reach your web app. From another machine, that needs a public address with `https` through a proxy, and `serve` started with it. Atelier does not set up the proxy.
-2. In **Keys and people**, you add Ann: her name, her permission sets (read and comment unless you choose more; for her agent to take work she also needs "Decide and send work" or `take-work`), anything you block, and if you want, which initiatives and until when.
+2. In **Keys and people**, you add Ann: her name, her permission sets (read and comment unless you choose more; for her own agent to take work she also needs "Decide and send work", because a private agent takes only work that she may send; `take-work` alone is enough for an agent that she shares), anything you block, and if you want, which initiatives and until when.
 3. You get a link and send it to her. Whoever opens it first is Ann, so send it where only she reads it.
 4. Ann opens it and clicks. Her browser now has its own key.
 5. For her agent, she makes a CLI key herself and runs `atelier auth login` on her machine, with the public address. The agent never does more than Ann may.
@@ -172,7 +172,7 @@ The web app runs as a command of your Claude session. If it ends with the sessio
 2. In **Keys and people**, you add Ann and send her the link privately. This is all in your browser.
 3. Ann opens the link and clicks. Her browser is signed in.
 4. Ann tells her own Claude "connect to Atelier at this address", in her copy of the project.
-5. Her Claude runs `atelier auth request` with the address and tells her a code.
+5. Her Claude asks her, runs `atelier auth request-from` with the address, and tells her a code.
 6. She types the code into the web app and clicks **Allow**. Her agent now has a key that never does more than she may.
 
 Ann starts no web app: she uses yours. Both of you need Atelier installed, which an agent can do when you ask it.
@@ -182,7 +182,7 @@ Ann starts no web app: she uses yours. Both of you need Atelier installed, which
 You sign it in once for each workspace, and again in each new worktree:
 
 1. In the browser, make a key for the CLI. You can take permissions away in the same dialog.
-2. In your terminal, run `atelier auth login` with the address of the web app, the key, and the public half of the signing key. You do this, not the agent. Without a terminal, the agent runs `atelier auth request` instead, and you [type its code into the browser](#the-same-with-only-an-agent).
+2. In your terminal, run `atelier auth login` with the address of the web app, the key, and the public half of the signing key. You do this, not the agent. Without a terminal, the agent runs `atelier auth request` instead, or `atelier auth request-from` with the address if the web app is elsewhere, and you [type its code into the browser](#the-same-with-only-an-agent).
 
 After that the agent works as it does today:
 
@@ -204,7 +204,7 @@ sequenceDiagram
 | What differs from today | Detail |
 | --- | --- |
 | No login, or a key that ended | The command changes nothing and says how to log in. The agent asks for access, and you allow it |
-| Sandbox rule | Lets `atelier` run outside, also `auth request`. `serve` and `controller` ask you each time. `recovery`, `auth login`, and `auth logout` are forbidden |
+| Sandbox rule | Lets `atelier` run outside, also `auth request`. `serve`, `controller`, `auth request-from`, and `export` ask you each time. `recovery`, `auth login`, and `auth logout` are forbidden |
 | What it may do | By default all that you may do and a CLI can have, including changing pages and sending work |
 | What it can't do | Accept or answer in your name, get admin rights, or make keys. An approval that it reports stays marked as reported |
 | Sending work while on a task | It names the task with `--task <id>` or `ATELIER_TASK`, and the task's sender has to be allowed too |

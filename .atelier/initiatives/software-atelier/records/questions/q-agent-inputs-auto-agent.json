@@ -1,0 +1,38 @@
+{
+  "id": "q-agent-inputs-auto-agent",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-auto-agent",
+    "phase": "discuss",
+    "title": "Which built-in agent fetches a skill if you do not choose one",
+    "prompt": "When you want a skill from the web, you enter its URL under **Agents** and choose which agent fetches it. If you choose none, the choice is on **Auto**. You decided earlier that Auto takes the assistant.\n\n**The problem:** the assistant can no longer do it. To fetch a skill, an agent needs a shell to download it, and the permission to save it. After the login is built, the assistant has neither:\n\n- It may change pages, but not \"decide and send work\". The permission to add skills belongs to that set.\n- Its shell is blocked, because your CLI key may do more than it. You decided that rule for all built-in agents.\n\n**Example:**\n\n1. You enter `https://github.com/example/skills/pdf` and leave the choice on Auto.\n2. The task goes to the assistant.\n3. Its shell refuses the download, and the task fails.\n\nThe editor and the architect have both, so they can do it. If you choose an agent yourself, such as Claude Code, nothing changes in any option.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "editor",
+        "label": "Auto takes the editor",
+        "description": "It works without changing what any agent may do. The list shows agents that cannot do it as not available, and says why.",
+        "recommended": true
+      },
+      {
+        "id": "assistant",
+        "label": "Auto keeps the assistant, and the assistant may do more",
+        "description": "The assistant also gets \"decide and send work\". It can then fetch skills and has a working shell, and it can also send work to other agents."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "assistant"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-31T15:30:01.529Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-31T15:28:43.158Z",
+    "updatedAt": "2026-12-31T15:30:01.529Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-31T15:30:01.639Z"
+}
