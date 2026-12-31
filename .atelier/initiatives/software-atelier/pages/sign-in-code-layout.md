@@ -9,7 +9,7 @@ dependsOn:
 title: "Sign-in: code layout"
 summary: Where the code goes, what each route needs, what is missing today, the
   upgrade, and the boundary checks.
-updatedAt: 2026-12-31T04:28:28.714Z
+updatedAt: 2026-12-31T10:29:34.259Z
 ---
 
 This page says where [sign-in](page:solution-sign-in) goes in the code, so that the plan can follow it. It builds on [keys, people, and permissions](page:sign-in-model) and [parts and flows](page:sign-in-architecture). Nothing here is built yet.
@@ -49,6 +49,11 @@ The web app checks each request in one place, before any route runs. A route, op
 interface Operation { /* today's fields */ permission?: PermissionName }   // none means send-work
 type Need = PermissionName | "admin" | "person" | "controller" | "public";
 registerRoutes(ctx)   // ctx.router.post(path, needs("write"), handler); none means send-work, GET means read
+interface AccessBundle {                                   // part of PlaybookBundle and of an extension's server module
+  permissions?: { name: string; description: string; replaces?: string[] }[];  // replaces: old names after a rename or split
+  sets?: { name: string; title: string; permissions: string[] }[];
+}
+interface Role { /* today's fields */ sets?: SetName[] }   // what the role starts with
 interface AuthProvider {                                   // SSO plugin, `auth?:` of an extension's server module
   startSignIn(callbackUrl): Promise<Response>;              // redirects to the identity provider
   finishSignIn(request): Promise<Identity | undefined>;     // undefined refuses
@@ -57,9 +62,11 @@ interface AuthProvider {                                   // SSO plugin, `auth?
 interface Identity { externalId: string; name: string; claims?: unknown }  // Core stores claims
 ```
 
+**Permissions of a Playbook or extension.** The names in `AccessBundle` are short, and Core adds the namespace. A set names only permissions of its own source. If an extension extends a Playbook and names a set of that Playbook, its permissions are added to that set. Core checks the names when it loads the code. New ones wait in `waiting` of the key registry until an admin confirms who gets them.
+
 **How SSO works.** An extension has `auth` in its server module. An admin chooses it for the workspace when they approve the extension, and the registry saves the choice. Core owns two public routes, start and callback, which call it; only the callback skips the `Origin` check, because a provider may send a form to it. After `finishSignIn` returns an identity, Core finds the person by provider and `externalId`, and makes one if there is none. It never matches by name, and gives a taken name a suffix. With SSO on, a link works only for an admin named in Atelier, apart from the one-time link that the callback makes, which never gives admin. Every key of a non-admin without an identity is refused, of any kind, and their queued work waits. An admin chooses or clears the plugin under **Keys and people**; choosing one ends every key that non-admins had before, and clearing or changing it ends every key of non-admins who came through it. Here and above, an admin means one named in Atelier, not one whom only the plugin makes admin. Open connections and listeners are also checked again when a key reaches its end, and regularly while SSO is on. A person's Atelier block list is taken away from what `rightsOf` returns. Core has no code of any provider and no dependency for one. Core then redirects the browser to a one-time `#token=` link. The people whom you made admin in Atelier stay admins whatever the plugin says, and can always use a link. For everybody else the plugin decides: `undefined` is refused. `keysEndAt` applies to browser keys too.
 
-Today, `serve` counts any HTTP request as `browser`, and `asCommand` marks commands as `cli` (`content-changes.ts`). Both are replaced by the actor from the key: `browser` means a key of kind `user`, `agent` a role, and `cli` everything else. Record rules that read `origin` keep working, but need two things more: `RecordSaveContext` also says whether the actor may `decide`, and whether the author of a comment that an approval links to may. A comment that names nobody counts as yours. The routes for records need `write`, so only the rules for decisions and questions (`model/decisions/approvals.ts`) can refuse a new, changed, or removed approval, confirmation, replacement, or answer of a person or CLI without `decide`. Roles keep their rule of linking to what a person said, and a comment of somebody who may not decide approves nothing, also when a role links to it. A plugin can map a group of the IdP to admins. It says what a person may do now; one that learns this only at sign-in sets `keysEndAt` for CLI and program keys. Core, and not the plugin, keeps admin rights off every key that is not a browser key. The registry saves which plugin a workspace uses, so a plugin that is missing or not yet allowed never falls back to Core's rules.
+Today, `serve` counts any HTTP request as `browser`, and `asCommand` marks commands as `cli` (`content-changes.ts`). Both are replaced by the actor from the key: `browser` means a key of kind `user`, `agent` a role, and `cli` everything else. Record rules that read `origin` keep working, but need two things more: `RecordSaveContext` also says whether the actor may `decide`, and whether the author of a comment that an approval links to may. A comment that names nobody counts as yours. The routes for records need `write`, so only the rules for decisions and questions (`model/decisions/approvals.ts`) can refuse a new, changed, or removed approval, confirmation, replacement, or answer of a person or CLI without `decide`. Deleting follows the same rule: `RecordDeleteContext` also says whether the actor may `decide`, and without it nobody deletes an accepted or replaced decision or an answered question. A proposal and an open question need only `write`. Closing an iteration archives records and is not a deletion in this sense. Roles keep their rule of linking to what a person said, and a comment of somebody who may not decide approves nothing, also when a role links to it. A plugin can map a group of the IdP to admins. It says what a person may do now; one that learns this only at sign-in sets `keysEndAt` for CLI and program keys. Core, and not the plugin, keeps admin rights off every key that is not a browser key. The registry saves which plugin a workspace uses, so a plugin that is missing or not yet allowed never falls back to Core's rules.
 
 ## What each route needs
 
@@ -69,14 +76,14 @@ Today, `serve` counts any HTTP request as `browser`, and `asCommand` marks comma
 | --- | --- |
 | `read` | All `GET`, except the lists of keys (`person`: your own, an admin: all) and of people (admin), search, outline, `export`, `list-chains`, opening an initiative, marking your own inbox seen |
 | `comment` | Post, reply, edit own comment; resolve or delete (author, or `decide`) |
-| `write` | Pages, records, initiative settings (not `agentLimitPerDay`) and delete, reconcile, close iteration, plan step result and cleanup, measures, inbox, `apply-change-set`, `incorporate-decision`, `save-grilling-round`, `stop-grilling` |
+| `write` | Pages, records, creating an initiative (not with a key or person limited to some initiatives), initiative settings (not `agentLimitPerDay`) and delete, reconcile, close iteration, plan step result and cleanup, measures, inbox, `apply-change-set`, `incorporate-decision`, `save-grilling-round`, `stop-grilling` |
 | `decide`, and `person` | Accept and confirm a decision, answer a question. A CLI may report either, marked as reported, if its person may decide |
 | `send-work` | Send comments and signals, send again, execute and send back a plan, close a gap, correct a decision, `request-decision-task`, start and continue a grilling, choose another agent for a task, release and cancel tasks |
 | admin | `PUT /roles/:id/settings`: lists, cost limit, and the other settings of a role; `agentLimitPerDay` of an initiative |
 | `see-output` | Agent consoles, run history, the output in agent state |
 | `take-work` | `listen`, `finish`, `signal`, result commands |
-| `write` | `role set-tools`; turning something on again waits for an admin or the person in the browser |
-| admin | Allowing role lists and shell and tools, trust, provider keys, type in a console, people, extension approval |
+| `write` | `role set-tools`; turning an MCP tool or an extension of Pi on again waits until an admin allows it in the browser, and a shell counts at once |
+| admin | Allowing wider role lists, MCP tools, and extensions of Pi, trust, provider keys, type in a console, people, extension approval |
 | `person` | Make, change, and end your own keys and links, allow an access request, change your own external agents (an admin can only remove another's) |
 | `controller` | Role tokens, claiming for roles, agent output, instance state, `/api/saved-keys`, whether an extension is approved |
 | `public` | Atelier's web files, swapping a link code, making and fetching an access request (also for a controller, which only an admin allows) (several can wait, rate-limited; the answer carries the signing key's public half and the workspace), SSO routes, `GET /api/web-app`, which also gives the signed proof |
@@ -124,15 +131,16 @@ Also missing: the server listens on `127.0.0.1` only, not `[::1]`; browser code 
 
 | Data | Change |
 | --- | --- |
-| Role names of Playbooks and extensions | Get the prefix `<namespace>.` everywhere a role id is saved: role files, `role` of plan steps, `agent` and `handledBy` of comments, `agent` and `freshAgent` of grillings, `agent`, `chosenAgent`, and `thread` in `signals.json`, `roles` of external agents, and `roleId` in usage and run files. The rename of `scout` in `model/playbook/upgrades.ts` is the pattern. Roles of extensions are renamed by an entry in `CORE_UPGRADES`. Atelier itself, and not the coding agent, moves personal settings and saved model keys |
+| Role names of Playbooks and extensions | Get the prefix `<namespace>.` everywhere a role id is saved: role files, `role` of plan steps, also of archived ones, `agent` and `handledBy` of comments, `agent` and `freshAgent` of grillings, `agent`, `chosenAgent`, and `thread` in `signals.json`, `roles` of external agents, and `roleId` in usage and run files. The rename of `scout` in `model/playbook/upgrades.ts` is the pattern. Roles of extensions are renamed by an entry in `CORE_UPGRADES`. Atelier itself, and not the coding agent, moves personal settings and saved model keys |
 | All saved tasks | Marked `beforeLogin` by the coding agent, in a `CORE_UPGRADES` entry for `signals.json` |
 | `ActorRef` fields | Optional, no upgrade |
+| Seen marks and the open initiative | No upgrade. What is saved counts for everybody until a person has their own |
 
 One command lists drift on a copy of the workspace without a web app. It runs the code of a Playbook from an extension only if that code was allowed.
 
 ## Checks of the boundaries
 
-- `test/architecture.test.ts`: `model/access` imports nothing else from Atelier; only `adapters/access` touches the registry and password store.
+- `test/architecture.test.ts`: `model/access` imports nothing else from Atelier; only `adapters/access` touches the registry, and reads or saves the signing key and access keys in the password store. Model keys and MCP logins stay where they are.
 - Every route and operation declares a permission or is on the public list. A role can still save an accepted decision that links to what a person said. Tool names of the model keep to `^[A-Za-z0-9_-]{1,64}$`, so `controller/instance/tools.ts` replaces `.` in the name of a role. A key finishes or releases a claim of its own person with `take-work`, and the controller those of its roles. In the browser, somebody with `send-work` can release anybody's claim. Every way of starting `serve`, and the CLI, finds the configuration folder from the account and not from `XDG_CONFIG_HOME`.
 - No file under `.atelier/` contains a key or a link code after a full sign-in run.
 - The rules on [the model page](page:sign-in-model) have one test each.

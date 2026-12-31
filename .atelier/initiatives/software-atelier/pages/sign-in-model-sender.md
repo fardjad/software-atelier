@@ -10,7 +10,7 @@ dependsOn:
 title: Senders and names
 summary: Who waiting work comes from, when it waits, and which models record who
   did something.
-updatedAt: 2026-12-31T04:17:49.538Z
+updatedAt: 2026-12-31T10:17:50.700Z
 ---
 
 Part of [keys, people, and permissions](page:sign-in-model). It covers who work comes from, and the names that Atelier saves. Your choices are in [How you and the CLI sign in](page:solution-sign-in).
@@ -73,7 +73,9 @@ Every record of who did something takes one optional `ActorRef`, filled by `serv
 | Task | `sender`, `claimedBy`, and `finishedBy` |
 | Plan step, review round, grilling, iteration, reconcile, measure | who did it |
 | Pages, records, initiatives | `createdBy`, `updatedBy` |
-| Imported agent inputs, allowed extensions | `importedBy`, `allowedBy` |
+| Usage entry of a built-in agent | `actor`: the role and its controller key. The work of an external agent is in `finishedBy` of its task, because it reports no cost |
+| Allowed extensions | `allowedBy`, in the key registry |
+| Imported agent inputs, once they exist | `importedBy` |
 
 Since the fields are optional, they need no new data version. An older Atelier that saves the data again drops them.
 

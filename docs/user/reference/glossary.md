@@ -334,6 +334,54 @@ A line `[[<id>:<kind>:<name>]]` on a page, where a Playbook or an extension show
 
 A list of structured records that a Playbook defines, such as decisions. Core saves, checks, and searches the records.
 
+## Sign-in
+
+These words belong to Core as well. The login is not built yet.
+
+#### Admin
+
+A person who can do anything in a workspace, except send work to another person's private agent. No role is above admin.
+
+#### Allow list
+
+What a person, key, or role may do: everything, or selected sets and single permissions.
+
+#### Block list
+
+Permissions taken away from a person, key, or role. It wins over the allow list.
+
+#### Key
+
+What a client sends with every request to say who it is. It works in one workspace and can be ended on its own.
+
+#### Key registry
+
+The list, kept outside the workspace, of people, keys, links, and what was allowed.
+
+#### Permission
+
+One thing that somebody may do, such as sending work to agents. Atelier looks it up for every request.
+
+#### Permission set
+
+A named group of permissions that you give at once. Core, a Playbook, or an extension defines it.
+
+#### Person
+
+Somebody who can sign in to a workspace. They have rights there, and their keys act for them.
+
+#### Sender
+
+The person or role that waiting work comes from. The work waits if they may no longer send it.
+
+#### Sign-in link
+
+A link that works once and gives a browser a key of its own.
+
+#### Signing key
+
+The secret with which the web app signs keys, so that it can tell its own from others. Replacing it ends every key.
+
 ## Embedded Playbook
 
 These words belong to the Playbook that comes with Atelier. Another Playbook can have its own instead.

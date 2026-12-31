@@ -68,7 +68,7 @@ summary: Every client sends a bearer key with its identity, and Atelier looks up
   its person as a live link, only a browser key speaks in your name, a wider
   list of a role waits for you, a role has no shell while your CLI may do more
   than it, and work waits once its sender may no longer send it.
-updatedAt: 2026-12-31T04:11:02.950Z
+updatedAt: 2026-12-31T10:02:49.416Z
 ---
 
 Solves [The web app does not know who sends a request](page:problem-web-app-does-not-know-who-asks).
@@ -284,6 +284,7 @@ This does not protect against an agent that controls your browser, or that runs 
 - Every tool call therefore goes through the **exact same bearer-token verification and authorization plugin** as humans and external CLIs.
 - A role that answers another, such as the researcher, works with its own lists, because a role has no parent. So what you block for the editor is not blocked for the researcher that it asks.
 - The shell of a role runs as you, so it can call `atelier` with the key of the CLI, as [Roles of built-in agents have permissions too](/initiatives/software-atelier/views/decisions#record-roles-have-permissions-too) says, and can read your password store and files. So [it is blocked](#when-the-shell-of-a-role-is-blocked) while your CLI may do more than the role.
+- Without a terminal, as when an agent starts it, the controller takes the configuration folder and the folder of Pi from your account and not from a variable, as `serve` does.
 - Only an admin answers whether to trust a project, in the browser. The controller no longer asks in its terminal, as it does today.
 
 ### Where the lists of a role are saved
@@ -309,7 +310,7 @@ Every role starts with a shell on, and a shell can call `atelier` with your CLI 
 - A new permission of an extension or of an update can reach your CLI and not a role, and then blocks its shell. The dialog that allows an extension names these roles.
 - It compares permissions only. It does not compare initiatives or projects, or what only the kind of a key decides. A shell in one workspace can read your login for another one, name that workspace with `--workspace`, and do there what that key may do. Also through its shell, a role can still report an approval of yours, which stays marked as reported.
 - Turning a shell on in the file [does not have to wait](/initiatives/software-atelier/views/decisions#record-a-shell-that-is-turned-on-counts-at-once), because each call is compared. So with no CLI key, or a CLI that may do no more than the role, a `git pull` or a sandboxed agent can turn back on a shell that you turned off.
-- **MCP tools** are not compared, because Atelier cannot tell what they run. Those that were turned off for a role and are turned on again wait, as a wider list does. So does turning on an extension of Pi, which can run any code and is saved in a file in the project (`.atelier/.local/agents/personal.json`). `atelier role set-tools` with a key of your CLI follows the same rule: `--disable` counts at once, and an MCP tool or extension of Pi that `--enable` turns on again is saved and waits until you or an admin allow it in the browser.
+- **MCP tools** are not compared, because Atelier cannot tell what they run. Those that were turned off for a role and are turned on again wait, as a wider list does. So does turning on an extension of Pi, which can run any code and is saved in a file in the project (`.atelier/.local/agents/personal.json`). `atelier role set-tools` with a key of your CLI follows the same rule: `--disable` counts at once, and an MCP tool or extension of Pi that `--enable` turns on again is saved and waits until an admin allows it in the browser.
 
 **Example:** you block sending work for the editor. Its shell is blocked until you turn it off, lift the block, or block sending work for each of your CLI keys. With the last one, your own Claude Code cannot send work either.
 
@@ -491,7 +492,7 @@ Making private agents private also from admins closed these two questions:
 - **Upgrade instructions** (`check-versions/upgrade-gate.ts`) today tell your coding agent to start `serve` and then run `validate`, `drift`, and `reconcile`. They now tell it to start the web app once you allow it, and to sign in with `atelier auth request`, [which you allow in the browser](#without-a-terminal). The instructions also check drift on a copy of the workspace, which is a new workspace. [One command lists that drift without a web app or a login](/initiatives/software-atelier/views/decisions#record-an-upgrade-lists-drift-without-a-web-app):
 
 [[hyperagentic:question:q-auth-40-drift-on-a-copy]]
-- **Shells of built-in agents:** once you have a CLI key, the shell of each role with less than your CLI is [blocked](#when-the-shell-of-a-role-is-blocked), and again in each new initiative. A role starts with the sets that its Playbook names, so with a CLI key that may do everything, this is every role but the architect, which starts with all permissions of Core. Until you change that, they cannot run tests, Git, or scripts of skills, also not the researcher that runs checks for others.
+- **Shells of built-in agents:** once you have a CLI key, the shell of each role with less than your CLI is [blocked](#when-the-shell-of-a-role-is-blocked), and again in each new initiative. A role starts with the sets that its Playbook names, so with a CLI key that may do everything, this is every role but the architect and the editor, which start with all permissions of Core. Until you change that, they cannot run tests, Git, or scripts of skills, also not the researcher that runs checks for others.
 - **CI**, such as `scripts/export-pages.ts` and the user guide for exporting, starts a web app and runs `atelier export`. Nobody can sign in there, and no command issues a key. So `serve` writes the export itself and stops, with `atelier serve --export <dir>`. It opens no port, reads no signing key, prints no link, and needs no key. It runs an extension of the workspace only if somebody allowed it on this machine, which nobody can in CI. The workflow of a workspace with extensions adds `--allow-extensions`, which [allows them for this export only](/initiatives/software-atelier/views/decisions#record-a-flag-allows-extensions-for-one-export) and saves nothing. Without the flag, the export stops and names the extensions that are not allowed, and does not leave them out.
 
 [[hyperagentic:question:q-auth-21-ci-extensions]]

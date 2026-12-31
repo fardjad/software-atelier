@@ -16,6 +16,11 @@ const PARTS = [
     areas: ["Workspace", "Signals", "Agents", "Extending Atelier"],
   },
   {
+    title: "Sign-in",
+    intro: "These words belong to Core as well. The login is not built yet.",
+    areas: ["Access"],
+  },
+  {
     title: "Embedded Playbook",
     intro:
       "These words belong to the Playbook that comes with Atelier. Another Playbook can have its own instead.",

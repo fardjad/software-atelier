@@ -9,7 +9,7 @@ dependsOn:
 title: "Sign-in: keys, people, and permissions"
 summary: The models, the permission rule, the permissions of Core, what each
   kind of key can never do, and rules that must always hold.
-updatedAt: 2026-12-31T03:48:21.742Z
+updatedAt: 2026-12-31T10:02:11.925Z
 ---
 
 This is the model behind [How you and the CLI sign in](page:solution-sign-in): who asks, what they may do, and what must always be true. [Parts and flows](page:sign-in-architecture) shows the processes, and [code layout](page:sign-in-code-layout) where each part goes. Nothing here is built yet.
@@ -106,7 +106,7 @@ Admin rights are not permissions. They are in no set and no list: invite, change
 | Program key | read and comment | its person, admins |
 | Role | the sets its Playbook names; for the assistant, Core does | admins |
 
-Block lists start empty. The architect starts with "Edit" and "Decide and send work", because it asks for decision tasks. The assistant and all other roles start with "Edit". A role never decides as a person, whatever its sets say.
+Block lists start empty. The architect starts with "Edit" and "Decide and send work", because it asks for decision tasks. So does the editor, because it records the option that you select and then sends the task that applies the decision. The assistant and all other roles start with "Edit". A role never decides as a person, whatever its sets say.
 
 ## Example
 

@@ -10,7 +10,7 @@ dependsOn:
 title: Person, key, and sign-in link
 summary: What the key registry holds, how a key and a link live and end, and the
   storage port.
-updatedAt: 2026-12-31T04:11:02.950Z
+updatedAt: 2026-12-31T10:02:11.926Z
 ---
 
 Part of [keys, people, and permissions](page:sign-in-model). The behavior and your choices are in [How you and the CLI sign in](page:solution-sign-in).
@@ -32,7 +32,7 @@ interface Registry {
     printedLinkPerson?: ActorId;                // whom a link of serve signs in: the first one who used one
     rights: Record<ActorId, Rights>;            // people who are not admins
     allowed: AllowedRoleState;                  // see Role permissions
-    extensions: Record<string, string>;         // allowed extension and its digest
+    extensions: Record<string, { digest: string; allowedBy?: ActorId }>;  // what is allowed
     waiting: WaitingPermission[];               // new permissions that need a second confirmation
   }>;
 }
