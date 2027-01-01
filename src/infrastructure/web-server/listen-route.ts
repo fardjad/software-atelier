@@ -61,6 +61,10 @@ export function listenRoute(options: {
     const found = gate.allows(caller, need, there) ? there : null;
     if (!found) {
       const others = await useCases.manageInitiatives.listInitiatives();
+      // Somebody created it just now, after the look above.
+      if (!there && !localName && others.some((i) => i.id === initiative)) {
+        return { kind: "retry" };
+      }
       if (!localName && others.length > 0) {
         throw new Error(
           `There is no initiative "${initiative}". ${await listOfInitiatives(useCases)}`,

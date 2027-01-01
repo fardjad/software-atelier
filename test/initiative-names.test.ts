@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readdir, realpath, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,7 +25,11 @@ import {
   openAsSam,
   signInTo,
 } from "./support/signed-in.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import {
+  closeWebApps,
+  startWebAppOfSam,
+  webAppFor,
+} from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -318,6 +322,41 @@ describe("a workspace without an initiative", () => {
     expect(await listener.ended).toBe(0);
     expect(JSON.parse(listener.out()).tasks[0].message).toBe("Go");
   }, 20_000);
+
+  test("tells a listener to try again if its initiative came while it looked", async () => {
+    const dir = await folder();
+    const { useCases, events } = open(dir);
+    const { manageInitiatives } = useCases;
+    const { close } = await startWebAppOfSam({
+      useCases,
+      events,
+      workspaceDir: dir,
+      port: 0,
+      selfDev: false,
+    });
+    cleanups.push(close);
+    spyOn(manageInitiatives, "findInitiative").mockImplementationOnce(
+      async () => {
+        await manageInitiatives.createInitiative({
+          title: "Payments",
+          id: "payments",
+        });
+        return null;
+      },
+    );
+    const listener = startHere(
+      inFolder(dir, [
+        ...["listen", "--agent", "t", "--initiative", "payments", "--once"],
+      ]),
+    );
+    cleanups.push(listener.stop);
+    while ((await initiativesIn(dir)).length === 0) await aMoment();
+    await useCases.sendSignal.send({ tasks: [{ action: "x", message: "Go" }] });
+    expect({ code: await listener.ended, err: listener.err() }).toEqual({
+      code: 0,
+      err: expect.not.stringContaining("There is no initiative"),
+    });
+  });
 
   test("gets the first one from the command once", async () => {
     const dir = await folder();
