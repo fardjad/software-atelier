@@ -1501,6 +1501,14 @@ export class FilesystemRepository implements AtelierRepository {
     );
   }
 
+  async deleteIteration(iterationId: string): Promise<void> {
+    await this.#beforeWrite();
+    const { id } = await this.#here();
+    await this.#files.remove(
+      join(this.#iterationsDir(id), safeRecordFilename(iterationId)),
+    );
+  }
+
   getSnapshot(): Promise<StoredSnapshot> {
     return this.readTogether(() => this.#readSnapshot());
   }
@@ -1558,6 +1566,7 @@ export class FilesystemRepository implements AtelierRepository {
       {
         pages,
         records: recordsMap,
+        iterations,
         collections: collectionSpecs,
         templates: playbook.templates,
         playbook,

@@ -3,21 +3,17 @@ import {
   type InitiativeDriftReport,
   type Iteration,
   isUnwritten,
-  listIterationPages,
   type Page,
   pageArtifactId,
 } from "../../../../model/index.ts";
 import type { Decision, Question } from "../decisions/index.ts";
-import type { Grilling } from "../grilling/index.ts";
 import {
   isImpactPage,
-  type Measure,
   type MeasuredGoal,
   measuredGoal,
   measuresOf,
 } from "../impact/index.ts";
 import {
-  type ArchivedPlanWork,
   carriesOut,
   type ExecutablePlan,
   type PlanStep,
@@ -28,7 +24,14 @@ import {
   questionsByPages,
   questionsListedOn,
 } from "./chain-questions.ts";
-import type { Chain } from "./schemas.ts";
+import {
+  type EarlierWork,
+  earlierWorkOf,
+  saidNow,
+  saysTheSame,
+} from "./earlier-plans.ts";
+import { archivedPlanWork, artifactsOf } from "./iteration-artifacts.ts";
+import type { Chain, NoNewSteps } from "./schemas.ts";
 
 /** What belongs to the chain of a problem: its pages, the steps of the plan, and its measures. */
 
@@ -77,6 +80,17 @@ export const impactPagesOf = <P extends LinkedPage>(
   pages: readonly P[],
 ): readonly P[] => pages.filter((p) => isImpactPage(p) && names(p, problem));
 
+/** All pages that belong to a problem, with the problem first. */
+export const pagesOfChain = <P extends LinkedPage>(
+  problem: string,
+  pages: readonly P[],
+): readonly P[] => [
+  ...pages.filter((p) => p.slug === problem && isProblem(p)),
+  ...discussionsOf(problem, pages),
+  ...modelsOf(problem, pages),
+  ...impactPagesOf(problem, pages),
+];
+
 /** The ids of the sources that at least one page names in `dependsOn`. */
 export const namedSourcesOf = (
   pages: readonly LinkedPage[],
@@ -88,53 +102,6 @@ export const namedSourcesOf = (
       ),
     ),
   );
-
-// --- What an iteration keeps of the chains ---
-
-export interface ArchivedChain {
-  /** The slug of the problem. */
-  readonly problem: string;
-  /** The slugs of all pages of the chain. */
-  readonly pages: readonly string[];
-  readonly decisions: readonly (Pick<
-    Decision,
-    "id" | "title" | "verdict" | "noWork"
-  > & { readonly status?: "proposed" })[];
-  /** Only finished ones. */
-  readonly steps: readonly Pick<PlanStep, "id" | "title">[];
-  /** What the record of the chain said. */
-  readonly needsModel?: boolean;
-  readonly needsImpact?: boolean;
-  readonly needsImpactBy?: ActorRef;
-}
-
-/** The plan that carried out what is in an iteration. Steps that were not done are only here. */
-export type EarlierPlan = Pick<
-  ExecutablePlan,
-  "title" | "intent" | "constraints" | "invariants" | "checks" | "steps"
->;
-
-/** What the embedded Playbook saves in `artifacts` of an iteration. Older ones have less. */
-export interface IterationArtifacts {
-  readonly chains?: readonly ArchivedChain[];
-  readonly plan?: EarlierPlan;
-  /** The grillings of the pages that left. */
-  readonly grillings?: readonly Grilling[];
-  /** For each page without a chain, the ids of the finished steps that carried it out. */
-  readonly pageSteps?: Readonly<Record<string, readonly string[]>>;
-  /** The diagrams and questions that a copy of a page shows, as they were. */
-  readonly diagrams?: readonly Readonly<Record<string, unknown>>[];
-  readonly questions?: readonly Readonly<Record<string, unknown>>[];
-  /** The ids of the questions that a page here asked, and that were open when it was archived. */
-  readonly openQuestions?: readonly string[];
-  /** The measures of the impact pages that are here, with all results. */
-  readonly measures?: readonly Measure[];
-  /** What somebody wrote about the results before there were impact pages. */
-  readonly assessment?: { readonly summary: string };
-}
-
-export const artifactsOf = ({ artifacts }: Iteration): IterationArtifacts =>
-  (artifacts ?? {}) as IterationArtifacts;
 
 // --- The state of each chain ---
 
@@ -161,6 +128,7 @@ export const CHAIN_GAPS = {
   "impact-unknown": "impact",
   "no-impact": "impact",
   "no-step": "plan",
+  "changed-since-plan": "plan",
   "step-not-done": "plan",
   "not-measured": "impact",
   "goal-not-met": "impact",
@@ -186,6 +154,8 @@ export interface ProblemChain {
   readonly impacts: readonly Page[];
   /** The steps that carry out a page of the chain, and their reviews, also archived ones. */
   readonly steps: readonly PlanStep[];
+  /** What earlier plans did for the chain before it came back, with the newest one at the end. */
+  readonly earlier: readonly EarlierWork[];
   /** Proposed and accepted ones. */
   readonly decisions: readonly Decision[];
   readonly questions: readonly Question[];
@@ -194,6 +164,8 @@ export interface ProblemChain {
   readonly needsImpact?: boolean;
   /** Who said that it needs an impact page or none. Missing if a page says it. */
   readonly needsImpactBy?: ActorRef;
+  /** Who said that a change after it came back needs no new steps, and when. */
+  readonly noNewSteps?: NoNewSteps;
   /** What its impact pages want to reach, and if they did. */
   readonly goals: readonly MeasuredGoal[];
   /** Whether an accepted decision ends the chain without work. */
@@ -234,39 +206,6 @@ const currentSteps = ({
   }));
   return [...archived, ...(plan?.steps ?? [])].filter((s) => !s.inIteration);
 };
-
-/** Whether an iteration has the page, and this step carried it out until then. */
-const wasFor = (iteration: Iteration, page: string, step: string): boolean => {
-  const { chains = [], pageSteps = {} } = artifactsOf(iteration);
-  if (pageSteps[page]?.includes(step)) return true;
-  // A copy stayed in its phase, so the step is still for the same page.
-  const isCopy = listIterationPages(iteration).some(
-    (p) => p.slug === page && p.copy,
-  );
-  return (
-    !isCopy &&
-    chains.some(
-      (c) => c.pages.includes(page) && c.steps.some((s) => s.id === step),
-    )
-  );
-};
-
-export function archivedPlanWork(
-  iterations: readonly Iteration[],
-): ArchivedPlanWork {
-  return {
-    hasStep: (id) =>
-      iterations.some((it) => {
-        const { chains, pageSteps, plan } = artifactsOf(it);
-        return (
-          plan?.steps.some((s) => s.id === id) ||
-          chains?.some((c) => c.steps.some((s) => s.id === id)) ||
-          Object.values(pageSteps ?? {}).some((ids) => ids.includes(id))
-        );
-      }),
-    carriedOut: (page, step) => iterations.some((it) => wasFor(it, page, step)),
-  };
-}
 
 /** Finds the steps that carry out one of some pages, and their reviews. */
 export const stepFinder = (
@@ -312,7 +251,7 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
           d.problems?.includes(slug) &&
           !oldDecisions.has(d.id),
       );
-    const { needsModel, needsImpact, needsImpactBy } = ((
+    const { needsModel, needsImpact, needsImpactBy, noNewSteps } = ((
       records.chains ?? []
     ).find((r) => r.data.problem === slug)?.data ?? {}) as Partial<Chain>;
     const noWork = decisions.some((d) => d.status === "accepted" && d.noWork);
@@ -324,6 +263,10 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
           !oldSteps.has(step.id) &&
           [...slugs].some((page) => carriesOut(step, page, archive)),
       );
+    const own = chainPages({ problem, discussions, models, impacts });
+    const ownSteps = stepsFor(new Set(own.map((p) => p.slug)));
+    const earlier = earlierWorkOf(slug, state);
+    const known = new Set(earlier.flatMap((e) => e.steps.map((s) => s.id)));
     return {
       problem,
       discussions,
@@ -332,14 +275,14 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
       decisions,
       noWork,
       stepsFor,
-      steps: stepsFor(
-        new Set(
-          chainPages({ problem, discussions, models, impacts }).map(
-            (p) => p.slug,
-          ),
-        ),
+      earlier,
+      newSteps: ownSteps.filter((s) => !known.has(s.id)),
+      isUnchanged: [earlier.at(-1)?.said, noNewSteps?.said].some(
+        (said) => said && saysTheSame(said, saidNow(own)),
       ),
+      steps: ownSteps,
       ...(needsModel === undefined ? {} : { needsModel }),
+      ...(noNewSteps ? { noNewSteps } : {}),
       ...(impacts.length > 0
         ? { needsImpact: true }
         : {
@@ -358,14 +301,19 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
   const doneAt = (page: string): string =>
     drafts
       .filter((d) => d.impacts.some((p) => p.slug === page))
-      .flatMap((d) => d.steps.filter((s) => s.status === "done"))
-      .map((s) => s.completedAt ?? lastClosed ?? "")
+      .flatMap((d) => [
+        ...d.earlier.map((e) => e.measuredSince),
+        ...d.newSteps
+          .filter((s) => s.status === "done")
+          .map((s) => s.completedAt ?? lastClosed ?? ""),
+      ])
       .sort()
       .at(-1) ?? "";
 
-  return drafts.map(({ stepsFor, ...chain }) => {
+  return drafts.map(({ stepsFor, newSteps, isUnchanged, ...chain }) => {
     const { problem, discussions, models, impacts, decisions, noWork } = chain;
-    const { needsModel, needsImpact, steps: chainSteps } = chain;
+    const { needsModel, needsImpact, steps: chainSteps, earlier } = chain;
+    const last = earlier.at(-1);
     const own = chainPages(chain);
     const slugs = new Set(own.map((p) => p.slug));
     const questions = belongTo(own);
@@ -427,7 +375,12 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
       if (needsImpact && !impacts.some((p) => isWritten(p) && isReady(p))) {
         add("no-impact", impacts[0]?.slug);
       }
-      if (chainSteps.length === 0) add("no-step");
+      if (last && newSteps.length === 0) {
+        if (last.steps.some((s) => s.status !== "done")) add("no-step");
+        else if (!isUnchanged) add("changed-since-plan");
+      } else if (chainSteps.length === 0) {
+        add("no-step");
+      }
     }
     if (openStep) add("step-not-done", openStep.id);
     if (!noWork) {
@@ -460,7 +413,7 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
         problem: stateOf("problem", true),
         discuss: stateOf("discuss", true),
         model: stateOf("model", models.length > 0),
-        plan: stateOf("plan", chainSteps.length > 0),
+        plan: stateOf("plan", chainSteps.length > 0 || earlier.length > 0),
         impact: stateOf("impact", impacts.length > 0),
       },
       gaps,

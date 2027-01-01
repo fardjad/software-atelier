@@ -9,7 +9,7 @@ import {
   pageArtifactId,
   templatesOf,
 } from "./artifact-graph.ts";
-import type { PhaseId } from "./initiative.ts";
+import type { Iteration, PhaseId } from "./initiative.ts";
 import { isUnwritten } from "./templates.ts";
 
 export interface ArtifactBaselineEntry {
@@ -318,21 +318,28 @@ export function recordSavedArtifacts(
   });
 }
 
-/** What the artifacts that leave were last compared with, and the others with the ones that leave. */
+/**
+ * What the artifacts that leave were last compared with, and the others with the ones that leave.
+ * If the archive itself changes something that stays, such as the plan, that counts as known.
+ */
 export function comparedWith(
+  before: DependencyEvaluationInput,
+  after: DependencyEvaluationInput,
   { artifacts }: DependencyBaseline,
   gone: ReadonlySet<ArtifactId>,
 ): Readonly<Record<ArtifactId, Readonly<Record<ArtifactId, string>>>> {
+  const old = readUpstreams(before).hashes;
+  const now = readUpstreams(after).hashes;
   return Object.fromEntries(
     Object.entries(artifacts)
       .map(([id, { reconciledInputs }]) => {
-        const inputs = Object.entries(reconciledInputs);
-        return [
-          id,
-          Object.fromEntries(
-            gone.has(id) ? inputs : inputs.filter(([upId]) => gone.has(upId)),
-          ),
-        ] as const;
+        const inputs = Object.entries(reconciledInputs)
+          .filter(([upId]) => gone.has(id) || gone.has(upId))
+          .map(([upId, hash]) => [
+            upId,
+            hash === old.get(upId) ? (now.get(upId) ?? hash) : hash,
+          ]);
+        return [id, Object.fromEntries(inputs)] as const;
       })
       .filter(([id, inputs]) => gone.has(id) || Object.keys(inputs).length > 0),
   );
@@ -364,6 +371,63 @@ export function recordArchived(
       ? null
       : next;
   });
+}
+
+/**
+ * Records that pages came back. They are compared with what they were compared with before they
+ * left. Nothing that stayed gets drifted by this, unless it was already because of one of them.
+ */
+export function recordUnarchived(
+  before: DependencyEvaluationInput,
+  after: DependencyEvaluationInput,
+  previous: DependencyBaseline,
+  /** What the iterations say about the artifacts that come back, with when each one was closed. */
+  kept: readonly {
+    readonly closedAt: string;
+    readonly back: ReadonlySet<ArtifactId>;
+    readonly builtOn: NonNullable<Iteration["builtOn"]>;
+  }[],
+  now: string,
+): DependencyBaseline {
+  const old = readUpstreams(before);
+  const graph = readUpstreams(after);
+  const artifacts = { ...previous.artifacts };
+  for (const [id, contentHash] of graph.hashes) {
+    if (old.hashes.has(id)) continue;
+    artifacts[id] = { contentHash, reconciledInputs: {}, updatedAt: now };
+  }
+  const comparedBefore = (id: ArtifactId, upId: ArtifactId) => {
+    const own = kept.find(({ back }) => back.has(id));
+    if (own) return own.builtOn[id]?.[upId];
+    const other = kept.find(({ back }) => back.has(upId));
+    // Somebody looked at it since, and it was fine without the page.
+    const isNewer =
+      !other || (previous.artifacts[id]?.updatedAt ?? "") > other.closedAt;
+    return isNewer ? undefined : other.builtOn[id]?.[upId];
+  };
+  return updateBaseline(
+    graph,
+    { version: 1, artifacts },
+    now,
+    (id, accepted) => {
+      const known = old.upstreamsOf(id);
+      const next = { ...accepted };
+      for (const [upId, hash] of Object.entries(graph.upstreamsOf(id))) {
+        if (upId in known) {
+          if (accepted[upId] === known[upId]) next[upId] = hash;
+        } else {
+          const compared = comparedBefore(id, upId);
+          next[upId] =
+            compared === undefined || compared === old.hashes.get(upId)
+              ? hash
+              : compared;
+        }
+      }
+      return Object.entries(next).every(([up, hash]) => accepted[up] === hash)
+        ? null
+        : next;
+    },
+  );
 }
 
 export function listDriftedArtifactsInPhaseOrder(

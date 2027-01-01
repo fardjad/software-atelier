@@ -35,6 +35,7 @@ export type DeclarativeSettleRule =
 export interface AlignmentEdgeContext {
   readonly pages: readonly Page[];
   readonly records: CollectionRecordsMap;
+  readonly iterations: readonly Iteration[];
   readonly templates: readonly PageTemplate[];
   readonly playbook?: WorkspacePlaybook;
 }

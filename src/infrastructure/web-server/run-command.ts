@@ -61,6 +61,7 @@ import {
   onCommandLine,
   pageListText,
   pageText,
+  unarchivedText,
   validationText,
 } from "./cli-text.ts";
 import {
@@ -722,6 +723,21 @@ export async function runCommand(
       await print(
         () => JSON.stringify({ ok: true, slug }),
         () => `Deleted page:${slug}.`,
+      );
+      break;
+    }
+
+    case "page unarchive":
+    case "iteration unarchive": {
+      const { basis } = values;
+      const [iteration = ""] = args;
+      const result = await useCases.unarchive.unarchive({
+        ...(name === "page unarchive" ? { pages: args } : { iteration }),
+        ...(basis === undefined ? {} : { basis: JSON.parse(basis) }),
+      });
+      await print(
+        () => JSON.stringify({ ok: true, ...result }),
+        () => unarchivedText(result),
       );
       break;
     }

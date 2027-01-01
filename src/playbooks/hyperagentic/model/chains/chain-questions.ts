@@ -8,7 +8,7 @@ import {
 } from "../../../../model/index.ts";
 import type { Decision, Question } from "../decisions/index.ts";
 import { allOpenQuestions, grillingOf } from "../grilling/index.ts";
-import type { IterationArtifacts } from "./chains.ts";
+import { artifactsOf } from "./iteration-artifacts.ts";
 
 /** Which open questions belong to a page, and which ones it lists. */
 
@@ -84,7 +84,7 @@ export function restingIn({
   readonly questions: ReadonlySet<string>;
   readonly decisions: ReadonlySet<string>;
 } {
-  const kept = iterations.map((i) => (i.artifacts ?? {}) as IterationArtifacts);
+  const kept = iterations.map(artifactsOf);
   const placed = new Set(openQuestionsPlacedOn(pages, { records }));
   const current = new Set(pages.map((p) => p.slug));
   const isArchived = (decision: string, problem: string) =>
@@ -133,7 +133,7 @@ export function questionsByPages(
     state.pages.map((p) => [p.slug, new Set(placedOn(p, state))]),
   );
   const archived = state.iterations.flatMap(
-    (i) => (i.artifacts as IterationArtifacts | undefined)?.openQuestions ?? [],
+    (i) => artifactsOf(i).openQuestions ?? [],
   );
   const placed = new Set([
     ...[...byPage.values()].flatMap((ids) => [...ids]),

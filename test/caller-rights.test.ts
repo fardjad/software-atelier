@@ -214,9 +214,16 @@ describe("somebody who may change records but not decide", () => {
         expect((await web.ask(key, "DELETE", gone)).status).toBe(200);
       }
       await page("built", { body: "It is built." });
-      const plan = (status: string) => ({
+      const plan = (status: "pending" | "done") => ({
         title: "P",
-        steps: [{ id: "a", title: "A", status, carriesOut: ["built"] }],
+        steps: [
+          {
+            id: crypto.randomUUID(),
+            title: "A",
+            status,
+            carriesOut: ["built"],
+          },
+        ],
       });
       await save("plan", "default", plan("pending"));
       await page("the-plan", { phase: "plan", pageType: "executable-plan" });
@@ -226,6 +233,24 @@ describe("somebody who may change records but not decide", () => {
       });
       expect(early.status).toBe(400);
       expect(await early.text()).toContain("permission `decide`");
+      await inFirst(() =>
+        web.useCases.archive.archive({
+          ...{ pages: ["built"], reasons },
+          basis: { kind: "quote", quote: "Enough" },
+        }),
+      );
+      const back = await web.ask(key, "POST", `${FIRST}/unarchive`, {
+        pages: ["built"],
+      });
+      expect([back.status, await back.text()]).toEqual([
+        ...[400, expect.stringContaining("permission `decide`")],
+      ]);
+      await inFirst(() =>
+        web.useCases.unarchive.unarchive({
+          ...{ pages: ["built"] },
+          basis: { kind: "quote", quote: "We need it" },
+        }),
+      );
       await save("plan", "default", plan("done"));
       await inFirst(() => web.useCases.reconcile.markArtifactsReconciled());
       const closed = await web.ask(key, "POST", `${FIRST}/archive`);

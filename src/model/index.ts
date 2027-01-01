@@ -73,6 +73,7 @@ export {
   fingerprintText,
   isRecordedLink,
   pageArtifactId,
+  pageFingerprint,
 } from "./workspace/artifact-graph.ts";
 export type {
   ChangeOrigin,
@@ -116,4 +117,5 @@ export type {
 export { AtelierSearchIndex, buildSearchRecords } from "./workspace/search.ts";
 export * from "./workspace/signal-actions.ts";
 export * from "./workspace/templates.ts";
+export * from "./workspace/unarchive-choice.ts";
 export * from "./workspace/validation.ts";

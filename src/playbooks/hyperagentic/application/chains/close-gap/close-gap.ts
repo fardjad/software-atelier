@@ -24,7 +24,7 @@ export async function closeGap(
     const chain = chains.find((x) => x.problem.slug === problem);
     if (!chain)
       return { error: "There is no such problem", kind: "not-found" as const };
-    const task = gapTask(chain, chains, snap.pages, chosenAgent);
+    const task = gapTask(chain, chains, snap, chosenAgent);
     if (!task || chain.gap?.kind !== gap) {
       return {
         error: "The chain changed. Look at it again.",

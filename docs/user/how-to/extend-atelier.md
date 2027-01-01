@@ -356,6 +356,10 @@ const alignment: AlignmentPolicy = {
 
 `onArchive` in your `playbookBundle` runs before pages are archived. It gets the groups, the copies of pages that stay, and the records, so that you can return in `artifacts` what the records can lose later, and take out records that leave with the pages. It also gets what is archived with a reason in `unready`, and where the user decided it in `basis`. Check that before the first change, and return it as `basis`. If the hook throws an error, nothing is archived.
 
+`onUnarchive` runs before pages come back from an iteration. Restore the records that left with them with `restoreRecord(collection, id, data)`, which saves them without `checkRecordSave`, so that they stay as they were. `returning` has the pages with the iteration that each one comes from, and `remaining` has what is left of these iterations. Return the new `artifacts` and `collections` for the id of each iteration that changes. An iteration without pages is deleted, unless you return `isNeeded: true` for it. Without `onUnarchive`, only the pages and their links come back.
+
+Pages come back one at a time. If some only belong together, say so in `archive.groups(iteration)`, which returns an array of `{ id, pages }` with the slug of the main page in `id`.
+
 To make text from those artifacts searchable, define `archive.searchEntries(iteration)` in your `playbookBundle`. Return an array of `{ id, title, body }`, or `undefined` if there is nothing to index. Use a different path segment for each `id` in the iteration. A hit shows as `Iteration #<number> · <title>` and opens the iteration. Core searches archived pages separately.
 
 ### Say in the inbox what a task needs

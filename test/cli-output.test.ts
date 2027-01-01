@@ -205,7 +205,11 @@ test("every command that printed JSON prints all of it with --format json", asyn
     "page archive",
     ...["refunds", "--summary", "First"],
   );
-  expect((await json("iteration list"))[0].number).toBe(1);
+  const [{ id, number }] = await json("iteration list");
+  expect(number).toBe(1);
+  await keys("ok pages iterations removed", "iteration unarchive", id);
+  await json("page archive", "refunds");
+  await keys("ok pages iterations removed", "page unarchive", "refunds");
   await keys("ok outDir", "export", "--out", join(dir, "site"));
   await keys("ok message", "recovery activate");
   covered.add("init");

@@ -8,6 +8,7 @@ import {
   artifactsOf,
   evaluatePageStates,
   groupByProblem,
+  iterationOfPlanPage,
   modelsOf,
   pagesWithoutWork,
 } from "../chains/index.ts";
@@ -45,7 +46,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
       reason: "The solution builds on the problem brief",
     },
   ],
-  computeExtraEdges: ({ pages, records }) => {
+  computeExtraEdges: ({ pages, records, iterations }) => {
     const edges: ArtifactEdge[] = [];
     const pageBySlug = new Map(pages.map((p) => [p.slug, p]));
     const isRoot = (p: (typeof pages)[number]) =>
@@ -58,7 +59,11 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
       (p) => p.phase === "discuss" && isRoot(p),
     );
     const modelRoots = pages.filter((p) => p.phase === "model" && isRoot(p));
-    const planRoots = pages.filter((p) => p.phase === "plan" && isRoot(p));
+    // The page of a plan that came back is not about the plan of now.
+    const planRoots = pages.filter(
+      (p) =>
+        p.phase === "plan" && isRoot(p) && !iterationOfPlanPage(p, iterations),
+    );
 
     const hasPlan = (records.plan?.length ?? 0) > 0;
     addSourceEdges(edges, pages, records.sources, discoverRoots);
@@ -96,6 +101,11 @@ export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {
     impact: "leads to an impact",
   },
   snapshotCollections: ["decisions", "diagrams"],
+  groups: (iteration) =>
+    (artifactsOf(iteration).chains ?? []).map(({ problem, pages }) => ({
+      id: problem,
+      pages,
+    })),
   searchEntries: (iteration) => {
     const { assessment, measures = [] } = artifactsOf(iteration);
     return [

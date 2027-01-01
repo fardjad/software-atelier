@@ -2,12 +2,13 @@ import {
   type ArchiveContext,
   type ArchiveResult,
   type Page,
-  placeholdersIn,
   selectRelevantCollectionRecords,
 } from "../../../../../model/index.ts";
 import {
   type ArchivedChain,
   archivedPlanWork,
+  artifactsOf,
+  type CameBack,
   type Chain,
   chainIdOf,
   chainPages,
@@ -16,14 +17,10 @@ import {
   type IterationArtifacts,
   openQuestionsPlacedOn,
   type ProblemChain,
+  planPageIn,
   stepFinder,
 } from "../../../model/chains/index.ts";
-import {
-  type Approval,
-  decisionOfTask,
-  type Question,
-  resolveApproval,
-} from "../../../model/decisions/index.ts";
+import { decisionOfTask } from "../../../model/decisions/index.ts";
 import {
   type Grilling,
   grillingIdOf,
@@ -43,6 +40,8 @@ import {
   PLAN_STEP_ORIGIN,
   type PlanStep,
 } from "../../../model/plans/index.ts";
+import { archiveApproval } from "../archive-approval.ts";
+import { shownRecords } from "../shown-records.ts";
 import type { ArchiveChainsContext } from "./ports/context.ts";
 
 /** What an iteration keeps of the chains that are archived, and what leaves the plan with them. */
@@ -74,38 +73,18 @@ const archivedChainOf = (
 function saidAbout(
   problem: string,
   records: ArchiveContext["records"],
-): Pick<ArchivedChain, "needsModel" | "needsImpact" | "needsImpactBy"> {
-  const { needsModel, needsImpact, needsImpactBy } = (records.chains?.find(
-    (r) => r.data.problem === problem,
-  )?.data ?? {}) as Partial<Chain>;
+): Pick<
+  ArchivedChain,
+  "needsModel" | "needsImpact" | "needsImpactBy" | "noNewSteps"
+> {
+  const { needsModel, needsImpact, needsImpactBy, noNewSteps } =
+    (records.chains?.find((r) => r.data.problem === problem)?.data ??
+      {}) as Partial<Chain>;
   return {
     ...(needsModel === undefined ? {} : { needsModel }),
     ...(needsImpact === undefined ? {} : { needsImpact }),
     ...(needsImpactBy ? { needsImpactBy } : {}),
-  };
-}
-
-/** The diagrams and questions that these pages show, as they are now. */
-function shownRecords(
-  pages: readonly Page[],
-  records: ArchiveContext["records"],
-): { readonly diagrams: readonly Data[]; readonly questions: readonly Data[] } {
-  const shown = pages.flatMap((p) => placeholdersIn(p.body));
-  const pick = (collection: string, ids: ReadonlySet<string>) =>
-    (records[collection] ?? [])
-      .filter((r) => ids.has(r.id))
-      .map((r) => ({ ...r.data, id: r.id }));
-  const idsOf = (kind: string) =>
-    shown.filter((h) => h.kind === kind).map((h) => h.id);
-  const questions = pick("questions", new Set(idsOf("question")));
-  const inOptions = questions.flatMap((q) =>
-    ((q as unknown as Question).options ?? []).flatMap(
-      (o) => o.diagramId ?? [],
-    ),
-  );
-  return {
-    diagrams: pick("diagrams", new Set([...idsOf("diagram"), ...inOptions])),
-    questions,
+    ...(noNewSteps ? { noNewSteps } : {}),
   };
 }
 
@@ -177,17 +156,6 @@ function checkOrder(
   }
 }
 
-/** Where the user decided to archive what is not ready. In the browser, they do it themselves. */
-function approvalOf(ctx: ArchiveChainsContext): Approval | undefined {
-  if (ctx.unready.length === 0) return undefined;
-  if (ctx.basis === undefined && ctx.origin !== "browser") {
-    throw new Error(
-      `Only the user decides to archive something that is not ready. Say where they did with \`--basis\`: {"kind":"comment","id":"..."}, {"kind":"question","id":"..."}, {"kind":"message"} for what they last typed to you in your console, or {"kind":"quote","quote":"..."}. ${NOTHING}`,
-    );
-  }
-  return resolveApproval(ctx.basis ?? { kind: "button" }, ctx);
-}
-
 export async function archiveChains(
   ctx: ArchiveChainsContext,
 ): Promise<ArchiveResult> {
@@ -210,9 +178,11 @@ export async function archiveChains(
   const slugs = new Set(archivedPages.map((p) => p.slug));
   const measures = measuresOf(records).filter((m) => slugs.has(m.page));
 
-  const planLeaves = pagesToArchive.some(
-    (p) => p.pageType === "executable-plan",
-  );
+  const planPage = planPageIn({
+    pages: [...remainingPages, ...pagesToArchive],
+    iterations,
+  });
+  const planLeaves = planPage !== undefined && leaving.has(planPage.slug);
   const finished = [
     ...(plan?.archivedSteps ?? []).map(asDone),
     ...(plan?.steps ?? []).filter((s) => s.status === "done"),
@@ -243,7 +213,10 @@ export async function archiveChains(
     steps: [...chainSteps, ...openSteps],
   });
   checkOrder(plan?.steps ?? [], openSteps);
-  const approval = approvalOf(ctx);
+  const approval =
+    ctx.unready.length > 0
+      ? archiveApproval(ctx, "archive something that is not ready")
+      : undefined;
 
   const pageSteps = Object.fromEntries(
     pagesToArchive
@@ -282,10 +255,19 @@ export async function archiveChains(
     .map((p) => grillingOf(records, p.slug))
     .filter((g): g is Grilling => g !== undefined);
   const workedOn = new Set(
-    [...chainSteps, ...stepsFor(...leaving), ...leavingSteps]
-      .filter((s) => s.status === "done")
-      .concat(openSteps)
-      .map((s) => s.id),
+    [...chainSteps, ...stepsFor(...leaving), ...leavingSteps, ...openSteps].map(
+      (s) => s.id,
+    ),
+  );
+  // These pages have their links to earlier plans with them, because others can get their slugs.
+  const goes = ({ page }: CameBack) => leaving.has(page);
+  const cameBackBefore = iterations.filter((it) =>
+    artifactsOf(it).cameBack?.some(goes),
+  );
+  const earlier = cameBackBefore.flatMap((it) =>
+    (artifactsOf(it).cameBack ?? [])
+      .filter(goes)
+      .map((c) => ({ ...c, iteration: it.id })),
   );
   const earlierPlan = plan && earlierPlanOf(plan, workedOn);
 
@@ -336,6 +318,7 @@ export async function archiveChains(
       ? { chains: chains.map((c) => archivedChainOf(c, records)) }
       : {}),
     ...(earlierPlan ? { plan: earlierPlan } : {}),
+    ...(earlier.length > 0 ? { earlier } : {}),
     ...(Object.keys(pageSteps).length > 0 ? { pageSteps } : {}),
     ...(diagrams.length > 0 ? { diagrams } : {}),
     ...(questions.length > 0 ? { questions } : {}),
@@ -349,6 +332,15 @@ export async function archiveChains(
   return {
     collections: { decisions: [...decisions] },
     artifacts,
+    iterations: Object.fromEntries(
+      cameBackBefore.map((it) => [
+        it.id,
+        {
+          ...it.artifacts,
+          cameBack: artifactsOf(it).cameBack?.filter((c) => !goes(c)),
+        },
+      ]),
+    ),
     ...(approval ? { basis: approval } : {}),
   };
 }

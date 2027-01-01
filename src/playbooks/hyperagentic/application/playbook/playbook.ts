@@ -34,7 +34,7 @@ import {
   testsTasks,
   UPDATE_TESTS_ACTION,
 } from "../../model/tests/index.ts";
-import { archiveChains, listChains } from "../chains/index.ts";
+import { archiveChains, listChains, unarchiveChains } from "../chains/index.ts";
 import {
   incorporateDecision,
   requestDecisionTask,
@@ -431,6 +431,7 @@ export const hyperagenticBundle: PlaybookBundle = {
   ],
   checkRecordSave: checkRecord,
   onArchive: archiveChains,
+  onUnarchive: unarchiveChains,
   checkRecordDelete,
   operations: [
     incorporateDecision,

@@ -26,11 +26,10 @@ export const measuredOnce = (value: string) => {
 
 /** The problems `a` and `b`, each with a discussion, and a page for the plan. */
 export async function setup() {
-  const useCases = createTestUseCases(
-    repositoryOf(newWorkspace()),
-    new InMemoryEventBus(),
-    { origin: "cli" },
-  );
+  const repository = repositoryOf(newWorkspace());
+  const useCases = createTestUseCases(repository, new InMemoryEventBus(), {
+    origin: "cli",
+  });
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const page of (await useCases.readSnapshot.getSnapshot()).pages) {
     await useCases.savePage.deletePage(page.slug);
@@ -101,7 +100,7 @@ export async function setup() {
   await page("the-plan", "plan", "executable-plan");
   await settle();
   return {
-    ...{ useCases, page, problem, decide, plan, savedPlan },
+    ...{ useCases, repository, page, problem, decide, plan, savedPlan },
     ...{ chain, slugs, drifted, states, settle },
   };
 }

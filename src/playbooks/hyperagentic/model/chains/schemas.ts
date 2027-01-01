@@ -13,7 +13,19 @@ export interface Chain {
   readonly needsImpact?: boolean;
   /** Who said that. Atelier sets it. */
   readonly needsImpactBy?: ActorRef;
+  /** That a change after the chain came back needs no new steps. Whoever says it sends `true`. */
+  readonly noNewSteps?: NoNewSteps;
   readonly updatedAt: string;
+}
+
+/** For each page, a fingerprint of its title, its summary, and its text. */
+export type WhatPagesSaid = Readonly<Record<string, string>>;
+
+/** Atelier sets all of it. It counts until one of the pages changes. */
+export interface NoNewSteps {
+  readonly at: string;
+  readonly by?: ActorRef;
+  readonly said: WhatPagesSaid;
 }
 
 export const chainIdOf = (problem: string): string => `chain-${problem}`;
@@ -24,6 +36,15 @@ export const chainSchema = z.object({
   needsModel: z.boolean().optional(),
   needsImpact: z.boolean().optional(),
   needsImpactBy: z.custom<ActorRef>().optional(),
+  noNewSteps: z
+    .union([
+      z.boolean(),
+      z.looseObject({
+        at: z.string(),
+        said: z.record(z.string(), z.string()),
+      }),
+    ])
+    .optional(),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
 

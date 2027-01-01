@@ -267,6 +267,7 @@ Inside this repository a Playbook imports the same public files, such as `../../
 - Keep tests of one file next to the file they test as `<name>.test.ts`. Tests that span several areas or programs live in `test/`, and shared helpers and fixtures live in `test/support/`. None of them are published.
 - `test/architecture.test.ts` checks the layers and areas, the ports of use cases, what imports a program, what Playbooks import and do, Hyperagentic terms in all of Core, the agent SDK, what commands, the listener, and `export` load, and that another Playbook works. Whether a module is deep stays a matter of review. When you add a boundary, add a check there.
 - `test/docs.test.ts` checks the glossary page, links between documentation pages, and the examples in the guides. `test/tutorial.test.ts` follows the tutorial.
+- `bun scripts/try-archive.ts [--workspace <dir>]` checks on a copy of a workspace that an archived chain comes back whole. It brings the newest one that had everything back, archives it, and brings it back again, and prints what is different. It starts no server and never changes the original.
 - `bun scripts/measure-tests.ts <initiative>` runs all tests and prints what the view **Tests** of our own workspace shows. Save it with `import-tests`, and describe new files with `describe-tests`.
 
 ### Write a test that is fast

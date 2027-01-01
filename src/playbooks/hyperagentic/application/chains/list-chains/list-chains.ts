@@ -28,6 +28,18 @@ const outputSchema = z.object({
       title: z.string(),
       pages: z.array(z.string()),
       steps: z.array(z.string()).describe("The ids of the steps of the plan"),
+      earlierSteps: z
+        .array(
+          z.object({
+            id: z.string(),
+            title: z.string(),
+            done: z.boolean(),
+            iteration: z.number(),
+          }),
+        )
+        .describe(
+          "The steps of plans in iterations, if the chain came back from there",
+        ),
       parts: z.record(z.enum(CHAIN_PARTS), partSchema),
       gap: z
         .object({
@@ -47,14 +59,20 @@ function chainsText({ data }: OperationResult): string {
   const { chains } = data as z.infer<typeof outputSchema>;
   return [
     `Chains (${chains.length}):`,
-    ...chains.map(({ problem, title, pages, steps, parts, gap }) =>
-      [
-        `${problem}  ${oneLine(title)}`,
-        CHAIN_PARTS.map((part) => `${part} ${parts[part]?.state}`).join(", "),
-        gap ? `missing first: ${oneLine(gap.text)}` : "finished",
-        `pages: ${pages.join(", ")}`,
-        ...(steps.length > 0 ? [`steps: ${steps.join(", ")}`] : []),
-      ].join(" | "),
+    ...chains.map(
+      ({ problem, title, pages, steps, earlierSteps, parts, gap }) =>
+        [
+          `${problem}  ${oneLine(title)}`,
+          CHAIN_PARTS.map((part) => `${part} ${parts[part]?.state}`).join(", "),
+          gap ? `missing first: ${oneLine(gap.text)}` : "finished",
+          `pages: ${pages.join(", ")}`,
+          ...(steps.length > 0 ? [`steps: ${steps.join(", ")}`] : []),
+          ...(earlierSteps.length > 0
+            ? [
+                `earlier steps: ${earlierSteps.map((s) => `${s.id} (iteration #${s.iteration}${s.done ? "" : ", not done"})`).join(", ")}`,
+              ]
+            : []),
+        ].join(" | "),
     ),
   ].join("\n");
 }
@@ -77,6 +95,12 @@ export const listChains: Operation = {
         title: problem.title,
         pages: chainPages(chain).map((p) => p.slug),
         steps: steps.map((s) => s.id),
+        earlierSteps: chain.earlier.flatMap(({ iteration, steps }) =>
+          steps.map(({ id, title, status }) => ({
+            ...{ id, title, done: status === "done" },
+            iteration: iteration.number,
+          })),
+        ),
         parts: Object.fromEntries(
           CHAIN_PARTS.map((part) => [
             part,

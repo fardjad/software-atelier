@@ -119,6 +119,8 @@ export const CORE_COMMAND_NEEDS: Readonly<
   "page patch": "write",
   "page delete": "write",
   "page archive": "write",
+  "page unarchive": "write",
+  "iteration unarchive": "write",
   "page scaffold": "write",
   "artifact get": "read",
   "iteration list": "read",

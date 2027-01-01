@@ -183,6 +183,8 @@ describe("steps that are not done", () => {
       steps: [
         { id: "s", status: "done", carriesOut: ["a"] },
         { id: "t", status: "pending", carriesOut: ["a"] },
+        // It stays in the plan, and this is how far it was for the chain.
+        { id: "both", status: "pending", carriesOut: ["a", "b"] },
       ],
     });
 

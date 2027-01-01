@@ -30,6 +30,7 @@ import type {
   Reconcile,
   SavePage,
   SaveRecord,
+  Unarchive,
 } from "../../application/workspace/index.ts";
 
 /** What a use case needs from the adapter behind a port. */
@@ -49,6 +50,7 @@ export type AtelierRepository = PortOf<typeof ApplyChangeSet, "store"> &
   PortOf<typeof CheckVersions, "store"> &
   PortOf<typeof ClaimTasks, "store"> &
   PortOf<typeof Archive, "store"> &
+  PortOf<typeof Unarchive, "store"> &
   PortOf<typeof Comments, "store"> &
   PortOf<typeof ContentChanges, "store"> &
   PortOf<typeof FinishTasks, "store"> &

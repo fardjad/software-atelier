@@ -104,47 +104,49 @@ On Windows, the folder is `AppData\Roaming\atelier`. Only your user can read the
 `serve`, `controller`, `recovery`, and the `auth` commands are not here, because they do not use a permission. `operation run` needs what the operation says. A `record` command, `template list`, and `phase list` belong to [the command of a Playbook or an extension](cli.md#commands-of-playbooks-and-extensions).
 
 ```text
-init                write
-listen              take-work
-finish              take-work
-outline             read
-search              read
-validate            read
-drift               read
-reconcile           write
-export              read
-initiative list     read
-initiative get      read
-initiative create   write
-initiative open     read
-initiative update   write
-page list           read
-page get            read
-page upsert         write
-page patch          write
-page delete         write
-page archive        write
-page scaffold       write
-artifact get        read
-iteration list      read
-signal finish       take-work
-signal renew        take-work
-signal release      take-work
-result list         take-work
-result get          take-work
-role list           read
-role tools          read
-role set-tools      write
-agent list          read
-playbook list       read
-operation list      read
-operation describe  read
-record list         read
-record get          read
-record upsert       write
-record delete       write
-template list       read
-phase list          read
+init                 write
+listen               take-work
+finish               take-work
+outline              read
+search               read
+validate             read
+drift                read
+reconcile            write
+export               read
+initiative list      read
+initiative get       read
+initiative create    write
+initiative open      read
+initiative update    write
+page list            read
+page get             read
+page upsert          write
+page patch           write
+page delete          write
+page archive         write
+page unarchive       write
+iteration unarchive  write
+page scaffold        write
+artifact get         read
+iteration list       read
+signal finish        take-work
+signal renew         take-work
+signal release       take-work
+result list          take-work
+result get           take-work
+role list            read
+role tools           read
+role set-tools       write
+agent list           read
+playbook list        read
+operation list       read
+operation describe   read
+record list          read
+record get           read
+record upsert        write
+record delete        write
+template list        read
+phase list           read
 ```
 
 ## What each route needs
@@ -254,6 +256,7 @@ POST /api/initiatives/:initiative/signals/:id/cancel                            
 POST /api/initiatives/:initiative/signals/:id/release                                      send-work
 POST /api/initiatives/:initiative/signals/:id/send-again                                   send-work
 POST /api/initiatives/:initiative/signals/:id/send-waiting                                 send-work
+POST /api/initiatives/:initiative/unarchive                                                write
 GET /api/initiatives/:initiative/validation                                                read
 DELETE /api/key                                                                            public
 GET /api/key                                                                               public

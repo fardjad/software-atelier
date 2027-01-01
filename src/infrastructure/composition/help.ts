@@ -96,6 +96,9 @@ Pages:
     --reason: why a page is archived although something is missing. Without one that is needed, the
     command says what is missing and changes nothing.
     --basis: where the user decided that, such as {"kind":"quote","quote":"<their words>"}.
+  page unarchive <slug>... [--basis <json>]
+    Brings archived pages back into their phases, together with the pages that belong to them. The plan
+    stays in the iteration. It asks for --basis if they were archived with a reason.
   page scaffold [--phase <p>] [--verbose]
     Creates the pages that the templates of the Playbook suggest.
 
@@ -115,6 +118,8 @@ Pages and records:
 
 Iterations and export:
   iteration list [--verbose]
+  iteration unarchive <id> [--basis <json>]
+    Brings all pages of an iteration back.
   export --out <dir>
     Writes a website that shows the initiative and cannot change it. The server has to run.
 

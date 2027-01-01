@@ -5,6 +5,7 @@
 
 import type { InitiativeSnapshot } from "../../application/extending/index.ts";
 import type { FinishOutcome } from "../../application/signals/index.ts";
+import type { Unarchived } from "../../application/workspace/index.ts";
 import {
   type CollectionRecord,
   type Comment,
@@ -373,6 +374,20 @@ export function iterationsText(
 export function archivedText(iteration: Iteration, complete: boolean): string {
   return `Archived in iteration ${iterationText(iteration, complete)}`;
 }
+
+export const unarchivedText = ({
+  pages,
+  iterations,
+  removed,
+}: Unarchived): string =>
+  [
+    `Back in their phases, from ${iterations.map((n) => `iteration #${n}`).join(", ")}: ${pages.join(", ")}`,
+    ...(removed.length > 0
+      ? [
+          `Nothing is left in ${removed.map((n) => `iteration #${n}`).join(", ")}, so it is gone.`,
+        ]
+      : []),
+  ].join("\n");
 
 // --- Saved ---
 

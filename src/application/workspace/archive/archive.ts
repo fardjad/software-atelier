@@ -124,13 +124,21 @@ export class Archive {
         const next = withoutLinksTo(leavingSlugs, page);
         return next === page ? [] : [{ page, next }];
       });
-      const builtOn = comparedWith(baseline, gone);
       const number =
         snap.iterations.reduce((max, it) => Math.max(max, it.number), 0) + 1;
+      for (const slug of leavingSlugs) await this.#store.deletePage(slug);
+      for (const { next } of unlinked) await this.#store.savePage(next);
+      const before = dependencyInput(snap, this.#playbooks);
+      const after = dependencyInput(
+        await this.#store.getSnapshot(),
+        this.#playbooks,
+      );
+      const closedAt = new Date().toISOString();
+      const builtOn = comparedWith(before, after, baseline, gone);
       const iteration: Iteration = {
         id: `iter-${crypto.randomUUID().slice(0, 8)}`,
         number,
-        closedAt: new Date().toISOString(),
+        closedAt,
         ...(author.actor ? { closedBy: author.actor } : {}),
         summary:
           input.summary?.trim() ||
@@ -154,14 +162,16 @@ export class Archive {
       };
 
       await this.#store.saveIteration(iteration);
-      for (const slug of leavingSlugs) await this.#store.deletePage(slug);
-      for (const { next } of unlinked) await this.#store.savePage(next);
+      for (const it of snap.iterations) {
+        const artifacts = kept?.iterations?.[it.id];
+        if (artifacts) await this.#store.saveIteration({ ...it, artifacts });
+      }
       await this.#store.saveDependencyBaseline(
         recordArchived(
-          dependencyInput(snap, this.#playbooks),
-          dependencyInput(await this.#store.getSnapshot(), this.#playbooks),
+          before,
+          after,
           await this.#store.getDependencyBaseline(),
-          new Date().toISOString(),
+          closedAt,
         ),
       );
       this.#host.notify(

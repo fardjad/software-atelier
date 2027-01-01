@@ -18,6 +18,7 @@ export {
   measureSearchText,
   measuresOf,
   validateMeasures,
+  withResultsOf,
 } from "./measures.ts";
 export {
   goalText,

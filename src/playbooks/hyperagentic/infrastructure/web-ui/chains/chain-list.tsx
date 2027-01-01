@@ -29,6 +29,7 @@ import {
   PART_LABELS,
   type ProblemChain,
   partText,
+  planPageIn,
   stepAnchor,
 } from "../../../model/chains/index.ts";
 import { PLAYBOOK } from "../shared/contributor.ts";
@@ -82,9 +83,9 @@ function PartState({
 /** Where the first gap can be closed, if that is a place and not work for an agent. */
 export function gapPath(
   { gap, goals, problem }: ProblemChain,
-  { pages }: Pick<ClientSnapshot, "pages">,
+  { pages, iterations }: Pick<ClientSnapshot, "pages" | "iterations">,
 ): string | null {
-  const planPage = pages.find((p) => p.pageType === "executable-plan");
+  const planPage = planPageIn({ pages, iterations });
   switch (gap?.kind) {
     case "not-described":
       return `/pages/${problem.slug}`;
@@ -286,9 +287,7 @@ function ChainRow({
     );
   };
 
-  const planPage = snapshot.pages.filter(
-    (p) => p.pageType === "executable-plan",
-  );
+  const planPage = planPageIn(snapshot);
   const cells: Readonly<Record<Exclude<ChainPart, "problem">, ReactNode>> = {
     discuss: <PageLinks pages={discussions} />,
     model: (
@@ -306,7 +305,9 @@ function ChainRow({
         )}
       </>
     ),
-    plan: chain.steps.length > 0 && <PageLinks pages={planPage} />,
+    plan: chain.steps.length > 0 && planPage && (
+      <PageLinks pages={[planPage]} />
+    ),
     // A page answers the question itself.
     impact:
       impacts.length > 0 ? (

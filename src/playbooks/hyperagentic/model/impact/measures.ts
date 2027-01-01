@@ -82,6 +82,18 @@ export function addMeasureEdges(
 const isSame = (a: MeasureResult, b: MeasureResult | undefined): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
+/** A measure with the results that only a copy of it has, in the order of their time. */
+export function withResultsOf(measure: Measure, copy: Measure): Measure {
+  const missing = copy.results.filter(
+    (r) => !measure.results.some((own) => isSame(own, r)),
+  );
+  if (missing.length === 0) return measure;
+  const results = [...missing, ...measure.results].sort((a, b) =>
+    a.at.localeCompare(b.at),
+  );
+  return { ...measure, results };
+}
+
 /** Results are only added. Atelier says when, by whom, and for which goal. */
 export function checkMeasure(
   { input, data, previous, pages, actor }: RecordSaveContext,

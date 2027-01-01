@@ -14,9 +14,6 @@ export {
   partText,
 } from "./chain-texts.ts";
 export {
-  type ArchivedChain,
-  archivedPlanWork,
-  artifactsOf,
   CHAIN_GAPS,
   CHAIN_PARTS,
   type ChainGapKind,
@@ -25,8 +22,6 @@ export {
   type ChainState,
   chainPages,
   chainsOf,
-  type EarlierPlan,
-  type IterationArtifacts,
   impactPagesOf,
   modelsOf,
   namedSourcesOf,
@@ -41,7 +36,22 @@ export {
   GLOSSARY_COLLECTION,
   SOURCES_COLLECTION,
 } from "./collections.ts";
+export {
+  type EarlierWork,
+  earlierPlanIn,
+  iterationOfPlanPage,
+  planPageIn,
+  saidNow,
+} from "./earlier-plans.ts";
 export { updateAfterStep } from "./impact-updates.ts";
+export {
+  type ArchivedChain,
+  archivedPlanWork,
+  artifactsOf,
+  type CameBack,
+  type EarlierPlan,
+  type IterationArtifacts,
+} from "./iteration-artifacts.ts";
 export {
   evaluatePageStates,
   groupByProblem,

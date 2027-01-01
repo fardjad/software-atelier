@@ -43,7 +43,7 @@ async function setup(enabledPhases: readonly string[] = ALL_PHASES) {
     return {
       gap: chain.gap?.kind ?? null,
       about: chain.gap?.about,
-      message: gapTask(chain, chains, pages)?.message ?? "",
+      message: gapTask(chain, chains, { ...snap, pages })?.message ?? "",
     };
   };
   return { useCases, write, next };

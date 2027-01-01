@@ -501,7 +501,9 @@
         "id": "unarchive-core",
         "title": "Unarchive, and link pages to their earlier plan",
         "description": "Add `page unarchive` and `iteration unarchive` with the hook `onUnarchive`. The plan does not come back: pages point to it in its iteration. Build rules 9 to 15 and 17 of [Impact pages, measures, and the archive](page:model-impact-pages): what comes back, when finished steps still count, the gap *Changed since its last plan*, the page of an earlier plan, and what the task for planning says about it. Iterations that do not list their chains can be unarchived page by page. Add `scripts/try-archive.ts`: on a copy of the workspace in a temporary folder and without a server, it brings back the newest archived chain that has everything, which it finds by its content, because old iterations do not say what was missing, archives it, and brings it back again. The copy has what the pages were compared with for drift, which is in `.local/`, and no address of a server. It compares the first return with what the iteration had, and with the second return, and checks that the chain is ready. It prints each difference, and their number.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T16:05:15.923Z",
+        "note": "page unarchive and iteration unarchive, with the hook onUnarchive and archive.groups. Rules 9 to 15 and 17 have tests in test/unarchive.test.ts, and scripts/try-archive.ts has its own in test/try-archive.test.ts. bun run check, typecheck, all 1241 tests, and check:binary pass. Different from the model: results that an iteration had count for its earlier plan only if the chain was ready when it was archived, because a result from before the work would otherwise make an unfinished chain look measured. The links to an earlier plan move to the new iteration when a page is archived again, so that a new page with the same slug does not get them. A measure that somebody deleted from a page that stayed does not come back with a copy. Not done yet: no button for noNewSteps and no view of the earlier plan in the browser, which archive-screen adds. try-archive ran on workspaces in tests, and not yet on a copy of this one, because that needs the upgrade of step 11 first.",
         "role": "hyperagentic.engineer",
         "dependsOn": [
           "archive-core"
@@ -520,7 +522,95 @@
           "Two chains share an impact page. Archive the first, add a result, archive the second, unarchive the first, and then the second: the page has the newest text, and each result once.",
           "A newer plan is not drifted after an old model page comes back.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ]
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "SKILL.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "scripts/try-archive.ts",
+              "src/application/extending/core-commands.ts",
+              "src/application/workspace/archive/archive.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/dependencies.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/unarchive/ports/content.ts",
+              "src/application/workspace/unarchive/ports/host.ts",
+              "src/application/workspace/unarchive/ports/playbooks.ts",
+              "src/application/workspace/unarchive/ports/store.ts",
+              "src/application/workspace/unarchive/unarchive.ts",
+              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier-adapters.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/needs.ts",
+              "src/infrastructure/web-server/run-command.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/model/extending/archive-hook.ts",
+              "src/model/extending/index.ts",
+              "src/model/extending/playbook.ts",
+              "src/model/index.ts",
+              "src/model/workspace/alignment.ts"
+            ],
+            "fileCount": 69,
+            "artifacts": [],
+            "size": 187529
+          },
+          "checks": [
+            {
+              "check": "Rules 9 to 15 and 17 of the model each have a test.",
+              "result": "not-run"
+            },
+            {
+              "check": "Archiving and unarchiving a chain gives the same pages, measures, links, and drift as before, also with several results, a grilling, and a page that two chains share.",
+              "result": "not-run"
+            },
+            {
+              "check": "Unarchiving does not change the current plan, also if the page of an old plan comes back and is archived again.",
+              "result": "not-run"
+            },
+            {
+              "check": "An unchanged chain that came back is as ready as before, also from an iteration that only lists the ids of its steps.",
+              "result": "not-run"
+            },
+            {
+              "check": "After a change of one of its pages, a chain asks for new steps, and new steps or `noNewSteps` close that. A second change opens it again, and the chain shows who said it.",
+              "result": "not-run"
+            },
+            {
+              "check": "The task for planning such a chain names finished steps with their results, and steps that were not done.",
+              "result": "not-run"
+            },
+            {
+              "check": "`scripts/try-archive.ts` prints 0 for a prepared workspace, and more than 0 if a result or a link is lost in either return, or if the chain is not ready. It leaves no files behind, and never changes the original.",
+              "result": "not-run"
+            },
+            {
+              "check": "Two chains share an impact page. Archive the first, add a result, archive the second, unarchive the first, and then the second: the page has the newest text, and each result once.",
+              "result": "not-run"
+            },
+            {
+              "check": "A newer plan is not drifted after an old model page comes back.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.6"
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       },
       {
         "id": "archive-screen",
@@ -2857,9 +2947,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T15:48:18.818Z"
+    "updatedAt": "2027-01-01T16:05:15.923Z"
   },
-  "updatedAt": "2027-01-01T15:48:18.933Z",
+  "updatedAt": "2027-01-01T16:05:16.039Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

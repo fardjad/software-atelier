@@ -8,3 +8,4 @@ export {
   questionPath,
   whatWaits,
 } from "./read-start-page/read-start-page.ts";
+export { unarchiveChains } from "./unarchive-chains/unarchive-chains.ts";

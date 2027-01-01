@@ -11,6 +11,7 @@ import {
   PART_LABELS,
   type ProblemChain,
   partText,
+  planPageIn,
   stepAnchor,
 } from "../../../model/chains/index.ts";
 import type { PlanStep } from "../../../model/plans/index.ts";
@@ -30,11 +31,11 @@ function linksOf(
   chain: ProblemChain,
   part: ChainPart,
   current: Page,
-  pages: readonly Page[],
+  state: Pick<ClientSnapshot, "pages" | "iterations">,
 ): readonly PartLink[] {
   const inList = { path: LIST_PATH, title: "All chains", isCurrent: false };
   if (part === "plan") {
-    const planPage = pages.find((p) => p.pageType === "executable-plan");
+    const planPage = planPageIn(state);
     const step =
       chain.steps.find((s) => s.status !== "done") ?? chain.steps.at(-1);
     if (!planPage || !step) return [inList];
@@ -80,7 +81,7 @@ function ChainLine({
     >
       <ol className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1.5">
         {CHAIN_PARTS.map((part, i) => {
-          const links = linksOf(chain, part, page, snapshot.pages);
+          const links = linksOf(chain, part, page, snapshot);
           const isCurrent = links.some((l) => l.isCurrent);
           return (
             <li key={part} className="flex min-w-0 items-center gap-1.5">

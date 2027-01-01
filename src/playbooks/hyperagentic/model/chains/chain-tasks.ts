@@ -1,11 +1,12 @@
-import type {
-  NewTask,
-  Page,
-  TaskOriginHandler,
+import {
+  type NewTask,
+  oneLine,
+  type TaskOriginHandler,
 } from "../../../../model/index.ts";
 import { IMPACT_RULE } from "../impact/index.ts";
 import { REVIEW_ORDER_RULE, STEP_SIZE_RULE } from "../plans/index.ts";
 import { type ChainGapKind, chainPages, type ProblemChain } from "./chains.ts";
+import { planPageIn } from "./earlier-plans.ts";
 import { chainIdOf } from "./schemas.ts";
 
 /** The work that closes a gap in the chain of a problem, for an agent. */
@@ -19,6 +20,7 @@ const TASK_LABELS: Partial<Record<ChainGapKind, string>> = {
   "no-model": "Create the model",
   "no-impact": "Write the impact page",
   "no-step": "Add steps to the plan",
+  "changed-since-plan": "Add steps to the plan",
 };
 
 /** Null if no agent can close the first gap. */
@@ -34,7 +36,9 @@ export const gapOriginId = ({ problem, gap }: ProblemChain): string =>
 export const gapPhase = ({ gap }: ProblemChain): string => {
   if (gap?.kind === "no-model") return "model";
   if (gap?.kind === "no-impact") return "impact";
-  return gap?.kind === "no-step" || gap?.kind === "step-not-done"
+  return ["no-step", "changed-since-plan", "step-not-done"].includes(
+    gap?.kind ?? "",
+  )
     ? "plan"
     : "discuss";
 };
@@ -42,10 +46,24 @@ export const gapPhase = ({ gap }: ProblemChain): string => {
 const listOf = (slugs: readonly string[]) =>
   slugs.map((slug) => `\`${slug}\``).join(", ");
 
+/** What earlier plans did and did not do for a chain that came back. */
+function earlierWorkText({ earlier }: ProblemChain): string {
+  const plans = earlier.map(({ iteration, title, steps }) => {
+    const lines = steps.map(
+      ({ id, title, status, note }) =>
+        `- \`${id}\` "${title}": ${status === "done" ? "done" : "not done"}${note ? `. ${oneLine(note)}` : ""}`,
+    );
+    return `The plan "${title}" of iteration #${iteration.number} was for it before:\n${lines.join("\n")}`;
+  });
+  return plans.length > 0
+    ? `\n\nThis chain came back from an iteration. Finished steps stay done, so plan only what is missing now. The steps that were not done are not in the plan any more. The ids of all these steps stay taken. ${plans.join("\n\n")}`
+    : "";
+}
+
 function messageOf(
   chain: ProblemChain,
   all: readonly ProblemChain[],
-  pages: readonly Page[],
+  state: Parameters<typeof planPageIn>[0],
 ): string | null {
   const { problem, gap, discussions, steps, noWork } = chain;
   const { slug } = problem;
@@ -69,12 +87,17 @@ function messageOf(
     }
     case "no-impact":
       return `Write the impact page for ${about}. ${gap.about ? `Use the page \`${gap.about}\`, which has no measure yet or which nobody has written` : "Create a page in the phase `impact` with the type `impact`"}. Say what should get better and how it was before, and add at least one measure. ${IMPACT_RULE} If you cannot tell what the user wants to reach, ask with a question that recommends a goal. If nothing about it can be measured, create no page. Say so in your result, so that the user can choose it in the list of chains.`;
+    case "changed-since-plan":
     case "no-step": {
-      const hasPage = pages.some((p) => p.pageType === "executable-plan");
+      const hasPage = planPageIn(state) !== undefined;
       const plan = hasPage
         ? "Add them to the plan, and leave its other steps, its title, its intent, and its checks as they are. Read the plan again right before you save it, because other agents can change it too."
         : "There is no page of the plan. Create one in the phase `plan` with the type `executable-plan`, and write the plan anew. The record can still have the title, the intent, and the checks of the last plan. Replace all of them.";
-      return `Plan the work for ${about}. Write the steps that carry out its accepted decisions${chain.models.length > 0 ? ` and its model (${listOf(chain.models.map((p) => p.slug))})` : ""}. Each step needs a new id, a role, what has to be true when it is done, and \`carriesOut: ["${slug}"]\`, because this field makes it part of the chain. ${plan} A plan with risky or larger code changes also needs a step with the role \`hyperagentic.reviewer\` after them. ${REVIEW_ORDER_RULE} ${STEP_SIZE_RULE}`;
+      const unneeded =
+        gap.kind === "changed-since-plan"
+          ? ` Its pages changed after it came back. If nothing has to be built for that, add no step, and set \`noNewSteps: true\` in the record \`${chainIdOf(slug)}\` of \`chains\` instead, next to what it already has.`
+          : "";
+      return `Plan the work for ${about}. Write the steps that carry out its accepted decisions${chain.models.length > 0 ? ` and its model (${listOf(chain.models.map((p) => p.slug))})` : ""}. Each step needs a new id, a role, what has to be true when it is done, and \`carriesOut: ["${slug}"]\`, because this field makes it part of the chain. ${plan} A plan with risky or larger code changes also needs a step with the role \`hyperagentic.reviewer\` after them. ${REVIEW_ORDER_RULE} ${STEP_SIZE_RULE}${unneeded}${earlierWorkText(chain)}`;
     }
     case "step-not-done": {
       if (!noWork) return null;
@@ -98,10 +121,10 @@ function messageOf(
 export function gapTask(
   chain: ProblemChain,
   all: readonly ProblemChain[],
-  pages: readonly Page[],
+  state: Parameters<typeof planPageIn>[0],
   agent?: string,
 ): NewTask | null {
-  const message = messageOf(chain, all, pages);
+  const message = messageOf(chain, all, state);
   if (!message) return null;
   const { slug, title } = chain.problem;
   return {

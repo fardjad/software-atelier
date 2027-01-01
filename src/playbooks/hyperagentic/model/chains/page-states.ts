@@ -8,7 +8,6 @@ import {
 import type { ExecutablePlan, PlanStep } from "../plans/index.ts";
 import { missingIn } from "./chain-texts.ts";
 import {
-  artifactsOf,
   type ChainGapKind,
   type ChainState,
   chainPages,
@@ -17,6 +16,14 @@ import {
   stepAnchor,
   stepFinder,
 } from "./chains.ts";
+import {
+  earlierWorkOf,
+  iterationOfPlanPage,
+  planPageIn,
+  saidNow,
+  saysTheSame,
+} from "./earlier-plans.ts";
+import { artifactsOf } from "./iteration-artifacts.ts";
 
 /** Says for each page if it is open, aligned, or settled. */
 
@@ -80,7 +87,7 @@ const planOf = ({
 
 /** Each problem with its discussions, its models, and the steps that carry them out. */
 export function groupByProblem(ctx: AlignmentEvalContext): PageGrouping {
-  const planPage = ctx.pages.find((p) => p.pageType === "executable-plan");
+  const planPage = planPageIn(ctx);
   return {
     label: "By problem",
     groups: chainsIn(ctx).map((chain) => {
@@ -110,12 +117,14 @@ export function pagesWithoutWork(ctx: AlignmentEvalContext): readonly string[] {
   const openSteps = (planOf(ctx)?.steps ?? []).filter(
     (s) => s.status !== "done",
   );
+  const planPage = planPageIn(ctx);
   return ctx.pages
-    .filter(({ slug, pageType }) => {
+    .filter((page) => {
+      const { slug } = page;
       if (inChains.has(slug) || stepsFor(slug).length > 0) {
         return false;
       }
-      return pageType === "executable-plan"
+      return page === planPage
         ? openSteps.length === 0
         : !openSteps.some((s) => s.carriesOut?.includes(slug));
     })
@@ -142,6 +151,7 @@ export function evaluatePageStates(
       if (drifted.has(pageArtifactId(slug)) || isUnwritten(page, templates)) {
         return [slug, "open"];
       }
+      if (iterationOfPlanPage(page, ctx.iterations)) return [slug, "settled"];
       if (page.pageType === "executable-plan") {
         return [slug, stateOfPlanPage(ctx)];
       }
@@ -153,7 +163,14 @@ export function evaluatePageStates(
         return [slug, least ?? "open"];
       }
       const steps = stepsFor(slug);
-      if (steps.length === 0) return [slug, "open"];
+      const earlier = earlierWorkOf(slug, ctx).at(-1);
+      if (steps.length === 0) {
+        const isDone =
+          earlier &&
+          areDone(earlier.steps) &&
+          saysTheSame(earlier.said, saidNow([page]));
+        return [slug, isDone ? "settled" : "open"];
+      }
       return [slug, areDone(steps) ? "settled" : "aligned"];
     }),
   );
@@ -169,7 +186,8 @@ function stateOfPlanPage({
   const listed = new Set(
     iterations
       .map(artifactsOf)
-      .flatMap(({ chains = [], pageSteps = {} }) => [
+      .flatMap(({ chains = [], pageSteps = {}, plan }) => [
+        ...(plan?.steps ?? []).map((s) => s.id),
         ...chains.flatMap((c) => c.steps.map((s) => s.id)),
         ...Object.values(pageSteps).flat(),
       ]),

@@ -14,7 +14,7 @@ test("whoever writes a plan reads the same rule for the size of a step", async (
   const gap = { kind: "no-step", part: "plan" } as const;
   const chain = {
     ...{ problem: { slug: "slow", title: "Slow" }, discussions: [] },
-    ...{ models: [], steps: [], noWork: false, gap },
+    ...{ models: [], steps: [], earlier: [], noWork: false, gap },
   } as unknown as ProblemChain;
   const template = HYPERAGENTIC_PLAYBOOK.templates?.find(
     (t) => t.id === "executable-plan",
@@ -24,7 +24,7 @@ test("whoever writes a plan reads the same rule for the size of a step", async (
       ?.systemInstructions,
     template?.guidance,
     template?.actions.find((a) => a.id === "synthesize-plan")?.prompt,
-    gapTask(chain, [chain], [])?.message,
+    gapTask(chain, [chain], { pages: [], iterations: [] })?.message,
     HYPERAGENTIC_PLAYBOOK.skillFragment,
     await Bun.file(
       join(import.meta.dir, "../references/plan-report-contract.md"),

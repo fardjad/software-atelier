@@ -44,6 +44,7 @@ import {
   SavePage,
   SaveRecord,
   Search,
+  Unarchive,
 } from "../../application/workspace/index.ts";
 
 import type { ChangeOrigin, PlaybookBundle } from "../../model/index.ts";
@@ -75,6 +76,7 @@ export interface UseCases {
   readonly saveRecord: SaveRecord;
   readonly reconcile: Reconcile;
   readonly archive: Archive;
+  readonly unarchive: Unarchive;
   readonly search: Search;
   readonly runOperation: RunOperation;
   readonly validate: Validate;
@@ -192,6 +194,12 @@ export function createUseCases(
     host: { changeSource, notify, author },
     playbooks: loadPlaybooks,
     records: saveRecord,
+  });
+  const unarchive = new Unarchive({
+    store: repo,
+    content,
+    host: { changeSource, notify, author },
+    playbooks: loadPlaybooks,
   });
   const manageRoles = new ManageRoles({
     store: repo,
@@ -392,6 +400,7 @@ export function createUseCases(
     saveRecord,
     reconcile,
     archive,
+    unarchive,
     search,
     runOperation,
     validate,

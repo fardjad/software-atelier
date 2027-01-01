@@ -1,4 +1,9 @@
-export type { ArchiveContext, ArchiveResult } from "./archive-hook.ts";
+export type {
+  ArchiveContext,
+  ArchiveResult,
+  UnarchiveContext,
+  UnarchiveResult,
+} from "./archive-hook.ts";
 export {
   type AccessOfSource,
   accessOf,

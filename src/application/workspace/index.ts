@@ -46,3 +46,8 @@ export { Reconcile } from "./reconcile/reconcile.ts";
 export { SavePage } from "./save-page/save-page.ts";
 export { SaveRecord } from "./save-record/save-record.ts";
 export { Search } from "./search/search.ts";
+export {
+  Unarchive,
+  type Unarchived,
+  type UnarchiveInput,
+} from "./unarchive/unarchive.ts";

@@ -203,6 +203,7 @@ In a workspace without an initiative, you can start the server and a listener, l
 | `page patch <slug>`        | Change a part of a page                                                          | `--find` and `--replace`, `--section` and `--replace`, `--append`, `--json`, `--if-revision`                                |
 | `page delete`              | Delete a page                                                                    | `--slug`                                                                                                                    |
 | `page archive [<slug>...]` | Move pages with their groups into a new iteration, or everything that is settled | `--keep`, `--summary`, `--reason`, `--basis`                                                                                |
+| `page unarchive <slug>...` | Bring archived pages back, with their groups                                     | `--basis`                                                                                                                   |
 | `page scaffold`            | Create the pages that the templates of the Playbook suggest                      | `--phase`                                                                                                                   |
 
 `page patch <slug> --section <heading> --replace <text>` replaces the text under a heading. Add `--append` to keep that text and add to it. With `--json`, pass a list of edits that are applied together: `{"find": "...", "replace": "..."}`, `{"section": "...", "body": "..."}`, or `{"section": "...", "append": "..."}`.
@@ -247,10 +248,11 @@ Core has one, `apply-change-set`, which edits several pages and records together
 
 ### Iterations and export
 
-| Command          | What it does                                                                                      | Options |
-| ---------------- | ------------------------------------------------------------------------------------------------- | ------- |
-| `iteration list` | List the iterations                                                                               |         |
-| `export`         | Write a [website](../how-to/export-static-site.md) that shows the initiative and cannot change it | `--out` |
+| Command                    | What it does                                                                                      | Options   |
+| -------------------------- | ------------------------------------------------------------------------------------------------- | --------- |
+| `iteration list`           | List the iterations                                                                               |           |
+| `iteration unarchive <id>` | Bring all pages of an iteration back                                                              | `--basis` |
+| `export`                   | Write a [website](../how-to/export-static-site.md) that shows the initiative and cannot change it | `--out`   |
 
 `page archive` moves the pages that you name into a new iteration, and everything that is settled if you name none. Pages that the Playbook groups together, such as a [chain](../explanation/architecture.md#the-chain-of-a-problem), move together. A page that something else still needs stays, and the iteration gets a copy of it. You can use `--keep` and `--reason` several times:
 
@@ -261,6 +263,12 @@ Core has one, `apply-change-set`, which edits several pages and records together
 ```sh
 atelier page archive --summary "Payments" --keep login-is-slow
 atelier page archive old-export --reason old-export="Nobody uses it any more" --basis '{"kind": "quote", "quote": "Drop the old export"}'
+```
+
+`page unarchive` brings pages back from the newest iteration that they left with, together with the pages that belong to them. `iteration unarchive` does this for everything in an iteration. Both change nothing if another page has one of the slugs now. If something was archived with a reason, they need `--basis` and the permission `decide`, and the reason is gone afterwards. The plan stays in the iteration. An iteration without anything left is deleted, unless it has the plan of a page that came back.
+
+```sh
+atelier page unarchive old-export --basis '{"kind": "quote", "quote": "We need the export again"}'
 ```
 
 Hyperagentic stores each result as a separate record. Use the same ID as the measure in the plan. A nonempty `observed` value counts as a result. The status can be `met`, `at-risk`, `missed`, or `pending`.

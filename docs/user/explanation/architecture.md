@@ -157,6 +157,8 @@ A Playbook can put pages into groups that belong together, such as the [chains](
 
 An iteration also keeps what Atelier takes apart: the links of other pages to the ones that moved, and what each of them was compared with for drift.
 
+You can unarchive a group, a page, or a whole iteration. Everything is then as it was: the pages, their links in both directions, and their drift. Nothing that stayed gets drifted because of it. A page that several groups share has its newest text, wherever that is, and the iterations of the other groups keep a copy. An iteration that has nothing left is deleted.
+
 The archive policy of the Playbook has more rules, for example which types of pages always stay.
 
 ### Upgrades
@@ -278,6 +280,8 @@ This decides the state of a page:
 - The page of the plan is settled when all steps are done and all measures have a result. Hyperagentic matches each plan measure to a record in `measures` by ID. It keeps the summary and optional outcome in `assessment/default`.
 
 An iteration keeps the decisions and finished steps of its chains as they were, so you can still read them after somebody changed or deleted the records. The steps leave the plan with the last chain that needs them, also if the page of the plan stays. So do steps that are not done, if you archive a chain early. They are then only in the iteration and never count as done. Atelier archives nothing while an agent works on a part of it, or while a step that stays waits for an open one that would go.
+
+If a chain comes back, its plan does not. The steps of the current plan stay as they are, and the iteration keeps the earlier plan. Its finished steps still count for the chain, until one of its pages changes. Then the chain shows that it changed since its last plan. New steps close that. If the change needs none, somebody says so with `noNewSteps: true` in the record of the chain, and that counts until the next change. Steps that were not done have to be planned again. An agent that plans this work gets the list of the earlier steps, with what came of them. The page of a plan that came back is about the plan in its iteration, and never about the current one.
 
 An open question or a proposed decision that only belongs to archived chains waits for nobody: it is not on the start page, and the sidebar does not count it. The iteration also keeps the assessment and the build report, unless they are older than all steps that go into it. They are then about an earlier plan.
 

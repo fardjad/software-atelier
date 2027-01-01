@@ -4,7 +4,7 @@ import {
   type CollectionSpec,
   recordArtifactId,
 } from "./collections.ts";
-import type { Page, PhaseId } from "./initiative.ts";
+import type { Iteration, Page, PhaseId } from "./initiative.ts";
 import { placeholdersIn, placeholderText } from "./placeholders.ts";
 import type { WorkspacePlaybook } from "./playbook.ts";
 import type { PageTemplate } from "./templates.ts";
@@ -30,6 +30,7 @@ export interface ArtifactEdge {
 export interface DependencyEvaluationInput {
   readonly pages: readonly Page[];
   readonly records?: CollectionRecordsMap;
+  readonly iterations?: readonly Iteration[];
   readonly collections?: readonly CollectionSpec[];
   readonly templates?: readonly PageTemplate[];
   readonly playbook?: WorkspacePlaybook;
@@ -69,6 +70,14 @@ interface RawArtifactNode {
   readonly noReconcile?: string;
 }
 
+/** Changes only if what the page says does, and not with its place or its links. */
+export const pageFingerprint = ({
+  title,
+  summary,
+  body,
+}: Pick<Page, "title" | "summary" | "body">): string =>
+  fingerprintText(JSON.stringify({ title, summary, body }));
+
 function collectArtifacts(
   input: DependencyEvaluationInput,
 ): readonly RawArtifactNode[] {
@@ -81,13 +90,7 @@ function collectArtifacts(
       kind: "page",
       phase: p.phase,
       label: p.title || p.slug,
-      contentHash: fingerprintText(
-        JSON.stringify({
-          title: p.title,
-          summary: p.summary,
-          body: p.body,
-        }),
-      ),
+      contentHash: pageFingerprint(p),
     });
   }
 
@@ -416,6 +419,7 @@ export function buildArtifactDependencyGraph(
     const extraEdges = policy.computeExtraEdges({
       pages: input.pages,
       records: input.records ?? {},
+      iterations: input.iterations ?? [],
       templates: templatesOf(input),
       ...(input.playbook ? { playbook: input.playbook } : {}),
     });

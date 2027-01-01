@@ -5,7 +5,7 @@ import {
   placeholdersIn,
   recordAnchor,
 } from "../../../../../model/index.ts";
-import { restingIn } from "../../../model/chains/index.ts";
+import { planPageIn, restingIn } from "../../../model/chains/index.ts";
 import {
   checkNeededFor,
   type Decision,
@@ -49,7 +49,7 @@ export function whatWaits(snapshot: StartPageData): readonly WaitingItem[] {
   /** The page that shows a question, in the order of the pages. */
   const pages = pagesByPhase(snapshot).flatMap((g) => g.pages);
   const placeOf = (id: string) => pages.findIndex((p) => showsQuestion(p, id));
-  const planPage = snapshot.pages.find((p) => p.pageType === "executable-plan");
+  const planPage = planPageIn(snapshot);
   return [
     ...recordsOf<Question>(snapshot, "questions")
       .filter((q) => q.status === "open" && !resting.questions.has(q.id))

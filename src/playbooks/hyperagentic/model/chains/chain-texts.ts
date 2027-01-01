@@ -27,6 +27,7 @@ const GAP_TEXTS: Readonly<Record<ChainGapKind, string>> = {
   "impact-unknown": "Not said if it needs an impact page",
   "no-impact": "No impact page with a measure yet",
   "no-step": "No steps in the plan yet",
+  "changed-since-plan": "Changed since its last plan",
   "step-not-done": "Steps not done",
   "not-measured": "Measures without a result",
   "goal-not-met": "Goals not met",
@@ -89,8 +90,12 @@ export function partText(chain: ProblemChain, part: ChainPart): string {
       return "Decided";
     case "model":
       return chain.parts.model === "done" ? "Modeled" : "Not needed";
-    case "plan":
-      return stepsText(chain);
+    case "plan": {
+      const last = chain.earlier.at(-1);
+      return last && chain.steps.length === 0
+        ? `Done in iteration #${last.iteration.number}`
+        : stepsText(chain);
+    }
     case "impact":
       return chain.parts.impact === "done" && !chain.noWork
         ? "Goals met"

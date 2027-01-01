@@ -6,6 +6,7 @@ import {
   type CollectionSpec,
   type DependencyBaseline,
   type DependencyEvaluationInput,
+  type Iteration,
   type Page,
   type PageTemplate,
   type Playbook,
@@ -16,6 +17,7 @@ import {
 export interface ContentState {
   readonly pages: readonly Page[];
   readonly records: CollectionRecordsMap;
+  readonly iterations: readonly Iteration[];
   readonly templates: readonly PageTemplate[];
   readonly playbook: Playbook;
 }
@@ -35,6 +37,7 @@ export function dependencyInput(
   return {
     pages: state.pages,
     records: state.records,
+    iterations: state.iterations,
     collections: playbooks.activeCollections(state.playbook.id),
     templates: state.templates,
     playbook: state.playbook,

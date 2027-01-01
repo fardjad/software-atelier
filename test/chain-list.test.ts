@@ -113,7 +113,7 @@ async function setup(
     const snap = await snapshot();
     const chains = chainsOf(snap);
     const chain = chains.find((c) => c.problem.slug === "slow");
-    return chain ? (gapTask(chain, chains, snap.pages)?.message ?? null) : null;
+    return chain ? (gapTask(chain, chains, snap)?.message ?? null) : null;
   };
   const show = async () => {
     const props = { snapshot: await snapshot(), onReload: () => {} };
@@ -140,18 +140,19 @@ test("each gap has one place where it can be closed", () => {
   for (const kind of Object.keys(CHAIN_GAPS) as ChainGapKind[]) {
     const gap = { kind, part: "plan", about: "x" } as const;
     const chain = {
-      ...{ problem: page, discussions: [], models: [], steps: [] },
+      ...{ problem: page, discussions: [], models: [], steps: [], earlier: [] },
       ...{ decisions: [], questions: [], noWork: false, gaps: [gap], gap },
       goals: [{ measure: { id: "x", page: "impact" } }],
     } as unknown as ProblemChain;
     const ways = [
-      gapPath(chain, { pages: [] }),
+      gapPath(chain, { pages: [], iterations: [] }),
       gapTaskLabel(chain),
       // These are answered in the row.
       kind === "model-unknown" || kind === "impact-unknown" ? kind : null,
     ].filter(Boolean);
     expect([kind, ways.length]).toEqual([kind, 1]);
-    const hasTask = gapTask(chain, [chain], []) !== null;
+    const hasTask =
+      gapTask(chain, [chain], { pages: [], iterations: [] }) !== null;
     expect([kind, hasTask]).toEqual([kind, gapTaskLabel(chain) !== null]);
   }
 });
@@ -164,7 +165,9 @@ test("a step that is not done opens at its place in the plan", () => {
     },
   } as unknown as ProblemChain;
   const pages = [{ slug: "the-plan", pageType: "executable-plan" }] as Page[];
-  expect(gapPath(chain, { pages })).toBe("/pages/the-plan#plan-step-x");
+  expect(gapPath(chain, { pages, iterations: [] })).toBe(
+    "/pages/the-plan#plan-step-x",
+  );
 });
 
 test("the list, the start page, and the command agree with each other", async () => {

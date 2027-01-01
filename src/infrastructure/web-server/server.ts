@@ -883,6 +883,17 @@ function createCoreApp(
     return c.json(await useCases.archive.archive(input));
   });
 
+  own.post("/unarchive", needs("write"), async (c) => {
+    const basis = z.unknown().optional();
+    const input = z
+      .union([
+        z.object({ pages: z.array(z.string()), basis }),
+        z.object({ iteration: z.string(), basis }),
+      ])
+      .parse(await c.req.json().catch(() => ({})));
+    return c.json(await useCases.unarchive.unarchive(input));
+  });
+
   app.route(INITIATIVE_ROUTE, own);
 
   // SPA fallback via notFound so Playbook/Extension routes mounted at `/api/initiatives/<id>/` always match first
