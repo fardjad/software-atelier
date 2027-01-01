@@ -35,3 +35,9 @@ export {
   testGapSchema,
   testsSchema,
 } from "./schemas.ts";
+export {
+  openTestsTask,
+  testsTask,
+  testsTasks,
+  UPDATE_TESTS_ACTION,
+} from "./test-tasks.ts";

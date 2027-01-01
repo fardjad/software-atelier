@@ -346,6 +346,7 @@ Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`,
 | `import-tests`          | Save what a run of all tests found out: each test with its time, and which code they run                            |
 | `describe-tests`        | Say what the tests of a file protect, in which layer of the test pyramid they are, and why no lower one can show it |
 | `show-tests`            | Show the test pyramid, what each layer costs, and what to look at. It needs no `--json`                             |
+| `request-tests-task`    | Send a task to run all tests, and to fill the view **Tests** or bring it up to date. It needs no `--json`           |
 
 #### Tests
 

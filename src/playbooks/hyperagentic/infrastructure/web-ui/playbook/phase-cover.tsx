@@ -1,6 +1,50 @@
-import { ArrowRight, CheckCircle2, Circle, Inbox, Plus } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Circle,
+  Inbox,
+  type LucideIcon,
+  Plus,
+  Pyramid,
+} from "lucide-react";
+import type { ReactNode } from "react";
 import { mayDo, type PlaybookViewsSpec } from "../../../../../client.ts";
 import { evaluatePhaseCompletion } from "../../../../../model/index.ts";
+
+/** Leads to a view of the phase that is easy to miss below its pages. */
+function RecordsCard({
+  icon: Icon,
+  label,
+  onOpen,
+  children,
+}: {
+  readonly icon: LucideIcon;
+  readonly label: string;
+  readonly onOpen: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div>
+      <div className="at-text-muted mb-2 font-mono text-[10px] font-bold tracking-wider uppercase">
+        Records
+      </div>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="at-surface flex w-full max-w-md cursor-pointer items-center justify-between gap-3 border p-4 text-left hover:opacity-90"
+      >
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
+            <Icon className="h-4 w-4 opacity-80" />
+            {label}
+          </div>
+          <p className="at-text-muted mt-1 text-xs">{children}</p>
+        </div>
+        <ArrowRight className="at-text-muted h-4 w-4 shrink-0" />
+      </button>
+    </div>
+  );
+}
 
 export const PhaseCover: NonNullable<PlaybookViewsSpec["phaseCover"]> = ({
   phase,
@@ -16,6 +60,7 @@ export const PhaseCover: NonNullable<PlaybookViewsSpec["phaseCover"]> = ({
     records: snapshot.records,
   });
   const sourcesCount = snapshot.records.sources?.length ?? 0;
+  const hasTests = (snapshot.records.tests?.length ?? 0) > 0;
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 pb-8">
@@ -68,28 +113,25 @@ export const PhaseCover: NonNullable<PlaybookViewsSpec["phaseCover"]> = ({
       </div>
 
       {phase.id === "discover" && (
-        <div>
-          <div className="at-text-muted mb-2 font-mono text-[10px] font-bold tracking-wider uppercase">
-            Records{" "}
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenView("sources")}
-            className="at-surface flex w-full max-w-md cursor-pointer items-center justify-between gap-3 border p-4 text-left hover:opacity-90"
-          >
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                <Inbox className="h-4 w-4 opacity-80" />
-                Sources{" "}
-              </div>
-              <p className="at-text-muted mt-1 text-xs">
-                {sourcesCount} source{sourcesCount === 1 ? "" : "s"}. Add notes,
-                links, and files as evidence.
-              </p>
-            </div>
-            <ArrowRight className="at-text-muted h-4 w-4 shrink-0" />
-          </button>
-        </div>
+        <RecordsCard
+          icon={Inbox}
+          label="Sources"
+          onOpen={() => onOpenView("sources")}
+        >
+          {sourcesCount} source{sourcesCount === 1 ? "" : "s"}. Add notes,
+          links, and files as evidence.
+        </RecordsCard>
+      )}
+      {phase.id === "model" && (
+        <RecordsCard
+          icon={Pyramid}
+          label="Tests"
+          onOpen={() => onOpenView("tests")}
+        >
+          {hasTests
+            ? "How healthy the tests of your project are, as a test pyramid."
+            : "Nobody imported the tests of your project yet. An agent can do it."}
+        </RecordsCard>
       )}
 
       <div className="at-surface border p-5">

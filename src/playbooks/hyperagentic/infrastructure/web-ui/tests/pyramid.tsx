@@ -7,7 +7,7 @@ import {
   type TestLayerId,
 } from "../../../model/tests/index.ts";
 import { count, time } from "./numbers.ts";
-import { layerPath } from "./places.ts";
+import { pathOf } from "./places.ts";
 
 const WIDTH = 680;
 const ROW = 60;
@@ -79,7 +79,7 @@ export function Pyramid({
             return (
               <InitiativeLink
                 key={layer}
-                path={layerPath(layer)}
+                path={pathOf({ on: "layer", id: layer })}
                 className="group outline-none"
               >
                 <title>{`${label}: ${shows} ${tests === 0 ? "No tests." : `${count(tests, "test")}, ${time(ms)} in total, typically ${time(typicalMs)}.`}`}</title>

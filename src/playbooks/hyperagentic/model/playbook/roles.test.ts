@@ -16,7 +16,7 @@ test("Auto gives each kind of work to the role that fits it", () => {
         ...["apply-decision", "record-choice"],
       ],
     ],
-    ["h.implementer", ["self-dev-edit"]],
+    ["h.implementer", ["self-dev-edit", "update-tests"]],
     ["h.architect", ["grill", "answer-question"]],
     ["h.researcher", ["fetch-source"]],
     ["assistant", ["chat"]],

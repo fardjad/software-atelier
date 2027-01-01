@@ -210,7 +210,7 @@ The server keeps keys and people in the account, and nothing in a released progr
 | `plans/`     | Plans, steps, checks, reviews, measures           | `execute-plan`, `finish-step`, `edit-plan`, `record-measures`                |
 | `grilling/`  | Grillings, rounds, fresh checks                   | `start-grilling`, `save-round`, `continue-grilling`, `stop-grilling`         |
 | `chains/`    | Problems, chains, sources, page states            | `list-chains`, `close-gap`, `close-iteration`, `read-start-page`             |
-| `tests/`     | The test pyramid, its layers, and what to look at | `import-tests`, `describe-tests`, `show-tests`                               |
+| `tests/`     | The test pyramid, its layers, and what to look at | `import-tests`, `describe-tests`, `show-tests`, `request-tests-task`         |
 | `playbook/`  | Puts the areas together                           | Assembles the Playbook; no use cases of its own                              |
 
 - `playbook/` is for the Playbook what `extending/` is for Core: its templates, schemas, validators, policies, roles, collections, upgrades, and id. A large file of these is divided by area.

@@ -17,6 +17,7 @@ function show(hash: string, input: object | null): string {
   return renderToStaticMarkup(
     createElement(testsView.render, {
       records,
+      snapshot: { signals: [] },
     } as unknown as SidebarViewRenderProps),
   );
 }
@@ -56,6 +57,24 @@ test("each link leads one level down, to what it names", () => {
   expect(file).toContain("Nobody wrote it down.");
 });
 
+test("a file leads back to the list that led to it", () => {
+  const levelsAbove = (hash: string) =>
+    linksIn(show(hash, TESTS).split("</nav>")[0] ?? "");
+  for (const list of ["#layer-component", "#piece-Payments%20%26%20more"]) {
+    const [link = ""] = linksIn(show(list, TESTS)).filter((l) =>
+      l.includes("file-"),
+    );
+    expect(levelsAbove(link)).toEqual([list]);
+    expect(levelsAbove(list)).toEqual([]);
+  }
+  const look = linksIn(show("#look-no-reason", TESTS)).at(-1) ?? "";
+  expect(levelsAbove(look)).toEqual(["#look-no-reason"]);
+  // A link that names only the file leads back to its layer.
+  expect(levelsAbove("#file-test%2Frights%20of%2050%25.test.ts")).toEqual([
+    "#layer-component",
+  ]);
+});
+
 test("a layer names the files that take half of its time", () => {
   const file = (name: string, ms: number) => ({
     file: `${name}.test.ts`,
@@ -68,7 +87,7 @@ test("a layer names the files that take half of its time", () => {
   );
   const [section = ""] = half.split("</section>");
   expect(section).toContain("This file has 33% of the tests.");
-  expect(linksIn(section)).toEqual(["#file-heavy.test.ts"]);
+  expect(linksIn(section)).toEqual(["#layer-component/file-heavy.test.ts"]);
   expect(section).toContain("1 test · 70 ms · 70%");
 });
 
@@ -105,5 +124,5 @@ test("an address that leads nowhere shows the pyramid, and no tests say how to s
   for (const hash of ["#file-gone.ts", "#layer-toString", "#piece-%"]) {
     expect(show(hash, TESTS)).toContain("What each layer costs");
   }
-  expect(show("", null)).toContain("import-tests");
+  expect(show("", null)).toContain("An agent runs them once");
 });

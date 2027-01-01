@@ -6,13 +6,15 @@ There is no right number of tests. A good test is fast, depends on nothing else,
 
 ## Fill the view
 
-Ask your agent, for example in a comment or in its own console:
+1. Open **Tests** in the phase Model. If you don't see the phase in the sidebar, turn it on there first.
+2. Choose an agent, or leave it at **Auto**, which is the implementer.
+3. Click **Import the tests**. The agent runs all tests, saves the result, and reads each test file to say in which layer it is and why. The button becomes a link to its task.
 
-> Run all tests, and import them with `atelier hyperagentic import-tests`. Then read each test file, and describe it with `describe-tests`.
+An agent of your own can do the same without the button, with `atelier hyperagentic import-tests` and `describe-tests`.
 
 The agent needs no special test program. It converts the report of yours, such as JUnit, and the one for coverage if you have it. `atelier hyperagentic import-tests --help` prints the form.
 
-If you have many test files, ask for one part of the code at a time. A file that nobody described yet is listed under **No layer yet**.
+If you have many test files, the agent can reach its cost limit before it has read all of them. What it described until then is saved, and the others are listed under **No layer yet**. Click **Update the tests** to go on.
 
 ## Read the view
 
@@ -29,7 +31,7 @@ If you have many test files, ask for one part of the code at a time. A file that
    | Could be lower                          | Whoever read the test found a cheaper way to show the same                          |
    | A unit test that uses something outside | It depends on the disk, the network, time, or something else outside its program    |
 
-3. Click a layer or a part of the code to see its test files, and a file to see why it is in its layer.
+3. Click a layer or a part of the code to see its test files, and a file to see why it is in its layer. The links above the title lead back level by level.
 
    **Where half of the time goes** names the files of the layer where a cheaper test saves most. Often, a test starts the whole system and only checks one decision. Test that decision where it is made, and keep one test that shows that the parts work together.
 
@@ -41,6 +43,6 @@ Coverage shows which code runs in tests. It does not show that a test would noti
 
 ## Keep it current
 
-Ask for a new import after larger changes. The descriptions stay, so the agent only has to read new files.
+Click **Update the tests** after larger changes. The descriptions stay, so the agent only reads files that are new or changed.
 
 A website that you [export](../reference/cli.md) has the names of the tests, but not their code.

@@ -125,7 +125,22 @@ test("a setting of an agent is saved for everybody, and the browser says so", as
   expect(settings["hyperagentic.editor"]?.shared.max).toBe(5);
 });
 
-test("each screen of the tests leads back to the pyramid", async () => {
+test("a click has an agent import the tests, and only once", async () => {
+  await web.useCases.manageInitiatives.updateInitiative({
+    enabledPhases: ["discover", "model", "plan"],
+  });
+  const browser = await browse("/phases/model");
+  await browser.click(/^TestsNobody imported/);
+  await browser.click("Import the tests");
+  await browser.sees("Sent to an agent");
+  await web.useCases.runOperation.runOperation("request-tests-task", {});
+  const { signals } = await snapshot();
+  expect(signals.flatMap((s) => s.tasks)).toMatchObject([
+    { action: "update-tests", phase: "model" },
+  ]);
+});
+
+test("the screens of the tests lead back level by level", async () => {
   await save("tests", "default", {
     groups: [
       {
@@ -139,7 +154,9 @@ test("each screen of the tests leads back to the pyramid", async () => {
   await browser.click("Unit");
   await browser.click(/^a\.test\.ts/);
   await browser.sees("Nothing outside its program");
-  await browser.click("← All tests");
+  await browser.click("Unit tests");
+  await browser.sees("What it gives up:");
+  await browser.click("All tests");
   await browser.sees("What each layer costs");
 });
 

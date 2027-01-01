@@ -221,6 +221,7 @@ POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/import-tests
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/incorporate-decision   write
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/list-chains            read
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/request-decision-task  send-work
+POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/request-tests-task     send-work
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/save-grilling-round    write
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/show-tests             read
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/start-grilling         send-work

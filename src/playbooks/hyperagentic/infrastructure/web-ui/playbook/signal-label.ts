@@ -1,5 +1,6 @@
 import type { PlaybookViewsSpec } from "../../../../../client.ts";
 import { CHECK_MEASURES_ACTION } from "../../../model/plans/index.ts";
+import { UPDATE_TESTS_ACTION } from "../../../model/tests/index.ts";
 
 export const formatSignalLabel: NonNullable<
   PlaybookViewsSpec["formatSignalLabel"]
@@ -19,6 +20,8 @@ export const formatSignalLabel: NonNullable<
       return `Executing plan${targetLabel}`;
     case CHECK_MEASURES_ACTION:
       return `Checking measures${targetLabel}`;
+    case UPDATE_TESTS_ACTION:
+      return "Updating the tests";
     case "fix-machinery":
       return `Fixing how agents work${targetLabel}`;
     default:

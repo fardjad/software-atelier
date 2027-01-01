@@ -10,6 +10,7 @@ import {
   PLAN_ROLES,
   STEP_SIZE_RULE,
 } from "../plans/index.ts";
+import { UPDATE_TESTS_ACTION } from "../tests/index.ts";
 
 const LINKS = `Atelier shows the way from each problem to its solution as a chain, and these links make it. ${CHAIN_RULES.join(" ")}`;
 
@@ -45,6 +46,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
     [CHECK_MEASURES_ACTION]: "editor",
     "apply-decision": "editor",
     "self-dev-edit": "implementer",
+    [UPDATE_TESTS_ACTION]: "implementer",
     grill: "architect",
     "close-gap": "architect",
     "answer-question": "architect",

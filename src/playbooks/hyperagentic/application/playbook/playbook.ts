@@ -29,7 +29,11 @@ import {
   HYPERAGENTIC_VALIDATORS,
   PLAYBOOK_ID,
 } from "../../model/playbook/index.ts";
-import { TEST_LAYER_RULE } from "../../model/tests/index.ts";
+import {
+  TEST_LAYER_RULE,
+  testsTasks,
+  UPDATE_TESTS_ACTION,
+} from "../../model/tests/index.ts";
 import { closeIteration, listChains } from "../chains/index.ts";
 import {
   incorporateDecision,
@@ -44,7 +48,12 @@ import {
 } from "../grilling/index.ts";
 
 import { planStepTasks } from "../plans/index.ts";
-import { describeTests, importTests, showTests } from "../tests/index.ts";
+import {
+  describeTests,
+  importTests,
+  requestTestsTask,
+  showTests,
+} from "../tests/index.ts";
 
 const archive = {
   ...HYPERAGENTIC_ARCHIVE_POLICY,
@@ -384,6 +393,7 @@ export const hyperagenticBundle: PlaybookBundle = {
     decisionCorrections,
     grillingTasks,
     chainGapTasks,
+    testsTasks,
   ],
   checkRecordSave: checkRecord,
   checkRecordDelete,
@@ -398,6 +408,7 @@ export const hyperagenticBundle: PlaybookBundle = {
     importTests,
     describeTests,
     showTests,
+    requestTestsTask,
   ],
   roles: HYPERAGENTIC_ROLES,
   signalActions: [
@@ -409,6 +420,7 @@ export const hyperagenticBundle: PlaybookBundle = {
     "fetch-source",
     "grill",
     "report-plan",
+    UPDATE_TESTS_ACTION,
   ],
   awaitedRecords: AWAITED_RECORDS,
 };

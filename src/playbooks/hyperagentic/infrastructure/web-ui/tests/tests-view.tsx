@@ -28,16 +28,17 @@ import {
   Screen,
   Section,
 } from "./parts.tsx";
-import { filePath, layerPath, piecePath, placeOf } from "./places.ts";
+import { type FileListPlace, filePath, pathOf, placeOf } from "./places.ts";
 import { colorOf, Pyramid } from "./pyramid.tsx";
 import { TestRow } from "./test-code.tsx";
+import { UpdateTests } from "./update-tests.tsx";
 
 const CELL = "px-2 py-1.5 text-right tabular-nums";
 
 function LayerName({ layer }: { readonly layer: TestLayerId }) {
   return (
     <InitiativeLink
-      path={layerPath(layer)}
+      path={pathOf({ on: "layer", id: layer })}
       className="inline-flex items-center gap-2 hover:underline"
     >
       <span
@@ -133,19 +134,75 @@ const Explanation = () => (
   </details>
 );
 
-function Overview({ tests }: { readonly tests: Tests }) {
+function Figure({
+  value,
+  label,
+  title,
+}: {
+  readonly value: string;
+  readonly label: string;
+  readonly title?: string;
+}) {
+  return (
+    <div className="flex max-w-40 flex-col-reverse justify-end" title={title}>
+      <dt className="at-text-support text-xs leading-snug">{label}</dt>
+      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+/** How many tests there are, and how long you wait for each command that runs some of them. */
+function Summary({ tests }: { readonly tests: Tests }) {
+  const { lines, runs, groups } = tests;
+  const all = qualitiesOf(groups).tests;
+  return (
+    <dl className="flex flex-wrap gap-x-10 gap-y-4">
+      <Figure
+        value={all.toLocaleString("en-US")}
+        label={all === 1 ? "test" : "tests"}
+      />
+      {lines && (
+        <Figure
+          value={share(lines.covered, lines.total)}
+          label="of the lines run in tests"
+        />
+      )}
+      {runs.map(({ name, command, ms }) => (
+        <Figure key={name} value={time(ms)} label={name} title={command} />
+      ))}
+    </dl>
+  );
+}
+
+const dateOf = (time: string): string =>
+  new Date(time).toLocaleDateString("en-GB", { dateStyle: "long" });
+
+function Overview({
+  tests,
+  snapshot,
+  onReload,
+}: Pick<SidebarViewRenderProps, "snapshot" | "onReload"> & {
+  readonly tests: Tests;
+}) {
   const layers = pyramidOf(tests);
-  const all = qualitiesOf(tests.groups);
-  const { lines, measuredAt, runs, pieces } = tests;
-  const facts = [
-    count(all.tests, "test"),
-    ...runs.map((r) => `${r.name} in ${time(r.ms)}`),
-    ...(lines ? [`${share(lines.covered, lines.total)} of the lines run`] : []),
-    ...(measuredAt ? [`measured on ${measuredAt.slice(0, 10)}`] : []),
-  ];
+  const { lines, measuredAt, pieces } = tests;
   return (
     <div className="space-y-8">
-      <p className="at-text-support text-sm">{facts.join(" · ")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-4">
+        <Summary tests={tests} />
+        <div className="space-y-1.5">
+          <UpdateTests
+            snapshot={snapshot}
+            label="Update the tests"
+            onReload={onReload}
+          />
+          {measuredAt && (
+            <p className="at-text-muted text-xs">
+              Last run on {dateOf(measuredAt)}
+            </p>
+          )}
+        </div>
+      </div>
       <div className="flex flex-wrap items-start gap-8">
         <div className="min-w-[min(100%,26rem)] flex-[3]">
           <Pyramid layers={layers} />
@@ -189,7 +246,7 @@ function PieceTable({ pieces, groups }: Pick<Tests, "pieces" | "groups">) {
             >
               <td className="px-3 py-1.5">
                 <InitiativeLink
-                  path={piecePath(name)}
+                  path={pathOf({ on: "piece", id: name })}
                   className="hover:underline"
                 >
                   {name}
@@ -215,6 +272,7 @@ function LayerScreen({
   readonly layer: TestLayerId;
   readonly tests: Tests;
 }) {
+  const here = { on: "layer", id: layer } as const;
   const own = pyramidOf(tests).find((l) => l.layer === layer);
   const { label, shows, givesUp } = LAYER_INFO[layer];
   if (!own) return null;
@@ -239,17 +297,23 @@ function LayerScreen({
       </p>
       {found.length > 0 && (
         <Section title="What to look at">
-          <FindingList findings={found} />
+          <FindingList findings={found} from={here} />
         </Section>
       )}
-      {own.groups.length > 1 && <HalfOfTime layer={own} />}
-      {own.groups.length > 0 && <ByPiece groups={own.groups} />}
+      {own.groups.length > 1 && <HalfOfTime layer={own} from={here} />}
+      {own.groups.length > 0 && <ByPiece groups={own.groups} from={here} />}
     </Screen>
   );
 }
 
 /** Without a limit, because only a person can say whether a test needs what it starts. */
-function HalfOfTime({ layer }: { readonly layer: PyramidLayer }) {
+function HalfOfTime({
+  layer,
+  from,
+}: {
+  readonly layer: PyramidLayer;
+  readonly from: FileListPlace;
+}) {
   const files = halfOfTime(layer.groups);
   if (files.length === 0) return null;
   const tests = files.reduce((sum, f) => sum + f.group.tests.length, 0);
@@ -262,7 +326,7 @@ function HalfOfTime({ layer }: { readonly layer: PyramidLayer }) {
         {files.map(({ group, ms }) => (
           <li key={group.file}>
             <InitiativeLink
-              path={filePath(group.file)}
+              path={filePath(group.file, from)}
               className="flex justify-between gap-3 border px-3 py-1.5 [border-color:var(--border-subtle)] hover:[background:var(--bg-hover)]"
             >
               <span>{titleOf(group)}</span>
@@ -277,7 +341,13 @@ function HalfOfTime({ layer }: { readonly layer: PyramidLayer }) {
   );
 }
 
-function ByPiece({ groups }: { readonly groups: readonly TestGroup[] }) {
+function ByPiece({
+  groups,
+  from,
+}: {
+  readonly groups: readonly TestGroup[];
+  readonly from: FileListPlace;
+}) {
   const pieces = Object.entries(
     Object.groupBy(groups, (g) => g.piece ?? "Other"),
   );
@@ -287,7 +357,7 @@ function ByPiece({ groups }: { readonly groups: readonly TestGroup[] }) {
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([piece, own = []]) => (
           <Section key={piece} title={piece}>
-            <FileList groups={own} />
+            <FileList groups={own} from={from} />
           </Section>
         ))}
     </>
@@ -301,6 +371,7 @@ function PieceScreen({
   readonly name: string;
   readonly tests: Tests;
 }) {
+  const here = { on: "piece", id: name } as const;
   const groups = tests.groups.filter((g) => g.piece === name);
   const code = tests.pieces.find((p) => p.name === name);
   const found = findingsOf(tests).filter((f) => f.piece === name);
@@ -314,24 +385,31 @@ function PieceScreen({
     >
       {found.length > 0 && (
         <Section title="What to look at">
-          <FindingList findings={found} />
+          <FindingList findings={found} from={here} />
         </Section>
       )}
       {pyramidOf({ ...tests, groups })
         .filter((l) => l.tests > 0)
         .map((l) => (
           <Section key={l.layer} title={LAYER_INFO[l.layer].label}>
-            <FileList groups={l.groups} />
+            <FileList groups={l.groups} from={here} />
           </Section>
         ))}
     </Screen>
   );
 }
 
-function FileScreen({ group }: { readonly group: TestGroup }) {
+function FileScreen({
+  group,
+  from,
+}: {
+  readonly group: TestGroup;
+  readonly from: FileListPlace | undefined;
+}) {
   const { layer, reason, uses = [], lower, file } = group;
+  const above = from ?? (layer && ({ on: "layer", id: layer } as const));
   return (
-    <Screen title={titleOf(group)} about={group.summary}>
+    <Screen title={titleOf(group)} from={above} about={group.summary}>
       <dl className="grid max-w-2xl grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs leading-relaxed">
         <dt className="at-text-muted">Layer</dt>
         <dd>{layer ? <LayerName layer={layer} /> : "None yet"}</dd>
@@ -379,42 +457,48 @@ function FileScreen({ group }: { readonly group: TestGroup }) {
   );
 }
 
-const isLayer = (id: string): id is TestLayerId =>
-  Object.hasOwn(LAYER_INFO, id);
-
-function TestsView({ records }: SidebarViewRenderProps) {
+function TestsView({ records, snapshot, onReload }: SidebarViewRenderProps) {
   const [record] = records;
   if (!record) {
     return (
-      <p className="at-text-support max-w-2xl text-sm leading-relaxed">
-        Nobody imported the tests of this project yet. Ask an agent to run them,
-        save the result with <code>atelier hyperagentic import-tests</code>, and
-        say in which layer they are and why.
-      </p>
+      <div className="max-w-2xl space-y-4">
+        <p className="at-text-support text-sm leading-relaxed">
+          Here you see all tests of your project as a test pyramid: what each
+          layer costs, which tests could be lower, and what nothing tests. An
+          agent runs them once, and says in which layer they are and why.
+        </p>
+        <UpdateTests
+          snapshot={snapshot}
+          label="Import the tests"
+          onReload={onReload}
+        />
+      </div>
     );
   }
   const tests = testsSchema.parse(record.data);
   const place = placeOf(window.location.hash);
-  if (place.on === "layer" && isLayer(place.id)) {
-    return <LayerScreen key={place.id} layer={place.id} tests={tests} />;
+  switch (place.on) {
+    case "layer":
+      return <LayerScreen key={place.id} layer={place.id} tests={tests} />;
+    case "piece":
+      return <PieceScreen key={place.id} name={place.id} tests={tests} />;
+    case "look":
+      return (
+        <Screen key={place.id} title={FINDINGS[place.id]}>
+          <FindingList
+            all
+            from={place}
+            findings={findingsOf(tests).filter((f) => f.kind === place.id)}
+          />
+        </Screen>
+      );
+    case "file": {
+      const group = tests.groups.find((g) => g.file === place.id);
+      if (group)
+        return <FileScreen key={group.file} group={group} from={place.from} />;
+    }
   }
-  if (place.on === "piece")
-    return <PieceScreen key={place.id} name={place.id} tests={tests} />;
-  const group =
-    place.on === "file" && tests.groups.find((g) => g.file === place.id);
-  if (group) return <FileScreen key={group.file} group={group} />;
-  const kind = place.on === "look" && place.id;
-  if (kind && Object.hasOwn(FINDINGS, kind)) {
-    return (
-      <Screen key={kind} title={FINDINGS[kind as keyof typeof FINDINGS]}>
-        <FindingList
-          all
-          findings={findingsOf(tests).filter((f) => f.kind === kind)}
-        />
-      </Screen>
-    );
-  }
-  return <Overview tests={tests} />;
+  return <Overview tests={tests} snapshot={snapshot} onReload={onReload} />;
 }
 
 export const testsView: SidebarViewSpec = {

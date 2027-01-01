@@ -9,17 +9,26 @@ import {
   titleOf,
 } from "../../../model/tests/index.ts";
 import { count, time } from "./numbers.ts";
-import { filePath, lookPath, OVERVIEW } from "./places.ts";
+import {
+  type FileListPlace,
+  filePath,
+  nameOf,
+  OVERVIEW,
+  pathOf,
+} from "./places.ts";
 
 const LINK = "underline underline-offset-2 [color:var(--accent-text)]";
 
-/** A screen below the overview, with the way back. */
+/** A screen below the overview, with a link to each level above it. */
 export function Screen({
   title,
+  from,
   about,
   children,
 }: {
   readonly title: string;
+  /** The level between the overview and this screen. */
+  readonly from?: FileListPlace | undefined;
   readonly about?: string | undefined;
   readonly children: ReactNode;
 }) {
@@ -31,9 +40,21 @@ export function Screen({
   return (
     <div ref={top} className="scroll-mt-20 space-y-5">
       <div>
-        <InitiativeLink path={OVERVIEW} className={`text-xs ${LINK}`}>
-          ← All tests
-        </InitiativeLink>
+        <nav aria-label="Levels above" className="flex flex-wrap gap-2 text-xs">
+          <InitiativeLink path={OVERVIEW} className={LINK}>
+            All tests
+          </InitiativeLink>
+          {from && (
+            <>
+              <span aria-hidden className="at-text-muted">
+                ›
+              </span>
+              <InitiativeLink path={pathOf(from)} className={LINK}>
+                {nameOf(from)}
+              </InitiativeLink>
+            </>
+          )}
+        </nav>
         <h2 className="mt-2 text-lg font-semibold">{title}</h2>
         {about && (
           <p className="at-text-support mt-1 max-w-2xl text-sm leading-relaxed">
@@ -64,8 +85,10 @@ export function Section({
 /** The files with the most time first. */
 export function FileList({
   groups,
+  from,
 }: {
   readonly groups: readonly TestGroup[];
+  readonly from: FileListPlace;
 }) {
   const rows = groups
     .map((group) => ({ group, ...qualitiesOf([group]) }))
@@ -75,7 +98,7 @@ export function FileList({
       {rows.map(({ group, tests, ms }) => (
         <li key={group.file}>
           <InitiativeLink
-            path={filePath(group.file)}
+            path={filePath(group.file, from)}
             className="flex items-baseline gap-4 px-3 py-2 text-xs hover:[background:var(--bg-hover)]"
           >
             <span className="min-w-0 flex-1">
@@ -120,7 +143,7 @@ export function FindingKinds({
       {kinds.map(([kind, own]) => (
         <li key={kind}>
           <InitiativeLink
-            path={lookPath(kind)}
+            path={pathOf({ on: "look", id: kind })}
             className="flex justify-between gap-3 border px-3 py-2 [border-color:var(--border-subtle)] hover:[background:var(--bg-hover)]"
           >
             <span>{FINDINGS[kind]}</span>
@@ -134,8 +157,10 @@ export function FindingKinds({
 
 export function FindingList({
   findings,
+  from,
   all = false,
 }: {
+  readonly from: FileListPlace;
   readonly findings: readonly TestFinding[];
   readonly all?: boolean;
 }) {
@@ -150,7 +175,7 @@ export function FindingList({
           >
             <span className="font-semibold">
               {file ? (
-                <InitiativeLink path={filePath(file)} className={LINK}>
+                <InitiativeLink path={filePath(file, from)} className={LINK}>
                   {about}
                 </InitiativeLink>
               ) : (
