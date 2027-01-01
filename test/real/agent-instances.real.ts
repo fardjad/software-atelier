@@ -223,6 +223,9 @@ describe("instances", () => {
       await pidIn(project, "shell.pid");
       const count = async () =>
         Number(await Bun.file(join(project, "count.txt")).text());
+      await until("it counts", () =>
+        Bun.file(join(project, "count.txt")).exists(),
+      );
       await web.stopWeb();
       // Close to the end of the claim, but not after it.
       await web.moveOn(2500);

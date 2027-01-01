@@ -16,9 +16,12 @@ describe("controller", () => {
       ...["controller", "--initiative", initiativeId, "--workspace", dir],
     ]);
     await until("connected", () => tab.state().connected);
+    const places = async () =>
+      Object.keys(await user.manageInstances.getActiveAgents()).length;
+    await until("it takes its place", places);
     child.kill("SIGINT");
     expect(await child.exited).toBe(0);
     await until("gone", () => !tab.state().connected);
-    expect(await user.manageInstances.getActiveAgents()).toEqual({});
+    await until("its place is free", async () => (await places()) === 0);
   });
 });
