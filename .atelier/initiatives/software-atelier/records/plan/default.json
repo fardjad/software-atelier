@@ -15,1276 +15,7 @@
       "No agent archives a chain in which something is missing, or deletes an accepted decision, without the user. Whoever said that a chain needs no impact page or no new steps is visible.",
       "Core names neither impact nor measure."
     ],
-    "steps": [
-      {
-        "id": "impact-leave-core",
-        "title": "Take Atelier Impact out of Core",
-        "description": "First run Atelier from a known-good worktree, as `docs/maintainers/how-to/run-atelier-while-working-on-it.md` says. The state of the workspace has to be in Git before that. Then remove the common screen everywhere: in Core the sidebar entry, `impact get`, its route, the address `/impact`, `impact` in the snapshot, `impactView`, `impactBadge`, `onOpenImpact`, and what `src/client.ts` exports for it, and in the Playbook `AtelierImpactView.tsx`. The list is in the last part of [Impact pages, measures, and the archive](page:model-impact-pages). Also remove what only it used: `activityForImpact`, the place `impact` of comments, and its part of the exported site. Recorded measures stay readable as records, and the build report works as before. Also change `scripts/check-agents-binary.ts`, which looks for the old screen. While the glossary still has the old terms, the check of terms in `test/architecture.test.ts` names the new ones itself. An agent that runs inside Atelier cannot do this step, because it stops with Atelier. It needs an external agent, with the controller stopped, that renews its claim before and after the restart. Correct the example in `docs/user/how-to/extend-atelier.md`, which uses the old screen.",
-        "status": "done",
-        "completedAt": "2027-01-01T15:13:12.051Z",
-        "note": "Removed the common screen everywhere, with its command, address, numbers, and parts for Playbooks. A Playbook now needs two screens. The instructions for extensions are in version 11 of the data of Core. All checks pass, and so does check:binary. Atelier runs from ~/atelier-known-good.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "Atelier and its listener run from the worktree, and the workspace opens in the browser.",
-          "The check of terms in `test/architecture.test.ts` finds neither Impact nor a measure as a term in Core, apart from upgrade instructions. Measuring the size of an element is not meant.",
-          "A Playbook with only the overview and the phase cover has no missing screen.",
-          "`bun run check:binary` passes.",
-          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/maintainers/reference/code-organization.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/cli.md",
-              "docs/user/reference/permissions-and-keys.md",
-              "scripts/check-agents-binary.ts",
-              "src/application/extending/core-commands.ts",
-              "src/application/extending/read-snapshot/ports/store.ts",
-              "src/application/extending/read-snapshot/read-snapshot.ts",
-              "src/application/extending/read-snapshot/snapshot.ts",
-              "src/application/signals/index.ts",
-              "src/application/signals/read-signals/read-signals.ts",
-              "src/application/workspace/check-versions/core-upgrades.ts",
-              "src/application/workspace/index.ts",
-              "src/application/workspace/read-impact/ports/content.ts",
-              "src/application/workspace/read-impact/read-impact.ts",
-              "src/client.ts",
-              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
-              "src/infrastructure/composition/help.ts",
-              "src/infrastructure/shared/atelier.ts",
-              "src/infrastructure/shared/navigation.test.ts",
-              "src/infrastructure/shared/navigation.ts",
-              "src/infrastructure/web-server/cli-text.ts",
-              "src/infrastructure/web-server/needs.ts",
-              "src/infrastructure/web-server/run-command.ts",
-              "src/infrastructure/web-server/server.ts",
-              "src/infrastructure/web-ui/App.tsx",
-              "src/infrastructure/web-ui/api.ts",
-              "src/infrastructure/web-ui/components/PhaseOutline.tsx",
-              "src/infrastructure/web-ui/extending/MissingScreen.tsx"
-            ],
-            "fileCount": 54,
-            "artifacts": [],
-            "size": 113835
-          },
-          "checks": [
-            {
-              "check": "Atelier and its listener run from the worktree, and the workspace opens in the browser.",
-              "result": "not-run"
-            },
-            {
-              "check": "The check of terms in `test/architecture.test.ts` finds neither Impact nor a measure as a term in Core, apart from upgrade instructions. Measuring the size of an element is not meant.",
-              "result": "not-run"
-            },
-            {
-              "check": "A Playbook with only the overview and the phase cover has no missing screen.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check:binary` passes.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.1"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "impact-measures",
-        "title": "Add the phase Impact, measures, and the gaps of a chain",
-        "description": "Build the area `impact` of the Playbook: the page type `impact`, the collection `measures` with goals and results, and when a goal is met, as [Impact pages, measures, and the archive](page:model-impact-pages) says. Chains get the part Impact, `needsImpact`, and the four new gaps, and the states of pages follow from them. The old measures of the plan, the `assessment`, and `record-measures/` go, and `solution-measures` becomes `solution-direction`. Raise both data versions, with instructions that are finished in `impact-upgrade`. `test/tutorial.test.ts` runs the commands of the tutorial, so adapt the tutorial here as far as the new gaps need it, and in the steps for the archive again.",
-        "status": "done",
-        "completedAt": "2027-01-01T15:21:02.623Z",
-        "note": "The area impact has measures, goals, and results, and chains have the part Impact with four new gaps. Measures of the plan, the assessment, and record-measures are gone. A result keeps its whole goal instead of a unit of its own, and a new measure does not make its page drifted.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [
-          "impact-leave-core"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "Rules 1 and 2 of the model, and each state of a measure, have a test, also for a result from before the work and for a goal that changed.",
-          "Each new gap has a test, and the gaps before the steps stop no work.",
-          "A new initiative has five phases, and a chain that needs no impact page can become ready.",
-          "Adding a result causes no drift, and changing a goal does.",
-          "A result from before `notBefore` never makes a chain ready.",
-          "A change of a plan page does not make an impact page drifted.",
-          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/permissions-and-keys.md",
-              "docs/user/tutorials/getting-started.md",
-              "src/model/workspace/artifact-graph.ts",
-              "src/model/workspace/drift.ts",
-              "src/playbooks/hyperagentic/application/chains/close-iteration/close-iteration.ts",
-              "src/playbooks/hyperagentic/application/plans/index.ts",
-              "src/playbooks/hyperagentic/application/plans/record-measures/ports/atelier.ts",
-              "src/playbooks/hyperagentic/application/plans/record-measures/record-measures.ts",
-              "src/playbooks/hyperagentic/application/playbook/playbook.ts",
-              "src/playbooks/hyperagentic/infrastructure/web-server/plans/routes.ts",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/StartPage.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-list.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-strip.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/playbook/signal-label.ts",
-              "src/playbooks/hyperagentic/model/chains/chain-tasks.ts",
-              "src/playbooks/hyperagentic/model/chains/chain-texts.ts",
-              "src/playbooks/hyperagentic/model/chains/chains.ts",
-              "src/playbooks/hyperagentic/model/chains/index.ts",
-              "src/playbooks/hyperagentic/model/chains/page-states.test.ts",
-              "src/playbooks/hyperagentic/model/chains/page-states.ts",
-              "src/playbooks/hyperagentic/model/chains/record-check.ts",
-              "src/playbooks/hyperagentic/model/chains/rules.ts",
-              "src/playbooks/hyperagentic/model/chains/schemas.ts",
-              "src/playbooks/hyperagentic/model/chains/templates.ts",
-              "src/playbooks/hyperagentic/model/impact/index.ts",
-              "src/playbooks/hyperagentic/model/impact/measures.test.ts",
-              "src/playbooks/hyperagentic/model/impact/measures.ts",
-              "src/playbooks/hyperagentic/model/impact/results.test.ts",
-              "src/playbooks/hyperagentic/model/impact/results.ts",
-              "src/playbooks/hyperagentic/model/impact/rules.ts"
-            ],
-            "fileCount": 65,
-            "artifacts": [],
-            "size": 151808
-          },
-          "checks": [
-            {
-              "check": "Rules 1 and 2 of the model, and each state of a measure, have a test, also for a result from before the work and for a goal that changed.",
-              "result": "not-run"
-            },
-            {
-              "check": "Each new gap has a test, and the gaps before the steps stop no work.",
-              "result": "not-run"
-            },
-            {
-              "check": "A new initiative has five phases, and a chain that needs no impact page can become ready.",
-              "result": "not-run"
-            },
-            {
-              "check": "Adding a result causes no drift, and changing a goal does.",
-              "result": "not-run"
-            },
-            {
-              "check": "A result from before `notBefore` never makes a chain ready.",
-              "result": "not-run"
-            },
-            {
-              "check": "A change of a plan page does not make an impact page drifted.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.2"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "impact-update",
-        "title": "Update an impact page with agents",
-        "description": "Add `update-impact` and `record-result`: one task for each measure with its prompt and the form of the result, the check of the answer, the comparison with the goal, the failed try, and the update that starts after the last step of a chain, sent by whoever sent that step, with the new hook `afterTask` in Core. See *An update* in [Impact pages, measures, and the archive](page:model-impact-pages). The prompts run only for somebody who may send work.",
-        "status": "done",
-        "completedAt": "2027-01-01T15:25:36.026Z",
-        "note": "Added update-impact and record-result, the task for a measure, the failed try, and the update after the last step of a chain, with the new hook afterTask in Core. All checks and tests pass.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [
-          "impact-measures"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "A wrong form is refused with a message that says what is expected, and saves nothing.",
-          "A failed update keeps the last result, and says when and why it failed.",
-          "Finishing the last step starts one update, without measures that wait, and a measure never has two tasks at once.",
-          "Somebody who may not send work cannot start an update.",
-          "The update also starts if a built-in engineer or a single external agent did the last step.",
-          "**Update** and a result by hand before `notBefore` do not make a chain ready.",
-          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/permissions-and-keys.md",
-              "docs/user/tutorials/getting-started.md",
-              "src/application/signals/finish-tasks/ports/store.ts",
-              "src/application/signals/finish-tasks/settlement.ts",
-              "src/model/signals/tasks.ts",
-              "src/playbooks/hyperagentic/application/impact/index.ts",
-              "src/playbooks/hyperagentic/application/impact/record-result/ports/context.ts",
-              "src/playbooks/hyperagentic/application/impact/record-result/record-result.ts",
-              "src/playbooks/hyperagentic/application/impact/update-impact/ports/context.ts",
-              "src/playbooks/hyperagentic/application/impact/update-impact/update-impact.ts",
-              "src/playbooks/hyperagentic/application/playbook/playbook.ts",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/playbook/signal-label.ts",
-              "src/playbooks/hyperagentic/model/chains/impact-updates.ts",
-              "src/playbooks/hyperagentic/model/chains/index.ts",
-              "src/playbooks/hyperagentic/model/impact/index.ts",
-              "src/playbooks/hyperagentic/model/impact/measure-tasks.ts",
-              "src/playbooks/hyperagentic/model/impact/measures.ts",
-              "src/playbooks/hyperagentic/model/playbook/roles.ts",
-              "test/architecture.test.ts",
-              "test/browser-address.test.ts",
-              "test/impact-updates.test.ts"
-            ],
-            "fileCount": 21,
-            "artifacts": [],
-            "size": 40682
-          },
-          "checks": [
-            {
-              "check": "A wrong form is refused with a message that says what is expected, and saves nothing.",
-              "result": "not-run"
-            },
-            {
-              "check": "A failed update keeps the last result, and says when and why it failed.",
-              "result": "not-run"
-            },
-            {
-              "check": "Finishing the last step starts one update, without measures that wait, and a measure never has two tasks at once.",
-              "result": "not-run"
-            },
-            {
-              "check": "Somebody who may not send work cannot start an update.",
-              "result": "not-run"
-            },
-            {
-              "check": "The update also starts if a built-in engineer or a single external agent did the last step.",
-              "result": "not-run"
-            },
-            {
-              "check": "**Update** and a result by hand before `notBefore` do not make a chain ready.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.3"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "impact-screen",
-        "title": "Build the impact page in the UI",
-        "description": "Show each measure with its goal, last result, evidence, and earlier results, and **Update** for the page and for one measure. Add editing of measures with their prompts, entering a result by hand, the question whether a chain needs an impact page, and the part Impact in the chains. See [Impact as a page of each chain](page:solution-impact-pages).",
-        "status": "done",
-        "completedAt": "2027-01-01T15:36:21.995Z",
-        "note": "The impact page shows each measure with its goal, results, and failed try, with Update, results by hand, and editing. Tried in a headless browser with the keyboard, on a narrow screen, in dark mode, as a reader, and in the exported site. All checks and tests pass.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [
-          "impact-update"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "In a real browser: add a measure with a prompt, update it, see the result arrive in place, and enter another one by hand.",
-          "Somebody who may only read sees everything, and no buttons that they cannot use.",
-          "It works with the keyboard, on a narrow screen, and in dark mode, with screenshots.",
-          "The exported site shows measures with their results, and no buttons.",
-          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "src/application/workspace/search/ports/content.ts",
-              "src/application/workspace/search/search.test.ts",
-              "src/application/workspace/search/search.ts",
-              "src/client.ts",
-              "src/infrastructure/web-ui/App.tsx",
-              "src/infrastructure/web-ui/components/GlobalSearchModal.tsx",
-              "src/model/workspace/search.ts",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-list.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/fields.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/measure-card.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/measure-form.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/measures-block.test.ts",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/measures-block.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/result-form.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/shared/run-operation.ts",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/shared/use-action.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/shared/use-focus-back.ts",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/tests/update-tests.tsx",
-              "src/playbooks/hyperagentic/model/chains/chains.ts",
-              "src/playbooks/hyperagentic/model/impact/index.ts",
-              "src/playbooks/hyperagentic/model/impact/measures.test.ts",
-              "src/playbooks/hyperagentic/model/impact/measures.ts",
-              "src/playbooks/hyperagentic/model/impact/templates.ts",
-              "test/browser-address.test.ts",
-              "test/chain-rules.test.ts",
-              "test/impact-updates.test.ts"
-            ],
-            "fileCount": 27,
-            "artifacts": [],
-            "size": 54091
-          },
-          "checks": [
-            {
-              "check": "In a real browser: add a measure with a prompt, update it, see the result arrive in place, and enter another one by hand.",
-              "result": "not-run"
-            },
-            {
-              "check": "Somebody who may only read sees everything, and no buttons that they cannot use.",
-              "result": "not-run"
-            },
-            {
-              "check": "It works with the keyboard, on a narrow screen, and in dark mode, with screenshots.",
-              "result": "not-run"
-            },
-            {
-              "check": "The exported site shows measures with their results, and no buttons.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.4"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "archive-core",
-        "title": "Archive chains and pages",
-        "description": "Replace closing an iteration with `page archive` in Core and the CLI, with the hook `onArchive` for a Playbook. Reasons, `--basis`, and what an iteration keeps are in [Impact pages, measures, and the archive](page:model-impact-pages). The Playbook checks in its hook where the user decided it, and Core only hands that over. Nothing is unarchived yet, but everything that it needs is kept, also which page depends on which. Search finds measures and their results in iterations. Adapt the tutorial, because `test/tutorial.test.ts` runs its commands. The dialog for closing an iteration works for ready chains until `archive-screen` replaces it.",
-        "status": "done",
-        "completedAt": "2027-01-01T15:48:18.818Z",
-        "note": "page archive replaces iteration close in Core, the CLI, and the browser, with the hook onArchive. Rules 3 to 8 and 18 have tests in test/archive-rules.test.ts, and rule 16 in test/architecture.test.ts. An iteration keeps whole pages, links, builtOn, the steps with their plan, grillings, and measures. Different from the model: the reasons are in the field reasons of Core's iteration and not in each chain, so that a page without a chain can have one too. The dialog still offers only what is ready, until archive-screen.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [
-          "impact-screen"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "Rules 3 to 8, 16, and 18 of the model each have a test.",
-          "Without a reason that is needed, nothing changes, and the message names every chain that needs one.",
-          "An agent that gives only a reason, without `--basis`, is refused, and so is somebody who may not decide.",
-          "A step that was archived without being done never counts as done for a step that depends on it.",
-          "**Delete archived steps** in the plan removes nothing from an iteration.",
-          "An iteration has the whole pages, with what they depend on, their parent, and their order.",
-          "`atelier search` finds an archived measure by its name and by its result.",
-          "The start page and the sidebar do not count an open question of an archived chain, unless another chain needs it.",
-          "An agent can archive a note without a chain, without a reason.",
-          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "SKILL.md",
-              "docs/maintainers/reference/code-organization.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/cli.md",
-              "docs/user/reference/permissions-and-keys.md",
-              "docs/user/tutorials/getting-started.md",
-              "src/application/extending/core-commands.ts",
-              "src/application/workspace/archive/archive.ts",
-              "src/application/workspace/archive/ports/content.ts",
-              "src/application/workspace/archive/ports/host.ts",
-              "src/application/workspace/archive/ports/playbooks.ts",
-              "src/application/workspace/archive/ports/records.ts",
-              "src/application/workspace/archive/ports/store.ts",
-              "src/application/workspace/check-versions/core-upgrades.ts",
-              "src/application/workspace/close-iteration/close-iteration.ts",
-              "src/application/workspace/close-iteration/ports/content.ts",
-              "src/application/workspace/close-iteration/ports/host.ts",
-              "src/application/workspace/close-iteration/ports/playbooks.ts",
-              "src/application/workspace/close-iteration/ports/records.ts",
-              "src/application/workspace/close-iteration/ports/store.ts",
-              "src/application/workspace/index.ts",
-              "src/client.ts",
-              "src/infrastructure/composition/help.ts",
-              "src/infrastructure/shared/atelier-adapters.ts",
-              "src/infrastructure/shared/atelier.ts",
-              "src/infrastructure/shared/options.ts",
-              "src/infrastructure/web-server/cli-text.ts",
-              "src/infrastructure/web-server/needs.ts",
-              "src/infrastructure/web-server/run-command.ts"
-            ],
-            "fileCount": 83,
-            "artifacts": [],
-            "size": 192710
-          },
-          "checks": [
-            {
-              "check": "Rules 3 to 8, 16, and 18 of the model each have a test.",
-              "result": "not-run"
-            },
-            {
-              "check": "Without a reason that is needed, nothing changes, and the message names every chain that needs one.",
-              "result": "not-run"
-            },
-            {
-              "check": "An agent that gives only a reason, without `--basis`, is refused, and so is somebody who may not decide.",
-              "result": "not-run"
-            },
-            {
-              "check": "A step that was archived without being done never counts as done for a step that depends on it.",
-              "result": "not-run"
-            },
-            {
-              "check": "**Delete archived steps** in the plan removes nothing from an iteration.",
-              "result": "not-run"
-            },
-            {
-              "check": "An iteration has the whole pages, with what they depend on, their parent, and their order.",
-              "result": "not-run"
-            },
-            {
-              "check": "`atelier search` finds an archived measure by its name and by its result.",
-              "result": "not-run"
-            },
-            {
-              "check": "The start page and the sidebar do not count an open question of an archived chain, unless another chain needs it.",
-              "result": "not-run"
-            },
-            {
-              "check": "An agent can archive a note without a chain, without a reason.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.5"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "unarchive-core",
-        "title": "Unarchive, and link pages to their earlier plan",
-        "description": "Add `page unarchive` and `iteration unarchive` with the hook `onUnarchive`. The plan does not come back: pages point to it in its iteration. Build rules 9 to 15 and 17 of [Impact pages, measures, and the archive](page:model-impact-pages): what comes back, when finished steps still count, the gap *Changed since its last plan*, the page of an earlier plan, and what the task for planning says about it. Iterations that do not list their chains can be unarchived page by page. Add `scripts/try-archive.ts`: on a copy of the workspace in a temporary folder and without a server, it brings back the newest archived chain that has everything, which it finds by its content, because old iterations do not say what was missing, archives it, and brings it back again. The copy has what the pages were compared with for drift, which is in `.local/`, and no address of a server. It compares the first return with what the iteration had, and with the second return, and checks that the chain is ready. It prints each difference, and their number.",
-        "status": "done",
-        "completedAt": "2027-01-01T16:05:15.923Z",
-        "note": "page unarchive and iteration unarchive, with the hook onUnarchive and archive.groups. Rules 9 to 15 and 17 have tests in test/unarchive.test.ts, and scripts/try-archive.ts has its own in test/try-archive.test.ts. bun run check, typecheck, all 1241 tests, and check:binary pass. Different from the model: results that an iteration had count for its earlier plan only if the chain was ready when it was archived, because a result from before the work would otherwise make an unfinished chain look measured. The links to an earlier plan move to the new iteration when a page is archived again, so that a new page with the same slug does not get them. A measure that somebody deleted from a page that stayed does not come back with a copy. Not done yet: no button for noNewSteps and no view of the earlier plan in the browser, which archive-screen adds. try-archive ran on workspaces in tests, and not yet on a copy of this one, because that needs the upgrade of step 11 first.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [
-          "archive-core"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "Rules 9 to 15 and 17 of the model each have a test.",
-          "Archiving and unarchiving a chain gives the same pages, measures, links, and drift as before, also with several results, a grilling, and a page that two chains share.",
-          "Unarchiving does not change the current plan, also if the page of an old plan comes back and is archived again.",
-          "An unchanged chain that came back is as ready as before, also from an iteration that only lists the ids of its steps.",
-          "After a change of one of its pages, a chain asks for new steps, and new steps or `noNewSteps` close that. A second change opens it again, and the chain shows who said it.",
-          "The task for planning such a chain names finished steps with their results, and steps that were not done.",
-          "`scripts/try-archive.ts` prints 0 for a prepared workspace, and more than 0 if a result or a link is lost in either return, or if the chain is not ready. It leaves no files behind, and never changes the original.",
-          "Two chains share an impact page. Archive the first, add a result, archive the second, unarchive the first, and then the second: the page has the newest text, and each result once.",
-          "A newer plan is not drifted after an old model page comes back.",
-          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "SKILL.md",
-              "docs/maintainers/reference/code-organization.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/cli.md",
-              "docs/user/reference/permissions-and-keys.md",
-              "scripts/try-archive.ts",
-              "src/application/extending/core-commands.ts",
-              "src/application/workspace/archive/archive.ts",
-              "src/application/workspace/check-versions/core-upgrades.ts",
-              "src/application/workspace/dependencies.ts",
-              "src/application/workspace/index.ts",
-              "src/application/workspace/unarchive/ports/content.ts",
-              "src/application/workspace/unarchive/ports/host.ts",
-              "src/application/workspace/unarchive/ports/playbooks.ts",
-              "src/application/workspace/unarchive/ports/store.ts",
-              "src/application/workspace/unarchive/unarchive.ts",
-              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
-              "src/infrastructure/composition/help.ts",
-              "src/infrastructure/shared/atelier-adapters.ts",
-              "src/infrastructure/shared/atelier.ts",
-              "src/infrastructure/web-server/cli-text.ts",
-              "src/infrastructure/web-server/needs.ts",
-              "src/infrastructure/web-server/run-command.ts",
-              "src/infrastructure/web-server/server.ts",
-              "src/model/extending/archive-hook.ts",
-              "src/model/extending/index.ts",
-              "src/model/extending/playbook.ts",
-              "src/model/index.ts",
-              "src/model/workspace/alignment.ts"
-            ],
-            "fileCount": 69,
-            "artifacts": [],
-            "size": 187529
-          },
-          "checks": [
-            {
-              "check": "Rules 9 to 15 and 17 of the model each have a test.",
-              "result": "not-run"
-            },
-            {
-              "check": "Archiving and unarchiving a chain gives the same pages, measures, links, and drift as before, also with several results, a grilling, and a page that two chains share.",
-              "result": "not-run"
-            },
-            {
-              "check": "Unarchiving does not change the current plan, also if the page of an old plan comes back and is archived again.",
-              "result": "not-run"
-            },
-            {
-              "check": "An unchanged chain that came back is as ready as before, also from an iteration that only lists the ids of its steps.",
-              "result": "not-run"
-            },
-            {
-              "check": "After a change of one of its pages, a chain asks for new steps, and new steps or `noNewSteps` close that. A second change opens it again, and the chain shows who said it.",
-              "result": "not-run"
-            },
-            {
-              "check": "The task for planning such a chain names finished steps with their results, and steps that were not done.",
-              "result": "not-run"
-            },
-            {
-              "check": "`scripts/try-archive.ts` prints 0 for a prepared workspace, and more than 0 if a result or a link is lost in either return, or if the chain is not ready. It leaves no files behind, and never changes the original.",
-              "result": "not-run"
-            },
-            {
-              "check": "Two chains share an impact page. Archive the first, add a result, archive the second, unarchive the first, and then the second: the page has the newest text, and each result once.",
-              "result": "not-run"
-            },
-            {
-              "check": "A newer plan is not drifted after an old model page comes back.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.6"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "archive-screen",
-        "title": "Archive and unarchive in the UI",
-        "description": "Replace the dialog for closing an iteration: choose chains, see what is missing in each, and write a reason next to each one that needs it. Add **Unarchive** to the iteration, its chains, and its pages, and show reasons and impact pages there.",
-        "status": "done",
-        "completedAt": "2027-01-01T16:15:40.606Z",
-        "note": "The dialog Archive, the dialog Unarchive, and the views of reasons, measures, and earlier plans. All 8 checks passed. 1 to 7 ran in headless Chrome against a production build and a workspace of its own: three chains archived together with one reason, the unfinished one brought back, its reason gone and asked for again, a taken slug explained in the dialog before anything changes, the exported site with reasons and an impact page and no archive buttons, the sentence about the plan in the dialog, the links from the page and from the chain list, and the page of an old plan without buttons for that plan. Its own text can still be edited, as on every page. check, typecheck, and all 1247 tests pass. Also done: the button No new steps with who said it, who said that no impact page is needed, a link Archive anyway in the row of an open chain, a route that previews unarchiving, no grilling of an old plan. All dialogs use the native dialog element now. The glossary still says closing an iteration. That is in the workspace, so it changes in impact-this-workspace.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [
-          "unarchive-core"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "In a real browser: archive three chains of which one is unfinished, with one reason, and unarchive one of them.",
-          "An unarchived chain shows no reason any more, and asks again if it is still unfinished.",
-          "A conflict, such as a slug that is taken, is explained in the dialog.",
-          "The exported site shows iterations with their reasons and impact pages.",
-          "The dialog says before it unarchives that the plan stays in the iteration, and the page links to it.",
-          "The page shows its earlier plan, and the chain links to it.",
-          "The page of an old plan that came back has no buttons for executing or changing it.",
-          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/maintainers/reference/code-organization.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/permissions-and-keys.md",
-              "src/application/workspace/check-versions/core-upgrades.ts",
-              "src/application/workspace/index.ts",
-              "src/application/workspace/unarchive/unarchive.ts",
-              "src/client.ts",
-              "src/infrastructure/web-server/server.ts",
-              "src/infrastructure/web-ui/App.tsx",
-              "src/infrastructure/web-ui/api.ts",
-              "src/infrastructure/web-ui/components/Dialog.tsx",
-              "src/infrastructure/web-ui/components/HoverTip.tsx",
-              "src/infrastructure/web-ui/extending/block-registry.ts",
-              "src/infrastructure/web-ui/workspace/ArchiveDialog.test.ts",
-              "src/infrastructure/web-ui/workspace/ArchiveDialog.tsx",
-              "src/infrastructure/web-ui/workspace/ArchivedPage.tsx",
-              "src/infrastructure/web-ui/workspace/CloseIterationDialog.test.ts",
-              "src/infrastructure/web-ui/workspace/CloseIterationDialog.tsx",
-              "src/infrastructure/web-ui/workspace/IterationsView.tsx",
-              "src/infrastructure/web-ui/workspace/PageCard.tsx",
-              "src/infrastructure/web-ui/workspace/UnarchiveDialog.tsx",
-              "src/model/workspace/iteration-choice.ts",
-              "src/model/workspace/templates.ts",
-              "src/model/workspace/unarchive-choice.ts",
-              "src/playbooks/hyperagentic/application/chains/unarchive-chains/unarchive-chains.ts",
-              "src/playbooks/hyperagentic/application/grilling/start-grilling/start-grilling.ts",
-              "src/playbooks/hyperagentic/application/playbook/playbook.ts",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/StartPage.tsx",
-              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/archived-page-extras.tsx"
-            ],
-            "fileCount": 47,
-            "artifacts": [],
-            "size": 155549
-          },
-          "checks": [
-            {
-              "check": "In a real browser: archive three chains of which one is unfinished, with one reason, and unarchive one of them.",
-              "result": "not-run"
-            },
-            {
-              "check": "An unarchived chain shows no reason any more, and asks again if it is still unfinished.",
-              "result": "not-run"
-            },
-            {
-              "check": "A conflict, such as a slug that is taken, is explained in the dialog.",
-              "result": "not-run"
-            },
-            {
-              "check": "The exported site shows iterations with their reasons and impact pages.",
-              "result": "not-run"
-            },
-            {
-              "check": "The dialog says before it unarchives that the plan stays in the iteration, and the page links to it.",
-              "result": "not-run"
-            },
-            {
-              "check": "The page shows its earlier plan, and the chain links to it.",
-              "result": "not-run"
-            },
-            {
-              "check": "The page of an old plan that came back has no buttons for executing or changing it.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.7"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "delete-with-decisions",
-        "title": "Delete a page with its decisions",
-        "description": "Add the hook `onDeletePages`, the status `removed`, and `page delete` with `--chain` and `--preview`. The dialog lists what is deleted, marked as removed, or stays, and offers **Archive instead**. The rules are under *What is deleted with a page* in [Impact pages, measures, and the archive](page:model-impact-pages).",
-        "status": "done",
-        "completedAt": "2027-01-01T16:25:42.881Z",
-        "note": "Pages are deleted with what only belongs to them, through the new hook onDeletePages. All checks of the step passed: 16 tests in test/delete-pages.test.ts cover the rules, each with a check that the preview lists exactly what then happens, and further tests cover the command, the dialog, and a step that waited for a removed question. I also tried the dialog in headless Chrome against a production build: the whole chain, Archive instead, and a removed decision that can still be read. check, typecheck, all 1267 tests, and the check of the built program pass. One deviation from the model page: a second problem that a decision names keeps the decision, unless the deleted page that linked to it was about that problem too. The model said that such a problem never keeps it, but that could take a decision away from another chain. An answered question also needs the permission to decide, as today.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [
-          "archive-screen"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "Each rule about deleting has a test.",
-          "A removed decision reaches no agent and closes no gap, its links still work, and `validate` warns about what builds on it.",
-          "The browser and `--preview` show the same list, and exactly that happens.",
-          "A decision that a second discussion uses stays accepted, and so does one that the page only mentions, and a new page with the slug of a deleted one gets neither its grilling nor its chain record.",
-          "An agent that deletes a page with an accepted decision is refused without `--basis`.",
-          "Open questions that the grilling of a deleted page asked leave no gap in another chain.",
-          "Deleting is refused if a step that stays depends on one that would go, and the message names both.",
-          "A new page with the slug of a deleted one has no finished steps and no decisions.",
-          "A step that waits for a question goes on if the question is marked as removed.",
-          "A decision that two others replaced applies again only when both are gone.",
-          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/cli.md",
-              "docs/user/reference/permissions-and-keys.md",
-              "src/application/workspace/archive/archive.ts",
-              "src/application/workspace/check-versions/core-upgrades.ts",
-              "src/application/workspace/delete-pages/delete-pages.ts",
-              "src/application/workspace/delete-pages/ports/content.ts",
-              "src/application/workspace/delete-pages/ports/host.ts",
-              "src/application/workspace/delete-pages/ports/playbooks.ts",
-              "src/application/workspace/delete-pages/ports/store.ts",
-              "src/application/workspace/index.ts",
-              "src/application/workspace/save-page/ports/store.ts",
-              "src/application/workspace/save-page/save-page.ts",
-              "src/application/workspace/save-record/save-record.ts",
-              "src/application/workspace/work-on-pages.ts",
-              "src/infrastructure/composition/help.ts",
-              "src/infrastructure/shared/atelier.ts",
-              "src/infrastructure/shared/options.ts",
-              "src/infrastructure/web-server/cli-text.ts",
-              "src/infrastructure/web-server/run-command.ts",
-              "src/infrastructure/web-server/server.ts",
-              "src/infrastructure/web-ui/App.tsx",
-              "src/infrastructure/web-ui/api.ts",
-              "src/infrastructure/web-ui/workspace/DeletePagesDialog.tsx",
-              "src/infrastructure/web-ui/workspace/PageCard.tsx",
-              "src/model/extending/delete-hook.ts",
-              "src/model/extending/index.ts",
-              "src/model/extending/playbook.ts",
-              "src/model/extending/record-save.ts"
-            ],
-            "fileCount": 80,
-            "artifacts": [],
-            "size": 162439
-          },
-          "checks": [
-            {
-              "check": "Each rule about deleting has a test.",
-              "result": "not-run"
-            },
-            {
-              "check": "A removed decision reaches no agent and closes no gap, its links still work, and `validate` warns about what builds on it.",
-              "result": "not-run"
-            },
-            {
-              "check": "The browser and `--preview` show the same list, and exactly that happens.",
-              "result": "not-run"
-            },
-            {
-              "check": "A decision that a second discussion uses stays accepted, and so does one that the page only mentions, and a new page with the slug of a deleted one gets neither its grilling nor its chain record.",
-              "result": "not-run"
-            },
-            {
-              "check": "An agent that deletes a page with an accepted decision is refused without `--basis`.",
-              "result": "not-run"
-            },
-            {
-              "check": "Open questions that the grilling of a deleted page asked leave no gap in another chain.",
-              "result": "not-run"
-            },
-            {
-              "check": "Deleting is refused if a step that stays depends on one that would go, and the message names both.",
-              "result": "not-run"
-            },
-            {
-              "check": "A new page with the slug of a deleted one has no finished steps and no decisions.",
-              "result": "not-run"
-            },
-            {
-              "check": "A step that waits for a question goes on if the question is marked as removed.",
-              "result": "not-run"
-            },
-            {
-              "check": "A decision that two others replaced applies again only when both are gone.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.8"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "impact-review-code",
-        "title": "Review the code",
-        "description": "Look for ways to lose data or to get around an approval: archive and unarchive in every order, shared pages, two people at once, a crash in between, and a prompt or a result that tries to do more than it should. Check the code against the code organization page, and the tests with the skill `test-hygiene`.",
-        "status": "done",
-        "completedAt": "2027-01-01T16:43:24.939Z",
-        "note": "Three reviewers who had not seen the code looked for lost data, for ways around approvals, and at the code, the screens, and the tests. They found nothing severe, and no unused code of the old Impact or of closing an iteration. Almost every finding is fixed, each real one with a test. The most important: a new page with the slug of an archived or deleted one could get its links, or replace its last copy; a person without the right to send work could get a prompt to the private agent of somebody else; deleting a page could make a replaced decision apply again without an approval; and deleting could take more than the preview showed. Answered and not changed: (1) a built-in agent that may decide can take back an accepted decision before it deletes the page, as it could before this plan; (2) somebody with write access can turn a problem into a note and archive it without a reason, which can be undone; (3) comments on a deleted page stay, and a new page with the same slug shows them, as before; (4) four small things in the screens have no test. Old descriptions in the docs and in SKILL.md are left for the documentation step. check, typecheck, all 1287 tests, and the check of the built program pass, and the random runs of the reviewer with archive, unarchive, and delete find nothing any more.",
-        "role": "hyperagentic.reviewer",
-        "dependsOn": [
-          "delete-with-decisions"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "Every finding is fixed or answered.",
-          "No unused code of the old Impact or of closing an iteration is left."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/cli.md",
-              "src/application/agents/route-tasks/route-tasks.ts",
-              "src/application/signals/finish-tasks/ports/routing.ts",
-              "src/application/signals/finish-tasks/settlement.ts",
-              "src/application/signals/send-signal/ports/host.ts",
-              "src/application/signals/send-signal/send-signal.ts",
-              "src/application/workspace/delete-pages/delete-pages.ts",
-              "src/application/workspace/delete-pages/ports/store.ts",
-              "src/client.ts",
-              "src/infrastructure/composition/help.ts",
-              "src/infrastructure/shared/atelier.ts",
-              "src/infrastructure/web-server/cli-text.ts",
-              "src/infrastructure/web-server/run-command.ts",
-              "src/infrastructure/web-server/server.ts",
-              "src/infrastructure/web-ui/App.tsx",
-              "src/infrastructure/web-ui/api.ts",
-              "src/infrastructure/web-ui/components/Dialog.tsx",
-              "src/infrastructure/web-ui/components/ErrorText.tsx",
-              "src/infrastructure/web-ui/extending/block-registry.ts",
-              "src/infrastructure/web-ui/one-at-a-time.test.ts",
-              "src/infrastructure/web-ui/workspace/ArchiveDialog.test.ts",
-              "src/infrastructure/web-ui/workspace/ArchiveDialog.tsx",
-              "src/infrastructure/web-ui/workspace/ArchivedPage.tsx",
-              "src/infrastructure/web-ui/workspace/DeletePagesDialog.tsx",
-              "src/infrastructure/web-ui/workspace/IterationsView.tsx",
-              "src/infrastructure/web-ui/workspace/UnarchiveDialog.tsx",
-              "src/model/extending/validation.ts",
-              "src/model/signals/tasks.ts",
-              "src/model/workspace/drift.ts"
-            ],
-            "fileCount": 76,
-            "artifacts": [],
-            "size": 129958
-          },
-          "checks": [
-            {
-              "check": "Every finding is fixed or answered.",
-              "result": "not-run"
-            },
-            {
-              "check": "No unused code of the old Impact or of closing an iteration is left.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.9"
-        },
-        "rounds": {
-          "max": 3,
-          "sent": []
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "impact-upgrade",
-        "title": "Write the upgrade and try it",
-        "description": "Finish the instructions for both data versions: recorded results go to impact pages, also in iterations, and iterations where nothing was recorded have none defined. Chains that are not archived stay undecided, and keep the goals of a running plan. Turn on the phase Impact in each initiative, and move the old fields of measures as the table in the model says. Add to old iterations the links between their pages and `needsModel`. Cover Playbooks and extensions of others that used the removed screens, hooks, and commands, saved links to the old screen, and open tasks that check measures.",
-        "status": "done",
-        "completedAt": "2027-01-01T16:52:34.958Z",
-        "note": "The instructions are written, and I followed them on copies. In the copy of this workspace, validate shows 0 errors and 0 warnings, the ten iterations of the list have their impact page under 5. Impact in headless Chrome, and the other five say that no impact is defined. The running plan goes on: the claimed step was finished, and the next one started. All 15 iterations can be unarchived; the chain of iteration 14 comes back with 9 pages and is ready, and scripts/try-archive.ts prints 0 differences. Without Git, the links follow the phases. No result is newer than the closing of its iteration. Two small workspaces, made with the data of 0.5.0, also work: one without measures, and one with results and an assessment that belong to no problem. The only new drift is the grilling of the plan, because the plan lost its measures. 137 links of iteration 4 went to decisions that were renamed later; Git shows the new ids, so they are kept. check, typecheck, and all 1288 tests pass.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [
-          "impact-review-code"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "Following the printed instructions on a copy of this workspace ends with `validate` without errors, and every recorded result is still there.",
-          "The same works for a workspace without any measure, and for one from version 0.5.0.",
-          "An execution that runs during the upgrade of a copy goes on afterwards: its claimed step can be finished, and the next one starts.",
-          "The phase Impact is visible in the upgraded copy.",
-          "A workspace with results that belong to no problem, and with an assessment that is in no iteration, loses nothing.",
-          "In the upgraded copy, a chain from before that had everything, such as the one of iteration 14, comes back with its discussion and model, and is ready.",
-          "Without Git, the links of old iterations follow the phases, and a trial shows it.",
-          "The results of iteration 3 are not newer than the closing of iteration 3.",
-          "The list of each iteration in the browser shows its impact page under the phase Impact.",
-          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/iteration-chains.tsx",
-              "src/playbooks/hyperagentic/model/impact/index.ts",
-              "src/playbooks/hyperagentic/model/impact/measures.ts",
-              "src/playbooks/hyperagentic/model/impact/upgrades.ts",
-              "src/playbooks/hyperagentic/model/playbook/upgrades.ts",
-              "test/archive-screens.test.ts"
-            ],
-            "fileCount": 6,
-            "artifacts": [],
-            "size": 15479
-          },
-          "checks": [
-            {
-              "check": "Following the printed instructions on a copy of this workspace ends with `validate` without errors, and every recorded result is still there.",
-              "result": "not-run"
-            },
-            {
-              "check": "The same works for a workspace without any measure, and for one from version 0.5.0.",
-              "result": "not-run"
-            },
-            {
-              "check": "An execution that runs during the upgrade of a copy goes on afterwards: its claimed step can be finished, and the next one starts.",
-              "result": "not-run"
-            },
-            {
-              "check": "The phase Impact is visible in the upgraded copy.",
-              "result": "not-run"
-            },
-            {
-              "check": "A workspace with results that belong to no problem, and with an assessment that is in no iteration, loses nothing.",
-              "result": "not-run"
-            },
-            {
-              "check": "In the upgraded copy, a chain from before that had everything, such as the one of iteration 14, comes back with its discussion and model, and is ready.",
-              "result": "not-run"
-            },
-            {
-              "check": "Without Git, the links of old iterations follow the phases, and a trial shows it.",
-              "result": "not-run"
-            },
-            {
-              "check": "The results of iteration 3 are not newer than the closing of iteration 3.",
-              "result": "not-run"
-            },
-            {
-              "check": "The list of each iteration in the browser shows its impact page under the phase Impact.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.10"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "impact-review-upgrade",
-        "title": "Review the upgrade on a copy",
-        "description": "Follow the instructions on a new copy of this workspace, without help from whoever wrote them, and compare everything with the original. Look for data that is lost, made up, or in the wrong iteration.",
-        "status": "done",
-        "completedAt": "2027-01-01T16:59:58.672Z",
-        "note": "A reviewer who had seen none of the work followed the printed text on a new copy and on two small workspaces. No recorded measure was lost, and both of us restored exactly the same links between pages. The nine findings are fixed in the text. The most important: for iteration 15, the text led to the plan of the iteration before; a report or an assessment that an older version copied into a later iteration could look like a result; and results that are only in Git were not mentioned. Each of the 15 iterations was compared with the list on solution-impact-pages. Iterations 1 and 4 differed. In iteration 4 the list was incomplete: five more results were recorded, two on its plan page and three in Git, so I completed the list. In iteration 1, the goals are on its plan page, so its two measures stay, and one more old result stays there as a text because it belongs to no problem. Afterwards I upgraded a new copy again: validate has no errors or warnings, every iteration can be unarchived, and the plan goes on. check, typecheck, and 1288 tests pass.",
-        "role": "hyperagentic.reviewer",
-        "dependsOn": [
-          "impact-upgrade"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "Every finding is fixed or answered, before the real workspace is changed.",
-          "Each of the 15 iterations was compared with the list on the page `solution-impact-pages`."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "src/playbooks/hyperagentic/model/impact/upgrades.ts"
-            ],
-            "fileCount": 1,
-            "artifacts": [
-              "page:solution-impact-pages"
-            ],
-            "size": 16174
-          },
-          "checks": [
-            {
-              "check": "Every finding is fixed or answered, before the real workspace is changed.",
-              "result": "not-run"
-            },
-            {
-              "check": "Each of the 15 iterations was compared with the list on the page `solution-impact-pages`.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.11"
-        },
-        "rounds": {
-          "max": 3,
-          "sent": []
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "impact-this-workspace",
-        "title": "Upgrade this workspace",
-        "description": "Copy `.atelier/`, without `.env` files, to a folder outside the project, because `.local/` is not in Git. Upgrade `.atelier/` as tried on the copy, with the list of iterations in [Impact as a page of each chain](page:solution-impact-pages). Remove the wrong build reports from iterations 7 and 9. Then start Atelier from the working tree, because only a server with the new code can save in the upgraded workspace. With its commands, and not by hand, do the rest. Complete the impact page that the upgrade makes for this problem from the two measures of this plan, and do not add them twice: it has the goals and prompts that the user chose in the questions `q-impact-first-prompts` and `q-impact-round-trip-prompt`. Change the glossary with `PARTS` in `test/support/glossary-page.ts` and the entries of removed terms in `test/support/old-names.ts`, move the new terms from the additional ones to `glossaryTerms` in `test/architecture.test.ts`, correct the diagram `diag-domain-model`, and adapt the decisions that the list *Decisions that change* names, with the answers to the questions `q-impact-change-decisions`, `q-impact-playbook-areas`, and `q-impact-actor-decision` as their approval, and the pages `solution-delivery-cost-and-outcomes` and `problem-brief-delivery-cost-and-outcomes`. Write the glossary page of the documentation anew from the glossary, because tests compare them. At the end, remove the worktree. An agent that runs inside Atelier cannot do this step, because it stops with Atelier. It needs an external agent, with the controller stopped, that renews its claim before and after the restart.",
-        "status": "done",
-        "completedAt": "2027-01-01T17:05:18.514Z",
-        "note": "This workspace is upgraded. A copy from before, without .env files, is in ~/atelier-backup-before-impact-pages. Ten iterations have an impact page that says where its results are from, and the other five say that none is defined; I looked at all 15 in a browser, on a copy. The wrong build reports are gone from iterations 7 and 9. The server runs from the working tree at the same address, and the listener is connected. The impact page of this work has your two goals and prompts. The 13 decisions that you approved are changed, and so are the glossary, the domain diagram, and the two pages about delivery cost. validate has no errors or warnings, and try-archive.ts prints 0 differences. What the changed decisions made drifted was read and reconciled. One entry stays drifted: the grilling of this plan, because the measures moved from the plan to the impact page, and only a new grilling can settle that. check, typecheck, and 1288 tests pass.",
-        "role": "hyperagentic.engineer",
-        "dependsOn": [
-          "impact-review-upgrade"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "The ten iterations of the list have an impact page that says where its results are from, and the other five say that none is defined. No page has a goal that nobody recorded.",
-          "`validate` shows no errors, and there is no new drift: what the changed decisions made drifted was read and reconciled. `bun scripts/try-archive.ts` prints 0.",
-          "The address of the server opens the workspace, and the listener gets signals.",
-          "`test/architecture.test.ts`, `test/docs.test.ts`, and `test/names.test.ts` pass."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/glossary.md",
-              "src/playbooks/hyperagentic/model/impact/upgrades.ts",
-              "test/architecture.test.ts",
-              "test/names.test.ts",
-              "test/support/glossary-page.ts",
-              "test/support/old-names.ts"
-            ],
-            "fileCount": 6,
-            "artifacts": [
-              "page:impact-of-impact-pages",
-              "page:problem-brief-delivery-cost-and-outcomes",
-              "page:solution-delivery-cost-and-outcomes",
-              "page:solution-impact-pages",
-              "record:assessment:default",
-              "record:decisions:a-finished-plan-settles-only-the-pages-it-names",
-              "record:decisions:commands-start-with-the-thing",
-              "record:decisions:current-work-comes-first",
-              "record:decisions:models-record-actor-identity",
-              "record:decisions:playbooks-define-their-own-phases",
-              "record:decisions:playbooks-define-what-the-archive-keeps",
-              "record:decisions:replaced-decisions-have-their-own-status",
-              "record:decisions:search-includes-archived-iterations",
-              "record:decisions:the-chain-of-a-problem-is-visible-in-three-places",
-              "record:decisions:the-playbook-has-four-areas",
-              "record:decisions:validation-finds-broken-links",
-              "record:decisions:you-can-archive-a-page-without-a-chain",
-              "record:decisions:you-choose-the-pages-of-an-iteration",
-              "record:diagrams:diag-domain-model",
-              "record:glossary:term-7565d69c",
-              "record:glossary:term-archive-reason",
-              "record:glossary:term-archive",
-              "record:glossary:term-bf518d3d",
-              "record:glossary:term-chain",
-              "record:glossary:term-earlier-plan",
-              "record:glossary:term-goal",
-              "record:glossary:term-impact-page",
-              "record:glossary:term-iteration",
-              "record:glossary:term-measure-result",
-              "record:glossary:term-measure"
-            ],
-            "size": 106787
-          },
-          "checks": [
-            {
-              "check": "The ten iterations of the list have an impact page that says where its results are from, and the other five say that none is defined. No page has a goal that nobody recorded.",
-              "result": "not-run"
-            },
-            {
-              "check": "`validate` shows no errors, and there is no new drift: what the changed decisions made drifted was read and reconciled. `bun scripts/try-archive.ts` prints 0.",
-              "result": "not-run"
-            },
-            {
-              "check": "The address of the server opens the workspace, and the listener gets signals.",
-              "result": "not-run"
-            },
-            {
-              "check": "`test/architecture.test.ts`, `test/docs.test.ts`, and `test/names.test.ts` pass.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.12"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "impact-docs",
-        "title": "Write the documentation",
-        "description": "Follow the skill `diataxis-documentation`. Tutorial: getting started goes as far as an impact page and the archive. How-to guides: measure impact with prompts of your own, and archive, unarchive, or delete. Reference: commands, permissions, and hooks for Playbooks. Explanation: why impact belongs to a chain, and when a result counts. Add the old commands to `test/support/old-names.ts`, so that the test of names finds them. Also update the changelog, the page on code organization, the README, the skill text for agents, the architecture page, and the page on releasing.",
-        "status": "done",
-        "completedAt": "2027-01-01T17:11:43.166Z",
-        "note": "The documentation describes impact pages and the archive. New are two guides, Measure whether your work helped, and Archive, bring back, or delete pages, and a part of the explanation about why impact belongs to a chain and when a result counts. The tutorial goes as far as the archive. The reference, the code organization, the page on releasing, the upgrade guide, the changelog, the index, and the texts for agents are up to date. The README needed no change, because it names no phase and no old screen. I followed both guides with the built program and a headless browser, from signing in to deleting a page; that corrected one sentence about when a result counts, and the word closed in iteration list. I also found that the test of old names read no files at all since its pattern was written, so it always passed. It works again and fails if it finds no files. It had missed a few leftovers, which are corrected. check, typecheck, and 1291 tests pass.",
-        "role": "hyperagentic.implementer",
-        "dependsOn": [
-          "impact-this-workspace"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "Every command and every button in the new text was tried as written.",
-          "No page mentions the old screen or closing an iteration, apart from upgrade texts.",
-          "`bun run check` passes, and so do `test/docs.test.ts` and `test/names.test.ts`."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "CHANGELOG.md",
-              "SKILL.md",
-              "docs/README.md",
-              "docs/maintainers/how-to/releasing.md",
-              "docs/maintainers/reference/code-organization.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/archive-and-delete.md",
-              "docs/user/how-to/measure-impact.md",
-              "docs/user/how-to/upgrade-a-workspace.md",
-              "docs/user/reference/cli.md",
-              "docs/user/tutorials/getting-started.md",
-              "references/plan-report-contract.md",
-              "src/infrastructure/web-server/cli-text.ts",
-              "src/infrastructure/web-ui/App.tsx",
-              "src/infrastructure/web-ui/access/session.ts",
-              "src/infrastructure/web-ui/workspace/ArchiveDialog.tsx",
-              "test/agent-costs.test.ts",
-              "test/live-updates.test.ts",
-              "test/names.test.ts",
-              "test/support/old-names.ts"
-            ],
-            "fileCount": 20,
-            "artifacts": [],
-            "size": 70500
-          },
-          "checks": [
-            {
-              "check": "Every command and every button in the new text was tried as written.",
-              "result": "not-run"
-            },
-            {
-              "check": "No page mentions the old screen or closing an iteration, apart from upgrade texts.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run check` passes, and so do `test/docs.test.ts` and `test/names.test.ts`.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.13"
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      },
-      {
-        "id": "impact-review-docs",
-        "title": "Review the data and the documentation",
-        "description": "Compare the upgraded iterations with the Git history from before, and follow the new tutorial and guides as a new user, in a real browser.",
-        "status": "done",
-        "completedAt": "2027-01-01T17:29:31.651Z",
-        "note": "A reviewer who had seen none of the work compared every iteration with Git, and followed the tutorial and the guides in a real browser. No page was lost, and no goal or result was made up. 14 of the 15 iterations were right. Iteration 1 lacked three results from a page that was deleted long ago, one of them missed: only 15% of the comments were in Discuss, Model, or Plan, and the goal was at least 70%. They are in the text of iteration 1 now, because they belong to no problem. Iterations 3 and 10 say more exactly how a result was known. In the documentation, 9 findings are fixed, among them a button in the tutorial that is not there at that point, and steps that were missing for a new user. One finding needs you: a clearer sentence in the decision about broken links, in the question q-impact-clearer-sentence. Answered without a change: the id of the decision about the areas of the Playbook still says four areas, because links use it, and a changed approval replaces the older one, which stays in Git. The reviewer did not press Unarchive everything, and did not try a second person without the permission to decide; tests cover both. check, typecheck, and 1291 tests pass.",
-        "role": "hyperagentic.reviewer",
-        "dependsOn": [
-          "impact-docs"
-        ],
-        "carriesOut": [
-          "problem-impact-without-a-problem"
-        ],
-        "acceptance": [
-          "No result, page, or decision was lost or made up.",
-          "Every finding is fixed or answered."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/maintainers/reference/code-organization.md",
-              "docs/user/how-to/archive-and-delete.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/how-to/measure-impact.md",
-              "docs/user/how-to/upgrade-a-workspace.md",
-              "docs/user/reference/cli.md",
-              "docs/user/reference/glossary.md",
-              "docs/user/tutorials/getting-started.md"
-            ],
-            "fileCount": 8,
-            "artifacts": [
-              "page:model-impact-pages",
-              "page:solution-delivery-cost-and-outcomes",
-              "page:solution-impact-pages",
-              "record:glossary:term-measure-result",
-              "record:questions:q-impact-clearer-sentence"
-            ],
-            "size": 52768
-          },
-          "checks": [
-            {
-              "check": "No result, page, or decision was lost or made up.",
-              "result": "not-run"
-            },
-            {
-              "check": "Every finding is fixed or answered.",
-              "result": "not-run"
-            }
-          ],
-          "taskId": "sig-dbf5b8a6.14"
-        },
-        "rounds": {
-          "max": 3,
-          "sent": []
-        },
-        "changedBy": {
-          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
-          "name": "Fardjad Davari",
-          "kind": "cli",
-          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
-        }
-      }
-    ],
+    "steps": [],
     "archivedSteps": [
       {
         "id": "align-glossary",
@@ -3382,6 +2113,1303 @@
           "`bun run check`, `bun run typecheck`, `bun run test`, and `bun run test:real` pass."
         ],
         "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-leave-core",
+        "title": "Take Atelier Impact out of Core",
+        "description": "First run Atelier from a known-good worktree, as `docs/maintainers/how-to/run-atelier-while-working-on-it.md` says. The state of the workspace has to be in Git before that. Then remove the common screen everywhere: in Core the sidebar entry, `impact get`, its route, the address `/impact`, `impact` in the snapshot, `impactView`, `impactBadge`, `onOpenImpact`, and what `src/client.ts` exports for it, and in the Playbook `AtelierImpactView.tsx`. The list is in the last part of [Impact pages, measures, and the archive](page:model-impact-pages). Also remove what only it used: `activityForImpact`, the place `impact` of comments, and its part of the exported site. Recorded measures stay readable as records, and the build report works as before. Also change `scripts/check-agents-binary.ts`, which looks for the old screen. While the glossary still has the old terms, the check of terms in `test/architecture.test.ts` names the new ones itself. An agent that runs inside Atelier cannot do this step, because it stops with Atelier. It needs an external agent, with the controller stopped, that renews its claim before and after the restart. Correct the example in `docs/user/how-to/extend-atelier.md`, which uses the old screen.",
+        "status": "done",
+        "completedAt": "2027-01-01T15:13:12.051Z",
+        "note": "Removed the common screen everywhere, with its command, address, numbers, and parts for Playbooks. A Playbook now needs two screens. The instructions for extensions are in version 11 of the data of Core. All checks pass, and so does check:binary. Atelier runs from ~/atelier-known-good.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Atelier and its listener run from the worktree, and the workspace opens in the browser.",
+          "The check of terms in `test/architecture.test.ts` finds neither Impact nor a measure as a term in Core, apart from upgrade instructions. Measuring the size of an element is not meant.",
+          "A Playbook with only the overview and the phase cover has no missing screen.",
+          "`bun run check:binary` passes.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "scripts/check-agents-binary.ts",
+              "src/application/extending/core-commands.ts",
+              "src/application/extending/read-snapshot/ports/store.ts",
+              "src/application/extending/read-snapshot/read-snapshot.ts",
+              "src/application/extending/read-snapshot/snapshot.ts",
+              "src/application/signals/index.ts",
+              "src/application/signals/read-signals/read-signals.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/read-impact/ports/content.ts",
+              "src/application/workspace/read-impact/read-impact.ts",
+              "src/client.ts",
+              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/shared/navigation.test.ts",
+              "src/infrastructure/shared/navigation.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/needs.ts",
+              "src/infrastructure/web-server/run-command.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/api.ts",
+              "src/infrastructure/web-ui/components/PhaseOutline.tsx",
+              "src/infrastructure/web-ui/extending/MissingScreen.tsx"
+            ],
+            "fileCount": 54,
+            "artifacts": [],
+            "size": 113835
+          },
+          "checks": [
+            {
+              "check": "Atelier and its listener run from the worktree, and the workspace opens in the browser.",
+              "result": "not-run"
+            },
+            {
+              "check": "The check of terms in `test/architecture.test.ts` finds neither Impact nor a measure as a term in Core, apart from upgrade instructions. Measuring the size of an element is not meant.",
+              "result": "not-run"
+            },
+            {
+              "check": "A Playbook with only the overview and the phase cover has no missing screen.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check:binary` passes.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.1"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-measures",
+        "title": "Add the phase Impact, measures, and the gaps of a chain",
+        "description": "Build the area `impact` of the Playbook: the page type `impact`, the collection `measures` with goals and results, and when a goal is met, as [Impact pages, measures, and the archive](page:model-impact-pages) says. Chains get the part Impact, `needsImpact`, and the four new gaps, and the states of pages follow from them. The old measures of the plan, the `assessment`, and `record-measures/` go, and `solution-measures` becomes `solution-direction`. Raise both data versions, with instructions that are finished in `impact-upgrade`. `test/tutorial.test.ts` runs the commands of the tutorial, so adapt the tutorial here as far as the new gaps need it, and in the steps for the archive again.",
+        "status": "done",
+        "completedAt": "2027-01-01T15:21:02.623Z",
+        "note": "The area impact has measures, goals, and results, and chains have the part Impact with four new gaps. Measures of the plan, the assessment, and record-measures are gone. A result keeps its whole goal instead of a unit of its own, and a new measure does not make its page drifted.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "impact-leave-core"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Rules 1 and 2 of the model, and each state of a measure, have a test, also for a result from before the work and for a goal that changed.",
+          "Each new gap has a test, and the gaps before the steps stop no work.",
+          "A new initiative has five phases, and a chain that needs no impact page can become ready.",
+          "Adding a result causes no drift, and changing a goal does.",
+          "A result from before `notBefore` never makes a chain ready.",
+          "A change of a plan page does not make an impact page drifted.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/permissions-and-keys.md",
+              "docs/user/tutorials/getting-started.md",
+              "src/model/workspace/artifact-graph.ts",
+              "src/model/workspace/drift.ts",
+              "src/playbooks/hyperagentic/application/chains/close-iteration/close-iteration.ts",
+              "src/playbooks/hyperagentic/application/plans/index.ts",
+              "src/playbooks/hyperagentic/application/plans/record-measures/ports/atelier.ts",
+              "src/playbooks/hyperagentic/application/plans/record-measures/record-measures.ts",
+              "src/playbooks/hyperagentic/application/playbook/playbook.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-server/plans/routes.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/StartPage.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-list.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-strip.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/playbook/signal-label.ts",
+              "src/playbooks/hyperagentic/model/chains/chain-tasks.ts",
+              "src/playbooks/hyperagentic/model/chains/chain-texts.ts",
+              "src/playbooks/hyperagentic/model/chains/chains.ts",
+              "src/playbooks/hyperagentic/model/chains/index.ts",
+              "src/playbooks/hyperagentic/model/chains/page-states.test.ts",
+              "src/playbooks/hyperagentic/model/chains/page-states.ts",
+              "src/playbooks/hyperagentic/model/chains/record-check.ts",
+              "src/playbooks/hyperagentic/model/chains/rules.ts",
+              "src/playbooks/hyperagentic/model/chains/schemas.ts",
+              "src/playbooks/hyperagentic/model/chains/templates.ts",
+              "src/playbooks/hyperagentic/model/impact/index.ts",
+              "src/playbooks/hyperagentic/model/impact/measures.test.ts",
+              "src/playbooks/hyperagentic/model/impact/measures.ts",
+              "src/playbooks/hyperagentic/model/impact/results.test.ts",
+              "src/playbooks/hyperagentic/model/impact/results.ts",
+              "src/playbooks/hyperagentic/model/impact/rules.ts"
+            ],
+            "fileCount": 65,
+            "artifacts": [],
+            "size": 151808
+          },
+          "checks": [
+            {
+              "check": "Rules 1 and 2 of the model, and each state of a measure, have a test, also for a result from before the work and for a goal that changed.",
+              "result": "not-run"
+            },
+            {
+              "check": "Each new gap has a test, and the gaps before the steps stop no work.",
+              "result": "not-run"
+            },
+            {
+              "check": "A new initiative has five phases, and a chain that needs no impact page can become ready.",
+              "result": "not-run"
+            },
+            {
+              "check": "Adding a result causes no drift, and changing a goal does.",
+              "result": "not-run"
+            },
+            {
+              "check": "A result from before `notBefore` never makes a chain ready.",
+              "result": "not-run"
+            },
+            {
+              "check": "A change of a plan page does not make an impact page drifted.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.2"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-update",
+        "title": "Update an impact page with agents",
+        "description": "Add `update-impact` and `record-result`: one task for each measure with its prompt and the form of the result, the check of the answer, the comparison with the goal, the failed try, and the update that starts after the last step of a chain, sent by whoever sent that step, with the new hook `afterTask` in Core. See *An update* in [Impact pages, measures, and the archive](page:model-impact-pages). The prompts run only for somebody who may send work.",
+        "status": "done",
+        "completedAt": "2027-01-01T15:25:36.026Z",
+        "note": "Added update-impact and record-result, the task for a measure, the failed try, and the update after the last step of a chain, with the new hook afterTask in Core. All checks and tests pass.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "impact-measures"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "A wrong form is refused with a message that says what is expected, and saves nothing.",
+          "A failed update keeps the last result, and says when and why it failed.",
+          "Finishing the last step starts one update, without measures that wait, and a measure never has two tasks at once.",
+          "Somebody who may not send work cannot start an update.",
+          "The update also starts if a built-in engineer or a single external agent did the last step.",
+          "**Update** and a result by hand before `notBefore` do not make a chain ready.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/permissions-and-keys.md",
+              "docs/user/tutorials/getting-started.md",
+              "src/application/signals/finish-tasks/ports/store.ts",
+              "src/application/signals/finish-tasks/settlement.ts",
+              "src/model/signals/tasks.ts",
+              "src/playbooks/hyperagentic/application/impact/index.ts",
+              "src/playbooks/hyperagentic/application/impact/record-result/ports/context.ts",
+              "src/playbooks/hyperagentic/application/impact/record-result/record-result.ts",
+              "src/playbooks/hyperagentic/application/impact/update-impact/ports/context.ts",
+              "src/playbooks/hyperagentic/application/impact/update-impact/update-impact.ts",
+              "src/playbooks/hyperagentic/application/playbook/playbook.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/playbook/signal-label.ts",
+              "src/playbooks/hyperagentic/model/chains/impact-updates.ts",
+              "src/playbooks/hyperagentic/model/chains/index.ts",
+              "src/playbooks/hyperagentic/model/impact/index.ts",
+              "src/playbooks/hyperagentic/model/impact/measure-tasks.ts",
+              "src/playbooks/hyperagentic/model/impact/measures.ts",
+              "src/playbooks/hyperagentic/model/playbook/roles.ts",
+              "test/architecture.test.ts",
+              "test/browser-address.test.ts",
+              "test/impact-updates.test.ts"
+            ],
+            "fileCount": 21,
+            "artifacts": [],
+            "size": 40682
+          },
+          "checks": [
+            {
+              "check": "A wrong form is refused with a message that says what is expected, and saves nothing.",
+              "result": "not-run"
+            },
+            {
+              "check": "A failed update keeps the last result, and says when and why it failed.",
+              "result": "not-run"
+            },
+            {
+              "check": "Finishing the last step starts one update, without measures that wait, and a measure never has two tasks at once.",
+              "result": "not-run"
+            },
+            {
+              "check": "Somebody who may not send work cannot start an update.",
+              "result": "not-run"
+            },
+            {
+              "check": "The update also starts if a built-in engineer or a single external agent did the last step.",
+              "result": "not-run"
+            },
+            {
+              "check": "**Update** and a result by hand before `notBefore` do not make a chain ready.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.3"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-screen",
+        "title": "Build the impact page in the UI",
+        "description": "Show each measure with its goal, last result, evidence, and earlier results, and **Update** for the page and for one measure. Add editing of measures with their prompts, entering a result by hand, the question whether a chain needs an impact page, and the part Impact in the chains. See [Impact as a page of each chain](page:solution-impact-pages).",
+        "status": "done",
+        "completedAt": "2027-01-01T15:36:21.995Z",
+        "note": "The impact page shows each measure with its goal, results, and failed try, with Update, results by hand, and editing. Tried in a headless browser with the keyboard, on a narrow screen, in dark mode, as a reader, and in the exported site. All checks and tests pass.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "impact-update"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "In a real browser: add a measure with a prompt, update it, see the result arrive in place, and enter another one by hand.",
+          "Somebody who may only read sees everything, and no buttons that they cannot use.",
+          "It works with the keyboard, on a narrow screen, and in dark mode, with screenshots.",
+          "The exported site shows measures with their results, and no buttons.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "src/application/workspace/search/ports/content.ts",
+              "src/application/workspace/search/search.test.ts",
+              "src/application/workspace/search/search.ts",
+              "src/client.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/components/GlobalSearchModal.tsx",
+              "src/model/workspace/search.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-list.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/fields.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/measure-card.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/measure-form.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/measures-block.test.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/measures-block.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/impact/result-form.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/shared/run-operation.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/shared/use-action.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/shared/use-focus-back.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/tests/update-tests.tsx",
+              "src/playbooks/hyperagentic/model/chains/chains.ts",
+              "src/playbooks/hyperagentic/model/impact/index.ts",
+              "src/playbooks/hyperagentic/model/impact/measures.test.ts",
+              "src/playbooks/hyperagentic/model/impact/measures.ts",
+              "src/playbooks/hyperagentic/model/impact/templates.ts",
+              "test/browser-address.test.ts",
+              "test/chain-rules.test.ts",
+              "test/impact-updates.test.ts"
+            ],
+            "fileCount": 27,
+            "artifacts": [],
+            "size": 54091
+          },
+          "checks": [
+            {
+              "check": "In a real browser: add a measure with a prompt, update it, see the result arrive in place, and enter another one by hand.",
+              "result": "not-run"
+            },
+            {
+              "check": "Somebody who may only read sees everything, and no buttons that they cannot use.",
+              "result": "not-run"
+            },
+            {
+              "check": "It works with the keyboard, on a narrow screen, and in dark mode, with screenshots.",
+              "result": "not-run"
+            },
+            {
+              "check": "The exported site shows measures with their results, and no buttons.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.4"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "archive-core",
+        "title": "Archive chains and pages",
+        "description": "Replace closing an iteration with `page archive` in Core and the CLI, with the hook `onArchive` for a Playbook. Reasons, `--basis`, and what an iteration keeps are in [Impact pages, measures, and the archive](page:model-impact-pages). The Playbook checks in its hook where the user decided it, and Core only hands that over. Nothing is unarchived yet, but everything that it needs is kept, also which page depends on which. Search finds measures and their results in iterations. Adapt the tutorial, because `test/tutorial.test.ts` runs its commands. The dialog for closing an iteration works for ready chains until `archive-screen` replaces it.",
+        "status": "done",
+        "completedAt": "2027-01-01T15:48:18.818Z",
+        "note": "page archive replaces iteration close in Core, the CLI, and the browser, with the hook onArchive. Rules 3 to 8 and 18 have tests in test/archive-rules.test.ts, and rule 16 in test/architecture.test.ts. An iteration keeps whole pages, links, builtOn, the steps with their plan, grillings, and measures. Different from the model: the reasons are in the field reasons of Core's iteration and not in each chain, so that a page without a chain can have one too. The dialog still offers only what is ready, until archive-screen.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "impact-screen"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Rules 3 to 8, 16, and 18 of the model each have a test.",
+          "Without a reason that is needed, nothing changes, and the message names every chain that needs one.",
+          "An agent that gives only a reason, without `--basis`, is refused, and so is somebody who may not decide.",
+          "A step that was archived without being done never counts as done for a step that depends on it.",
+          "**Delete archived steps** in the plan removes nothing from an iteration.",
+          "An iteration has the whole pages, with what they depend on, their parent, and their order.",
+          "`atelier search` finds an archived measure by its name and by its result.",
+          "The start page and the sidebar do not count an open question of an archived chain, unless another chain needs it.",
+          "An agent can archive a note without a chain, without a reason.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "SKILL.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "docs/user/tutorials/getting-started.md",
+              "src/application/extending/core-commands.ts",
+              "src/application/workspace/archive/archive.ts",
+              "src/application/workspace/archive/ports/content.ts",
+              "src/application/workspace/archive/ports/host.ts",
+              "src/application/workspace/archive/ports/playbooks.ts",
+              "src/application/workspace/archive/ports/records.ts",
+              "src/application/workspace/archive/ports/store.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/close-iteration/close-iteration.ts",
+              "src/application/workspace/close-iteration/ports/content.ts",
+              "src/application/workspace/close-iteration/ports/host.ts",
+              "src/application/workspace/close-iteration/ports/playbooks.ts",
+              "src/application/workspace/close-iteration/ports/records.ts",
+              "src/application/workspace/close-iteration/ports/store.ts",
+              "src/application/workspace/index.ts",
+              "src/client.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier-adapters.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/shared/options.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/needs.ts",
+              "src/infrastructure/web-server/run-command.ts"
+            ],
+            "fileCount": 83,
+            "artifacts": [],
+            "size": 192710
+          },
+          "checks": [
+            {
+              "check": "Rules 3 to 8, 16, and 18 of the model each have a test.",
+              "result": "not-run"
+            },
+            {
+              "check": "Without a reason that is needed, nothing changes, and the message names every chain that needs one.",
+              "result": "not-run"
+            },
+            {
+              "check": "An agent that gives only a reason, without `--basis`, is refused, and so is somebody who may not decide.",
+              "result": "not-run"
+            },
+            {
+              "check": "A step that was archived without being done never counts as done for a step that depends on it.",
+              "result": "not-run"
+            },
+            {
+              "check": "**Delete archived steps** in the plan removes nothing from an iteration.",
+              "result": "not-run"
+            },
+            {
+              "check": "An iteration has the whole pages, with what they depend on, their parent, and their order.",
+              "result": "not-run"
+            },
+            {
+              "check": "`atelier search` finds an archived measure by its name and by its result.",
+              "result": "not-run"
+            },
+            {
+              "check": "The start page and the sidebar do not count an open question of an archived chain, unless another chain needs it.",
+              "result": "not-run"
+            },
+            {
+              "check": "An agent can archive a note without a chain, without a reason.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.5"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "unarchive-core",
+        "title": "Unarchive, and link pages to their earlier plan",
+        "description": "Add `page unarchive` and `iteration unarchive` with the hook `onUnarchive`. The plan does not come back: pages point to it in its iteration. Build rules 9 to 15 and 17 of [Impact pages, measures, and the archive](page:model-impact-pages): what comes back, when finished steps still count, the gap *Changed since its last plan*, the page of an earlier plan, and what the task for planning says about it. Iterations that do not list their chains can be unarchived page by page. Add `scripts/try-archive.ts`: on a copy of the workspace in a temporary folder and without a server, it brings back the newest archived chain that has everything, which it finds by its content, because old iterations do not say what was missing, archives it, and brings it back again. The copy has what the pages were compared with for drift, which is in `.local/`, and no address of a server. It compares the first return with what the iteration had, and with the second return, and checks that the chain is ready. It prints each difference, and their number.",
+        "status": "done",
+        "completedAt": "2027-01-01T16:05:15.923Z",
+        "note": "page unarchive and iteration unarchive, with the hook onUnarchive and archive.groups. Rules 9 to 15 and 17 have tests in test/unarchive.test.ts, and scripts/try-archive.ts has its own in test/try-archive.test.ts. bun run check, typecheck, all 1241 tests, and check:binary pass. Different from the model: results that an iteration had count for its earlier plan only if the chain was ready when it was archived, because a result from before the work would otherwise make an unfinished chain look measured. The links to an earlier plan move to the new iteration when a page is archived again, so that a new page with the same slug does not get them. A measure that somebody deleted from a page that stayed does not come back with a copy. Not done yet: no button for noNewSteps and no view of the earlier plan in the browser, which archive-screen adds. try-archive ran on workspaces in tests, and not yet on a copy of this one, because that needs the upgrade of step 11 first.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "archive-core"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Rules 9 to 15 and 17 of the model each have a test.",
+          "Archiving and unarchiving a chain gives the same pages, measures, links, and drift as before, also with several results, a grilling, and a page that two chains share.",
+          "Unarchiving does not change the current plan, also if the page of an old plan comes back and is archived again.",
+          "An unchanged chain that came back is as ready as before, also from an iteration that only lists the ids of its steps.",
+          "After a change of one of its pages, a chain asks for new steps, and new steps or `noNewSteps` close that. A second change opens it again, and the chain shows who said it.",
+          "The task for planning such a chain names finished steps with their results, and steps that were not done.",
+          "`scripts/try-archive.ts` prints 0 for a prepared workspace, and more than 0 if a result or a link is lost in either return, or if the chain is not ready. It leaves no files behind, and never changes the original.",
+          "Two chains share an impact page. Archive the first, add a result, archive the second, unarchive the first, and then the second: the page has the newest text, and each result once.",
+          "A newer plan is not drifted after an old model page comes back.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "SKILL.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "scripts/try-archive.ts",
+              "src/application/extending/core-commands.ts",
+              "src/application/workspace/archive/archive.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/dependencies.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/unarchive/ports/content.ts",
+              "src/application/workspace/unarchive/ports/host.ts",
+              "src/application/workspace/unarchive/ports/playbooks.ts",
+              "src/application/workspace/unarchive/ports/store.ts",
+              "src/application/workspace/unarchive/unarchive.ts",
+              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier-adapters.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/needs.ts",
+              "src/infrastructure/web-server/run-command.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/model/extending/archive-hook.ts",
+              "src/model/extending/index.ts",
+              "src/model/extending/playbook.ts",
+              "src/model/index.ts",
+              "src/model/workspace/alignment.ts"
+            ],
+            "fileCount": 69,
+            "artifacts": [],
+            "size": 187529
+          },
+          "checks": [
+            {
+              "check": "Rules 9 to 15 and 17 of the model each have a test.",
+              "result": "not-run"
+            },
+            {
+              "check": "Archiving and unarchiving a chain gives the same pages, measures, links, and drift as before, also with several results, a grilling, and a page that two chains share.",
+              "result": "not-run"
+            },
+            {
+              "check": "Unarchiving does not change the current plan, also if the page of an old plan comes back and is archived again.",
+              "result": "not-run"
+            },
+            {
+              "check": "An unchanged chain that came back is as ready as before, also from an iteration that only lists the ids of its steps.",
+              "result": "not-run"
+            },
+            {
+              "check": "After a change of one of its pages, a chain asks for new steps, and new steps or `noNewSteps` close that. A second change opens it again, and the chain shows who said it.",
+              "result": "not-run"
+            },
+            {
+              "check": "The task for planning such a chain names finished steps with their results, and steps that were not done.",
+              "result": "not-run"
+            },
+            {
+              "check": "`scripts/try-archive.ts` prints 0 for a prepared workspace, and more than 0 if a result or a link is lost in either return, or if the chain is not ready. It leaves no files behind, and never changes the original.",
+              "result": "not-run"
+            },
+            {
+              "check": "Two chains share an impact page. Archive the first, add a result, archive the second, unarchive the first, and then the second: the page has the newest text, and each result once.",
+              "result": "not-run"
+            },
+            {
+              "check": "A newer plan is not drifted after an old model page comes back.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.6"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "archive-screen",
+        "title": "Archive and unarchive in the UI",
+        "description": "Replace the dialog for closing an iteration: choose chains, see what is missing in each, and write a reason next to each one that needs it. Add **Unarchive** to the iteration, its chains, and its pages, and show reasons and impact pages there.",
+        "status": "done",
+        "completedAt": "2027-01-01T16:15:40.606Z",
+        "note": "The dialog Archive, the dialog Unarchive, and the views of reasons, measures, and earlier plans. All 8 checks passed. 1 to 7 ran in headless Chrome against a production build and a workspace of its own: three chains archived together with one reason, the unfinished one brought back, its reason gone and asked for again, a taken slug explained in the dialog before anything changes, the exported site with reasons and an impact page and no archive buttons, the sentence about the plan in the dialog, the links from the page and from the chain list, and the page of an old plan without buttons for that plan. Its own text can still be edited, as on every page. check, typecheck, and all 1247 tests pass. Also done: the button No new steps with who said it, who said that no impact page is needed, a link Archive anyway in the row of an open chain, a route that previews unarchiving, no grilling of an old plan. All dialogs use the native dialog element now. The glossary still says closing an iteration. That is in the workspace, so it changes in impact-this-workspace.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "unarchive-core"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "In a real browser: archive three chains of which one is unfinished, with one reason, and unarchive one of them.",
+          "An unarchived chain shows no reason any more, and asks again if it is still unfinished.",
+          "A conflict, such as a slug that is taken, is explained in the dialog.",
+          "The exported site shows iterations with their reasons and impact pages.",
+          "The dialog says before it unarchives that the plan stays in the iteration, and the page links to it.",
+          "The page shows its earlier plan, and the chain links to it.",
+          "The page of an old plan that came back has no buttons for executing or changing it.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/unarchive/unarchive.ts",
+              "src/client.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/api.ts",
+              "src/infrastructure/web-ui/components/Dialog.tsx",
+              "src/infrastructure/web-ui/components/HoverTip.tsx",
+              "src/infrastructure/web-ui/extending/block-registry.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.test.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.tsx",
+              "src/infrastructure/web-ui/workspace/ArchivedPage.tsx",
+              "src/infrastructure/web-ui/workspace/CloseIterationDialog.test.ts",
+              "src/infrastructure/web-ui/workspace/CloseIterationDialog.tsx",
+              "src/infrastructure/web-ui/workspace/IterationsView.tsx",
+              "src/infrastructure/web-ui/workspace/PageCard.tsx",
+              "src/infrastructure/web-ui/workspace/UnarchiveDialog.tsx",
+              "src/model/workspace/iteration-choice.ts",
+              "src/model/workspace/templates.ts",
+              "src/model/workspace/unarchive-choice.ts",
+              "src/playbooks/hyperagentic/application/chains/unarchive-chains/unarchive-chains.ts",
+              "src/playbooks/hyperagentic/application/grilling/start-grilling/start-grilling.ts",
+              "src/playbooks/hyperagentic/application/playbook/playbook.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/StartPage.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/archived-page-extras.tsx"
+            ],
+            "fileCount": 47,
+            "artifacts": [],
+            "size": 155549
+          },
+          "checks": [
+            {
+              "check": "In a real browser: archive three chains of which one is unfinished, with one reason, and unarchive one of them.",
+              "result": "not-run"
+            },
+            {
+              "check": "An unarchived chain shows no reason any more, and asks again if it is still unfinished.",
+              "result": "not-run"
+            },
+            {
+              "check": "A conflict, such as a slug that is taken, is explained in the dialog.",
+              "result": "not-run"
+            },
+            {
+              "check": "The exported site shows iterations with their reasons and impact pages.",
+              "result": "not-run"
+            },
+            {
+              "check": "The dialog says before it unarchives that the plan stays in the iteration, and the page links to it.",
+              "result": "not-run"
+            },
+            {
+              "check": "The page shows its earlier plan, and the chain links to it.",
+              "result": "not-run"
+            },
+            {
+              "check": "The page of an old plan that came back has no buttons for executing or changing it.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.7"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "delete-with-decisions",
+        "title": "Delete a page with its decisions",
+        "description": "Add the hook `onDeletePages`, the status `removed`, and `page delete` with `--chain` and `--preview`. The dialog lists what is deleted, marked as removed, or stays, and offers **Archive instead**. The rules are under *What is deleted with a page* in [Impact pages, measures, and the archive](page:model-impact-pages).",
+        "status": "done",
+        "completedAt": "2027-01-01T16:25:42.881Z",
+        "note": "Pages are deleted with what only belongs to them, through the new hook onDeletePages. All checks of the step passed: 16 tests in test/delete-pages.test.ts cover the rules, each with a check that the preview lists exactly what then happens, and further tests cover the command, the dialog, and a step that waited for a removed question. I also tried the dialog in headless Chrome against a production build: the whole chain, Archive instead, and a removed decision that can still be read. check, typecheck, all 1267 tests, and the check of the built program pass. One deviation from the model page: a second problem that a decision names keeps the decision, unless the deleted page that linked to it was about that problem too. The model said that such a problem never keeps it, but that could take a decision away from another chain. An answered question also needs the permission to decide, as today.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "archive-screen"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Each rule about deleting has a test.",
+          "A removed decision reaches no agent and closes no gap, its links still work, and `validate` warns about what builds on it.",
+          "The browser and `--preview` show the same list, and exactly that happens.",
+          "A decision that a second discussion uses stays accepted, and so does one that the page only mentions, and a new page with the slug of a deleted one gets neither its grilling nor its chain record.",
+          "An agent that deletes a page with an accepted decision is refused without `--basis`.",
+          "Open questions that the grilling of a deleted page asked leave no gap in another chain.",
+          "Deleting is refused if a step that stays depends on one that would go, and the message names both.",
+          "A new page with the slug of a deleted one has no finished steps and no decisions.",
+          "A step that waits for a question goes on if the question is marked as removed.",
+          "A decision that two others replaced applies again only when both are gone.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "src/application/workspace/archive/archive.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/delete-pages/delete-pages.ts",
+              "src/application/workspace/delete-pages/ports/content.ts",
+              "src/application/workspace/delete-pages/ports/host.ts",
+              "src/application/workspace/delete-pages/ports/playbooks.ts",
+              "src/application/workspace/delete-pages/ports/store.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/save-page/ports/store.ts",
+              "src/application/workspace/save-page/save-page.ts",
+              "src/application/workspace/save-record/save-record.ts",
+              "src/application/workspace/work-on-pages.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/shared/options.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/run-command.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/api.ts",
+              "src/infrastructure/web-ui/workspace/DeletePagesDialog.tsx",
+              "src/infrastructure/web-ui/workspace/PageCard.tsx",
+              "src/model/extending/delete-hook.ts",
+              "src/model/extending/index.ts",
+              "src/model/extending/playbook.ts",
+              "src/model/extending/record-save.ts"
+            ],
+            "fileCount": 80,
+            "artifacts": [],
+            "size": 162439
+          },
+          "checks": [
+            {
+              "check": "Each rule about deleting has a test.",
+              "result": "not-run"
+            },
+            {
+              "check": "A removed decision reaches no agent and closes no gap, its links still work, and `validate` warns about what builds on it.",
+              "result": "not-run"
+            },
+            {
+              "check": "The browser and `--preview` show the same list, and exactly that happens.",
+              "result": "not-run"
+            },
+            {
+              "check": "A decision that a second discussion uses stays accepted, and so does one that the page only mentions, and a new page with the slug of a deleted one gets neither its grilling nor its chain record.",
+              "result": "not-run"
+            },
+            {
+              "check": "An agent that deletes a page with an accepted decision is refused without `--basis`.",
+              "result": "not-run"
+            },
+            {
+              "check": "Open questions that the grilling of a deleted page asked leave no gap in another chain.",
+              "result": "not-run"
+            },
+            {
+              "check": "Deleting is refused if a step that stays depends on one that would go, and the message names both.",
+              "result": "not-run"
+            },
+            {
+              "check": "A new page with the slug of a deleted one has no finished steps and no decisions.",
+              "result": "not-run"
+            },
+            {
+              "check": "A step that waits for a question goes on if the question is marked as removed.",
+              "result": "not-run"
+            },
+            {
+              "check": "A decision that two others replaced applies again only when both are gone.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.8"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-review-code",
+        "title": "Review the code",
+        "description": "Look for ways to lose data or to get around an approval: archive and unarchive in every order, shared pages, two people at once, a crash in between, and a prompt or a result that tries to do more than it should. Check the code against the code organization page, and the tests with the skill `test-hygiene`.",
+        "status": "done",
+        "completedAt": "2027-01-01T16:43:24.939Z",
+        "note": "Three reviewers who had not seen the code looked for lost data, for ways around approvals, and at the code, the screens, and the tests. They found nothing severe, and no unused code of the old Impact or of closing an iteration. Almost every finding is fixed, each real one with a test. The most important: a new page with the slug of an archived or deleted one could get its links, or replace its last copy; a person without the right to send work could get a prompt to the private agent of somebody else; deleting a page could make a replaced decision apply again without an approval; and deleting could take more than the preview showed. Answered and not changed: (1) a built-in agent that may decide can take back an accepted decision before it deletes the page, as it could before this plan; (2) somebody with write access can turn a problem into a note and archive it without a reason, which can be undone; (3) comments on a deleted page stay, and a new page with the same slug shows them, as before; (4) four small things in the screens have no test. Old descriptions in the docs and in SKILL.md are left for the documentation step. check, typecheck, all 1287 tests, and the check of the built program pass, and the random runs of the reviewer with archive, unarchive, and delete find nothing any more.",
+        "role": "hyperagentic.reviewer",
+        "dependsOn": [
+          "delete-with-decisions"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Every finding is fixed or answered.",
+          "No unused code of the old Impact or of closing an iteration is left."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "src/application/agents/route-tasks/route-tasks.ts",
+              "src/application/signals/finish-tasks/ports/routing.ts",
+              "src/application/signals/finish-tasks/settlement.ts",
+              "src/application/signals/send-signal/ports/host.ts",
+              "src/application/signals/send-signal/send-signal.ts",
+              "src/application/workspace/delete-pages/delete-pages.ts",
+              "src/application/workspace/delete-pages/ports/store.ts",
+              "src/client.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/run-command.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/api.ts",
+              "src/infrastructure/web-ui/components/Dialog.tsx",
+              "src/infrastructure/web-ui/components/ErrorText.tsx",
+              "src/infrastructure/web-ui/extending/block-registry.ts",
+              "src/infrastructure/web-ui/one-at-a-time.test.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.test.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.tsx",
+              "src/infrastructure/web-ui/workspace/ArchivedPage.tsx",
+              "src/infrastructure/web-ui/workspace/DeletePagesDialog.tsx",
+              "src/infrastructure/web-ui/workspace/IterationsView.tsx",
+              "src/infrastructure/web-ui/workspace/UnarchiveDialog.tsx",
+              "src/model/extending/validation.ts",
+              "src/model/signals/tasks.ts",
+              "src/model/workspace/drift.ts"
+            ],
+            "fileCount": 76,
+            "artifacts": [],
+            "size": 129958
+          },
+          "checks": [
+            {
+              "check": "Every finding is fixed or answered.",
+              "result": "not-run"
+            },
+            {
+              "check": "No unused code of the old Impact or of closing an iteration is left.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.9"
+        },
+        "rounds": {
+          "max": 3,
+          "sent": []
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-upgrade",
+        "title": "Write the upgrade and try it",
+        "description": "Finish the instructions for both data versions: recorded results go to impact pages, also in iterations, and iterations where nothing was recorded have none defined. Chains that are not archived stay undecided, and keep the goals of a running plan. Turn on the phase Impact in each initiative, and move the old fields of measures as the table in the model says. Add to old iterations the links between their pages and `needsModel`. Cover Playbooks and extensions of others that used the removed screens, hooks, and commands, saved links to the old screen, and open tasks that check measures.",
+        "status": "done",
+        "completedAt": "2027-01-01T16:52:34.958Z",
+        "note": "The instructions are written, and I followed them on copies. In the copy of this workspace, validate shows 0 errors and 0 warnings, the ten iterations of the list have their impact page under 5. Impact in headless Chrome, and the other five say that no impact is defined. The running plan goes on: the claimed step was finished, and the next one started. All 15 iterations can be unarchived; the chain of iteration 14 comes back with 9 pages and is ready, and scripts/try-archive.ts prints 0 differences. Without Git, the links follow the phases. No result is newer than the closing of its iteration. Two small workspaces, made with the data of 0.5.0, also work: one without measures, and one with results and an assessment that belong to no problem. The only new drift is the grilling of the plan, because the plan lost its measures. 137 links of iteration 4 went to decisions that were renamed later; Git shows the new ids, so they are kept. check, typecheck, and all 1288 tests pass.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "impact-review-code"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Following the printed instructions on a copy of this workspace ends with `validate` without errors, and every recorded result is still there.",
+          "The same works for a workspace without any measure, and for one from version 0.5.0.",
+          "An execution that runs during the upgrade of a copy goes on afterwards: its claimed step can be finished, and the next one starts.",
+          "The phase Impact is visible in the upgraded copy.",
+          "A workspace with results that belong to no problem, and with an assessment that is in no iteration, loses nothing.",
+          "In the upgraded copy, a chain from before that had everything, such as the one of iteration 14, comes back with its discussion and model, and is ready.",
+          "Without Git, the links of old iterations follow the phases, and a trial shows it.",
+          "The results of iteration 3 are not newer than the closing of iteration 3.",
+          "The list of each iteration in the browser shows its impact page under the phase Impact.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/iteration-chains.tsx",
+              "src/playbooks/hyperagentic/model/impact/index.ts",
+              "src/playbooks/hyperagentic/model/impact/measures.ts",
+              "src/playbooks/hyperagentic/model/impact/upgrades.ts",
+              "src/playbooks/hyperagentic/model/playbook/upgrades.ts",
+              "test/archive-screens.test.ts"
+            ],
+            "fileCount": 6,
+            "artifacts": [],
+            "size": 15479
+          },
+          "checks": [
+            {
+              "check": "Following the printed instructions on a copy of this workspace ends with `validate` without errors, and every recorded result is still there.",
+              "result": "not-run"
+            },
+            {
+              "check": "The same works for a workspace without any measure, and for one from version 0.5.0.",
+              "result": "not-run"
+            },
+            {
+              "check": "An execution that runs during the upgrade of a copy goes on afterwards: its claimed step can be finished, and the next one starts.",
+              "result": "not-run"
+            },
+            {
+              "check": "The phase Impact is visible in the upgraded copy.",
+              "result": "not-run"
+            },
+            {
+              "check": "A workspace with results that belong to no problem, and with an assessment that is in no iteration, loses nothing.",
+              "result": "not-run"
+            },
+            {
+              "check": "In the upgraded copy, a chain from before that had everything, such as the one of iteration 14, comes back with its discussion and model, and is ready.",
+              "result": "not-run"
+            },
+            {
+              "check": "Without Git, the links of old iterations follow the phases, and a trial shows it.",
+              "result": "not-run"
+            },
+            {
+              "check": "The results of iteration 3 are not newer than the closing of iteration 3.",
+              "result": "not-run"
+            },
+            {
+              "check": "The list of each iteration in the browser shows its impact page under the phase Impact.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.10"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-review-upgrade",
+        "title": "Review the upgrade on a copy",
+        "description": "Follow the instructions on a new copy of this workspace, without help from whoever wrote them, and compare everything with the original. Look for data that is lost, made up, or in the wrong iteration.",
+        "status": "done",
+        "completedAt": "2027-01-01T16:59:58.672Z",
+        "note": "A reviewer who had seen none of the work followed the printed text on a new copy and on two small workspaces. No recorded measure was lost, and both of us restored exactly the same links between pages. The nine findings are fixed in the text. The most important: for iteration 15, the text led to the plan of the iteration before; a report or an assessment that an older version copied into a later iteration could look like a result; and results that are only in Git were not mentioned. Each of the 15 iterations was compared with the list on solution-impact-pages. Iterations 1 and 4 differed. In iteration 4 the list was incomplete: five more results were recorded, two on its plan page and three in Git, so I completed the list. In iteration 1, the goals are on its plan page, so its two measures stay, and one more old result stays there as a text because it belongs to no problem. Afterwards I upgraded a new copy again: validate has no errors or warnings, every iteration can be unarchived, and the plan goes on. check, typecheck, and 1288 tests pass.",
+        "role": "hyperagentic.reviewer",
+        "dependsOn": [
+          "impact-upgrade"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Every finding is fixed or answered, before the real workspace is changed.",
+          "Each of the 15 iterations was compared with the list on the page `solution-impact-pages`."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "src/playbooks/hyperagentic/model/impact/upgrades.ts"
+            ],
+            "fileCount": 1,
+            "artifacts": [
+              "page:solution-impact-pages"
+            ],
+            "size": 16174
+          },
+          "checks": [
+            {
+              "check": "Every finding is fixed or answered, before the real workspace is changed.",
+              "result": "not-run"
+            },
+            {
+              "check": "Each of the 15 iterations was compared with the list on the page `solution-impact-pages`.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.11"
+        },
+        "rounds": {
+          "max": 3,
+          "sent": []
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-this-workspace",
+        "title": "Upgrade this workspace",
+        "description": "Copy `.atelier/`, without `.env` files, to a folder outside the project, because `.local/` is not in Git. Upgrade `.atelier/` as tried on the copy, with the list of iterations in [Impact as a page of each chain](page:solution-impact-pages). Remove the wrong build reports from iterations 7 and 9. Then start Atelier from the working tree, because only a server with the new code can save in the upgraded workspace. With its commands, and not by hand, do the rest. Complete the impact page that the upgrade makes for this problem from the two measures of this plan, and do not add them twice: it has the goals and prompts that the user chose in the questions `q-impact-first-prompts` and `q-impact-round-trip-prompt`. Change the glossary with `PARTS` in `test/support/glossary-page.ts` and the entries of removed terms in `test/support/old-names.ts`, move the new terms from the additional ones to `glossaryTerms` in `test/architecture.test.ts`, correct the diagram `diag-domain-model`, and adapt the decisions that the list *Decisions that change* names, with the answers to the questions `q-impact-change-decisions`, `q-impact-playbook-areas`, and `q-impact-actor-decision` as their approval, and the pages `solution-delivery-cost-and-outcomes` and `problem-brief-delivery-cost-and-outcomes`. Write the glossary page of the documentation anew from the glossary, because tests compare them. At the end, remove the worktree. An agent that runs inside Atelier cannot do this step, because it stops with Atelier. It needs an external agent, with the controller stopped, that renews its claim before and after the restart.",
+        "status": "done",
+        "completedAt": "2027-01-01T17:05:18.514Z",
+        "note": "This workspace is upgraded. A copy from before, without .env files, is in ~/atelier-backup-before-impact-pages. Ten iterations have an impact page that says where its results are from, and the other five say that none is defined; I looked at all 15 in a browser, on a copy. The wrong build reports are gone from iterations 7 and 9. The server runs from the working tree at the same address, and the listener is connected. The impact page of this work has your two goals and prompts. The 13 decisions that you approved are changed, and so are the glossary, the domain diagram, and the two pages about delivery cost. validate has no errors or warnings, and try-archive.ts prints 0 differences. What the changed decisions made drifted was read and reconciled. One entry stays drifted: the grilling of this plan, because the measures moved from the plan to the impact page, and only a new grilling can settle that. check, typecheck, and 1288 tests pass.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "impact-review-upgrade"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "The ten iterations of the list have an impact page that says where its results are from, and the other five say that none is defined. No page has a goal that nobody recorded.",
+          "`validate` shows no errors, and there is no new drift: what the changed decisions made drifted was read and reconciled. `bun scripts/try-archive.ts` prints 0.",
+          "The address of the server opens the workspace, and the listener gets signals.",
+          "`test/architecture.test.ts`, `test/docs.test.ts`, and `test/names.test.ts` pass."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/glossary.md",
+              "src/playbooks/hyperagentic/model/impact/upgrades.ts",
+              "test/architecture.test.ts",
+              "test/names.test.ts",
+              "test/support/glossary-page.ts",
+              "test/support/old-names.ts"
+            ],
+            "fileCount": 6,
+            "artifacts": [
+              "page:impact-of-impact-pages",
+              "page:problem-brief-delivery-cost-and-outcomes",
+              "page:solution-delivery-cost-and-outcomes",
+              "page:solution-impact-pages",
+              "record:assessment:default",
+              "record:decisions:a-finished-plan-settles-only-the-pages-it-names",
+              "record:decisions:commands-start-with-the-thing",
+              "record:decisions:current-work-comes-first",
+              "record:decisions:models-record-actor-identity",
+              "record:decisions:playbooks-define-their-own-phases",
+              "record:decisions:playbooks-define-what-the-archive-keeps",
+              "record:decisions:replaced-decisions-have-their-own-status",
+              "record:decisions:search-includes-archived-iterations",
+              "record:decisions:the-chain-of-a-problem-is-visible-in-three-places",
+              "record:decisions:the-playbook-has-four-areas",
+              "record:decisions:validation-finds-broken-links",
+              "record:decisions:you-can-archive-a-page-without-a-chain",
+              "record:decisions:you-choose-the-pages-of-an-iteration",
+              "record:diagrams:diag-domain-model",
+              "record:glossary:term-7565d69c",
+              "record:glossary:term-archive-reason",
+              "record:glossary:term-archive",
+              "record:glossary:term-bf518d3d",
+              "record:glossary:term-chain",
+              "record:glossary:term-earlier-plan",
+              "record:glossary:term-goal",
+              "record:glossary:term-impact-page",
+              "record:glossary:term-iteration",
+              "record:glossary:term-measure-result",
+              "record:glossary:term-measure"
+            ],
+            "size": 106787
+          },
+          "checks": [
+            {
+              "check": "The ten iterations of the list have an impact page that says where its results are from, and the other five say that none is defined. No page has a goal that nobody recorded.",
+              "result": "not-run"
+            },
+            {
+              "check": "`validate` shows no errors, and there is no new drift: what the changed decisions made drifted was read and reconciled. `bun scripts/try-archive.ts` prints 0.",
+              "result": "not-run"
+            },
+            {
+              "check": "The address of the server opens the workspace, and the listener gets signals.",
+              "result": "not-run"
+            },
+            {
+              "check": "`test/architecture.test.ts`, `test/docs.test.ts`, and `test/names.test.ts` pass.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.12"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-docs",
+        "title": "Write the documentation",
+        "description": "Follow the skill `diataxis-documentation`. Tutorial: getting started goes as far as an impact page and the archive. How-to guides: measure impact with prompts of your own, and archive, unarchive, or delete. Reference: commands, permissions, and hooks for Playbooks. Explanation: why impact belongs to a chain, and when a result counts. Add the old commands to `test/support/old-names.ts`, so that the test of names finds them. Also update the changelog, the page on code organization, the README, the skill text for agents, the architecture page, and the page on releasing.",
+        "status": "done",
+        "completedAt": "2027-01-01T17:11:43.166Z",
+        "note": "The documentation describes impact pages and the archive. New are two guides, Measure whether your work helped, and Archive, bring back, or delete pages, and a part of the explanation about why impact belongs to a chain and when a result counts. The tutorial goes as far as the archive. The reference, the code organization, the page on releasing, the upgrade guide, the changelog, the index, and the texts for agents are up to date. The README needed no change, because it names no phase and no old screen. I followed both guides with the built program and a headless browser, from signing in to deleting a page; that corrected one sentence about when a result counts, and the word closed in iteration list. I also found that the test of old names read no files at all since its pattern was written, so it always passed. It works again and fails if it finds no files. It had missed a few leftovers, which are corrected. check, typecheck, and 1291 tests pass.",
+        "role": "hyperagentic.implementer",
+        "dependsOn": [
+          "impact-this-workspace"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Every command and every button in the new text was tried as written.",
+          "No page mentions the old screen or closing an iteration, apart from upgrade texts.",
+          "`bun run check` passes, and so do `test/docs.test.ts` and `test/names.test.ts`."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "CHANGELOG.md",
+              "SKILL.md",
+              "docs/README.md",
+              "docs/maintainers/how-to/releasing.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/archive-and-delete.md",
+              "docs/user/how-to/measure-impact.md",
+              "docs/user/how-to/upgrade-a-workspace.md",
+              "docs/user/reference/cli.md",
+              "docs/user/tutorials/getting-started.md",
+              "references/plan-report-contract.md",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/access/session.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.tsx",
+              "test/agent-costs.test.ts",
+              "test/live-updates.test.ts",
+              "test/names.test.ts",
+              "test/support/old-names.ts"
+            ],
+            "fileCount": 20,
+            "artifacts": [],
+            "size": 70500
+          },
+          "checks": [
+            {
+              "check": "Every command and every button in the new text was tried as written.",
+              "result": "not-run"
+            },
+            {
+              "check": "No page mentions the old screen or closing an iteration, apart from upgrade texts.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` passes, and so do `test/docs.test.ts` and `test/names.test.ts`.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.13"
+        },
+        "inIteration": true,
+        "planInIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "id": "impact-review-docs",
+        "title": "Review the data and the documentation",
+        "description": "Compare the upgraded iterations with the Git history from before, and follow the new tutorial and guides as a new user, in a real browser.",
+        "status": "done",
+        "completedAt": "2027-01-01T17:29:31.651Z",
+        "note": "A reviewer who had seen none of the work compared every iteration with Git, and followed the tutorial and the guides in a real browser. No page was lost, and no goal or result was made up. 14 of the 15 iterations were right. Iteration 1 lacked three results from a page that was deleted long ago, one of them missed: only 15% of the comments were in Discuss, Model, or Plan, and the goal was at least 70%. They are in the text of iteration 1 now, because they belong to no problem. Iterations 3 and 10 say more exactly how a result was known. In the documentation, 9 findings are fixed, among them a button in the tutorial that is not there at that point, and steps that were missing for a new user. One finding needs you: a clearer sentence in the decision about broken links, in the question q-impact-clearer-sentence. Answered without a change: the id of the decision about the areas of the Playbook still says four areas, because links use it, and a changed approval replaces the older one, which stays in Git. The reviewer did not press Unarchive everything, and did not try a second person without the permission to decide; tests cover both. check, typecheck, and 1291 tests pass.",
+        "role": "hyperagentic.reviewer",
+        "dependsOn": [
+          "impact-docs"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "No result, page, or decision was lost or made up.",
+          "Every finding is fixed or answered."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/how-to/archive-and-delete.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/how-to/measure-impact.md",
+              "docs/user/how-to/upgrade-a-workspace.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/glossary.md",
+              "docs/user/tutorials/getting-started.md"
+            ],
+            "fileCount": 8,
+            "artifacts": [
+              "page:model-impact-pages",
+              "page:solution-delivery-cost-and-outcomes",
+              "page:solution-impact-pages",
+              "record:glossary:term-measure-result",
+              "record:questions:q-impact-clearer-sentence"
+            ],
+            "size": 52768
+          },
+          "checks": [
+            {
+              "check": "No result, page, or decision was lost or made up.",
+              "result": "not-run"
+            },
+            {
+              "check": "Every finding is fixed or answered.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.14"
+        },
+        "rounds": {
+          "max": 3,
+          "sent": []
+        },
+        "inIteration": true,
+        "planInIteration": true,
         "changedBy": {
           "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
           "name": "Fardjad Davari",
@@ -3429,13 +3457,13 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T17:29:31.651Z"
+    "updatedAt": "2027-01-01T18:10:11.784Z"
   },
-  "updatedAt": "2027-01-01T17:29:31.804Z",
+  "updatedAt": "2027-01-01T18:10:11.893Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
-    "kind": "cli",
-    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
   }
 }

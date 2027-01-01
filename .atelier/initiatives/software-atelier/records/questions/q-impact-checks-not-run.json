@@ -1,0 +1,76 @@
+{
+  "id": "q-impact-checks-not-run",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-checks-not-run",
+    "phase": "discuss",
+    "title": "What should I do about the checks that say \"Not run\"?",
+    "prompt": "You asked if the \"Not run\" in the step results of iteration 16 is normal. It is not. It is my mistake: I tested each step before I finished it, and wrote the outcome in its note. But `atelier finish` also wants the result of each check with `--check`, and I left that out for all 86 checks of the 14 steps. Atelier then saves \"Not run\". Nothing told me, and I did not tell you, although the last review mentioned it.\n\nThe six checks of the whole plan (lint, types, tests, real tests, the built program, and the workspace) did run and passed, as the build report says.\n\nFor the steps, I would go through each check again, against the code, the tests, and the notes of the steps. I mark it as passed only where I find proof, and say that it was filled in afterwards. What I cannot prove stays \"Not run\". This changes the archived iteration directly in its file, because no command changes the results of an archived step.\n\nSo that it does not happen again, `atelier finish` would name the checks without a result after an agent finishes a step.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "both",
+        "label": "Fill them in, and let finish say what is missing",
+        "description": "The iteration then shows what was really checked, and the next agent notices at once.",
+        "recommended": true
+      },
+      {
+        "id": "warn",
+        "label": "Only let finish say what is missing",
+        "description": "Iteration 16 stays as it is, with \"Not run\" and the notes."
+      },
+      {
+        "id": "fill",
+        "label": "Only fill them in",
+        "description": "No change to Atelier."
+      },
+      {
+        "id": "none",
+        "label": "Leave everything",
+        "description": "The notes of the steps have the outcome."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "both"
+      ],
+      "freeText": "You answered \"sure\" in the chat to my suggestion. I changed one thing: `atelier finish --as done` does not only name the checks without a result, it also refuses the step until each has one, because a finished step cannot be finished again.",
+      "answeredAt": "2027-01-01T18:30:00.000Z",
+      "answeredIn": "cli",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+      },
+      "prompt": "You asked if the \"Not run\" in the step results of iteration 16 is normal. It is not. It is my mistake: I tested each step before I finished it, and wrote the outcome in its note. But `atelier finish` also wants the result of each check with `--check`, and I left that out for all 86 checks of the 14 steps. Atelier then saves \"Not run\". Nothing told me, and I did not tell you, although the last review mentioned it.\n\nThe six checks of the whole plan (lint, types, tests, real tests, the built program, and the workspace) did run and passed, as the build report says.\n\nFor the steps, I would go through each check again, against the code, the tests, and the notes of the steps. I mark it as passed only where I find proof, and say that it was filled in afterwards. What I cannot prove stays \"Not run\". This changes the archived iteration directly in its file, because no command changes the results of an archived step.\n\nSo that it does not happen again, `atelier finish` would name the checks without a result after an agent finishes a step.",
+      "selectedLabels": [
+        "Fill them in, and let finish say what is missing"
+      ]
+    },
+    "createdAt": "2027-01-01T18:11:29.554Z",
+    "updatedAt": "2027-01-01T18:11:29.554Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T18:17:15.419Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

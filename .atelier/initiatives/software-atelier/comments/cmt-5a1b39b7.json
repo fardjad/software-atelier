@@ -1,0 +1,37 @@
+{
+  "id": "cmt-5a1b39b7",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mydb6pak",
+    "label": "\"Not run\" (Iterations)",
+    "selector": "[data-atelier-component=\"plan-step-result\"]",
+    "textSelection": {
+      "quote": "Not run",
+      "suffix": "The ten iterations of the list have an",
+      "containerComponent": "plan-step-result",
+      "heading": "Iterations"
+    }
+  },
+  "author": "human",
+  "actor": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  },
+  "body": "so these \"not run\"s are normal?",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/iterations/iter-c843062e",
+    "targetExcerpt": "Not run"
+  },
+  "createdAt": "2027-01-01T18:10:58.353Z",
+  "signalId": "sig-15cc8a13",
+  "resolutionNote": "No, this is my mistake. I tested each step and wrote the outcome in its note, but I did not report the result of each check when I finished it. Atelier then saves \"Not run\", here for all 86 checks of the 14 steps. In iteration 13 they have real results. The six checks of the whole plan did run and passed. What to do about it is your choice, in the question [What should I do about the checks that say \"Not run\"?](/initiatives/software-atelier/views/questions#record-q-impact-checks-not-run)",
+  "resolvedAt": "2027-01-01T18:11:29.893Z",
+  "handledBy": "claude-code@b8329a93-700f-469e-9f50-03184f081c4f"
+}
