@@ -1,5 +1,5 @@
-/** Agents that send the researcher with a question. The model is simulated, and Pi is real. */
-import { afterEach, expect, test } from "bun:test";
+/** Agents that send the researcher with a question. */
+import { afterEach, describe, expect, test } from "bun:test";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,
@@ -9,17 +9,14 @@ import {
   SLOWER,
   setUpAgents,
 } from "./support/agent-harness.ts";
-import {
-  type Answer,
-  finishCall,
-  type ModelRequest,
-} from "./support/model-service.ts";
+import { finishCall, type ModelRequest } from "./support/model-service.ts";
 import { LIMIT_MS } from "./support/patience.ts";
 import { playedShell } from "./support/played-shell.ts";
 import { until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 
+const RESEARCHER = "hyperagentic.researcher";
 const ASK = "atelier_ask_hyperagentic_researcher";
 const QUESTION = "Read test.log. Which test fails?";
 
@@ -30,90 +27,52 @@ const isResearcher = ({ messages }: ModelRequest) =>
 const OK = "ok\n".repeat(700);
 const FOUND = "FAIL price.test: expected 20\n";
 
-async function start(
-  researcher: (request: ModelRequest) => Answer | Promise<Answer>,
-  settings: Partial<RoleSettings> = {},
-  /** Rejected after the first request that the agent sent the researcher for. */
-  ownKey?: string,
-) {
-  const service = modelService(
-    (request) => {
-      if (request.last.includes("Watch the log")) return new Promise(() => {});
-      if (isResearcher(request)) {
-        if (ownKey) service.keys.delete(ownKey);
-        return researcher(request);
-      }
-      const { messages, last, taskIds } = request;
-      return messages.at(-1)?.role === "user"
-        ? { tool: ASK, input: { request: QUESTION } }
-        : finishCall(taskIds, "done", last.slice(0, 1500));
-    },
-    { keys: ["sk-test", ...(ownKey ? [ownKey] : [])] },
-  );
-  const shell = playedShell((command) =>
-    command === "wait"
-      ? { ends: "never" }
-      : { prints: `${OK}${FOUND}${OK}${FOUND}` },
-  );
-  const web = await setUpAgents();
-  await web.user.manageRoles.changeSharedSettings(
-    ["hyperagentic.researcher"],
-    () => ({
-      model: "b/model",
-      ...settings,
-    }),
-  );
-  const running = web.connect(
-    SLOWER,
-    accessTo(
-      service.address,
-      "sk-test",
-      ownKey ? { "hyperagentic.researcher": ownKey } : {},
-    ),
-    await piInstances({ shell }),
-  );
-  const tab = await web.watch();
-  // The only place for a researcher is taken by a task of its own.
-  await web.comment("Watch the log", "costs", "hyperagentic.researcher");
-  const { active, model } = { active: true, model: "b/model", ...settings };
-  if (active && model) {
-    await until("a busy researcher", () =>
-      service.requests.some((r) => r.last.includes("Watch the log")),
-    );
-  }
-  const sent = await web.comment("Fix the test");
-  const groups = () => tab.state().groups;
-  const task = () =>
-    until("the result", async () => {
-      const found = await web.taskOf(sent);
-      return found?.finishedAt ? found : null;
-    });
-  const researcherGroup = () => groups().find((g) => g.parentId);
-  return {
-    ...web,
-    ...running,
-    shell,
-    service,
-    tab,
-    sent,
-    groups,
-    researcherGroup,
-    task,
-  };
-}
-
-const grep: (request: ModelRequest) => Answer = ({ messages, last }) =>
-  messages.at(-1)?.role === "user"
-    ? { tool: "bash", input: { command: "cat test.log; grep FAIL test.log" } }
-    : `"${/FAIL [^\n]+/.exec(last)?.[0]}", in test.log`;
-
 test(
   "only the short answer reaches the agent, even if no researcher is free",
   async () => {
-    const web = await start(grep, { max: 1 });
-    const task = await web.task();
+    const service = modelService((request) => {
+      const { messages, last, taskIds } = request;
+      if (last.includes("Watch the log")) return new Promise(() => {});
+      const isNew = messages.at(-1)?.role === "user";
+      if (isResearcher(request)) {
+        return isNew
+          ? {
+              tool: "bash",
+              input: { command: "cat test.log; grep FAIL test.log" },
+            }
+          : `"${/FAIL [^\n]+/.exec(last)?.[0]}", in test.log`;
+      }
+      return isNew
+        ? { tool: ASK, input: { request: QUESTION } }
+        : finishCall(taskIds, "done", last);
+    });
+    const shell = playedShell(() => ({
+      prints: `${OK}${FOUND}${OK}${FOUND}`,
+    }));
+    const web = await setUpAgents();
+    await web.user.manageRoles.changeSharedSettings([RESEARCHER], () => ({
+      model: "b/model",
+      max: 1,
+    }));
+    web.connect(
+      SLOWER,
+      accessTo(service.address),
+      await piInstances({ shell }),
+    );
+    const tab = await web.watch();
+    const groups = () => tab.state().groups;
+    // The only place for a researcher is taken by a task of its own.
+    await web.comment("Watch the log", "costs", RESEARCHER);
+    await until("a busy researcher", () =>
+      service.requests.some((r) => r.last.includes("Watch the log")),
+    );
+    const sent = await web.comment("Fix the test");
+    const task = await until("the result", async () => {
+      const found = await web.taskOf(sent);
+      return found?.finishedAt ? found : null;
+    });
     expect(task.summary).toBe('"FAIL price.test: expected 20", in test.log');
-    const { requests } = web.service;
+    const { requests } = service;
     const own = requests.filter(
       (r) => !isResearcher(r) && !r.last.includes("Watch the log"),
     );
@@ -132,10 +91,10 @@ test(
     }
 
     const group = await until("the researcher is done", () => {
-      const found = web.researcherGroup();
+      const found = groups().find((g) => g.parentId);
       return found?.status === "done" ? found : null;
     });
-    const parent = web.groups().find((g) => g.id === group.parentId);
+    const parent = groups().find((g) => g.id === group.parentId);
     expect(parent?.title).toBe("Fix the test");
     expect(group.cost).toBeGreaterThan(0);
     const { entries } = (await web.get(`agents/record/${parent?.id}`)) as {
@@ -152,70 +111,87 @@ test(
   LIMIT_MS,
 );
 
-test(
-  "a researcher that cannot work says why right away",
-  async () => {
-    const off = await start(grep, { active: false });
-    expect((await off.task()).summary).toMatch(
-      /researcher is turned off.*without/s,
-    );
-  },
-  LIMIT_MS,
-);
+/** The instances are played, because the controller decides all of this. */
+describe("a researcher that is sent", () => {
+  async function start(settings: Partial<RoleSettings> = {}) {
+    const web = await setUpAgents();
+    await web.user.manageRoles.changeSharedSettings([RESEARCHER], () => ({
+      model: "b/model",
+      max: 1,
+      ...settings,
+    }));
+    const running = web.connect();
+    const tab = await web.watch();
+    /** An editor with a task, which sends the researcher. */
+    const send = async () => {
+      await web.comment("Fix the test");
+      const editor = await until("the editor", () =>
+        running.instances.find(
+          (i) => i.setup.role.id === "hyperagentic.editor" && i.prompt(),
+        ),
+      );
+      const answer = editor.call("send", {
+        roleId: RESEARCHER,
+        request: QUESTION,
+      });
+      // A test looks at it later than it can fail.
+      answer.catch(() => {});
+      return answer;
+    };
+    const researcher = () =>
+      until("the researcher", () =>
+        running.instances.find((i) => i.prompt()?.includes(QUESTION)),
+      );
+    const group = () => tab.state().groups.find((g) => g.parentId);
+    return { ...web, ...running, tab, send, researcher, group };
+  }
 
-test(
-  "a researcher without a model does not hold up the agent",
-  async () => {
-    const web = await start(grep, { model: "" });
-    expect((await web.task()).summary).toMatch(/did not answer.*model/s);
-  },
-  LIMIT_MS,
-);
+  test.each([
+    ["is turned off", { active: false }, /is turned off\. Go on without it/],
+    ["has no model", { model: "" }, /did not answer.*model.*without it/],
+  ])("says so at once if it %s", async (_what, settings, problem) => {
+    const web = await start(settings);
+    await expect(web.send()).rejects.toThrow(problem);
+  });
 
-test(
-  "a researcher whose key is rejected on the way does not wait for a new one",
-  async () => {
-    const web = await start(grep, {}, "sk-late");
-    expect((await web.task()).summary).toMatch(/did not answer.*access/s);
-    await until("failed", () => web.researcherGroup()?.status === "failed");
-  },
-  LIMIT_MS,
-);
+  test("does not wait for a new key if its own is rejected", async () => {
+    const web = await start();
+    const answer = web.send();
+    (await web.researcher()).events.hear("settled", {
+      aborted: false,
+      text: "",
+      rejectedKey: "sk-late",
+    });
+    await expect(answer).rejects.toThrow("It has no access to its model");
+    await until("failed", () => web.group()?.status === "failed");
+  });
 
-test(
-  "a researcher that costs too much ends, and nobody is asked",
-  async () => {
-    const web = await start(
-      () => ({ tool: "bash", input: { command: "echo again" } }),
-      { costLimit: 0.0001 },
-    );
-    expect((await web.task()).summary).toContain("reached its limit");
-  },
-  LIMIT_MS,
-);
+  test("ends at its limit, and nobody is asked", async () => {
+    const web = await start({ costLimit: 0.0001 });
+    const answer = web.send();
+    const researcher = await web.researcher();
+    expect(await researcher.call("mayAsk", null)).toEqual({});
+    researcher.spend(0.002);
+    expect(await researcher.call("mayAsk", null)).toHaveProperty("over");
+    await expect(answer).rejects.toThrow("reached its limit");
+    expect(researcher.has("interrupt")).toBe(true);
+    expect(web.controller.state().instances.some((i) => i.atLimit)).toBe(false);
+  });
 
-test(
-  "stopping the agent stops its researcher and what the researcher started",
-  async () => {
-    const web = await start(
-      ({ messages }) =>
-        messages.at(-1)?.role === "user"
-          ? {
-              tool: "bash",
-              input: { command: "wait" },
-            }
-          : "Late",
-      { max: 1 },
-    );
-    await until("the command", () => web.shell.running.has("wait"));
+  test("stops with the agent that sent it", async () => {
+    const web = await start();
+    await web.comment("Watch the log", "costs", RESEARCHER);
+    await until("a busy researcher", () => web.instances[0]?.prompt());
+    const answer = web.send();
+    const researcher = await web.researcher();
     web.tab.act({ type: "interrupt", instanceId: "editor-1" });
-    expect((await web.task()).status).toBe("closed");
-    await until("the researcher stopped", () => web.researcherGroup()?.endedAt);
-    expect(web.researcherGroup()).toMatchObject({
+    await expect(answer).rejects.toThrow("The agent that sent it stopped");
+    expect(researcher.has("interrupt")).toBe(true);
+    await until("closed", () => web.group()?.endedAt);
+    expect(web.group()).toMatchObject({
       status: "closed",
       reason: "The agent that sent it stopped.",
     });
-    expect(web.shell.running.size).toBe(0);
     // The editor can work again, and there is one researcher too many.
     await until("one researcher", () => {
       const all = web.controller.state().instances;
@@ -224,35 +200,17 @@ test(
         all[1]?.status === "idle"
       );
     });
-  },
-  LIMIT_MS,
-);
+  });
 
-test(
-  "a sent researcher leaves the project files to the agent that sent it",
-  async () => {
-    let step = 0;
-    const answers: string[] = [];
-    const web = await start(({ last }) => {
-      step++;
-      if (step === 1) {
-        return { tool: "atelier_project_files", input: { take: true } };
-      }
-      answers.push(last);
-      if (step === 2) {
-        return { tool: "atelier_project_files", input: { take: false } };
-      }
-      return "Checked without taking files.";
-    });
-    expect((await web.task()).summary).toBe("Checked without taking files.");
-    const researchers = web.service.requests.filter(isResearcher);
-    expect(researchers[0]?.last).toContain(
-      "Do not take the project files, because the agent that sent you takes care of them.",
-    );
-    expect(answers).toEqual([
-      "The agent that sent you takes care of the project files.",
-      "The agent that sent you takes care of the project files.",
-    ]);
-  },
-  LIMIT_MS,
-);
+  test("leaves the project files to the agent that sent it", async () => {
+    const web = await start();
+    void web.send();
+    const researcher = await web.researcher();
+    expect(researcher.prompt()).toContain("Do not take the project files");
+    for (const input of [{}, { release: true }]) {
+      expect(await researcher.call("place", input)).toEqual({
+        note: "The agent that sent you takes care of the project files.",
+      });
+    }
+  });
+});

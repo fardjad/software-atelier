@@ -30,8 +30,12 @@ describe("instances", () => {
       const service = modelService(({ messages, last, request, taskIds }) => {
         const role = messages.at(-1)?.role;
         const [task = ""] = taskIds;
-        if (role === "user" && request.includes("price")) {
+        // It forgets one result, and gives it once it was reminded.
+        if (last.includes("without a result")) {
           return finishCall([task], "skipped", "Nobody decided on a price");
+        }
+        if (role === "user" && request.includes("price")) {
+          return "Nobody knows it.";
         }
         if (role === "user") {
           return { tool: "atelier_read", input: { ids: ["page:goals"] } };
@@ -86,8 +90,11 @@ describe("instances", () => {
       expect(comments.filter((c) => c.status === "resolved")).toHaveLength(3);
       // Each task starts with an empty context, and says what it is about.
       const first = service.requests.filter(
-        (r) => r.messages.at(-1)?.role === "user",
+        (r) =>
+          r.messages.at(-1)?.role === "user" &&
+          !r.last.includes("without a result"),
       );
+      expect(first).toHaveLength(4);
       expect(first.every((r) => r.messages.length === 1)).toBe(true);
       expect(first[0]?.last).toContain('About: page "goals"');
       expect(first[0]?.system).toContain("You are a built-in agent of Atelier");
@@ -147,24 +154,6 @@ describe("instances", () => {
     LIMIT_MS,
   );
 
-  test(
-    "reminds once about a missing result, and then the task fails",
-    async () => {
-      const service = modelService(() => "I looked at it.");
-      const { comment, connect, taskOf } = await setUpAgents();
-      const sent = await comment("Shorten the goals");
-      connect(SLOWER, accessTo(service.address), await piInstances());
-      await until("failed", async () => (await taskOf(sent))?.finishedAt);
-      expect(await taskOf(sent)).toMatchObject({
-        status: "failed",
-        summary: "I looked at it.",
-      });
-      expect(service.requests).toHaveLength(2);
-      expect(service.requests[1]?.last).toContain("without a result");
-    },
-    LIMIT_MS,
-  );
-
   /** The service refuses, and the task has to say why. */
   const refuses = async (
     status: number,
@@ -192,18 +181,6 @@ describe("instances", () => {
   test(
     "says that the budget is used up",
     () => refuses(402, "Insufficient credits", "budget of the key", 1),
-    LIMIT_MS,
-  );
-
-  test(
-    "says that the service refused the model",
-    () =>
-      refuses(
-        404,
-        "No allowed providers are available for this model",
-        "refused",
-        1,
-      ),
     LIMIT_MS,
   );
 

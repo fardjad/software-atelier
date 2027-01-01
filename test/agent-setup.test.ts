@@ -142,17 +142,17 @@ describe("what an instance gets", () => {
       ),
     );
     await web.setServer("codemode");
-    for (let i = 1; i <= 30; i++) {
-      await web.user.saveRecord.upsertRecord(
-        "sources",
-        {
-          title: `Source ${i} ${"with a long title ".repeat(30)}`,
+    await web.user.runOperation.runOperation("apply-change-set", {
+      records: Array.from({ length: 30 }, (_, i) => ({
+        collection: "sources",
+        id: `source-${i + 1}`,
+        data: {
+          title: `Source ${i + 1} ${"with a long title ".repeat(30)}`,
           kind: "note",
-          content: i === 1 ? `${"x".repeat(70_000)} THE END` : "short",
+          content: i === 0 ? `${"x".repeat(70_000)} THE END` : "short",
         },
-        `source-${i}`,
-      );
-    }
+      })),
+    });
     await web.done("Read them");
     const [read, list, script] = (web.service.requests.at(-1)?.messages ?? [])
       .filter((m) => m.role === "tool")

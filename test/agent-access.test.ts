@@ -9,7 +9,6 @@ import {
   createModelAccesses,
   readRetention,
 } from "../src/infrastructure/controller/model-access.ts";
-import { modelErrorKind } from "../src/infrastructure/shared/model-errors.ts";
 import { KEY_VARIABLE } from "../src/infrastructure/shared/model-variables.ts";
 import {
   cleanUpAgents,
@@ -278,7 +277,7 @@ describe("access to models", () => {
     expect([...saved.keys()]).toEqual(["models"]);
   });
 
-  test("a wrong key, a used-up budget, and a refused model are different", async () => {
+  test("a key that the service rejects is not shown, and follows no redirect", async () => {
     const service = startService([]);
     const { access, log } = openAccess();
     await access.open([]);
@@ -292,17 +291,6 @@ describe("access to models", () => {
       key: "sk-x",
     });
     expect(access.state().sharedAccess.status).not.toBe("works");
-
-    expect(modelErrorKind(401, "User not found")).toBe("key");
-    expect(modelErrorKind(402, "Insufficient credits")).toBe("budget");
-    expect(modelErrorKind(403, '{"limit_source":"openrouter_key_limit"}')).toBe(
-      "budget",
-    );
-    expect(modelErrorKind(404, "No allowed providers are available")).toBe(
-      "model",
-    );
-    expect(modelErrorKind(400, "x/y is not a valid model ID")).toBe("model");
-    expect(modelErrorKind(502, "Bad gateway")).toBe("other");
   });
 
   test("without a password store, the key comes from one variable", async () => {

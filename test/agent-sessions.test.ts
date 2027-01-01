@@ -1,7 +1,6 @@
 /** Which tasks an instance gets together, and when it keeps its context. */
 import { afterEach, describe, expect, test } from "bun:test";
 import type { RoleSettings } from "../src/model/index.ts";
-import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 import {
   accessTo,
   cleanUpAgents,
@@ -184,7 +183,8 @@ describe("a reply", () => {
     await web.send();
     const { instance } = await web.next(1);
     await web.complete(instance, "Shortened them");
-    await web.untilLater("an empty context", () => instance.has("clear"));
+    await web.moveOn(60_000);
+    await until("an empty context", () => instance.has("clear"));
     await web.reply(root.id, "Even shorter");
     const again = await web.next(2);
     expect(again.instance).toBe(instance);
@@ -328,15 +328,7 @@ test("Pi keeps the context for a reply, and empties it for something else", asyn
 }, 20_000);
 
 test("a plan step starts with an empty context after the step before it", async () => {
-  const service = modelService(({ taskIds }) =>
-    finishCall(taskIds, "done", "Renamed them"),
-  );
-  const web = await setUpAgents();
-  const { controller } = web.connect(
-    SLOWER,
-    accessTo(service.address),
-    await piInstances(),
-  );
+  const web = await start();
   const step = (id: string, dependsOn: string[] = []) => ({
     id,
     title: `Rename part ${id}`,
@@ -351,19 +343,11 @@ test("a plan step starts with an empty context after the step before it", async 
     `${web.url()}/api/initiatives/${web.initiativeId}/playbooks/hyperagentic/plan/execute`,
     { method: "POST", body: "{}" },
   );
-  await until("both steps done", async () => {
-    const plan = await web.user.readContent.getRecord("plan", "default");
-    const data = plan?.data as unknown as ExecutablePlan | undefined;
-    return data?.steps.every((s) => s.status === "done");
-  });
-  // The same instance did both. The editor can have started on the report already.
-  expect(
-    controller
-      .state()
-      .instances.filter((i) => i.roleId === "hyperagentic.implementer"),
-  ).toHaveLength(1);
-  const second = service.requests.find((r) =>
-    r.last.includes("Rename part second"),
-  );
-  expect(second?.messages).toHaveLength(1);
-}, 20_000);
+  const { instance } = await web.next(1);
+  await instance.finish("done", "Renamed them");
+  instance.settle();
+  const second = await web.next(2);
+  expect(second.prompt).toContain("Rename part second");
+  expect(second.instance).toBe(instance);
+  expect(second.fresh).toBe(true);
+});

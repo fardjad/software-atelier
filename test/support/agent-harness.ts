@@ -119,6 +119,18 @@ export class FakeInstance {
   finish(result: string, summary: string, taskIds = this.taskIds()) {
     return this.call("finish", { taskIds, result, summary });
   }
+  /** Says that a request to its model cost this, in dollars. Null if nobody knows. */
+  spend(cost: number | null): void {
+    this.events.hear("usage", {
+      at: new Date().toISOString(),
+      model: "a/model",
+      input: 1000,
+      cached: 800,
+      cacheWrite: 0,
+      output: 100,
+      cost,
+    });
+  }
   settle(text = "", error?: string): void {
     this.events.hear("settled", {
       aborted: false,
