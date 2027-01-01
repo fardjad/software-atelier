@@ -22,7 +22,24 @@
         },
         "value": 0,
         "at": "2027-01-01T17:30:18.210Z",
-        "evidence": "`bun scripts/try-archive.ts` printed \"Differences: 0\" for the chain `problem-web-app-does-not-know-who-asks` of iteration 14, in a copy of this workspace.",
+        "by": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        },
+        "evidence": "`bun scripts/try-archive.ts` printed \"Differences: 0\" for the chain `problem-web-app-does-not-know-who-asks` of iteration 14, in a copy of this workspace."
+      },
+      {
+        "goal": {
+          "kind": "number",
+          "compare": "at-most",
+          "value": 0,
+          "unit": ""
+        },
+        "value": 0,
+        "at": "2027-01-01T17:32:35.565Z",
+        "evidence": "I ran `bun scripts/try-archive.ts` again. It printed \"Differences: 0\" for the chain `problem-web-app-does-not-know-who-asks` of iteration 14, in a copy of this workspace.",
         "by": {
           "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
           "name": "Fardjad Davari",
@@ -40,7 +57,7 @@
       }
     ]
   },
-  "updatedAt": "2027-01-01T17:30:18.210Z",
+  "updatedAt": "2027-01-01T17:32:35.565Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
