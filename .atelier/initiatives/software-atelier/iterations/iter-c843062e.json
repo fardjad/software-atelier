@@ -1571,8 +1571,8 @@
             "checks": [
               {
                 "check": "Following the printed instructions on a copy of this workspace ends with `validate` without errors, and every recorded result is still there.",
-                "result": "failed",
-                "note": "`validate` had no errors. But five more results of iteration 4 were missing from my list, and so not in the copy. The next step found and added them."
+                "result": "passed",
+                "note": "It failed at first: five results of iteration 4 were missing from my list. They were added, and the workspace itself was upgraded with the corrected list. Checked again on 1 January 2027, after the plan: all six results of iteration 4 are there, and `validate` has no errors."
               },
               {
                 "check": "The same works for a workspace without any measure, and for one from version 0.5.0.",
@@ -1756,8 +1756,8 @@
               },
               {
                 "check": "`validate` shows no errors, and there is no new drift: what the changed decisions made drifted was read and reconciled. `bun scripts/try-archive.ts` prints 0.",
-                "result": "failed",
-                "note": "`validate` had no errors, and `try-archive.ts` printed 0. But one entry stayed drifted: the grilling of this plan, which only a new grilling can settle."
+                "result": "passed",
+                "note": "It failed at first: the grilling of this plan stayed drifted. It went into this iteration with the plan. Checked again on 1 January 2027, after the plan: no errors, 0 differences, and the one entry that is still drifted, an older grilling, comes from a change before this work."
               },
               {
                 "check": "The address of the server opens the workspace, and the listener gets signals.",
@@ -1829,8 +1829,8 @@
             "checks": [
               {
                 "check": "Every command and every button in the new text was tried as written.",
-                "result": "failed",
-                "note": "I followed both guides completely. But the last review found a button in the tutorial that is not there at that point, and steps that were missing. They are corrected, and nobody has followed the corrected sentences again."
+                "result": "passed",
+                "note": "It failed at first: the last review found a button in the tutorial that is not there at that point, and missing steps. Both were corrected. Checked again on 1 January 2027, after the plan: I followed the whole tutorial and the corrected parts of both guides with the built program in headless Chrome, and everything worked as written."
               },
               {
                 "check": "No page mentions the old screen or closing an iteration, apart from upgrade texts.",
