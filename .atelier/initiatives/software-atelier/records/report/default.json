@@ -3,46 +3,70 @@
   "collection": "report",
   "data": {
     "status": "passed",
-    "summary": "The UI shows changes in place. What was measured before and after is in [What the browser does when something changes](page:solution-changes-in-place).",
+    "summary": "Impact is a page next to its problem, and you can archive and unarchive. Both goals of the [impact page of this work](page:impact-of-impact-pages) are met. Nothing is pushed or released.",
     "builtItems": [
-      "A tab gets only what is different, and replaces and lights up only that.",
-      "New styles, extensions, and versions of the UI take over without loading the page again.",
-      "Links and Back lead to the exact place.",
-      "Each heading of a page and of the documentation has a link."
+      "The phase Impact has pages with measures. Each has a goal, its results, and if you like a prompt with which an agent finds them. Agents run the prompts after the last step, and when you press Update.",
+      "Atelier Impact, the assessment, and the measures of a plan are gone from Core and from the Playbook.",
+      "You can archive chains, also unfinished ones with a reason, and bring back a chain, a page, or a whole iteration. The plan stays in the iteration, and the pages link to it.",
+      "Deleting a page also deletes what only belongs to it. What something else still points to is marked as removed. Atelier shows the list first.",
+      "This workspace is upgraded. Iterations 1, 2, 3, 4, 6, 10, 11, 13, 14, and 15 have an impact page with what was recorded. Iterations 5, 7, 8, 9, and 12 say that none is defined. A copy from before is in `~/atelier-backup-before-impact-pages`.",
+      "Two new guides, a longer tutorial, and the other pages of the documentation."
     ],
     "checkResults": [
       {
-        "checkId": "chk-ui-lint",
+        "checkId": "chk-impact-lint",
         "passed": true,
         "details": "No findings."
       },
       {
-        "checkId": "chk-ui-types",
+        "checkId": "chk-impact-types",
         "passed": true,
         "details": "No errors."
       },
       {
-        "checkId": "chk-ui-tests",
+        "checkId": "chk-impact-tests",
         "passed": true,
-        "details": "1160 pass, 0 fail."
+        "details": "1291 pass, 0 fail."
       },
       {
-        "checkId": "chk-ui-real",
+        "checkId": "chk-impact-real",
         "passed": true,
         "details": "100 pass, 0 fail."
+      },
+      {
+        "checkId": "chk-impact-binary",
+        "passed": true,
+        "details": "The program starts and shows the UI in a real browser."
+      },
+      {
+        "checkId": "chk-impact-workspace",
+        "passed": true,
+        "details": "0 errors, 0 warnings."
       }
     ],
     "blockers": [],
     "deviations": [
-      "Older links to headings, which end with `-h-` and a number, open the page at the top."
+      "Review of the code: it found errors in archiving and bringing back, for example with pages that two chains share and with ids that were used again. All that could lose or change data are fixed, with tests.",
+      "Review of the upgrade: nine findings in the instructions. The most serious one led to the wrong plan for iteration 15. All are fixed.",
+      "Review of the data and the documentation: nothing was made up. Iteration 1 lacked three results that were only in Git, one of them missed. They are in its text now.",
+      "Where the built result differs from the model, [the model page](page:model-impact-pages) is corrected. For example, a result keeps its whole goal, and the plan is kept once for each iteration.",
+      "Iteration 4 has six measures instead of the one that was planned, because five more results were recorded.",
+      "The grilling of the plan is drifted, because the measures moved from the plan to the impact page. Only a new grilling settles that, and nothing waits for it."
     ],
-    "remainingWork": [],
+    "remainingWork": [
+      "A question waits for you: [May one sentence in the decision about broken links be clearer?](/initiatives/software-atelier/views/questions#record-q-impact-clearer-sentence)",
+      "An agent that may decide can take back a decision and then delete it, without naming where you said so.",
+      "Somebody who may only write can turn a problem into a note, and then archive it without a reason.",
+      "Comments of a deleted page appear on a new page with the same slug.",
+      "The search window shows records such as decisions as raw data. It did so before.",
+      "The button Unarchive everything was not pressed in a real browser. Its command was."
+    ],
     "machineryImprovements": [
-      "Closing an iteration copies the last build report and the assessment, also if they are about an earlier plan."
+      "The test of old names read no files at all, so it always passed. It works again, and fails if it finds none."
     ],
-    "updatedAt": "2027-01-01T13:32:02.012Z"
+    "updatedAt": "2027-01-01T17:31:05.024Z"
   },
-  "updatedAt": "2027-01-01T13:32:02.012Z",
+  "updatedAt": "2027-01-01T17:31:05.024Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
