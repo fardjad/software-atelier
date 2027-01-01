@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+Version 0.6.0 connects each problem with the impact of its solution, lets you archive chains and bring them back, and shows whether your tests are healthy. Every workspace has to be upgraded once.
 
 The data of Core (version 11) and of the embedded Playbook (version 8) changed, so every workspace has to be upgraded once. Stop everything that uses it, start `atelier serve`, and give the printed prompt to your coding agent. See [Upgrade a workspace](docs/user/how-to/upgrade-a-workspace.md#look-at-your-impact-pages-after-an-upgrade-from-050).
 
