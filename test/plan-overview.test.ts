@@ -144,6 +144,8 @@ describe("the work of others", () => {
   });
 });
 
+const BOTH_PASSED = [1, 2].map((number) => ({ number, result: "passed" }));
+
 /** A plan that several agents share: a and b are code, r reviews them, and d comes last. */
 async function share(options: { readonly reportInstruction?: string } = {}) {
   const web = await setUpAgents();
@@ -227,6 +229,7 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
       taskIds: agent.taskIds(),
       result,
       summary: `${id} ${result}`,
+      checks: agent.prompt()?.includes("### Checks") ? BOTH_PASSED : [],
       ...more,
     });
     agent.settle();
@@ -313,7 +316,7 @@ describe("a plan that several agents share", () => {
     ).toHaveLength(1);
   });
 
-  test("a failed check is not done, and one that did not run says so", async () => {
+  test("a step is only done if each check has a result, and one that did not run says so", async () => {
     const plan = await share();
     await plan.post("plan/execute", { stepIds: ["a"] });
     const agent = await plan.doing("a");
@@ -334,10 +337,15 @@ describe("a plan that several agents share", () => {
       "no check 3",
     );
     expect((await plan.steps()).a?.status).toBe("pending");
-    await finish([{ number: 1, result: "passed" }]);
+    const first = { number: 1, result: "passed" };
+    await expect(finish([first])).rejects.toThrow(
+      "These checks have no result:\n2. It is documented\n",
+    );
+    expect((await plan.steps()).a?.status).toBe("pending");
+    await finish([first, { number: 2, result: "not-run", note: "No docs" }]);
     expect((await plan.steps()).a?.result?.checks).toEqual([
       { check: "`bun test` passes", result: "passed" },
-      { check: "It is documented", result: "not-run" },
+      { check: "It is documented", result: "not-run", note: "No docs" },
     ]);
     const [source] = await plan.user.readSignals.listOriginOverview();
     expect(resultText(source as OriginOverview)).toContain(
@@ -541,6 +549,7 @@ describe("a plan that several agents share", () => {
           claimId: work?.claimId ?? "",
           result: "done",
           summary: `${id} by ${agent}`,
+          resultFields: { checks: id === "a" ? BOTH_PASSED : [] },
           ...more,
         });
       return { ids, finish, work };

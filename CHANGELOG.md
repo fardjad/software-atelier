@@ -25,6 +25,7 @@ The data of Core (version 11) and of the embedded Playbook (version 8) changed, 
 - **The bar about agents and waiting work is at the bottom**, so that it no longer pushes the page down.
 - **For extensions:** `scrollToAnchor` in `software-atelier/client` scrolls to an element. With `data-atelier-quiet`, nothing in an element lights up.
 - **For library callers:** the event `hmr-reload` is now `client-changed`, with the versions of the code, the styles, and the extensions in `clientVersion`.
+- **A plan step is only done if each of its checks has a result.** `atelier finish --as done` names the checks that have none, and saves nothing. Before, they silently counted as not run. Report one that you could not run as `not-run`, with the reason.
 - **Extensions can read files of the project** with `readProjectFile` in `registerRoutes`. It gives out no hidden files and no secrets.
 - **Fixed: links in an exported website** led to the overview if they came from the Playbook, such as those of a chain. They now open what they name.
 - **Fixed: `page patch --section` damaged pages with code blocks.** A line such as `# install` in a code block ended the section, so a part of it stayed behind. Empty lines in code blocks are kept as well.

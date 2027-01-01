@@ -144,7 +144,7 @@ If the listener itself is older than the server, it takes no more signals, says 
 `finish` needs either `--as` with a `--summary`, or `--waits-for`:
 
 - `--next` tells the agent that continues what it should know.
-- `--check <number>=passed|failed|not-run` reports the result of one of the checks of the task. The embedded Playbook adds this option, and a Playbook with [result fields](../how-to/extend-atelier.md#say-more-in-a-result) can add its own. Repeat it for each. You can add a note, such as `--check "2=failed: two tests fail"`. A task with a failed check cannot be done.
+- `--check <number>=passed|failed|not-run` reports the result of one of the checks of the task. The embedded Playbook adds this option, and a Playbook with [result fields](../how-to/extend-atelier.md#say-more-in-a-result) can add its own. Repeat it for each. You can add a note, such as `--check "2=failed: two tests fail"`. A task cannot be done if a check failed or has no result. If you could not run one, say why: `--check "2=not-run: it needs a login"`.
 - `--about <origin-id>` names an earlier task origin, such as a step of a plan, that has to be done again, together with `--as failed`.
 - `--waits-for <collection>/<id>` lets the task wait for a record, such as `questions/which-database`. Repeat it for several. The task comes back when all of them are settled.
 

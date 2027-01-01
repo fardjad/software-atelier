@@ -7,7 +7,7 @@ import type { CheckResult, ExecutablePlan } from "./schemas.ts";
 
 /**
  * The checks of a plan step, as a result field of its tasks. An agent reports what came of each by
- * its number, from 1, and a step with a failed check is not done.
+ * its number, from 1. A step is only done if each check has a result and none failed.
  */
 
 const CHECK_LABELS = {
@@ -64,13 +64,13 @@ export const checksField: ResultField = {
       additionalProperties: false,
     },
     description:
-      "What came of each check that the task lists. One that you leave out counts as not run. A task with a failed check is not `done`",
+      "What came of each check that the task lists. A task is only `done` if each has a result and none failed",
   },
 
   tell: (stepId, records) => {
     const checks = checksOf(stepId, records);
     if (checks.length === 0) return null;
-    return `### Checks\n\nThis has to be true when the task is done. Check each one before you finish, fix what fails, and report each result with its number. If you have no shell, ask the researcher to run them. Report a check that you could not run as not-run, never as passed.\n${checks.map((check, i) => `${i + 1}. ${check}`).join("\n")}`;
+    return `### Checks\n\nThis has to be true when the task is done. Check each one before you finish, fix what fails, and report each result with its number. If you have no shell, ask the researcher to run them. Report a check that you could not run as not-run with the reason, never as passed.\n${checks.map((check, i) => `${i + 1}. ${check}`).join("\n")}`;
   },
 
   accept: ({ originId, records, result, reported, taskCount }) => {
@@ -80,7 +80,7 @@ export const checksField: ResultField = {
       wanted.length > 0 &&
       result !== "waiting" &&
       taskCount > 1 &&
-      checks.length > 0
+      (checks.length > 0 || result === "done")
     ) {
       throw new Error(
         "Finish tasks with checks one by one, because the numbers of the checks belong to one task. Nothing was changed.",
@@ -112,6 +112,14 @@ export const checksField: ResultField = {
         `This check failed: ${failed.check}. So the task is not done. Fix it and check again, or finish the task as failed. Nothing was changed.`,
       );
     }
+    const missing = wanted.flatMap((check, i) =>
+      checks.some((c) => c.number === i + 1) ? [] : [`${i + 1}. ${check}`],
+    );
+    if (missing.length > 0 && result === "done") {
+      throw new Error(
+        `These checks have no result:\n${missing.join("\n")}\nCheck each one, and report it with its number as passed, or as not-run with the reason. Nothing was changed.`,
+      );
+    }
     return found;
   },
 
@@ -124,7 +132,7 @@ export const checksField: ResultField = {
   option: {
     name: "check",
     value: "<number>=passed|failed|not-run[: <note>]",
-    help: "the result of one of the `checks` of the task. One that you leave out counts as not run.",
+    help: "the result of one of the `checks` of the task. A task is only done if each has one.",
     parse: (values) => values.map(parseCheck),
   },
 };
