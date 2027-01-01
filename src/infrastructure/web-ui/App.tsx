@@ -1005,7 +1005,7 @@ export function App() {
         activePhase,
         hit.anchorId,
       );
-    } else if (hit.kind === "page" && hit.pageSlug) {
+    } else if ((hit.kind === "page" || hit.kind === "record") && hit.pageSlug) {
       navigate({ kind: "page", slug: hit.pageSlug }, hit.phase, hit.anchorId);
     } else if (hit.kind === "iteration" && hit.anchorId) {
       const [iterId, slug] = hit.anchorId.split(":");

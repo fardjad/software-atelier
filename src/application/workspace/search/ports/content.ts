@@ -1,4 +1,5 @@
 import type {
+  ArtifactEdge,
   CollectionRecordsMap,
   Comment,
   Iteration,
@@ -12,6 +13,7 @@ export interface SearchContent {
     readonly playbook: { readonly id: string };
     readonly pages: readonly Page[];
     readonly records: CollectionRecordsMap;
+    readonly drift: { readonly edges: readonly ArtifactEdge[] };
     readonly comments: readonly Comment[];
     readonly iterations: readonly Iteration[];
     readonly iterationSearchEntries?: Readonly<

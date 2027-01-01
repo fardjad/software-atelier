@@ -9,6 +9,7 @@ import {
 } from "../../../../model/index.ts";
 import type { Decision, Question } from "../decisions/index.ts";
 import {
+  isImpactPage,
   type Measure,
   type MeasuredGoal,
   measuredGoal,
@@ -69,12 +70,11 @@ export function modelsOf<P extends LinkedPage>(
   });
 }
 
-/** The pages in Impact that name the problem. */
+/** The impact pages that name the problem. */
 export const impactPagesOf = <P extends LinkedPage>(
   problem: string,
   pages: readonly P[],
-): readonly P[] =>
-  pages.filter((p) => p.phase === "impact" && names(p, problem));
+): readonly P[] => pages.filter((p) => isImpactPage(p) && names(p, problem));
 
 /** The ids of the sources that at least one page names in `dependsOn`. */
 export const namedSourcesOf = (

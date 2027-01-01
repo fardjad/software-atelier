@@ -1,7 +1,5 @@
-import { useState } from "react";
 import {
   type ClientSnapshot,
-  contributorUrl,
   InitiativeLink,
   mayDo,
   WithAgentChoice,
@@ -10,7 +8,8 @@ import {
   openTestsTask,
   UPDATE_TESTS_ACTION,
 } from "../../../model/tests/index.ts";
-import { PLAYBOOK } from "../shared/contributor.ts";
+import { runOperation } from "../shared/run-operation.ts";
+import { ActionError, useAction } from "../shared/use-action.tsx";
 
 /** Has an agent run the tests and save what it found out. */
 export function UpdateTests({
@@ -22,8 +21,7 @@ export function UpdateTests({
   readonly label: string;
   readonly onReload: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run } = useAction(onReload);
 
   const task = openTestsTask(snapshot.signals.flatMap((s) => s.tasks));
   if (task) {
@@ -40,29 +38,8 @@ export function UpdateTests({
   }
   if (!mayDo("send-work")) return null;
 
-  const send = async (agent: string | undefined) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(
-        contributorUrl(PLAYBOOK, "operations/request-tests-task"),
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(agent ? { agent } : {}),
-        },
-      );
-      if (!res.ok) {
-        const { error: reason } = (await res.json()) as { error?: string };
-        throw new Error(reason ?? "The task could not be sent.");
-      }
-      onReload();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const send = (agent: string | undefined) =>
+    run(() => runOperation("request-tests-task", agent ? { agent } : {}));
 
   return (
     <div className="space-y-1">
@@ -82,15 +59,7 @@ export function UpdateTests({
           </button>
         )}
       </WithAgentChoice>
-      {error && (
-        <p
-          role="alert"
-          className="text-xs"
-          style={{ color: "var(--danger-text)" }}
-        >
-          {error}
-        </p>
-      )}
+      <ActionError error={error} />
     </div>
   );
 }

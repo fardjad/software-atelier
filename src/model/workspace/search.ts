@@ -1,8 +1,10 @@
 import MiniSearch from "minisearch";
+import type { ArtifactEdge } from "./artifact-graph.ts";
 import {
   type CollectionRecordsMap,
   type CollectionSpec,
   recordAnchor,
+  recordArtifactId,
 } from "./collections.ts";
 import { type DocsExplorerReport, headingNamer } from "./docs.ts";
 import {
@@ -31,6 +33,8 @@ export interface SearchableInitiative {
   readonly initiativeId: string;
   readonly pages: readonly Page[];
   readonly records?: CollectionRecordsMap;
+  /** Says on which page a record is shown, if it is a part of one. */
+  readonly edges?: readonly ArtifactEdge[];
   readonly collections?: readonly CollectionSpec[];
   readonly comments: readonly SearchableComment[];
   readonly iterations?: readonly Iteration[];
@@ -249,6 +253,12 @@ export function buildSearchRecords(input: {
   const specById = new Map(
     (ws.collections ?? []).map((spec) => [spec.id, spec]),
   );
+  // Its page shows a part, and a view of its collection shows any other record.
+  const shownOn = new Map(
+    (ws.edges ?? [])
+      .filter((e) => e.isPart && e.to.startsWith("page:"))
+      .map((e) => [e.from, e.to.slice("page:".length)]),
+  );
   for (const [colId, list] of Object.entries(ws.records ?? {})) {
     const spec = specById.get(colId);
     for (const rec of list) {
@@ -256,6 +266,7 @@ export function buildSearchRecords(input: {
       const title = summary?.title || `${colId}:${rec.id}`;
       const body = summary?.searchText || JSON.stringify(rec.data);
       const phase = summary?.phase ?? spec?.phase;
+      const pageSlug = shownOn.get(recordArtifactId(colId, rec.id));
       records.push({
         id: `record:${ws.initiativeId}:${colId}:${rec.id}`,
         kind: "record",
@@ -269,6 +280,7 @@ export function buildSearchRecords(input: {
         path: phase ? `${phase}/${colId}/${rec.id}` : `${colId}/${rec.id}`,
         initiativeId: ws.initiativeId,
         ...(phase ? { phase } : {}),
+        ...(pageSlug ? { pageSlug } : {}),
         artifactSection: colId,
         anchorId: recordAnchor(rec.id),
       });

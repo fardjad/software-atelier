@@ -11,6 +11,7 @@ export {
 export {
   addMeasureEdges,
   checkMeasure,
+  isImpactPage,
   MEASURES,
   MEASURES_COLLECTION,
   measureOf,
@@ -20,6 +21,7 @@ export {
 } from "./measures.ts";
 export {
   goalText,
+  isMet,
   type MeasuredGoal,
   type MeasureState,
   measuredGoal,

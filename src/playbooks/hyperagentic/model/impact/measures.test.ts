@@ -18,7 +18,7 @@ function save(input: object, before?: object) {
     input: { ...MEASURE, ...input },
     data: validate(input),
     previous: before ? { id: "size", data: validate(before) } : null,
-    pages: [{ slug: "impact", phase: "impact" }],
+    pages: [{ slug: "impact", phase: "impact", pageType: "impact" }],
     actor: SAM,
   } as unknown as RecordSaveContext);
 }

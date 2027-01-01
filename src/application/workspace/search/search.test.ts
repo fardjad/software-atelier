@@ -12,6 +12,7 @@ test("a record is found by the text that its Playbook gives for it, and shown wi
         records: {
           goals: [{ id: "g1", collection: "goals", data, updatedAt: "" }],
         },
+        drift: { edges: [] },
         comments: [],
         iterations: [],
       }),

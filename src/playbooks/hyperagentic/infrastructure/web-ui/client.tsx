@@ -26,6 +26,7 @@ import {
   GrillingStatus,
   grillingSectionMarks,
 } from "./grilling/grilling-status.tsx";
+import { MeasuresBlock } from "./impact/measures-block.tsx";
 import { ExecutablePlanBlock } from "./plans/executable-plan.tsx";
 import { PhaseCover } from "./playbook/phase-cover.tsx";
 import { formatSignalLabel } from "./playbook/signal-label.ts";
@@ -41,6 +42,7 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
     "source-list": SourcesBlock,
     "diagrams-canvas": DiagramsBlock,
     "glossary-table": GlossaryBlock,
+    measures: MeasuresBlock,
     "test-pyramid": TestPyramidBlock,
   },
   placeholders: { question: QuestionPlaceholder, diagram: DiagramPlaceholder },

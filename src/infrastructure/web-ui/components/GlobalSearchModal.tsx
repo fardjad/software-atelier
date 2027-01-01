@@ -181,6 +181,7 @@ export function GlobalSearchModal({
         initiativeId: snapshot.initiative.id,
         pages: snapshot.pages,
         records: snapshot.records,
+        edges: snapshot.drift.edges,
         comments: snapshot.comments,
         iterations: snapshot.iterations,
         ...(snapshot.iterationSearchEntries

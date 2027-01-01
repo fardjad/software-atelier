@@ -32,6 +32,7 @@ import {
   stepAnchor,
 } from "../../../model/chains/index.ts";
 import { PLAYBOOK } from "../shared/contributor.ts";
+import { ActionError, useAction } from "../shared/use-action.tsx";
 
 const STATE_ICONS = {
   done: Check,
@@ -100,7 +101,9 @@ export function gapPath(
     case "not-measured":
     case "goal-not-met": {
       const goal = goals.find(({ measure }) => measure.id === gap.about);
-      return goal ? `/pages/${goal.measure.page}` : "/phases/impact";
+      return goal
+        ? `/pages/${goal.measure.page}#${recordAnchor(goal.measure.id)}`
+        : "/phases/impact";
     }
     default:
       return null;
@@ -154,7 +157,7 @@ function NeedChoice({
       disabled={disabled}
       value={value === undefined ? "" : value ? "yes" : "no"}
       onChange={(e) => onChoose(e.target.value === "yes")}
-      className="at-input mt-1 px-1.5 py-1 text-xs"
+      className="at-input mt-1 w-full max-w-44 px-1 py-1 text-xs"
     >
       {value === undefined && <option value="">Choose</option>}
       <option value="yes">{yes}</option>
@@ -176,23 +179,10 @@ function ChainRow({
 }) {
   const modelId = useId();
   const impactId = useId();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run } = useAction(onReload);
   const { problem, discussions, models, impacts, noWork, gap } = chain;
   const { needsModel, needsImpact } = chain;
 
-  const run = async (change: () => Promise<unknown>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await change();
-      onReload();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
   const choose = (answer: Pick<ProblemChain, "needsModel" | "needsImpact">) =>
     run(() => {
       const id = chainIdOf(problem.slug);
@@ -341,7 +331,7 @@ function ChainRow({
       className="at-border-subtle border-b align-top last:border-b-0"
       data-atelier-component="chain-row"
     >
-      <th scope="row" className="p-3 text-left font-normal">
+      <th scope="row" className="p-2.5 text-left font-normal">
         <InitiativeLink path={`/pages/${problem.slug}`} className={LINK}>
           {problem.title}
         </InitiativeLink>
@@ -352,18 +342,14 @@ function ChainRow({
         )}
       </th>
       {(["discuss", "model", "plan", "impact"] as const).map((part) => (
-        <td key={part} className="space-y-1 p-3">
+        <td key={part} className="space-y-1 p-2.5">
           <PartState chain={chain} part={part} />
           <div className="at-text-support">{cells[part]}</div>
         </td>
       ))}
-      <td className="space-y-1 p-3">
+      <td className="space-y-1 p-2.5">
         {next()}
-        {error && (
-          <p role="alert" style={{ color: "var(--danger-text)" }}>
-            {error}
-          </p>
-        )}
+        <ActionError error={error} />
       </td>
     </tr>
   );
@@ -402,12 +388,16 @@ export function ChainList({
               : `${open} of ${chains.length} ${chains.length === 1 ? "has" : "have"} a gap.`}
           </p>
           <div className="at-surface overflow-x-auto border">
-            <table className="w-full min-w-[56rem] text-xs">
+            <table className="w-full min-w-[46rem] text-xs">
               <thead>
                 <tr className="at-border-subtle at-text-muted border-b text-left">
                   {[...CHAIN_PARTS.map((p) => PART_LABELS[p]), "Next"].map(
                     (name) => (
-                      <th key={name} scope="col" className="p-3 font-semibold">
+                      <th
+                        key={name}
+                        scope="col"
+                        className="p-2.5 font-semibold"
+                      >
                         {name}
                       </th>
                     ),

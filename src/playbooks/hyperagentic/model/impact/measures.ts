@@ -2,6 +2,7 @@ import {
   type ArtifactEdge,
   type CollectionRecordsMap,
   type CollectionSpec,
+  type Page,
   type PlaybookValidator,
   pageArtifactId,
   type RecordSaveContext,
@@ -47,6 +48,10 @@ export const measureSearchText = ({
     .filter(Boolean)
     .join("\n");
 
+/** Only such a page shows measures. */
+export const isImpactPage = (page: Pick<Page, "phase" | "pageType">): boolean =>
+  page.phase === "impact" && page.pageType === "impact";
+
 /** One that somebody broke by hand is left out, and `validate` reports it. */
 export const measuresOf = (records: CollectionRecordsMap): readonly Measure[] =>
   (records.measures ?? []).flatMap(
@@ -87,9 +92,9 @@ export function checkMeasure({
 }: RecordSaveContext): RecordSaveContext["data"] {
   const measure = data as unknown as Measure;
   const before = previous ? measureSchema.parse(previous.data) : undefined;
-  if (!pages.some((p) => p.slug === measure.page && p.phase === "impact")) {
+  if (!pages.some((p) => p.slug === measure.page && isImpactPage(p))) {
     throw new Error(
-      `There is no page "${measure.page}" in the phase Impact. Create it first, and then its measures.`,
+      `There is no page "${measure.page}" of the type \`impact\` in the phase Impact. Create it first, and then its measures.`,
     );
   }
   const old = before?.results ?? [];

@@ -37,6 +37,7 @@ export class Search {
         initiativeId: snap.initiative.id,
         pages: snap.pages,
         records: snap.records,
+        edges: snap.drift.edges,
         collections: this.#playbooks.activeCollections(snap.playbook.id),
         comments: snap.comments,
         iterations: snap.iterations,

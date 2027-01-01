@@ -47,6 +47,8 @@ describe("a tab", () => {
     setGlobal("fetch", (path: string, init?: RequestInit) =>
       app.request(`http://localhost${path}`, init),
     );
+    // Another test of the same process can have shown one.
+    setShownInitiative(null);
     try {
       await useCases.manageInitiatives.createInitiative({ title: "First" });
       await useCases.manageInitiatives.createInitiative({ title: "Second" });

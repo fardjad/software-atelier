@@ -20,7 +20,12 @@ Who notices it, and how?
 What is known about the time before the work, with its evidence.`,
   // A page for a problem says that its chain needs one, so nobody gets it without asking.
   autoScaffold: false,
-  blocks: ["guidance-banner", "markdown-sections", "phase-questions"],
+  blocks: [
+    "guidance-banner",
+    "markdown-sections",
+    "measures",
+    "phase-questions",
+  ],
   actions: [],
   capabilities: {
     editableMarkdown: true,

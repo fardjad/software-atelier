@@ -113,7 +113,10 @@ test("who follows the tasks from a problem to a step closes each gap", async () 
   );
   await follow(["`dependsOn`", "`measures`", "`goal`"], async () => {
     const goal = { kind: "text", text: "Nobody asks any more" };
-    await write("07-impact", { phase: "impact", dependsOn: [PROBLEM] });
+    await write("07-impact", {
+      ...{ phase: "impact", pageType: "impact" },
+      dependsOn: [PROBLEM],
+    });
     await useCases.saveRecord.upsertRecord("measures", {
       ...{ name: "Questions", page: "07-impact", goal },
     });

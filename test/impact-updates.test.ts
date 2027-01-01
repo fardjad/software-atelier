@@ -233,3 +233,14 @@ describe("the last step of a chain", () => {
     expect(await updates()).toEqual([]);
   });
 });
+
+test("the search leads to the page of a measure", async () => {
+  const { hits } = await web.json(
+    web.keys.admin,
+    "GET",
+    `${FIRST}/search?q=${encodeURIComponent("Build it, and look")}`,
+  );
+  expect(hits[0]).toMatchObject({
+    ...{ pageSlug: "faster", anchorId: "record-size" },
+  });
+});
