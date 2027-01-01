@@ -10,12 +10,8 @@ import {
   QUESTIONS_COLLECTION,
 } from "../decisions/index.ts";
 import { GRILLINGS_COLLECTION } from "../grilling/index.ts";
-import {
-  ASSESSMENT_COLLECTION,
-  MEASURES_COLLECTION,
-  PLAN_COLLECTION,
-  REPORT_COLLECTION,
-} from "../plans/index.ts";
+import { MEASURES_COLLECTION } from "../impact/index.ts";
+import { PLAN_COLLECTION, REPORT_COLLECTION } from "../plans/index.ts";
 import { TESTS_COLLECTION } from "../tests/index.ts";
 
 export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
@@ -28,7 +24,6 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
   SOURCES_COLLECTION,
   PLAN_COLLECTION,
   MEASURES_COLLECTION,
-  ASSESSMENT_COLLECTION,
   REPORT_COLLECTION,
   TESTS_COLLECTION,
 ];

@@ -47,6 +47,7 @@ interface Input {
   readonly questions?: readonly object[];
   readonly chains?: readonly object[];
   readonly grillings?: readonly object[];
+  readonly measures?: readonly object[];
   readonly steps?: readonly object[];
   readonly archivedSteps?: readonly object[];
   readonly drifted?: readonly string[];
@@ -74,6 +75,7 @@ function stateOf({
       questions: list(records.questions),
       chains: list(records.chains),
       grillings: list(records.grillings),
+      measures: list(records.measures),
       plan: list([{ id: "default", steps, archivedSteps }]),
     },
     drift: {
@@ -102,6 +104,7 @@ const needsModel = (slug: string, value: boolean) => ({
   id: `chain-${slug}`,
   problem: slug,
   needsModel: value,
+  needsImpact: false,
 });
 const done = { status: "done" };
 const step = (id: string, carriesOut: readonly string[], more = {}) => ({
@@ -157,6 +160,7 @@ describe("the gaps of a chain", () => {
       discuss: "done",
       model: "done",
       plan: "done",
+      impact: "not-needed",
     });
   });
 
@@ -251,6 +255,7 @@ describe("the gaps of a chain", () => {
       discuss: "missing",
       model: "unfinished",
       plan: "missing",
+      impact: "unfinished",
     });
   });
 
@@ -267,10 +272,86 @@ describe("the gaps of a chain", () => {
   });
 });
 
+describe("the impact of a chain", () => {
+  const WORK_DONE = "2027-01-10T00:00:00.000Z";
+  const goal = { kind: "number", compare: "at-most", value: 10, unit: "KB" };
+  const impact = (slug: string, problems: string[]): Page => ({
+    ...page(slug, "impact", problems),
+    phase: "impact",
+  });
+  const measure = (id: string, values: readonly [string, number][] = []) => ({
+    ...{ id, page: "i", name: id, goal },
+    results: values.map(([at, value]) => ({ goal, value, at, evidence: "" })),
+  });
+  const { needsImpact: _, ...unsaid } = needsModel("a", true);
+  /** Its steps are done, and it has an impact page with these measures. */
+  const withMeasures = (...measures: object[]): Input => ({
+    ...FINISHED,
+    chains: [unsaid],
+    pages: [...FINISHED.pages, impact("i", ["a"])],
+    steps: [step("s", ["a"], { ...done, completedAt: WORK_DONE })],
+    measures,
+  });
+
+  test("somebody says if it needs an impact page, before the steps", () => {
+    const input = { ...FINISHED, chains: [unsaid], steps: [] };
+    expect(chainOf("a", input).gaps).toEqual([
+      { kind: "impact-unknown", part: "impact" },
+      { kind: "no-step", part: "plan" },
+    ]);
+  });
+
+  test("it needs a page with a measure, and a page answers that it needs one", () => {
+    const needed = { ...unsaid, needsImpact: true };
+    expect(chainOf("a", { ...FINISHED, chains: [needed] }).gap).toEqual({
+      ...{ kind: "no-impact", part: "impact" },
+    });
+    expect(chainOf("a", withMeasures()).gap).toEqual({
+      ...{ kind: "no-impact", part: "impact", about: "i" },
+    });
+  });
+
+  test("each measure needs a result from after the work, and each goal has to be met", () => {
+    const before: [string, number] = ["2027-01-09T00:00:00.000Z", 3];
+    const after = (value: number): [string, number] => [
+      "2027-01-11T00:00:00.000Z",
+      value,
+    ];
+    const kinds = (...measures: object[]) =>
+      chainOf("a", withMeasures(...measures)).gaps.map((g) => [
+        g.kind,
+        g.about,
+      ]);
+    expect(
+      kinds(measure("m-1", [before]), measure("m-2", [after(12)])),
+    ).toEqual([
+      ["not-measured", "m-1"],
+      ["goal-not-met", "m-2"],
+    ]);
+    const ready = chainOf("a", withMeasures(measure("m-1", [after(3)])));
+    expect([ready.gap, ready.parts.impact]).toEqual([null, "done"]);
+  });
+
+  test("a shared page waits for the steps of all its chains", () => {
+    const input = withMeasures(
+      measure("m-1", [["2027-01-11T00:00:00.000Z", 3]]),
+    );
+    const pages = [
+      ...input.pages.filter((p) => p.slug !== "i"),
+      problem("b"),
+      impact("i", ["a", "b"]),
+    ];
+    const later = { ...done, completedAt: "2027-01-12T00:00:00.000Z" };
+    expect(gapOf("a", { ...input, pages })).toBeUndefined();
+    const steps = [...(input.steps ?? []), step("t", ["b"], later)];
+    expect(gapOf("a", { ...input, pages, steps })).toBe("not-measured");
+  });
+});
+
 describe("a chain without work", () => {
   const noWork = { ...accepted("d", "a"), noWork: true };
 
-  test("it needs no model and no steps", () => {
+  test("it needs no model, no steps, and no impact page", () => {
     const chain = chainOf("a", {
       pages: [problem("a"), page("about-a", "note", ["a"])],
       decisions: [noWork],
@@ -279,6 +360,7 @@ describe("a chain without work", () => {
     expect(chain.parts).toMatchObject({
       model: "not-needed",
       plan: "not-needed",
+      impact: "not-needed",
     });
   });
 

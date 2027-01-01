@@ -18,8 +18,8 @@ import {
 } from "../../../model/chains/index.ts";
 import type { Question } from "../../../model/decisions/index.ts";
 import { grillingIdOf } from "../../../model/grilling/index.ts";
+import { measuresOf } from "../../../model/impact/index.ts";
 import {
-  assessmentOf,
   type BuildReport,
   type ExecutablePlan,
   neededSteps,
@@ -162,8 +162,8 @@ export async function closeIteration(
   const report = ifAboutThese(
     records.report?.[0]?.data as unknown as BuildReport | undefined,
   );
-  const assessment = ifAboutThese(assessmentOf(records));
-  const measures = planLeaves ? (plan?.measures ?? []).map((m) => m.id) : [];
+  const archived = new Set([...pagesToArchive, ...copies].map((p) => p.slug));
+  const measures = measuresOf(records).filter((m) => archived.has(m.page));
 
   if (plan && planRecord && (moved.size > 0 || planLeaves)) {
     const archive = (step: PlanStep): PlanStep => ({
@@ -191,6 +191,9 @@ export async function closeIteration(
   for (const slug of leaving) {
     await deleteIfThere("grillings", grillingIdOf(slug));
   }
+  for (const { id, page } of measures) {
+    if (leaving.has(page)) await deleteIfThere("measures", id);
+  }
   for (const { problem } of chains) {
     await deleteIfThere("chains", chainIdOf(problem.slug));
   }
@@ -204,7 +207,6 @@ export async function closeIteration(
     ...(diagrams.length > 0 ? { diagrams } : {}),
     ...(questions.length > 0 ? { questions } : {}),
     ...(openQuestions.length > 0 ? { openQuestions } : {}),
-    ...(assessment?.summary ? { assessment } : {}),
     ...(measures.length > 0 ? { measures } : {}),
     ...(report
       ? { reportStatus: report.status, reportSummary: report.summary }

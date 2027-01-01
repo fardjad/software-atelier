@@ -9,6 +9,7 @@ import {
   checkQuestionSave,
 } from "../decisions/index.ts";
 import { withGrillingActors } from "../grilling/index.ts";
+import { checkMeasure } from "../impact/index.ts";
 import { checkPlan, checkPlanDelete, withPlanActors } from "../plans/index.ts";
 
 export function checkRecord(ctx: RecordSaveContext): RecordSaveContext["data"] {
@@ -28,6 +29,8 @@ export function checkRecord(ctx: RecordSaveContext): RecordSaveContext["data"] {
       );
     case "chains":
       return checkChain(ctx);
+    case "measures":
+      return checkMeasure(ctx);
     case "plan":
       return withPlanActors(
         checkPlan(ctx, archivedPlanWork(iterations)),

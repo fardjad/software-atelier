@@ -21,6 +21,7 @@ export {
   chainPages,
   chainsOf,
   type IterationArtifacts,
+  impactPagesOf,
   modelsOf,
   namedSourcesOf,
   openQuestionsOn,
@@ -72,7 +73,7 @@ export {
   NOTE_TEMPLATE,
   PORTS_AND_ADAPTERS_TEMPLATE,
   PROBLEM_BRIEF_TEMPLATE,
-  SOLUTION_MEASURES_TEMPLATE,
+  SOLUTION_DIRECTION_TEMPLATE,
 } from "./templates.ts";
 export { sourceBlockUpgrade, sourceExtensionUpgrade } from "./upgrades.ts";
 export { validateChainLinks, validateDiagramsAndEmbeds } from "./validators.ts";

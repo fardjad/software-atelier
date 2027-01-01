@@ -241,9 +241,9 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
         </summary>
         <p className="at-text-support mt-2 leading-relaxed">
           The plan is small and only has work that is not done yet. It says what
-          you want to achieve, what must always be true, how to check the work,
-          and how to measure whether it helped. After the work, a build report
-          says what came of it.
+          you want to achieve, what must always be true, and how to check the
+          work. After the work, a build report says what came of it, and the
+          impact pages say whether it helped.
         </p>
         <ul className="at-text-muted mt-2 list-disc space-y-1 pl-4">
           <li>

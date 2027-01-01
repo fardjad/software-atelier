@@ -57,7 +57,7 @@ async function setup() {
     );
     await useCases.saveRecord.upsertRecord(
       "chains",
-      { problem, needsModel: false },
+      { problem, needsModel: false, needsImpact: false },
       `chain-${problem}`,
     );
   }

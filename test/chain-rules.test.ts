@@ -55,20 +55,20 @@ test("a new initiative first lacks the problem, and then its discussion", async 
   await write(PROBLEM);
   expect(await next()).toMatchObject({
     gap: "no-discussion",
-    about: "02-solution-and-measures",
+    about: "02-solution-direction",
   });
 });
 
 test("a phase that is turned on later has the same link", async () => {
   const { useCases } = await setup(["discover", "plan"]);
   await useCases.savePage.scaffoldMissingTemplates("discuss");
-  const page = await useCases.readContent.getPage("02-solution-and-measures");
+  const page = await useCases.readContent.getPage("02-solution-direction");
   expect(page?.dependsOn).toEqual([PROBLEM]);
   // Without the problem, there is nothing to link to.
-  await useCases.savePage.deletePage("02-solution-and-measures");
+  await useCases.savePage.deletePage("02-solution-direction");
   await useCases.savePage.deletePage(PROBLEM);
   await useCases.savePage.scaffoldMissingTemplates("discuss");
-  const again = await useCases.readContent.getPage("02-solution-and-measures");
+  const again = await useCases.readContent.getPage("02-solution-direction");
   expect(again?.dependsOn ?? []).toEqual([]);
 });
 
@@ -86,14 +86,17 @@ test("who follows the tasks from a problem to a step closes each gap", async () 
     expect((await next()).gap).not.toBe(gap);
   };
   const chain = `chain-${PROBLEM}`;
-  await follow(["`dependsOn`", PROBLEM, chain, "needsModel"], async () => {
-    await write("02-solution-and-measures");
-    await useCases.saveRecord.upsertRecord(
-      "chains",
-      { problem: PROBLEM, needsModel: true },
-      chain,
-    );
-  });
+  await follow(
+    ["`dependsOn`", PROBLEM, chain, "needsModel", "needsImpact"],
+    async () => {
+      await write("02-solution-direction");
+      await useCases.saveRecord.upsertRecord(
+        "chains",
+        { problem: PROBLEM, needsModel: true, needsImpact: true },
+        chain,
+      );
+    },
+  );
   await follow([`problems: ["${PROBLEM}"]`, "approval"], async () => {
     await useCases.saveRecord.upsertRecord(
       "decisions",
@@ -105,16 +108,29 @@ test("who follows the tasks from a problem to a step closes each gap", async () 
       "do-it",
     );
   });
-  await follow(["`dependsOn`", "02-solution-and-measures"], () =>
-    write("terms", { dependsOn: ["02-solution-and-measures"] }),
+  await follow(["`dependsOn`", "02-solution-direction"], () =>
+    write("terms", { dependsOn: ["02-solution-direction"] }),
   );
+  await follow(["`dependsOn`", "`measures`", "`goal`"], async () => {
+    const goal = { kind: "text", text: "Nobody asks any more" };
+    await write("07-impact", { phase: "impact", dependsOn: [PROBLEM] });
+    await useCases.saveRecord.upsertRecord("measures", {
+      ...{ name: "Questions", page: "07-impact", goal },
+    });
+  });
   await follow([`carriesOut: ["${PROBLEM}"]`], async () => {
     await useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: [{ id: "a", title: "Build it", carriesOut: [PROBLEM] }],
     });
   });
-  expect(seen).toEqual(["no-discussion", "no-decision", "no-model", "no-step"]);
+  expect(seen).toEqual([
+    "no-discussion",
+    "no-decision",
+    "no-model",
+    "no-impact",
+    "no-step",
+  ]);
   expect((await next()).gap).toBe("step-not-done");
 
   // An agent with the step does not have to look for the problem.
@@ -130,7 +146,7 @@ test("who follows the tasks from a problem to a step closes each gap", async () 
   expect(context).toContain(`The problem behind this step:\n- "`);
   expect(context).toContain(`(page:${PROBLEM})`);
   expect(context).toContain('- "Do it" (record:decisions:do-it)');
-  expect(context).toContain("(page:02-solution-and-measures)");
+  expect(context).toContain("(page:02-solution-direction)");
 });
 
 test("the agents that write pages, records, and plans know all rules", () => {

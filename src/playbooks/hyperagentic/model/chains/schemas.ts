@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PhaseId } from "../../../../model/index.ts";
+import type { ActorRef, PhaseId } from "../../../../model/index.ts";
 
 /** What only somebody can say about the chain of a problem. Atelier works out everything else. */
 export interface Chain {
@@ -9,6 +9,10 @@ export interface Chain {
   readonly problem: string;
   /** Missing as long as nobody said it. */
   readonly needsModel?: boolean;
+  /** Missing as long as nobody said it. An impact page for the problem answers it with yes. */
+  readonly needsImpact?: boolean;
+  /** Who said that. Atelier sets it. */
+  readonly needsImpactBy?: ActorRef;
   readonly updatedAt: string;
 }
 
@@ -18,6 +22,8 @@ export const chainSchema = z.object({
   id: z.string().min(1),
   problem: z.string().trim().min(1),
   needsModel: z.boolean().optional(),
+  needsImpact: z.boolean().optional(),
+  needsImpactBy: z.custom<ActorRef>().optional(),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
 

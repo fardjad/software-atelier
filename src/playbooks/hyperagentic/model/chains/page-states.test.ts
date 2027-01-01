@@ -36,7 +36,6 @@ interface Input {
   /** More fields of the plan. */
   readonly plan?: object;
   readonly questions?: readonly object[];
-  readonly measures?: readonly object[];
   readonly drifted?: readonly string[];
   /** What an iteration keeps. */
   readonly artifacts?: object;
@@ -48,7 +47,6 @@ function contextOf({
   steps = [],
   plan = {},
   questions = [],
-  measures = [],
   drifted = [],
   artifacts,
 }: Input): AlignmentEvalContext {
@@ -68,11 +66,11 @@ function contextOf({
       chains: list(
         decided.map((slug) => ({
           ...{ id: `chain-${slug}`, problem: slug, needsModel: false },
+          ...{ needsImpact: false },
         })),
       ),
       plan: list([{ id: "default", steps, ...plan }]),
       questions: list(questions),
-      measures: list(measures),
     },
     iterations: artifacts ? [{ pagesByPhase: {}, artifacts }] : [],
   } as unknown as AlignmentEvalContext;
@@ -136,25 +134,12 @@ describe("the state of the page of the plan", () => {
   const stateOf = (input: Input) =>
     evaluatePageStates(contextOf(input))["the-plan"];
 
-  test("follows all steps, and waits for its own measures", () => {
+  test("follows all steps", () => {
     expect(stateOf({})).toBe("open");
     expect(stateOf({ steps: [step("a", ["slow"], "pending")] })).toBe(
       "aligned",
     );
-    const input = {
-      steps: [step("a", ["slow"])],
-      plan: { measures: [{ id: "speed", name: "Speed" }] },
-    };
-    const measured = (id: string, observed: string) =>
-      stateOf({
-        ...input,
-        measures: [{ id, name: id, target: "", observed, status: "met" }],
-      });
-    expect(measured("from-an-older-plan", "Yes")).toBe("aligned");
-    expect(measured("speed", "")).toBe("aligned");
-    expect(measured("speed", "Yes")).toBe("settled");
-    // The chains do not wait for it.
-    expect(evaluatePageStates(contextOf(input)).slow).toBe("settled");
+    expect(stateOf({ steps: [step("a", ["slow"])] })).toBe("settled");
   });
 
   test("does not count the steps of the last plan", () => {

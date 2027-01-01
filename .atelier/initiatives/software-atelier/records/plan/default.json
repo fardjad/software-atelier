@@ -108,7 +108,9 @@
         "id": "impact-measures",
         "title": "Add the phase Impact, measures, and the gaps of a chain",
         "description": "Build the area `impact` of the Playbook: the page type `impact`, the collection `measures` with goals and results, and when a goal is met, as [Impact pages, measures, and the archive](page:model-impact-pages) says. Chains get the part Impact, `needsImpact`, and the four new gaps, and the states of pages follow from them. The old measures of the plan, the `assessment`, and `record-measures/` go, and `solution-measures` becomes `solution-direction`. Raise both data versions, with instructions that are finished in `impact-upgrade`. `test/tutorial.test.ts` runs the commands of the tutorial, so adapt the tutorial here as far as the new gaps need it, and in the steps for the archive again.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T15:21:02.623Z",
+        "note": "The area impact has measures, goals, and results, and chains have the part Impact with four new gaps. Measures of the plan, the assessment, and record-measures are gone. A result keeps its whole goal instead of a unit of its own, and a new measure does not make its page drifted.",
         "role": "hyperagentic.engineer",
         "dependsOn": [
           "impact-leave-core"
@@ -124,7 +126,83 @@
           "A result from before `notBefore` never makes a chain ready.",
           "A change of a plan page does not make an impact page drifted.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ]
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/permissions-and-keys.md",
+              "docs/user/tutorials/getting-started.md",
+              "src/model/workspace/artifact-graph.ts",
+              "src/model/workspace/drift.ts",
+              "src/playbooks/hyperagentic/application/chains/close-iteration/close-iteration.ts",
+              "src/playbooks/hyperagentic/application/plans/index.ts",
+              "src/playbooks/hyperagentic/application/plans/record-measures/ports/atelier.ts",
+              "src/playbooks/hyperagentic/application/plans/record-measures/record-measures.ts",
+              "src/playbooks/hyperagentic/application/playbook/playbook.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-server/plans/routes.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/StartPage.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-list.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-strip.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/playbook/signal-label.ts",
+              "src/playbooks/hyperagentic/model/chains/chain-tasks.ts",
+              "src/playbooks/hyperagentic/model/chains/chain-texts.ts",
+              "src/playbooks/hyperagentic/model/chains/chains.ts",
+              "src/playbooks/hyperagentic/model/chains/index.ts",
+              "src/playbooks/hyperagentic/model/chains/page-states.test.ts",
+              "src/playbooks/hyperagentic/model/chains/page-states.ts",
+              "src/playbooks/hyperagentic/model/chains/record-check.ts",
+              "src/playbooks/hyperagentic/model/chains/rules.ts",
+              "src/playbooks/hyperagentic/model/chains/schemas.ts",
+              "src/playbooks/hyperagentic/model/chains/templates.ts",
+              "src/playbooks/hyperagentic/model/impact/index.ts",
+              "src/playbooks/hyperagentic/model/impact/measures.test.ts",
+              "src/playbooks/hyperagentic/model/impact/measures.ts",
+              "src/playbooks/hyperagentic/model/impact/results.test.ts",
+              "src/playbooks/hyperagentic/model/impact/results.ts",
+              "src/playbooks/hyperagentic/model/impact/rules.ts"
+            ],
+            "fileCount": 65,
+            "artifacts": [],
+            "size": 151808
+          },
+          "checks": [
+            {
+              "check": "Rules 1 and 2 of the model, and each state of a measure, have a test, also for a result from before the work and for a goal that changed.",
+              "result": "not-run"
+            },
+            {
+              "check": "Each new gap has a test, and the gaps before the steps stop no work.",
+              "result": "not-run"
+            },
+            {
+              "check": "A new initiative has five phases, and a chain that needs no impact page can become ready.",
+              "result": "not-run"
+            },
+            {
+              "check": "Adding a result causes no drift, and changing a goal does.",
+              "result": "not-run"
+            },
+            {
+              "check": "A result from before `notBefore` never makes a chain ready.",
+              "result": "not-run"
+            },
+            {
+              "check": "A change of a plan page does not make an impact page drifted.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.2"
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       },
       {
         "id": "impact-update",
@@ -2553,9 +2631,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T15:13:12.051Z"
+    "updatedAt": "2027-01-01T15:21:02.623Z"
   },
-  "updatedAt": "2027-01-01T15:13:12.160Z",
+  "updatedAt": "2027-01-01T15:21:02.747Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

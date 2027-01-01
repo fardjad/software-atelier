@@ -12,7 +12,7 @@ test("Auto gives each kind of work to the role that fits it", () => {
     [
       "h.editor",
       [
-        ...["comment", "reconcile", "update-page", "check-measures"],
+        ...["comment", "reconcile", "update-page"],
         ...["apply-decision", "record-choice"],
       ],
     ],

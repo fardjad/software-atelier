@@ -1,13 +1,10 @@
-import { z } from "zod";
 import type { PlaybookServerContext } from "../../../../../index.ts";
 import {
   archiveDone,
-  editorInput,
   executePlan,
   finishStep,
   type PlanDispatchInput,
   pruneArchived,
-  recordMeasures,
   retrySteps,
   type StepResultInput,
   sendBackReview,
@@ -70,10 +67,4 @@ export function registerPlanRoutes(
       );
     },
   );
-  router.put("/impact", needs("write"), async (c) => {
-    const input = editorInput.safeParse(await c.req.json().catch(() => null));
-    if (!input.success)
-      return c.json({ error: z.prettifyError(input.error) }, 400);
-    return respond(c, await recordMeasures(atelier, input.data));
-  });
 }

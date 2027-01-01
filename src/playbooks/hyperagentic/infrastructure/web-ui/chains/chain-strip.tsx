@@ -52,6 +52,7 @@ function linksOf(
     problem: [chain.problem],
     discuss: chain.discussions,
     model: chain.models,
+    impact: chain.impacts,
   }[part];
   if (own.length === 0) return [inList];
   return own.map(({ slug, title }) => ({

@@ -86,6 +86,10 @@ async function setup(
         body: JSON.stringify(body),
       },
     );
+  const execute = () =>
+    app.request("/api/initiatives/a/playbooks/hyperagentic/plan/execute", {
+      method: "POST",
+    });
   const decide = (more: object = {}) =>
     useCases.saveRecord.upsertRecord(
       "decisions",
@@ -100,7 +104,7 @@ async function setup(
   const needsModel = (value: boolean) =>
     useCases.saveRecord.upsertRecord(
       "chains",
-      { problem: "slow", needsModel: value },
+      { problem: "slow", needsModel: value, needsImpact: false },
       "chain-slow",
     );
   const snapshot = async () =>
@@ -122,6 +126,7 @@ async function setup(
     dir,
     page,
     closeGap,
+    execute,
     decide,
     needsModel,
     snapshot,
@@ -137,12 +142,13 @@ test("each gap has one place where it can be closed", () => {
     const chain = {
       ...{ problem: page, discussions: [], models: [], steps: [] },
       ...{ decisions: [], questions: [], noWork: false, gaps: [gap], gap },
+      goals: [{ measure: { id: "x", page: "impact" } }],
     } as unknown as ProblemChain;
     const ways = [
       gapPath(chain, { pages: [] }),
       gapTaskLabel(chain),
-      // This one is answered in the row.
-      kind === "model-unknown" ? kind : null,
+      // These are answered in the row.
+      kind === "model-unknown" || kind === "impact-unknown" ? kind : null,
     ].filter(Boolean);
     expect([kind, ways.length]).toEqual([kind, 1]);
     const hasTask = gapTask(chain, [chain], []) !== null;
@@ -217,6 +223,19 @@ test("a finished chain says so, and an empty list says how to start", async () =
   expect(await show()).toContain("There is no problem yet.");
 });
 
+test("work goes on while nobody said if an impact page is needed", async () => {
+  const { useCases, page, decide, execute, show } = await setup();
+  await page("about-slow", "note", "discuss", ["slow"]);
+  await decide();
+  const step = { id: "a", title: "A", carriesOut: ["slow"] };
+  await useCases.saveRecord.upsertRecord("plan", { title: "P", steps: [step] });
+  const chain = { problem: "slow", needsModel: false };
+  await useCases.saveRecord.upsertRecord("chains", chain, "chain-slow");
+  await useCases.reconcile.markArtifactsReconciled();
+  expect(await show()).toContain("Say if it needs an impact page");
+  expect((await execute()).status).toBe(201);
+});
+
 test("a task for a missing discussion turns on its phase, and is sent once", async () => {
   const { useCases, closeGap, show, snapshot } = await setup();
   await useCases.manageInitiatives.updateInitiative({
@@ -267,7 +286,6 @@ describe("what a task says", () => {
     await useCases.savePage.deletePage("the-plan");
     const anew = await task();
     expect(anew).toContain("write the plan anew");
-    expect(anew).toContain("give the measures new ids");
   });
 
   test("a problem that needs no work leaves the plan", async () => {
@@ -345,7 +363,7 @@ describe("the line on a page", () => {
     };
     for (const [slug, others] of Object.entries(parts)) {
       const html = await strip(slug, snap);
-      expect(linksIn(html)).toEqual([...others, plan]);
+      expect(linksIn(html)).toEqual([...others, "/views/chains", plan]);
       expect(html).toContain('aria-current="page"');
       expect(html).toContain("0 of 1 step done");
     }

@@ -1,4 +1,5 @@
 import {
+  type ActorRef,
   type InitiativeDriftReport,
   type Iteration,
   isUnwritten,
@@ -8,10 +9,15 @@ import {
 } from "../../../../model/index.ts";
 import type { Decision, Question } from "../decisions/index.ts";
 import {
+  type Measure,
+  type MeasuredGoal,
+  measuredGoal,
+  measuresOf,
+} from "../impact/index.ts";
+import {
   type ArchivedPlanWork,
   carriesOut,
   type ExecutablePlan,
-  type PlanAssessment,
   type PlanStep,
   stepsOf,
 } from "../plans/index.ts";
@@ -22,7 +28,7 @@ import {
 } from "./chain-questions.ts";
 import type { Chain } from "./schemas.ts";
 
-/** What belongs to the chain of a problem: its discussions, its models, and the steps of the plan. */
+/** What belongs to the chain of a problem: its pages, the steps of the plan, and its measures. */
 
 type LinkedPage = Pick<Page, "slug" | "phase" | "pageType" | "dependsOn">;
 
@@ -63,6 +69,13 @@ export function modelsOf<P extends LinkedPage>(
   });
 }
 
+/** The pages in Impact that name the problem. */
+export const impactPagesOf = <P extends LinkedPage>(
+  problem: string,
+  pages: readonly P[],
+): readonly P[] =>
+  pages.filter((p) => p.phase === "impact" && names(p, problem));
+
 /** The ids of the sources that at least one page names in `dependsOn`. */
 export const namedSourcesOf = (
   pages: readonly LinkedPage[],
@@ -100,10 +113,10 @@ export interface IterationArtifacts {
   readonly questions?: readonly Readonly<Record<string, unknown>>[];
   /** The ids of the questions that a page here asked, and that were open when it was archived. */
   readonly openQuestions?: readonly string[];
-  /** The ids of the measures of a plan whose page is here. */
-  readonly measures?: readonly string[];
-  /** A snapshot of the assessment when the iteration was closed. */
-  readonly assessment?: Pick<PlanAssessment, "summary" | "outcome">;
+  /** The measures of the impact pages that are here, with all results. */
+  readonly measures?: readonly Measure[];
+  /** What somebody wrote about the results before there were impact pages. */
+  readonly assessment?: { readonly summary: string };
 }
 
 export const artifactsOf = ({ artifacts }: Iteration): IterationArtifacts =>
@@ -111,7 +124,13 @@ export const artifactsOf = ({ artifacts }: Iteration): IterationArtifacts =>
 
 // --- The state of each chain ---
 
-export const CHAIN_PARTS = ["problem", "discuss", "model", "plan"] as const;
+export const CHAIN_PARTS = [
+  "problem",
+  "discuss",
+  "model",
+  "plan",
+  "impact",
+] as const;
 export type ChainPart = (typeof CHAIN_PARTS)[number];
 
 /** What is missing in a chain. They are in the order in which somebody closes them. */
@@ -124,8 +143,13 @@ export const CHAIN_GAPS = {
   "no-decision": "discuss",
   "model-unknown": "model",
   "no-model": "model",
+  // Somebody says what should get better before the work starts, so these come before the steps.
+  "impact-unknown": "impact",
+  "no-impact": "impact",
   "no-step": "plan",
   "step-not-done": "plan",
+  "not-measured": "impact",
+  "goal-not-met": "impact",
 } as const satisfies Record<string, ChainPart | null>;
 
 export type ChainGapKind = keyof typeof CHAIN_GAPS;
@@ -145,6 +169,7 @@ export interface ProblemChain {
   readonly problem: Page;
   readonly discussions: readonly Page[];
   readonly models: readonly Page[];
+  readonly impacts: readonly Page[];
   /** The steps that carry out a page of the chain, and their reviews, also archived ones. */
   readonly steps: readonly PlanStep[];
   /** Proposed and accepted ones. */
@@ -152,6 +177,11 @@ export interface ProblemChain {
   readonly questions: readonly Question[];
   /** Missing as long as nobody said it. */
   readonly needsModel?: boolean;
+  readonly needsImpact?: boolean;
+  /** Who said that it needs an impact page or none. Missing if a page says it. */
+  readonly needsImpactBy?: ActorRef;
+  /** What its impact pages want to reach, and if they did. */
+  readonly goals: readonly MeasuredGoal[];
   /** Whether an accepted decision ends the chain without work. */
   readonly noWork: boolean;
   readonly parts: Readonly<Record<ChainPart, ChainPartState>>;
@@ -173,10 +203,11 @@ export const chainPages = ({
   problem,
   discussions,
   models,
+  impacts,
 }: Pick<
   ProblemChain,
-  "problem" | "discussions" | "models"
->): readonly Page[] => [problem, ...discussions, ...models];
+  "problem" | "discussions" | "models" | "impacts"
+>): readonly Page[] => [problem, ...discussions, ...models, ...impacts];
 
 /** The steps of the plan that no iteration has. An archived one is done, whatever its status says. */
 const currentSteps = ({
@@ -250,6 +281,7 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
     const { slug } = problem;
     const discussions = discussionsOf(slug, pages);
     const models = modelsOf(slug, pages);
+    const impacts = impactPagesOf(slug, pages);
     const old = kept.flatMap((a) =>
       (a.chains ?? []).filter((c) => c.problem === slug),
     );
@@ -265,9 +297,9 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
           d.problems?.includes(slug) &&
           !oldDecisions.has(d.id),
       );
-    const { needsModel } = ((records.chains ?? []).find(
-      (r) => r.data.problem === slug,
-    )?.data ?? {}) as Partial<Chain>;
+    const { needsModel, needsImpact, needsImpactBy } = ((
+      records.chains ?? []
+    ).find((r) => r.data.problem === slug)?.data ?? {}) as Partial<Chain>;
     const noWork = decisions.some((d) => d.status === "accepted" && d.noWork);
     /** The steps that carry out one of these pages. */
     const stepsFor = (slugs: ReadonlySet<string>) =>
@@ -281,20 +313,52 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
       problem,
       discussions,
       models,
+      impacts,
       decisions,
       noWork,
       stepsFor,
+      steps: stepsFor(
+        new Set(
+          chainPages({ problem, discussions, models, impacts }).map(
+            (p) => p.slug,
+          ),
+        ),
+      ),
       ...(needsModel === undefined ? {} : { needsModel }),
+      ...(impacts.length > 0
+        ? { needsImpact: true }
+        : {
+            ...(needsImpact === undefined ? {} : { needsImpact }),
+            ...(needsImpactBy ? { needsImpactBy } : {}),
+          }),
     };
   });
 
+  const measures = measuresOf(records);
+  const lastClosed = iterations
+    .map((it) => it.closedAt ?? "")
+    .sort()
+    .at(-1);
+  /** When the work for the problems of a page was done. Older results show how it was before. */
+  const doneAt = (page: string): string =>
+    drafts
+      .filter((d) => d.impacts.some((p) => p.slug === page))
+      .flatMap((d) => d.steps.filter((s) => s.status === "done"))
+      .map((s) => s.completedAt ?? lastClosed ?? "")
+      .sort()
+      .at(-1) ?? "";
+
   return drafts.map(({ stepsFor, ...chain }) => {
-    const { problem, discussions, models, decisions, needsModel, noWork } =
-      chain;
+    const { problem, discussions, models, impacts, decisions, noWork } = chain;
+    const { needsModel, needsImpact, steps: chainSteps } = chain;
     const own = chainPages(chain);
     const slugs = new Set(own.map((p) => p.slug));
     const questions = belongTo(own);
-    const chainSteps = stepsFor(slugs);
+    const goals = impacts.flatMap(({ slug }) =>
+      measures
+        .filter((m) => m.page === slug)
+        .map((m) => measuredGoal(m, doneAt(slug))),
+    );
     // A step for a page that is shared with work is work for that other chain.
     const withWork = new Set(
       drafts
@@ -312,7 +376,9 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
         ? "problem"
         : models.some((m) => m.slug === slug)
           ? "model"
-          : "discuss";
+          : impacts.some((i) => i.slug === slug)
+            ? "impact"
+            : "discuss";
     const gaps: ChainGap[] = [];
     const add = (kind: ChainGapKind, about?: string, part?: ChainPart) =>
       gaps.push({
@@ -340,9 +406,25 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
       if (needsModel && !models.some(isWritten)) {
         add("no-model", models[0]?.slug);
       }
+      if (needsImpact === undefined) add("impact-unknown");
+      const isReady = ({ slug }: Page) =>
+        goals.some(({ measure }) => measure.page === slug);
+      if (needsImpact && !impacts.some((p) => isWritten(p) && isReady(p))) {
+        add("no-impact", impacts[0]?.slug);
+      }
       if (chainSteps.length === 0) add("no-step");
     }
     if (openStep) add("step-not-done", openStep.id);
+    if (!noWork) {
+      for (const { measure, state } of goals) {
+        if (state === "waits" || state === "not-measured") {
+          add("not-measured", measure.id);
+        }
+      }
+      for (const { measure, state } of goals) {
+        if (state === "not-met") add("goal-not-met", measure.id);
+      }
+    }
 
     const has = (part: ChainPart, ...kinds: readonly ChainGapKind[]) =>
       gaps.some(
@@ -350,21 +432,21 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
           g.part === part && (kinds.length === 0 || kinds.includes(g.kind)),
       );
     const stateOf = (part: ChainPart, isThere: boolean): ChainPartState => {
-      if (has(part, "not-described", "no-discussion", "no-model", "no-step")) {
-        return "missing";
-      }
+      const missing = ["not-described", "no-discussion", "no-model"] as const;
+      if (has(part, ...missing, "no-impact", "no-step")) return "missing";
       if (has(part)) return "unfinished";
       return isThere ? "done" : "not-needed";
     };
     return {
       ...chain,
-      steps: chainSteps,
+      goals,
       questions,
       parts: {
         problem: stateOf("problem", true),
         discuss: stateOf("discuss", true),
         model: stateOf("model", models.length > 0),
         plan: stateOf("plan", chainSteps.length > 0),
+        impact: stateOf("impact", impacts.length > 0),
       },
       gaps,
       gap: gaps[0] ?? null,

@@ -12,6 +12,7 @@ import {
   pagesWithoutWork,
 } from "../chains/index.ts";
 import { addDecisionEdges } from "../decisions/index.ts";
+import { addMeasureEdges, measureSearchText } from "../impact/index.ts";
 import { addPlanEdges, PLAN } from "../plans/index.ts";
 
 export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
@@ -31,10 +32,15 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
       to: "plan",
       reason: "The plan follows the model",
     },
+    {
+      from: "discover",
+      to: "impact",
+      reason: "What should get better follows from the problem",
+    },
   ],
   templateDependencies: [
     {
-      fromPageType: "solution-measures",
+      fromPageType: "solution-direction",
       dependsOnPageType: "problem-brief",
       reason: "The solution builds on the problem brief",
     },
@@ -74,6 +80,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
       hasPlan,
       (records.report?.length ?? 0) > 0,
     );
+    addMeasureEdges(edges, records);
     return edges;
   },
   evaluateAlignment: evaluatePageStates,
@@ -86,12 +93,20 @@ export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {
     discuss: "leads to decisions",
     model: "leads to a model",
     plan: "leads to a plan",
+    impact: "leads to an impact",
   },
   snapshotCollections: ["decisions", "diagrams"],
   searchEntries: (iteration) => {
-    const summary = artifactsOf(iteration).assessment?.summary;
-    return summary
-      ? [{ id: "impact", title: "Atelier Impact", body: summary }]
-      : undefined;
+    const { assessment, measures = [] } = artifactsOf(iteration);
+    return [
+      ...(assessment?.summary
+        ? [{ id: "impact", title: "Impact", body: assessment.summary }]
+        : []),
+      ...measures.map((m) => ({
+        id: `measure-${m.id}`,
+        title: m.name,
+        body: measureSearchText(m),
+      })),
+    ];
   },
 };

@@ -424,7 +424,7 @@ ${extra}`,
   });
 
   test("tasks wait for access, and continue with a new key", async () => {
-    const service = startService(["good", "better"]);
+    const service = startService(["key-one", "key-two"]);
     const { connect, comment, taskOf, watch } = await setUpAgents();
     const tab = await watch();
     const seen: string[] = [];
@@ -448,29 +448,29 @@ ${extra}`,
         source: "key",
         key,
       });
-    save("good");
+    save("key-one");
     const editor = await instance();
     await until("task", () => editor.taskIds().length === 1);
-    expect(await editor.call("key", null)).toMatchObject({ key: "good" });
+    expect(await editor.call("key", null)).toMatchObject({ key: "key-one" });
 
     editor.events.hear("settled", {
       aborted: false,
       text: "",
       error: "401",
-      rejectedKey: "good",
+      rejectedKey: "key-one",
     });
     await until("waits", () =>
       tab.state().instances.some((i) => i.status === "waiting"),
     );
     expect((await taskOf(sent))?.status).toBe("running");
     await expect(editor.call("key", null)).rejects.toThrow("rejected");
-    save("better");
+    save("key-two");
     await until("continues", () => editor.has("resume"));
-    expect(await editor.call("key", null)).toMatchObject({ key: "better" });
+    expect(await editor.call("key", null)).toMatchObject({ key: "key-two" });
     expect(instances).toHaveLength(1);
     const everything = JSON.stringify([tab.state(), seen]);
-    expect(everything).not.toContain("good");
-    expect(everything).not.toContain("better");
+    expect(everything).not.toContain("key-one");
+    expect(everything).not.toContain("key-two");
   });
 
   test("a task waits for a model that the access offers", async () => {

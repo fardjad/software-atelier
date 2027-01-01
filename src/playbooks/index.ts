@@ -48,11 +48,17 @@ export {
   type HashChange,
 } from "./hyperagentic/model/grilling/index.ts";
 export {
+  type Goal,
+  goalSchema,
+  type Measure,
+  type MeasureResult,
+  measureSchema,
+} from "./hyperagentic/model/impact/index.ts";
+export {
   type BuildReport,
   type CheckResult,
   type ExecutablePlan,
   type PlanCheck,
-  type PlanMeasure,
   type PlanStep,
   type PlanStepStatus,
   planSchema,

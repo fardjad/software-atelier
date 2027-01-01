@@ -56,7 +56,7 @@ async function setup() {
       decision,
       `about-it-${name}`,
     );
-    const chain = { problem: name, needsModel };
+    const chain = { problem: name, needsModel, needsImpact: false };
     await useCases.saveRecord.upsertRecord("chains", chain, `chain-${name}`);
   };
   return { useCases, page, drifted, decide };
@@ -143,13 +143,13 @@ describe("what drifts", () => {
   test("a page that nobody has written is never drifted, and starts out aligned", async () => {
     const { page, drifted } = await setup();
     const template = HYPERAGENTIC_PAGE_TEMPLATES.find(
-      (t) => t.id === "solution-measures",
+      (t) => t.id === "solution-direction",
     );
     const body = template?.initialBody ?? "";
     expect(body).not.toBe("");
     const save = (text: string, dependsOn = ["slow"]) =>
-      page("measures", "discuss", "solution-measures", dependsOn, text);
-    const id = "page:measures";
+      page("direction", "discuss", "solution-direction", dependsOn, text);
+    const id = "page:direction";
     await save(body, []);
     await page("slow", "discover", "problem-brief", [], "Written later");
     expect(await drifted()).not.toContain(id);

@@ -28,7 +28,6 @@ import type {
   PlanStep,
 } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 
-import type { PlanMeasure } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { moveTime } from "./support/clock.ts";
 import { newWorkspace, repositoryOf } from "./support/workspace.ts";
@@ -42,6 +41,11 @@ const step = (
   ...more,
 });
 const open = { status: "pending" };
+/** A goal that is a text, and a result that meets it. */
+const measuredOnce = (value: string) => {
+  const goal = { kind: "text", text: "It feels fast" };
+  return { goal, results: [{ goal, value, met: true, at: "now" }] };
+};
 
 /** The problems `a` and `b`, each with a discussion, and a page for the plan. */
 async function setup() {
@@ -70,7 +74,7 @@ async function setup() {
     await page(slug, "discover", "problem-brief");
     await useCases.saveRecord.upsertRecord(
       "chains",
-      { problem: slug, needsModel: false },
+      { problem: slug, needsModel: false, needsImpact: false },
       `chain-${slug}`,
     );
   };
@@ -428,35 +432,9 @@ describe("what an iteration keeps", () => {
   test("the page of the plan leaves before a finished chain", async () => {
     const { useCases, page, plan, savedPlan, chain, states, settle } =
       await setup();
-    const measure: PlanMeasure = {
-      id: "speed",
-      name: "Speed",
-      target: "10 s",
-      timeframe: "One week",
-    };
-    await plan([step("s", ["a"]), step("t", ["b"])], {
-      measures: [measure],
-    });
-    await useCases.saveRecord.upsertRecord(
-      "measures",
-      {
-        id: "speed",
-        name: "Speed",
-        target: "",
-        observed: "Yes",
-        status: "met",
-      },
-      "speed",
-    );
-    await useCases.saveRecord.upsertRecord("assessment", { summary: "Faster" });
+    await plan([step("s", ["a"]), step("t", ["b"])]);
     await settle();
-    const first = await useCases.closeIteration.closeIteration("", [
-      "the-plan",
-    ]);
-    expect(artifactsOf(first)).toMatchObject({
-      measures: ["speed"],
-      assessment: { summary: "Faster" },
-    });
+    await useCases.closeIteration.closeIteration("", ["the-plan"]);
     expect(await chain("a")).toMatchObject({ steps: ["s"], gap: null });
 
     const second = await useCases.closeIteration.closeIteration("", [
@@ -466,38 +444,24 @@ describe("what an iteration keeps", () => {
     expect(second.artifacts?.executedStepTitles).toEqual(["Step s"]);
     expect(artifactsOf(second).chains?.[0]?.steps).toHaveLength(1);
 
-    const warnings = async () =>
-      (await useCases.validate.validateInitiative()).issues
-        .map((i) => i.code)
-        .filter((c) => c === "plan-measure-id-reused");
-    expect(await warnings()).toEqual([]);
     await page("the-plan", "plan", "executable-plan");
     const archivedSteps = (await savedPlan()).archivedSteps ?? [];
     await plan([], { archivedSteps });
     await settle();
     expect((await states())["the-plan"]).toBe("open");
-    await plan([step("new", ["b"], open)], {
-      archivedSteps,
-      measures: [{ id: "speed", name: "Speed" }],
-    });
-    expect(await warnings()).toEqual(["plan-measure-id-reused"]);
   });
 
-  test("the assessment and the report of an earlier plan stay out", async () => {
+  test("the report of an earlier plan stays out", async () => {
     const { useCases, plan, savedPlan, settle } = await setup();
     const upsertRecord = (collection: string, data: object) =>
       useCases.saveRecord.upsertRecord(collection, data as never);
     const close = async () =>
       artifactsOf(await useCases.closeIteration.closeIteration());
     await plan([step("s", ["a"]), step("t", ["b"], open)]);
-    await upsertRecord("assessment", { summary: "Faster" });
     await upsertRecord("report", { status: "passed", summary: "Built" });
     await settle();
     moveTime(1000);
-    expect(await close()).toMatchObject({
-      assessment: { summary: "Faster" },
-      reportSummary: "Built",
-    });
+    expect(await close()).toMatchObject({ reportSummary: "Built" });
 
     moveTime(1000);
     const { archivedSteps = [] } = await savedPlan();
@@ -505,27 +469,31 @@ describe("what an iteration keeps", () => {
     await upsertRecord("report", { status: "passed", summary: "Built b" });
     await settle();
     const second = await close();
-    expect(second.assessment).toBeUndefined();
     expect(second).toMatchObject({ reportSummary: "Built b" });
   });
 
-  test("search finds the Impact summary archived with an iteration", async () => {
-    const { useCases, plan, settle } = await setup();
+  test("the measures of an impact page go with it, and the search finds them", async () => {
+    const { useCases, page, plan, chain, settle } = await setup();
     await plan([step("s", ["a"]), step("t", ["b"], open)]);
-    const summary = "Reconciliation now takes seconds.";
-    await useCases.saveRecord.upsertRecord("assessment", { summary });
-    await settle();
-    const iteration = await useCases.closeIteration.closeIteration();
-    await useCases.saveRecord.upsertRecord("assessment", {
-      summary: "The live summary changed.",
+    await page("faster", "impact", "impact", ["a"]);
+    await useCases.saveRecord.upsertRecord("measures", {
+      ...{ id: "speed", page: "faster", name: "Speed" },
+      ...measuredOnce("Reconciliation now takes seconds."),
     });
+    await settle();
+    expect((await chain("a")).gap).toBeNull();
+    const iteration = await useCases.closeIteration.closeIteration();
+    expect(artifactsOf(iteration).measures).toMatchObject([
+      { id: "speed", results: [{ met: true }] },
+    ]);
+    const { records } = await useCases.readSnapshot.getSnapshot();
+    expect(records.measures ?? []).toEqual([]);
 
     const filter = { kinds: ["iteration"] };
     const expected = [
       {
-        title: "Iteration #1 · Atelier Impact",
-        snippet: summary,
-        path: `iterations/${iteration.id}/impact`,
+        title: "Iteration #1 · Speed",
+        path: `iterations/${iteration.id}/measure-speed`,
         anchorId: iteration.id,
       },
     ];

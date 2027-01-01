@@ -10,9 +10,7 @@ import {
   decisionTasks,
 } from "../../model/decisions/index.ts";
 import {
-  CHECK_MEASURES_ACTION,
   planReportTasks,
-  RECORD_MEASURES_INSTRUCTIONS,
   REVIEW_ORDER_RULE,
   STEP_SIZE_RULE,
 } from "../../model/plans/index.ts";
@@ -67,16 +65,16 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
   earlierIds: ["hyperagentic-software"],
   name: "Hyperagentic Software",
   description:
-    "Four phases for building software: understand the problem, decide, model, and plan. Decisions that are hard to reverse get the most attention.",
+    "Five phases for building software: understand the problem, decide, model, plan, and see if it helped. Decisions that are hard to reverse get the most attention.",
   version: "2.0.0",
   dataVersion: HYPERAGENTIC_DATA_VERSION,
   upgrades: HYPERAGENTIC_UPGRADES,
   requiredPhases: ["discover", "plan"],
   templateDependencies: [
     {
-      fromPageType: "solution-measures",
+      fromPageType: "solution-direction",
       dependsOnPageType: "problem-brief",
-      reason: "Solution direction & measures build on Problem Brief",
+      reason: "The solution direction builds on the problem brief",
     },
   ],
   sidebarViews: [
@@ -156,19 +154,18 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         instructions:
           "Name the problem in Discover in `dependsOn` of each page that discusses it, and in `problems` of each decision. A link in the text is not enough. Start with the one-way doors.",
         outcomes: [
-          "The direction of the solution, its constraints, and its measures, linked to a problem from Discover",
+          "The direction of the solution, and its constraints, linked to a problem from Discover",
           "A verdict and the reasons for each one-way door",
           "No open questions about decisions",
         ],
       },
       completionCriteria: [
         {
-          id: "discuss-measures",
-          label:
-            "There is a page with the direction of the solution and its measures",
+          id: "discuss-direction",
+          label: "There is a page with the direction of the solution",
           rule: {
             kind: "page-type-progressed",
-            pageType: "solution-measures",
+            pageType: "solution-direction",
             minCount: 1,
           },
         },
@@ -278,13 +275,13 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
       order: 40,
       defaultEnabled: true,
       cover: {
-        goal: "Write a small plan that says what must hold, run its checks, keep the documentation of the project up to date, and record what came of it.",
-        instructions: `Keep only steps that are not done yet. If the code changes, include the documentation that it affects, such as the README. Run all checks and submit a build report. ${RECORD_MEASURES_INSTRUCTIONS}`,
+        goal: "Write a small plan that says what must hold, run its checks, and keep the documentation of the project up to date.",
+        instructions:
+          "Keep only steps that are not done yet. If the code changes, include the documentation that it affects, such as the README. Run all checks and submit a build report.",
         outcomes: [
           "A plan with steps, invariants, constraints, and checks",
           "Documentation that matches the code",
           "A build report with all checks passed",
-          "Measures recorded, so that settled pages can be archived",
         ],
       },
       completionCriteria: [
@@ -319,29 +316,64 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
       ],
     },
+    {
+      id: "impact",
+      label: "5. Impact",
+      shortLabel: "Impact",
+      description: "What should get better, and if it did.",
+      order: 50,
+      defaultEnabled: false,
+      cover: {
+        goal: "Say what should get better for each problem before the work starts, and find out afterwards if it did.",
+        instructions:
+          "Write a page for a problem, or for several, with their slugs in `dependsOn`. Give it few measures, each with a goal. A problem that is too small for this needs no impact page if somebody says so in the list of chains.",
+        outcomes: [
+          "For each problem, an impact page, or that it needs none",
+          "A goal for each measure, from before the work",
+          "Results with their evidence, from after the work",
+        ],
+      },
+      completionCriteria: [
+        {
+          id: "impact-page",
+          label: "There is an impact page",
+          rule: {
+            kind: "page-type-progressed",
+            pageType: "impact",
+            minCount: 1,
+          },
+        },
+        {
+          id: "impact-measures",
+          label: "There is at least one measure",
+          rule: {
+            kind: "collection-min-count",
+            collection: "measures",
+            minCount: 1,
+          },
+        },
+      ],
+    },
   ],
   templates: HYPERAGENTIC_PAGE_TEMPLATES,
   skillFragment: `## Hyperagentic Software, the embedded Playbook
 
-Its phases are Discover, Discuss, Model, and Plan. Its command is \`atelier hyperagentic\`, and \`atelier hyperagentic --help\` lists everything in it. Its collections, which you reach with \`atelier hyperagentic record <list|get|upsert|delete> <collection>\`:
+Its phases are Discover, Discuss, Model, Plan, and Impact. Its command is \`atelier hyperagentic\`, and \`atelier hyperagentic --help\` lists everything in it. Its collections, which you reach with \`atelier hyperagentic record <list|get|upsert|delete> <collection>\`:
 - \`decisions\`: choices that the work builds on. The id comes from the title. They have \`topic\`, which groups them in the browser (use one that other decisions already have if it fits), \`reversalCost\` (\`one-way\` or \`cheap\`), \`verdict\`, \`rationale\`, \`dependsOn\`, \`problems\` (the slugs of the problems that it is about), \`noWork\` (true if the user decided that these problems need no work), \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
-- \`chains\`: whether a problem needs a model (\`needsModel\`). There is one record for each problem, with \`problem\` as the slug of its page and the id \`chain-<slug>\`
+- \`chains\`: whether a problem needs a model (\`needsModel\`) and an impact page (\`needsImpact\`). There is one record for each problem, with \`problem\` as the slug of its page and the id \`chain-<slug>\`
 - \`questions\`: what only the user can answer (\`status\` is \`open\` or \`answered\`), with \`options\`. A page shows the one that belongs to it with \`[[hyperagentic:question:<id>]]\` on a line of its own
 - \`grillings\`: the last grilling of a page, with its rounds. Only change it with the operations for it
 - \`glossary\`: terms that everybody uses in the same way (\`area\`, \`term\`, \`definition\`)
 - \`diagrams\`: interactive \`svg-declarative\` or \`mermaid\` diagrams. A page shows one with \`[[hyperagentic:diagram:<id>]]\` on a line of its own
 - \`sources\`: evidence for the work, such as notes, links, and files
-- \`plan\` (one record, so leave out its id): its steps, constraints, checks, and measures
+- \`plan\` (one record, so leave out its id): its steps, constraints, and checks
 - \`report\` (one record, so leave out its id): the build report, which says what came of the plan
-- \`measures\`: the observed results matched by id to the measure definitions on the plan
-- \`assessment\` (one record, so leave out its id): the summary and optional outcome of those results
+- \`measures\`: what the impact pages want to reach. Each has its \`page\`, a \`name\`, a \`goal\`, and its \`results\`, which Atelier only adds to. Leave \`results\` out if you change something else
 - \`tests\` (one record): all tests of the project, by layer of the test pyramid. Only change it with \`import-tests\` and \`describe-tests\`, and read it with \`show-tests\`
 
 ${TEST_LAYER_RULE}
 
-${RECORD_MEASURES_INSTRUCTIONS}
-
-The chain of a problem: its discussion, a model if it needs one, and the steps of the plan. Atelier shows it, and \`atelier hyperagentic list-chains\` says what is missing first. These links make it:
+The chain of a problem: its discussion, a model if it needs one, the steps of the plan, and its impact. Atelier shows it, and \`atelier hyperagentic list-chains\` says what is missing first. These links make it:
 ${CHAIN_RULES.map((rule) => `- ${rule}`).join("\n")}
 
 Making a plan: if the work changes how something behaves for users or maintainers, the plan also needs a step for the documentation that describes it, such as \`README.md\` and \`docs/\`. A plan with risky or larger code changes also needs a step with the role \`hyperagentic.reviewer\` that depends on the steps it reviews. Nobody reviews the code otherwise. Leave it out for small changes. The plan page then says that there is no review, and the user decides. ${REVIEW_ORDER_RULE} \`atelier validate\` warns about a plan that does it differently.
@@ -413,7 +445,6 @@ export const hyperagenticBundle: PlaybookBundle = {
   signalActions: [
     "answer-question",
     "apply-decision",
-    CHECK_MEASURES_ACTION,
     "close-gap",
     "execute-plan",
     "fetch-source",

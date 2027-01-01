@@ -80,7 +80,7 @@ function PartState({
 
 /** Where the first gap can be closed, if that is a place and not work for an agent. */
 export function gapPath(
-  { gap, problem }: ProblemChain,
+  { gap, goals, problem }: ProblemChain,
   { pages }: Pick<ClientSnapshot, "pages">,
 ): string | null {
   const planPage = pages.find((p) => p.pageType === "executable-plan");
@@ -97,6 +97,11 @@ export function gapPath(
       return planPage
         ? `/pages/${planPage.slug}#${stepAnchor(gap.about ?? "")}`
         : "/phases/plan";
+    case "not-measured":
+    case "goal-not-met": {
+      const goal = goals.find(({ measure }) => measure.id === gap.about);
+      return goal ? `/pages/${goal.measure.page}` : "/phases/impact";
+    }
     default:
       return null;
   }
@@ -108,6 +113,8 @@ const GAP_LINKS = {
   "open-question": "Answer the question",
   "to-accept": "Accept the decision",
   "step-not-done": "Open the plan",
+  "not-measured": "Open the impact page",
+  "goal-not-met": "Open the impact page",
 } as const;
 
 const LINK = "font-semibold underline underline-offset-2";
@@ -124,6 +131,38 @@ function PageLinks({ pages }: { readonly pages: readonly Page[] }) {
   ));
 }
 
+/** Whether a chain needs a page. Only somebody can say that. */
+function NeedChoice({
+  id,
+  label,
+  yes,
+  value,
+  disabled,
+  onChoose,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly yes: string;
+  readonly value: boolean | undefined;
+  readonly disabled: boolean;
+  readonly onChoose: (answer: boolean) => void;
+}) {
+  return (
+    <select
+      id={id}
+      aria-label={label}
+      disabled={disabled}
+      value={value === undefined ? "" : value ? "yes" : "no"}
+      onChange={(e) => onChoose(e.target.value === "yes")}
+      className="at-input mt-1 px-1.5 py-1 text-xs"
+    >
+      {value === undefined && <option value="">Choose</option>}
+      <option value="yes">{yes}</option>
+      <option value="no">Needs none</option>
+    </select>
+  );
+}
+
 function ChainRow({
   chain,
   snapshot,
@@ -136,9 +175,11 @@ function ChainRow({
   readonly onCloseIteration?: (() => void) | undefined;
 }) {
   const modelId = useId();
+  const impactId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { problem, discussions, models, needsModel, noWork, gap } = chain;
+  const { problem, discussions, models, impacts, noWork, gap } = chain;
+  const { needsModel, needsImpact } = chain;
 
   const run = async (change: () => Promise<unknown>) => {
     setBusy(true);
@@ -152,10 +193,15 @@ function ChainRow({
       setBusy(false);
     }
   };
-  const chooseModel = (value: string) =>
+  const choose = (answer: Pick<ProblemChain, "needsModel" | "needsImpact">) =>
     run(() => {
       const id = chainIdOf(problem.slug);
-      const data = { problem: problem.slug, needsModel: value === "yes" };
+      const data = {
+        problem: problem.slug,
+        needsModel,
+        needsImpact,
+        ...answer,
+      };
       return upsertRecord(PLAYBOOK, "chains", data, id);
     });
   const send = (choice: { readonly chosenAgent?: string }) =>
@@ -230,10 +276,14 @@ function ChainRow({
         </WithAgentChoice>
       );
     }
-    if (gap.kind === "model-unknown") {
+    if (gap.kind === "model-unknown" || gap.kind === "impact-unknown") {
+      const isModel = gap.kind === "model-unknown";
       return (
-        <label htmlFor={modelId} className="cursor-pointer font-semibold">
-          Say if it needs a model
+        <label
+          htmlFor={isModel ? modelId : impactId}
+          className="cursor-pointer font-semibold"
+        >
+          Say if it needs {isModel ? "a model" : "an impact page"}
         </label>
       );
     }
@@ -255,22 +305,35 @@ function ChainRow({
       <>
         <PageLinks pages={models} />
         {!noWork && mayDo("write") && (
-          <select
+          <NeedChoice
             id={modelId}
-            aria-label={`Model for ${problem.title}`}
+            label={`Model for ${problem.title}`}
+            yes="Needs a model"
+            value={needsModel}
             disabled={busy}
-            value={needsModel === undefined ? "" : needsModel ? "yes" : "no"}
-            onChange={(e) => void chooseModel(e.target.value)}
-            className="at-input mt-1 px-1.5 py-1 text-xs"
-          >
-            {needsModel === undefined && <option value="">Choose</option>}
-            <option value="yes">Needs a model</option>
-            <option value="no">Needs none</option>
-          </select>
+            onChoose={(answer) => void choose({ needsModel: answer })}
+          />
         )}
       </>
     ),
     plan: chain.steps.length > 0 && <PageLinks pages={planPage} />,
+    // A page answers the question itself.
+    impact:
+      impacts.length > 0 ? (
+        <PageLinks pages={impacts} />
+      ) : (
+        !noWork &&
+        mayDo("write") && (
+          <NeedChoice
+            id={impactId}
+            label={`Impact page for ${problem.title}`}
+            yes="Needs an impact page"
+            value={needsImpact}
+            disabled={busy}
+            onChoose={(answer) => void choose({ needsImpact: answer })}
+          />
+        )
+      ),
   };
 
   return (
@@ -288,7 +351,7 @@ function ChainRow({
           </div>
         )}
       </th>
-      {(["discuss", "model", "plan"] as const).map((part) => (
+      {(["discuss", "model", "plan", "impact"] as const).map((part) => (
         <td key={part} className="space-y-1 p-3">
           <PartState chain={chain} part={part} />
           <div className="at-text-support">{cells[part]}</div>
@@ -321,8 +384,9 @@ export function ChainList({
       <header>
         <h2 className="text-base font-bold">Chains ({chains.length})</h2>
         <p className="at-text-support mt-1 text-xs leading-relaxed">
-          Each problem has a chain: its discussion, a model if it needs one, and
-          the steps of the plan. The last column has what is missing first.
+          Each problem has a chain: its discussion, a model if it needs one, the
+          steps of the plan, and what should get better. The last column has
+          what is missing first.
         </p>
       </header>
       {chains.length === 0 ? (
@@ -338,7 +402,7 @@ export function ChainList({
               : `${open} of ${chains.length} ${chains.length === 1 ? "has" : "have"} a gap.`}
           </p>
           <div className="at-surface overflow-x-auto border">
-            <table className="w-full min-w-[46rem] text-xs">
+            <table className="w-full min-w-[56rem] text-xs">
               <thead>
                 <tr className="at-border-subtle at-text-muted border-b text-left">
                   {[...CHAIN_PARTS.map((p) => PART_LABELS[p]), "Next"].map(

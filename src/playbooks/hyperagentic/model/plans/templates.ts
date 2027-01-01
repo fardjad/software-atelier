@@ -42,7 +42,7 @@ State the exact outcome and why it matters.
 - Unit / invariant tests:
 - Architectural fitness functions:
 - Documentation lint/format checks:
-- Acceptance checks, and what the measures need:
+- Acceptance checks:
 
 ## Build Report
 
@@ -60,7 +60,7 @@ When the checks ran and the documentation is up to date, submit the build report
       label: "Write the plan from the pages",
       signalAction: "update-page",
       prompt:
-        "Write or update the plan (intent, invariants, constraints, steps, checks, and measures) from the pages and decisions of Discover, Discuss, and Model. Add a step for the documentation if the work changes how something behaves. Add a step with the role `hyperagentic.reviewer` after risky or larger code changes. " +
+        "Write or update the plan (intent, invariants, constraints, steps, and checks) from the pages and decisions of Discover, Discuss, and Model. Add a step for the documentation if the work changes how something behaves. Add a step with the role `hyperagentic.reviewer` after risky or larger code changes. " +
         REVIEW_ORDER_RULE +
         " " +
         STEP_SIZE_RULE +

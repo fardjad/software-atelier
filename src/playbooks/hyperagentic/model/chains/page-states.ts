@@ -5,14 +5,11 @@ import {
   type PageState,
   pageArtifactId,
 } from "../../../../model/index.ts";
-import {
-  type ExecutablePlan,
-  measuresOf,
-  type PlanStep,
-} from "../plans/index.ts";
+import type { ExecutablePlan, PlanStep } from "../plans/index.ts";
 import { gapText } from "./chain-texts.ts";
 import {
   artifactsOf,
+  type ChainGapKind,
   type ChainState,
   chainPages,
   chainsOf,
@@ -29,9 +26,16 @@ const FROM_LEAST_ADVANCED: readonly PageState[] = [
   "settled",
 ];
 
+/** What is left when somebody has written and decided everything. The gaps are in order. */
+const WHILE_ALIGNED: readonly ChainGapKind[] = [
+  "step-not-done",
+  "not-measured",
+  "goal-not-met",
+];
+
 const stateOfChain = ({ gap }: ProblemChain): PageState => {
   if (!gap) return "settled";
-  return gap.kind === "step-not-done" ? "aligned" : "open";
+  return WHILE_ALIGNED.includes(gap.kind) ? "aligned" : "open";
 };
 
 const areDone = (steps: readonly PlanStep[]): boolean =>
@@ -174,11 +178,5 @@ function stateOfPlanPage({
     (s) => !s.planInIteration && (!s.inIteration || listed.has(s.id)),
   );
   if (steps.length === 0 && ownArchived.length === 0) return "open";
-  const withResults = new Set(
-    measuresOf(records)
-      .filter((m) => m.observed.trim())
-      .map((m) => m.id),
-  );
-  const isMeasured = (plan?.measures ?? []).every((m) => withResults.has(m.id));
-  return areDone(steps) && isMeasured ? "settled" : "aligned";
+  return areDone(steps) ? "settled" : "aligned";
 }

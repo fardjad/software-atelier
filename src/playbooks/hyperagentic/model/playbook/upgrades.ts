@@ -4,6 +4,7 @@ import {
   decisionLockUpgrade,
   decisionReversalUpgrade,
 } from "../decisions/index.ts";
+import { impactPageUpgrade } from "../impact/index.ts";
 import {
   archivedAssessmentUpgrade,
   assessmentRecordUpgrade,
@@ -14,7 +15,7 @@ import {
 
 /** How a coding agent upgrades the data of this Playbook. Entries for older versions stay. */
 
-export const HYPERAGENTIC_DATA_VERSION = 7;
+export const HYPERAGENTIC_DATA_VERSION = 8;
 
 export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
   {
@@ -72,5 +73,10 @@ ${decisionLockUpgrade}`,
 - In \`.local/agents/external.json\`, in the agents with the \`initiativeId\` of the initiative, change the same names in \`roles\`, also in \`before\`.
 - In \`.local/agents/usage/<id>.jsonl\` and in every \`.local/agents/runs/<id>/run-*.json\`, change \`roleId\`.
 - Leave \`.local/agents/personal.json\` as it is. Atelier renames the roles there itself, together with the model keys in the password store.`,
+  },
+  {
+    to: 8,
+    git: `
+${impactPageUpgrade}`,
   },
 ];

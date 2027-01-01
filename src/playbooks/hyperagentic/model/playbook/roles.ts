@@ -5,11 +5,7 @@ import {
 } from "../../../../model/index.ts";
 import { CHAIN_RULES, researcherRole } from "../chains/index.ts";
 import { ASK_RESEARCHER } from "../decisions/index.ts";
-import {
-  CHECK_MEASURES_ACTION,
-  PLAN_ROLES,
-  STEP_SIZE_RULE,
-} from "../plans/index.ts";
+import { PLAN_ROLES, STEP_SIZE_RULE } from "../plans/index.ts";
 import { UPDATE_TESTS_ACTION } from "../tests/index.ts";
 
 const LINKS = `Atelier shows the way from each problem to its solution as a chain, and these links make it. ${CHAIN_RULES.join(" ")}`;
@@ -43,7 +39,6 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
     comment: "editor",
     reconcile: "editor",
     "update-page": "editor",
-    [CHECK_MEASURES_ACTION]: "editor",
     "apply-decision": "editor",
     "self-dev-edit": "implementer",
     [UPDATE_TESTS_ACTION]: "implementer",

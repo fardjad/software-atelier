@@ -4,7 +4,6 @@ import type {
   OriginResult,
   RecordRef,
 } from "../../../../model/index.ts";
-import type { PlanMeasure } from "./measures.ts";
 
 export type PlanStepStatus =
   "pending" | "in-progress" | "on-hold" | "waiting" | "done" | "blocked";
@@ -81,7 +80,6 @@ export interface ExecutablePlan {
   readonly steps: readonly PlanStep[];
   readonly archivedSteps?: readonly PlanStep[];
   readonly checks: readonly PlanCheck[];
-  readonly measures: readonly PlanMeasure[];
   readonly reportInstruction: string;
   readonly updatedAt: string;
 }
@@ -169,18 +167,6 @@ export const planSchema = z.looseObject({
       }),
     )
     .default([]),
-  measures: z
-    .array(
-      z.looseObject({
-        id: z.string().min(1),
-        name: z.string().min(1),
-        target: z.string().default(""),
-        timeframe: z.string().default(""),
-        dataSource: z.string().optional(),
-        extractionTool: z.string().optional(),
-      }),
-    )
-    .default([]),
   reportInstruction: z.string().default(""),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
@@ -219,7 +205,6 @@ export const WRITTEN_PLAN_FIELDS = {
   steps: false,
   archivedSteps: false,
   checks: true,
-  measures: true,
   reportInstruction: true,
   updatedAt: false,
 } as const satisfies Record<keyof typeof planSchema.shape, boolean>;

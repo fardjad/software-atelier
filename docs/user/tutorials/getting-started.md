@@ -34,7 +34,7 @@ The workspace is empty, so Atelier asks for your first initiative, which is one 
 
 Atelier makes the id `payment-retries` from the title. It is the name of the folder in `.atelier/initiatives/`, and commands use it. You can change it in the dialog, but not later.
 
-You see the overview of the initiative. It says what waits for you, such as open questions, and lists the current pages and the last iteration. The Playbook that comes with Atelier has four phases: Discover, Discuss, Model, and Plan. A new initiative starts with Discover and Plan, each with a page to fill in. The sidebar lists the others, and a click adds one.
+You see the overview of the initiative. It says what waits for you, such as open questions, and lists the current pages and the last iteration. The Playbook that comes with Atelier has five phases: Discover, Discuss, Model, Plan, and Impact. A new initiative starts with Discover and Plan, each with a page to fill in. The sidebar lists the others, and a click adds one.
 
 ## 3. Connect your agent
 
@@ -89,7 +89,7 @@ The browser shows the new text without a reload, and the summary at your comment
 
 ## 6. Follow the problem to its solution
 
-Open **Chains**, the first entry under Discover. Each problem has a chain: its discussion, a model if it needs one, and the steps of the plan. The list has one row for your problem, and its last column says what comes next. You press buttons there and decide, and your agent does the work in between. The commands below show what it runs. You can also run them yourself, while `atelier serve` is still running. They use the same key as your agent, so what you run counts as yours.
+Open **Chains**, the first entry under Discover. Each problem has a chain: its discussion, a model if it needs one, the steps of the plan, and its impact. The list has one row for your problem, and its last column says what comes next. You press buttons there and decide, and your agent does the work in between. The commands below show what it runs. You can also run them yourself, while `atelier serve` is still running. They use the same key as your agent, so what you run counts as yours.
 
 1. **Describe the problem.** Press **Describe the problem**, and say what is wrong today. You can edit the page yourself, or ask your agent with a comment:
 
@@ -103,10 +103,10 @@ Open **Chains**, the first entry under Discover. Each problem has a chain: its d
    atelier page upsert --slug retry-once --phase discuss --type note --title "Retry without charging twice" --depends-on 01-problem-brief --body "Send one key with each payment, or stop retrying. I recommend the key."
    ```
 
-3. **Say if it needs a model.** A model describes terms, flows, or a structure before somebody builds them. This problem is small, so choose **Needs none** in the column Model. This saves a record:
+3. **Say what it needs.** A model describes terms, flows, or a structure before somebody builds them. This problem is small, so choose **Needs none** in the column Model. An impact page says what should get better and how to see it. You want to know if customers still pay twice, so choose **Needs an impact page** in the column Impact. Both are in one record:
 
    ```bash
-   atelier hyperagentic record upsert chains --id chain-01-problem-brief --json '{"problem": "01-problem-brief", "needsModel": false}'
+   atelier hyperagentic record upsert chains --id chain-01-problem-brief --json '{"problem": "01-problem-brief", "needsModel": false, "needsImpact": true}'
    ```
 
 4. **Decide.** Press **Prepare the decision**. The agent proposes one that names the problem:
@@ -117,15 +117,31 @@ Open **Chains**, the first entry under Discover. Each problem has a chain: its d
 
    Only you can accept it. Follow **Accept the decision** in the list, and press **Accept**.
 
-5. **Plan the work.** Press **Add steps to the plan**. The step names the problem that it solves in `carriesOut`:
+5. **Say what should get better.** Press **Write the impact page**. The agent writes a page for the problem, and gives it a measure with a goal:
+
+   ```bash
+   atelier page upsert --slug nobody-pays-twice --phase impact --type impact --title "Nobody pays twice" --depends-on 01-problem-brief --body "Today, about 3 customers a week pay twice. Nobody should."
+   ```
+
+   ```bash
+   atelier hyperagentic record upsert measures --id double-payments --json '{"page": "nobody-pays-twice", "name": "Customers who pay twice", "goal": {"kind": "number", "compare": "at-most", "value": 0, "unit": "a week"}}'
+   ```
+
+6. **Plan the work.** Press **Add steps to the plan**. The step names the problem that it solves in `carriesOut`:
 
    ```bash
    atelier hyperagentic record upsert plan --json '{"title": "Payments", "steps": [{"id": "payment-key", "title": "Send a key with each payment", "carriesOut": ["01-problem-brief"]}]}'
    ```
 
-6. **Build it.** Open the page of the plan, and execute the step. Your agent gets it as a task, changes the code, and finishes the task as in part 5.
+7. **Build it.** Open the page of the plan, and execute the step. Your agent gets it as a task, changes the code, and finishes the task as in part 5.
 
-7. **Archive it.** The chain is finished, so its row says **Archive it**. Press it, and close the iteration. The command for this is:
+8. **See if it helped.** The row says that the measure has no result yet, because only a result from after the work counts. Find out how many customers paid twice since then, and save it with its evidence:
+
+   ```bash
+   atelier hyperagentic record upsert measures --id double-payments --json '{"page": "nobody-pays-twice", "name": "Customers who pay twice", "goal": {"kind": "number", "compare": "at-most", "value": 0, "unit": "a week"}, "results": [{"goal": {"kind": "number", "compare": "at-most", "value": 0, "unit": "a week"}, "value": 0, "at": "2027-01-01", "evidence": "No double payments in the log of the shop"}]}'
+   ```
+
+9. **Archive it.** The chain is finished, so its row says **Archive it**. Press it, and close the iteration. The command for this is:
 
    ```bash
    atelier iteration close --summary "Nobody is charged twice"

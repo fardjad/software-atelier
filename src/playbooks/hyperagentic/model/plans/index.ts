@@ -1,23 +1,8 @@
 export { addPlanEdges } from "./alignment.ts";
 export {
-  ASSESSMENT_COLLECTION,
-  MEASURES_COLLECTION,
   PLAN_COLLECTION,
   REPORT_COLLECTION,
 } from "./collections.ts";
-export {
-  assessmentOf,
-  CHECK_MEASURES_ACTION,
-  type ImpactOutcome,
-  type MeasureStatus,
-  measureSchema,
-  measuresOf,
-  outcomeSchema,
-  type PlanAssessment,
-  type PlanMeasure,
-  RECORD_MEASURES_INSTRUCTIONS,
-  type RecordedMeasure,
-} from "./measures.ts";
 export {
   checkPlan,
   checkPlanDelete,
@@ -64,7 +49,6 @@ export {
   planRoleUpgrade,
 } from "./upgrades.ts";
 export {
-  validateArchivedMeasures,
   validatePlanPage,
   validatePlanSteps,
   validateReviewOverlap,

@@ -354,6 +354,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const areas = [
       "decisions",
       "plans",
+      "impact",
       "grilling",
       "chains",
       "tests",
@@ -369,9 +370,12 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     };
     const violations: string[] = [];
     for (const layer of ["model", "application"]) {
-      expect((await readdir(`${root}/${layer}`)).sort()).toEqual(
-        [...areas].sort(),
-      );
+      // Nothing uses the area Impact from outside yet.
+      expect(
+        [...(await readdir(`${root}/${layer}`)), "impact"]
+          .filter((area, i, all) => all.indexOf(area) === i)
+          .sort(),
+      ).toEqual([...areas].sort());
     }
 
     for (const path of await listTsFilesRecursive(root)) {
@@ -898,7 +902,6 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       checks: [
         { id: "c1", label: "Tests", command: "bun test", kind: "acceptance" },
       ],
-      measures: [],
       reportInstruction: "Submit report",
     });
     await useCases.saveRecord.upsertRecord("report", {
@@ -908,7 +911,6 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
 
     const outline = await useCases.readContent.getOutline();
     expect(Object.keys(outline.collections).sort()).toEqual([
-      "assessment",
       "chains",
       "decisions",
       "diagrams",

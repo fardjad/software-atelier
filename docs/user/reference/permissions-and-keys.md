@@ -211,7 +211,6 @@ POST /api/initiatives/:initiative/playbooks/hyperagentic/decisions/:id/confirm  
 POST /api/initiatives/:initiative/playbooks/hyperagentic/decisions/:id/correct             send-work
 POST /api/initiatives/:initiative/playbooks/hyperagentic/grillings                         send-work
 POST /api/initiatives/:initiative/playbooks/hyperagentic/grillings/:page/stop              write
-PUT /api/initiatives/:initiative/playbooks/hyperagentic/impact                             write
 GET /api/initiatives/:initiative/playbooks/hyperagentic/operations                         read
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/:name                  read
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/continue-grilling      send-work

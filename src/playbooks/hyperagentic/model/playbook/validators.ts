@@ -1,6 +1,5 @@
 import type { PlaybookValidator } from "../../../../model/index.ts";
 import {
-  artifactsOf,
   validateChainLinks,
   validateDiagramsAndEmbeds,
 } from "../chains/index.ts";
@@ -9,8 +8,8 @@ import {
   validateDecisionPageLinks,
   validateReplacedDecisionLinks,
 } from "../decisions/index.ts";
+import { validateMeasures } from "../impact/index.ts";
 import {
-  validateArchivedMeasures,
   validatePlanPage,
   validatePlanSteps,
   validateReviewOverlap,
@@ -25,13 +24,5 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
   validatePlanPage,
   validatePlanSteps,
   validateReviewOverlap,
-  (input) =>
-    validateArchivedMeasures(
-      input,
-      new Set(
-        (input.iterations ?? []).flatMap(
-          (it) => artifactsOf(it).measures ?? [],
-        ),
-      ),
-    ),
+  validateMeasures,
 ];

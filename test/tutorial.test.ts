@@ -15,7 +15,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
   const commands = [...part.matchAll(/```bash\n\s*(.+)\n\s*```/g)].map(
     ([, command = ""]) => command,
   );
-  expect(commands).toHaveLength(6);
+  expect(commands).toHaveLength(9);
   const dir = newWorkspace();
   try {
     await serverFor(dir);
@@ -24,13 +24,26 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       expect([command, code, err]).toEqual([command, 0, ""]);
       return out;
     };
-    const nextIs = async (text: string) => {
+    const nextIs = async (text?: string) => {
       const list = JSON.parse(
         await works("atelier hyperagentic list-chains --format json"),
       );
       expect(list.data.chains[0]?.gap?.text).toBe(text);
     };
-    const [describe, discuss, model, decide, plan, close] = commands as [
+    const [
+      describe,
+      discuss,
+      needs,
+      decide,
+      page,
+      measure,
+      plan,
+      result,
+      close,
+    ] = commands as [
+      string,
+      string,
+      string,
       string,
       string,
       string,
@@ -44,7 +57,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
     await nextIs("No discussion yet");
     await works(discuss);
     await nextIs("No accepted decision yet");
-    await works(model);
+    await works(needs);
     await works(decide);
     await nextIs("1 decision to accept");
     // What the user clicks, and what the agent does with the step.
@@ -62,6 +75,9 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       },
       decision.id,
     );
+    await nextIs("No impact page with a measure yet");
+    await works(page);
+    await works(measure);
     await nextIs("No steps in the plan yet");
     await works(plan);
     await nextIs("0 of 1 step done");
@@ -80,12 +96,15 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       result: "done",
       summary: "Built",
     });
+    await nextIs("1 of 1 measure without a result");
+    await works(result);
+    await nextIs(undefined);
     await works(close);
     const [iteration] = await useCases.readContent.listIterations();
     expect(iteration?.artifacts?.chains).toMatchObject([
       {
         problem: "01-problem-brief",
-        pages: ["01-problem-brief", "retry-once"],
+        pages: ["01-problem-brief", "retry-once", "nobody-pays-twice"],
         decisions: [{ title: "One key per payment" }],
         steps: [{ title: "Send a key with each payment" }],
       },

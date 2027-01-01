@@ -9,7 +9,10 @@ import {
   recordSavedArtifacts,
 } from "../../../../model/index.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
-import { HYPERAGENTIC_ALIGNMENT_POLICY } from "./policies.ts";
+import {
+  HYPERAGENTIC_ALIGNMENT_POLICY,
+  HYPERAGENTIC_ARCHIVE_POLICY,
+} from "./policies.ts";
 
 const page = (
   slug: string,
@@ -32,14 +35,19 @@ const PAGES = [
   page("about-loud", "discuss", ["loud"]),
 ];
 
-/** What is drifted after the records changed, if everything was aligned before. */
+/** What is drifted after records or pages changed, if everything was aligned before. */
 function driftedAfter(
   more: readonly Page[],
   before: CollectionRecordsMap,
   after: CollectionRecordsMap,
+  savedIds: readonly string[] = [],
+  change: (page: Page) => Page = (p) => p,
 ): readonly string[] {
-  const input = (records: CollectionRecordsMap): DependencyEvaluationInput => ({
-    pages: [...PAGES, ...more],
+  const input = (
+    records: CollectionRecordsMap,
+    pages = [...PAGES, ...more],
+  ): DependencyEvaluationInput => ({
+    pages,
     records,
     collections: HYPERAGENTIC_COLLECTIONS,
     alignmentPolicy: HYPERAGENTIC_ALIGNMENT_POLICY,
@@ -50,14 +58,15 @@ function driftedAfter(
     [],
     "",
   );
+  const next = input(after, [...PAGES, ...more].map(change));
   const saved = recordSavedArtifacts(
     input(before),
-    input(after),
+    next,
     aligned,
-    [],
+    savedIds,
     "",
   );
-  return evaluateDependencyDrift(input(after), saved)
+  return evaluateDependencyDrift(next, saved)
     .nodes.filter((n) => n.drifted)
     .map((n) => n.id)
     .sort();
@@ -99,6 +108,46 @@ test("saying whether a problem needs a model marks nothing", () => {
   expect(driftedAfter([list], chain(true), chain(false))).toEqual([]);
 });
 
+test("an impact page drifts if a goal changes, and not if a result or a measure is added", () => {
+  const pages = [
+    page("impact-of-slow", "impact", ["slow"]),
+    page("the-plan", "plan", [], { pageType: "executable-plan" }),
+  ];
+  const measure = (value: number, results: readonly object[] = []) => {
+    const goal = { kind: "number", compare: "at-most", value, unit: "s" };
+    return record("measures", "speed", {
+      ...{ page: "impact-of-slow", name: "Speed", goal },
+      results: results.map((r) => ({ goal, at: "2027", evidence: "", ...r })),
+    });
+  };
+  const saved = ["record:measures:speed"];
+  expect(driftedAfter(pages, {}, measure(5), saved)).toEqual([]);
+  expect(driftedAfter(pages, measure(5), measure(5, [{ value: 4 }]))).toEqual(
+    [],
+  );
+  expect(driftedAfter(pages, measure(5), measure(3), saved)).toEqual([
+    "page:impact-of-slow",
+  ]);
+});
+
+test("an impact page follows the problem, and not the plan", () => {
+  const before = [
+    page("impact-of-slow", "impact", ["slow"]),
+    page("without-links", "impact"),
+    page("the-plan", "plan"),
+  ];
+  const changed = (slug: string) =>
+    driftedAfter(before, {}, {}, [`page:${slug}`], (p) =>
+      p.slug === slug ? { ...p, body: "Another text" } : p,
+    );
+  expect(changed("the-plan")).toEqual([]);
+  expect(changed("slow")).toEqual([
+    "page:about-slow",
+    "page:impact-of-slow",
+    "page:without-links",
+  ]);
+});
+
 test("what depends on a decision or on the plan drifts if a link changes", () => {
   const pages = [
     page("on-decision", "plan", ["dec-one"]),
@@ -117,6 +166,14 @@ test("what depends on a decision or on the plan drifts if a link changes", () =>
   expect(driftedAfter(pages, plan({}), plan({ carriesOut: ["slow"] }))).toEqual(
     ["page:on-plan"],
   );
+});
+
+test("the search still finds what an older iteration says about its impact", () => {
+  const summary = "Reconciliation now takes seconds.";
+  const iteration = { artifacts: { assessment: { summary } } };
+  expect(
+    HYPERAGENTIC_ARCHIVE_POLICY.searchEntries?.(iteration as never),
+  ).toEqual([{ id: "impact", title: "Impact", body: summary }]);
 });
 
 test("records without links keep the fingerprint from before links existed", () => {

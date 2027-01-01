@@ -1,5 +1,5 @@
 export const PLAN_RULE =
-  "Each step of a plan names the pages that it carries out in `carriesOut`, usually the problems that it solves. Leave the steps of other problems as they are. Give new steps ids that no earlier step had, and give each measure of a new plan a new id, because results that were recorded for an old id would count for it.";
+  "Each step of a plan names the pages that it carries out in `carriesOut`, usually the problems that it solves. Leave the steps of other problems as they are. Give new steps ids that no earlier step had.";
 
 /** What whoever writes a plan has to know about the size of a step. */
 export const STEP_SIZE_RULE =

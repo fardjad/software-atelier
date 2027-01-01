@@ -51,7 +51,6 @@ test("the build report task still asks for every check of the plan", () => {
       { id: "c1", label: "Typecheck", command: "bun run typecheck" },
       { id: "c2", description: "Full check", command: "bun run check" },
     ],
-    measures: [],
     reportInstruction: "Report all checks.",
   };
   const task = planStepTasks.afterSeries?.("exec-1", {

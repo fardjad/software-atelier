@@ -253,17 +253,7 @@ describe("the name comes from the key, on", () => {
     });
   });
 
-  test("a measure, a reconciling, and an iteration", async () => {
-    await web.json(ann, "PUT", `${PLAYBOOK}/impact`, {
-      summary: "Fine",
-      revisions: { measures: {} },
-      measures: [
-        { id: "m", name: "M", target: "1", observed: "1", status: "met" },
-      ],
-    });
-    expect(await recordOf("measures", "m")).toMatchObject({
-      createdBy: asAnn(),
-    });
+  test("a reconciling, and an iteration", async () => {
     await savePage(web.keys.admin, "Text");
     await web.json(ann, "POST", `${FIRST}/reconcile`, {
       ids: ["page:goals"],

@@ -128,25 +128,3 @@ function planStepIssues(
   }
   return issues;
 }
-
-export const validateArchivedMeasures = (
-  input: Parameters<PlaybookValidator>[0],
-  archived: ReadonlySet<string>,
-) => {
-  return (input.records?.plan ?? []).flatMap((rec): ValidationIssue[] => {
-    const plan = rec.data as unknown as ExecutablePlan;
-    if (plan.steps.every((s) => s.status === "done")) return [];
-    const artifactId = recordArtifactId("plan", rec.id);
-    return (plan.measures ?? [])
-      .filter((m) => archived.has(m.id))
-      .map((m) => ({
-        severity: "warning",
-        category: "plan",
-        code: "plan-measure-id-reused",
-        artifactId,
-        location: `${artifactId}:${m.id}`,
-        message: `The measure "${m.name}" has the id "${m.id}", which a plan in an iteration already uses. A result that was recorded for the old plan would count for this one.`,
-        suggestion: "Give the measure a new id.",
-      }));
-  });
-};

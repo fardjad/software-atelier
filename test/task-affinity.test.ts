@@ -46,7 +46,6 @@ test("stepTask and asNewTask preserve contextGroup and dependsOn", () => {
       },
     ],
     checks: [],
-    measures: [],
     reportInstruction: "",
     updatedAt: new Date().toISOString(),
   };
@@ -105,7 +104,6 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
         },
       ],
       checks: [],
-      measures: [],
       reportInstruction: "",
       updatedAt: new Date().toISOString(),
     },

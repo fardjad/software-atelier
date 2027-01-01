@@ -199,6 +199,8 @@ function readUpstreams(input: DependencyEvaluationInput) {
       }
       return map;
     },
+    partsOf: (id: ArtifactId): readonly ArtifactId[] =>
+      (incomingByNode.get(id) ?? []).filter((e) => e.isPart).map((e) => e.from),
   };
 }
 
@@ -279,7 +281,8 @@ export function reconcileArtifactsWith(
  * Records that artifacts were saved. An artifact that was drifted stays drifted, because an
  * edit does not say that it takes the change into account. Only what the artifact depends on
  * since this save counts as known, and a new artifact starts out aligned. So does a page that
- * nobody had written before, because its author knows what it depends on now.
+ * nobody had written before, because its author knows what it depends on now. A part that
+ * something gets counts as known there.
  */
 export function recordSavedArtifacts(
   before: DependencyEvaluationInput,
@@ -293,8 +296,18 @@ export function recordSavedArtifacts(
   const saved = new Set(savedIds);
   const unwritten = unwrittenPagesOf(before);
   return updateBaseline(graph, previous, now, (id, accepted) => {
-    if (!saved.has(id)) return null;
     const current = graph.upstreamsOf(id);
+    if (!saved.has(id)) {
+      const known = old.upstreamsOf(id);
+      const added = graph
+        .partsOf(id)
+        .filter((part) => saved.has(part) && !(part in known));
+      if (added.length === 0) return null;
+      return {
+        ...accepted,
+        ...Object.fromEntries(added.map((part) => [part, current[part] ?? ""])),
+      };
+    }
     if (!old.hashes.has(id) || unwritten.has(id)) return current;
     const known = old.upstreamsOf(id);
     const next = { ...accepted };

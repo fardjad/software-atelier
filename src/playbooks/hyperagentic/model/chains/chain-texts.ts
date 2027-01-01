@@ -12,6 +12,7 @@ export const PART_LABELS: Readonly<Record<ChainPart, string>> = {
   discuss: "Discuss",
   model: "Model",
   plan: "Plan",
+  impact: "Impact",
 };
 
 const GAP_TEXTS: Readonly<Record<ChainGapKind, string>> = {
@@ -23,8 +24,12 @@ const GAP_TEXTS: Readonly<Record<ChainGapKind, string>> = {
   "no-decision": "No accepted decision yet",
   "model-unknown": "Not said if it needs a model",
   "no-model": "No model yet",
+  "impact-unknown": "Not said if it needs an impact page",
+  "no-impact": "No impact page with a measure yet",
   "no-step": "No steps in the plan yet",
   "step-not-done": "Steps not done",
+  "not-measured": "Measures without a result",
+  "goal-not-met": "Goals not met",
 };
 
 const count = (n: number, one: string, many: string) =>
@@ -47,6 +52,14 @@ function textOf(chain: ProblemChain, { kind, part }: ChainGap): string {
     }
     case "step-not-done":
       return stepsText(chain);
+    case "not-measured":
+    case "goal-not-met": {
+      const missing = chain.gaps.filter((g) => g.kind === kind).length;
+      const all = chain.goals.length;
+      return kind === "not-measured"
+        ? `${missing} of ${count(all, "measure", "measures")} without a result`
+        : `${missing} of ${count(all, "goal", "goals")} not met`;
+    }
     default:
       return GAP_TEXTS[kind];
   }
@@ -73,5 +86,9 @@ export function partText(chain: ProblemChain, part: ChainPart): string {
       return chain.parts.model === "done" ? "Modeled" : "Not needed";
     case "plan":
       return stepsText(chain);
+    case "impact":
+      return chain.parts.impact === "done" && !chain.noWork
+        ? "Goals met"
+        : "Not needed";
   }
 }

@@ -2,20 +2,19 @@ import type { PageTemplate } from "../../../../model/index.ts";
 import { QUESTION_RULE } from "../decisions/index.ts";
 import { DISCUSSION_RULE, MODEL_RULE } from "./rules.ts";
 
-export const SOLUTION_MEASURES_TEMPLATE: PageTemplate = {
-  id: "solution-measures",
-  label: "Solution Direction & Measures",
+export const SOLUTION_DIRECTION_TEMPLATE: PageTemplate = {
+  id: "solution-direction",
+  label: "Solution Direction",
   description:
-    "The direction of the solution, its constraints, what it leaves out, and how to measure whether it worked.",
+    "The direction of the solution, its constraints, and what it leaves out.",
   defaultPhase: "discuss",
-  defaultSlug: "02-solution-and-measures",
+  defaultSlug: "02-solution-direction",
   defaultDependsOn: ["01-problem-brief"],
   defaultOrder: 20,
-  defaultTitle: "Solution Direction & Measures",
-  defaultSummary:
-    "What we want to do about the problem, and how we measure whether it worked.",
+  defaultTitle: "Solution Direction",
+  defaultSummary: "What we want to do about the problem.",
   guidance:
-    "Solution-side framing lives in Discuss (never mixed into Discover's Problem Brief). Define measures that the plan takes over. " +
+    "Solution-side framing lives in Discuss (never mixed into Discover's Problem Brief). What should get better goes on an impact page. " +
     [DISCUSSION_RULE, QUESTION_RULE].join(" "),
   initialBody: `## Problem(s) Solved
 
@@ -31,15 +30,7 @@ Explain each core pillar one by one (what it is, why it exists, how it helps) wi
 
 ## Tech stack and implementation architecture
 
-- Keep runtime, language, and tooling choices in this dedicated section rather than mixing them into the problem/pillar framing.
-
-## Quantifiable measures
-
-| Measure | Baseline failure | How the solution fixes it | Target |
-| --- | --- | --- | --- |
-| Primary outcome | What the user does today and why it fails | Concrete mechanism | What is measured, and its target |
-
-Explain each measure in a short subsection covering baseline behavior, why it hurts, how the solution fixes it, and the exact measure.`,
+- Keep runtime, language, and tooling choices in this dedicated section rather than mixing them into the problem/pillar framing.`,
   autoScaffold: true,
   blocks: ["guidance-banner", "markdown-sections"],
   actions: [
@@ -50,14 +41,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
         "An agent checks whether each solution and decision here belongs to a problem in Discover.",
       signalAction: "grill",
       prompt:
-        "Verify that every solution bet, scope item, and measure on this page directly addresses a documented problem in Discover, and that the page has the slugs of these problems in `dependsOn`; flag any solution-in-search-of-a-problem.",
-    },
-    {
-      id: "add-measures-to-plan",
-      label: "Add measures to the plan",
-      signalAction: "update-page",
-      prompt:
-        "Add the constraints and measures of this page to the plan, so that the work includes what it takes to measure them.",
+        "Verify that every solution bet and scope item on this page directly addresses a documented problem in Discover, and that the page has the slugs of these problems in `dependsOn`; flag any solution-in-search-of-a-problem.",
     },
   ],
   capabilities: {
@@ -113,7 +97,7 @@ Describe the concrete pain, failure mode, or opportunity, without prescribing a 
         "An agent moves solutions and decisions from this page to the phase Discuss, and links them to this problem.",
       signalAction: "update-page",
       prompt:
-        "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss (`solution-measures` or `decision-log` pages) with the slugs of the problems in `dependsOn` of these pages and in `problems` of the decisions. Run `atelier validate` when done.",
+        "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss (`solution-direction` or `decision-log` pages) with the slugs of the problems in `dependsOn` of these pages and in `problems` of the decisions. Run `atelier validate` when done.",
     },
   ],
   capabilities: {

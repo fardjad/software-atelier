@@ -20,6 +20,11 @@ export interface ArtifactEdge {
   readonly to: ArtifactId;
   readonly kind: DependencyEdgeKind;
   readonly reason: string;
+  /**
+   * Set if the upstream is a part of the downstream, such as a record that a page shows as its
+   * own. Adding one does not make the page drifted, but changing one does.
+   */
+  readonly isPart?: true;
 }
 
 export interface DependencyEvaluationInput {
@@ -231,6 +236,7 @@ export function buildArtifactDependencyGraph(
     to: ArtifactId,
     kind: DependencyEdgeKind,
     reason: string,
+    isPart?: true,
   ) => {
     if (from === to) return;
     if (!knownIds.has(from) || !knownIds.has(to)) return;
@@ -239,7 +245,10 @@ export function buildArtifactDependencyGraph(
     const rank = (k: DependencyEdgeKind) =>
       k === "explicit" ? 3 : k === "reference" ? 2 : 1;
     if (!existing || rank(kind) > rank(existing.kind)) {
-      edgeMap.set(key, { from, to, kind, reason });
+      edgeMap.set(key, {
+        ...{ from, to, kind, reason },
+        ...(isPart ? { isPart } : {}),
+      });
     }
   };
 
@@ -411,7 +420,7 @@ export function buildArtifactDependencyGraph(
       ...(input.playbook ? { playbook: input.playbook } : {}),
     });
     for (const edge of extraEdges) {
-      addEdge(edge.from, edge.to, edge.kind, edge.reason);
+      addEdge(edge.from, edge.to, edge.kind, edge.reason, edge.isPart);
     }
   }
 
