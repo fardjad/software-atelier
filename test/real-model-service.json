@@ -1,0 +1,18 @@
+{
+  "askedOn": "2027-01-01",
+  "address": "https://eu.openrouter.ai/api/v1",
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "answers": {
+    "a wrong key": "rejected",
+    "the right key": "works",
+    "the model has a size and a price": true,
+    "how a turn with a tool ends": "toolUse",
+    "the tool": "look_up",
+    "the input of the tool": "string",
+    "how the last turn ends": "stop",
+    "the last turn uses the result": true,
+    "tokens are counted": true,
+    "the service says the cost": true,
+    "a model that is not there": "model"
+  }
+}
