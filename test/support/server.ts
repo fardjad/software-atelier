@@ -211,6 +211,8 @@ export async function serverWithLogin(
     ...(options.ssoLastsMs === undefined
       ? {}
       : { ssoLastsMs: options.ssoLastsMs }),
+    // Not the one in `dist/`, which is there only after a build.
+    clientDir: MACHINE.clientDir,
   };
   const signingKeys = { new: 0 };
   const { publicAddress, listenAddress } = options;
