@@ -5,21 +5,14 @@ import { createAccess } from "../../src/infrastructure/shared/access.ts";
 import { CORE_PERMISSIONS } from "../../src/model/index.ts";
 import { NO_ROLES, swap } from "./access.ts";
 
-const [
-  folder = "",
-  workspace = "",
-  now = "",
-  action = "",
-  value = "",
-  id = "",
-] = Bun.argv.slice(2);
+const [folder = "", workspace = "", action = "", value = "", id = ""] =
+  Bun.argv.slice(2);
 const access = createAccess({
   ...trialMachine(folder),
   workspace,
   workspaceDir: join(folder, "project", ".atelier"),
   permissions: () => CORE_PERMISSIONS,
   roles: NO_ROLES,
-  now: () => new Date(now),
 });
 await access.signingKey.open();
 console.log("ready");

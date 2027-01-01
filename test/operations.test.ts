@@ -1,5 +1,4 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { PlaybookRegistry } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -8,7 +7,7 @@ import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 import { runCommand } from "./support/commands.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { closeWebApps } from "./support/web-app.ts";
-import { newWorkspace, repositoryOf } from "./support/workspace.ts";
+import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 
 afterEach(async () => {
   await closeWebApps();
@@ -17,8 +16,7 @@ afterEach(async () => {
 async function workspace(extensions: Readonly<Record<string, string>> = {}) {
   const dir = newWorkspace();
   for (const [name, code] of Object.entries(extensions)) {
-    await mkdir(join(dir, "extensions", name), { recursive: true });
-    await Bun.write(join(dir, "extensions", name, "server.js"), code);
+    await savedFile(dir, "extensions", name, "server.js").write(code);
   }
   return dir;
 }
@@ -134,7 +132,7 @@ test("the CLI runs an operation of an extension, and the agent instructions list
   expect(unknown.stderr).toContain("Core has: apply-change-set.");
   expect(skill.stdout).toContain("| `count-pages` | Counts the pages. |");
   expect(plainSkill.stdout).not.toContain("count-pages");
-}, 20_000);
+});
 
 test("a Playbook offers its operations only to initiatives that use it", () => {
   const [builtin] = EMBEDDED_PLAYBOOK_BUNDLES;
@@ -330,7 +328,7 @@ test("one bad edit in a change set changes nothing, and every problem is reporte
     ...["operation", "run", "apply-change-set", "--json", '{"page":[]}'],
   );
   expect(typo.stderr).toContain("The input is not valid");
-}, 20_000);
+});
 
 async function incorporate(
   useCases: UseCases,

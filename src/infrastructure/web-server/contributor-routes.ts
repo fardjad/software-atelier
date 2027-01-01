@@ -171,6 +171,7 @@ export async function mountContributorRoutes(input: {
   readonly app: Hono;
   readonly useCases: UseCases;
   readonly events: EventBus;
+  readonly readProjectFile: PlaybookServerContext["readProjectFile"];
   readonly extensions: readonly LoadedWorkspaceExtension[];
   readonly reportFailure: typeof reportExtensionFailure;
   /** Keeps them for the next app. */
@@ -207,6 +208,7 @@ export async function mountContributorRoutes(input: {
           basePath,
           atelier,
           events,
+          readProjectFile: input.readProjectFile,
           needs: (need, options) => needs(ownNeed(useCases, id, need), options),
         };
         if (module?.registerRoutes) await module.registerRoutes(context);

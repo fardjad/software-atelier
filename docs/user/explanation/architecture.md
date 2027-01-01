@@ -223,15 +223,21 @@ A program of yours that calls `createAtelier` works on the files directly and ha
 
 It is called Hyperagentic Software. Core knows it only through the same interface as every other Playbook.
 
-| Part           | What it defines                                                                                                                                                  |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phases         | Discover, Discuss, Model, and Plan                                                                                                                               |
-| Records        | Decisions, questions, grillings, glossary terms, diagrams, sources, whether a problem needs a model, a plan with its measures and assessment, and a build report |
-| Page types     | For example a problem brief, a decision log, a domain model, architecture boundaries, and a plan. `atelier hyperagentic template list` lists them                |
-| Rules          | When a page is aligned or settled, what an iteration keeps, and what `atelier validate` finds, such as an accepted decision without a page                       |
-| Operations     | Apply an accepted decision to pages, grill a page in rounds, and list all chains                                                                                 |
-| Roles          | Architect, researcher, editor, engineer, implementer, and reviewer. The assistant is from Core                                                                   |
-| Parts of pages | Lists and diagrams that a page can show with a placeholder, such as `[[hyperagentic:diagram:login]]`                                                             |
+| Part           | What it defines                                                                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Phases         | Discover, Discuss, Model, and Plan                                                                                                                                                         |
+| Records        | Decisions, questions, grillings, glossary terms, diagrams, sources, whether a problem needs a model, a plan with its measures and assessment, a build report, and the tests of the project |
+| Page types     | For example a problem brief, a decision log, a domain model, architecture boundaries, and a plan. `atelier hyperagentic template list` lists them                                          |
+| Rules          | When a page is aligned or settled, what an iteration keeps, and what `atelier validate` finds, such as an accepted decision without a page                                                 |
+| Operations     | Apply an accepted decision to pages, grill a page in rounds, list all chains, and import and describe tests                                                                                |
+| Roles          | Architect, researcher, editor, engineer, implementer, and reviewer. The assistant is from Core                                                                                             |
+| Parts of pages | Lists and diagrams that a page can show with a placeholder, such as `[[hyperagentic:diagram:login]]`                                                                                       |
+
+### The test pyramid
+
+The view **Tests** in Model describes how a project is tested, as the glossary describes its words. It shows the tests of a project by layer. Atelier judges no layer by its number of tests. What makes a test good is that it is fast, isolated, and precise, and each higher layer gives up some of that. So it asks for a reason for each test above the lowest layer, and shows what the height costs and which code only that layer runs.
+
+All tests are in one record, because a run replaces them together. It has no code of them. The web app reads that from the project when you open a test, and only from a file of tests that the record names.
 
 ### The chain of a problem
 

@@ -1,24 +1,19 @@
 /** What the tools of Atelier write for a model. */
 import { beforeEach, expect, test } from "bun:test";
-import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { listText } from "../src/infrastructure/shared/agent-text.ts";
 import { runAtelierTool } from "../src/infrastructure/web-server/atelier-tools.ts";
 import { operationText } from "../src/model/index.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
-import { newWorkspace } from "./support/workspace.ts";
+import { testDisk } from "./support/memory-disk.ts";
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 let workspaceDir = "";
 let useCases: UseCases;
 beforeEach(async () => {
   workspaceDir = newWorkspace();
   useCases = createTestUseCases(
-    new FilesystemRepository(
-      join(workspaceDir, ".atelier"),
-      EMBEDDED_PLAYBOOK_BUNDLES,
-    ),
+    repositoryOf(workspaceDir),
     new InMemoryEventBus(),
   );
   await useCases.manageInitiatives.createInitiative({ title: "Tickets" });
@@ -27,7 +22,8 @@ beforeEach(async () => {
 const call = (name: string, input: object) =>
   runAtelierTool(name, input, {
     useCases,
-    workspaceDir: join(workspaceDir, ".atelier"),
+    workspaceDir,
+    disk: testDisk,
   });
 const read = async (id: string) =>
   (await call("atelier_read", { ids: [id] })).text;

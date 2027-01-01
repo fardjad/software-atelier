@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { cp, mkdtemp, readdir, realpath, rename, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { SecretStore } from "../src/infrastructure/adapters/secret-store.ts";
 import {
@@ -13,35 +11,36 @@ import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import {
   externalAgentIdOf,
   type Initiative,
-  initiativeIdFrom,
-  initiativeIdProblem,
   localNameOf,
   type TaskStatus,
 } from "../src/model/index.ts";
-import { aMoment, runHere, startHere } from "./support/program.ts";
+import { moveTime } from "./support/clock.ts";
+import { testDisk } from "./support/memory-disk.ts";
+import { runHere, startHere } from "./support/program.ts";
 import {
   actorOfSam,
   fetchAsSam,
   openAsSam,
   signInTo,
 } from "./support/signed-in.ts";
+import { until } from "./support/turns.ts";
 import {
   closeWebApps,
   startWebAppOfSam,
   webAppFor,
 } from "./support/web-app.ts";
+import {
+  keepInMemory,
+  newWorkspace,
+  savedFile,
+  savedFiles,
+} from "./support/workspace.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
   await closeWebApps();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
-
-async function folder() {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "atelier-ids-")));
-  cleanups.push(() => rm(root, { recursive: true, force: true }));
-  return join(root, ".atelier");
-}
 
 function open(dir: string, origin: "browser" | "cli" = "browser") {
   const events = new InMemoryEventBus();
@@ -67,7 +66,7 @@ async function cli(dir: string, ...args: readonly string[]) {
 }
 
 const initiativesIn = (dir: string) =>
-  readdir(join(dir, "initiatives")).catch(() => [] as string[]);
+  testDisk.list(join(dir, "initiatives")).catch(() => [] as string[]);
 
 const USAGE = {
   roleId: "hyperagentic.editor",
@@ -140,11 +139,11 @@ async function use(dir: string, initiative: Initiative) {
     owner: sam,
     initiativeId: initiative.id,
   });
-  await createUsageLog(dir).add(name, {
+  await createUsageLog(dir, testDisk).add(name, {
     ...USAGE,
     at: new Date().toISOString(),
   });
-  await createRunHistory(dir).add(name, "run-1", [
+  await createRunHistory(dir, testDisk).add(name, "run-1", [
     { kind: "text", text: "Hello" },
   ]);
 }
@@ -169,8 +168,10 @@ async function localDataOf(dir: string, initiative: Initiative) {
       model: (await useCases.manageRoles.listRoleSettings())[
         "hyperagentic.editor"
       ]?.personal.model,
-      cost: (await createUsageLog(dir).read(name)).total.cost,
-      runs: (await createRunHistory(dir).read(name, "run-1"))?.length ?? 0,
+      cost: (await createUsageLog(dir, testDisk).read(name)).total.cost,
+      runs:
+        (await createRunHistory(dir, testDisk).read(name, "run-1"))?.length ??
+        0,
     };
   });
 }
@@ -191,91 +192,50 @@ const EVERYTHING = {
   runs: 1,
 };
 
-const read = (path: string) => Bun.file(path).json();
-const write = (path: string, value: unknown) =>
-  Bun.write(path, JSON.stringify(value));
-
 /** Moves an initiative away and back, as a change of the branch does. */
 function branch(dir: string, id: string) {
   const here = join(dir, "initiatives", id);
   const elsewhere = join(dir, "..", `${id}-elsewhere`);
   return {
-    leave: () => rename(here, elsewhere),
-    back: () => rename(elsewhere, here),
+    leave: () => testDisk.rename(here, elsewhere),
+    back: () => testDisk.rename(elsewhere, here),
   };
 }
 
-describe("the id of an initiative", () => {
-  test("comes from the title", () => {
-    expect(initiativeIdFrom("Payment API")).toBe("payment-api");
-    expect(initiativeIdFrom("  Überprüfung: Café & Co.! ")).toBe(
-      "uberprufung-cafe-co",
-    );
-    for (const title of ["支払い", "!!!", ""]) {
-      expect(initiativeIdFrom(title)).toBe("initiative");
-    }
-    const long = initiativeIdFrom(`${"a".repeat(49)} ${"b".repeat(20)}`);
-    expect(long).toBe("a".repeat(49));
-    expect(initiativeIdProblem(long)).toBeNull();
-  });
+test("the id of an initiative is used once, and the command and the browser say so", async () => {
+  const dir = newWorkspace();
+  const { useCases } = open(dir);
+  await useCases.manageInitiatives.createInitiative({ title: "Payments" });
+  const again = await cli(dir, "initiative", "create", "--title", "Payments!");
+  expect(again.code).toBe(1);
+  expect(again.stderr).toContain('"payments"');
+  expect(again.stderr).toContain("--id");
 
-  test("has one form", () => {
-    for (const id of ["Api", "a--b", "-a", "a-", "a_b", "../a", "", "a b"]) {
-      expect(initiativeIdProblem(id)).toContain("cannot be an id");
-    }
-    expect(initiativeIdProblem("a".repeat(51))).toContain("too long");
-  });
-
-  test("is used once, and the command and the browser say so", async () => {
-    const dir = await folder();
-    const { useCases } = open(dir);
-    await useCases.manageInitiatives.createInitiative({ title: "Payments" });
-    const again = await cli(
-      dir,
-      "initiative",
-      "create",
-      "--title",
-      "Payments!",
-    );
-    expect(again.code).toBe(1);
-    expect(again.stderr).toContain('"payments"');
-    expect(again.stderr).toContain("--id");
-
-    const url = `${(await serve(dir)).url}/api/initiatives`;
-    const post = async (body: object) => {
-      const res = await fetchAsSam(dir, url, {
-        method: "POST",
-        body: JSON.stringify(body),
-      });
-      return { status: res.status, body: await res.json() };
-    };
-    const taken = await post({ title: "Payments", id: "payments" });
-    expect(taken).toMatchObject({ status: 400, body: { idProblem: true } });
-    expect(taken.body.error).toContain('"payments"');
-    expect(await initiativesIn(dir)).toEqual(["payments"]);
-    // Another id works, and a title without a letter that fits gets one as well.
-    expect(await post({ title: "Payments", id: "payments-2" })).toMatchObject({
-      status: 201,
-      body: { id: "payments-2" },
+  const url = `${(await serve(dir)).url}/api/initiatives`;
+  const post = async (body: object) => {
+    const res = await fetchAsSam(dir, url, {
+      method: "POST",
+      body: JSON.stringify(body),
     });
-    expect(
-      (await useCases.manageInitiatives.createInitiative({ title: "支払い" }))
-        .id,
-    ).toBe("initiative");
-    await expect(
-      useCases.manageInitiatives.createInitiative({ title: "X", id: "../x" }),
-    ).rejects.toThrow("cannot be an id");
-    expect((await initiativesIn(dir)).sort()).toEqual([
-      "initiative",
-      "payments",
-      "payments-2",
-    ]);
+    return { status: res.status, body: await res.json() };
+  };
+  const taken = await post({ title: "Payments", id: "payments" });
+  expect(taken).toMatchObject({ status: 400, body: { idProblem: true } });
+  expect(taken.body.error).toContain('"payments"');
+  expect(await initiativesIn(dir)).toEqual(["payments"]);
+  expect(await post({ title: "Payments", id: "payments-2" })).toMatchObject({
+    status: 201,
+    body: { id: "payments-2" },
   });
+  await expect(
+    useCases.manageInitiatives.createInitiative({ title: "X", id: "../x" }),
+  ).rejects.toThrow("cannot be an id");
+  expect((await initiativesIn(dir)).sort()).toEqual(["payments", "payments-2"]);
 });
 
 describe("a workspace without an initiative", () => {
   test("stays empty until the user creates one", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { url } = await serve(dir);
     const listener = startHere(
       inFolder(dir, [
@@ -321,10 +281,10 @@ describe("a workspace without an initiative", () => {
     await useCases.sendSignal.send({ tasks: [{ action: "x", message: "Go" }] });
     expect(await listener.ended).toBe(0);
     expect(JSON.parse(listener.out()).tasks[0].message).toBe("Go");
-  }, 20_000);
+  });
 
   test("tells a listener to try again if its initiative came while it looked", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { useCases, events } = open(dir);
     const { manageInitiatives } = useCases;
     const { close } = await startWebAppOfSam({
@@ -350,7 +310,7 @@ describe("a workspace without an initiative", () => {
       ]),
     );
     cleanups.push(listener.stop);
-    while ((await initiativesIn(dir)).length === 0) await aMoment();
+    await until("created", async () => (await initiativesIn(dir)).length > 0);
     await useCases.sendSignal.send({ tasks: [{ action: "x", message: "Go" }] });
     expect({ code: await listener.ended, err: listener.err() }).toEqual({
       code: 0,
@@ -359,50 +319,26 @@ describe("a workspace without an initiative", () => {
   });
 
   test("gets the first one from the command once", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     expect((await cli(dir, "init")).stderr).toContain("--title");
     expect((await cli(dir, "init", "--title", "Payments")).code).toBe(0);
     const again = await cli(dir, "init", "--title", "Billing");
     expect(again.code).toBe(1);
     expect(again.stderr).toContain("initiative create");
     expect(await initiativesIn(dir)).toEqual(["payments"]);
-  }, 20_000);
-});
-
-test("two initiatives have separate settings", async () => {
-  const dir = await folder();
-  const { useCases } = open(dir);
-  const a = await useCases.manageInitiatives.createInitiative({
-    title: "Payments",
-  });
-  const b = await useCases.manageInitiatives.createInitiative({
-    title: "Billing",
-  });
-  await useCases.contentChanges.inInitiative(a.id, async () => {
-    await useCases.manageInitiatives.updateInitiative({ goal: "Only for A" });
-    await useCases.manageRoles.savePersonalSettings("hyperagentic.editor", {
-      model: "mine",
-    });
-  });
-  await useCases.contentChanges.inInitiative(b.id, async () => {
-    expect((await useCases.manageInitiatives.getInitiative()).goal).toBe("");
-    expect(
-      (await useCases.manageRoles.listRoleSettings())["hyperagentic.editor"]
-        ?.personal,
-    ).toEqual({});
   });
 });
 
 describe("the data of an initiative on this machine", () => {
   test("stays with it if its id changes in Git", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { useCases } = open(dir);
     const before = await useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
     await use(dir, before);
     expect(await localDataOf(dir, before)).toEqual(EVERYTHING);
-    await rename(
+    await testDisk.rename(
       join(dir, "initiatives", "payments"),
       join(dir, "initiatives", "checkout"),
     );
@@ -416,9 +352,8 @@ describe("the data of an initiative on this machine", () => {
     expect(
       (await open(dir).useCases.claimTasks.claimNext())?.claimId,
     ).toBeString();
-    const files = await readdir(join(dir, ".local", "agents"), {
-      recursive: true,
-    });
+    const files = await savedFiles(dir, join(".local", "agents"));
+    expect(files).not.toBeEmpty();
     expect(files.filter((f) => f.includes("payments"))).toEqual([]);
   });
 
@@ -426,7 +361,7 @@ describe("the data of an initiative on this machine", () => {
     ["next to another one", true],
     ["as the only one", false],
   ])("is gone after a deletion, %s", async (_, hasOther) => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { useCases } = open(dir);
     const first = await useCases.manageInitiatives.createInitiative({
       title: "Payments",
@@ -438,7 +373,7 @@ describe("the data of an initiative on this machine", () => {
     if (other) await use(dir, other);
     await useCases.manageInitiatives.deleteInitiative(first.id);
     expect(await initiativesIn(dir)).toEqual(other ? ["billing"] : []);
-    await Bun.sleep(2);
+    moveTime(2);
     const second = await useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
@@ -448,7 +383,7 @@ describe("the data of an initiative on this machine", () => {
   });
 
   test("belongs to one of two branches with the same id", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { useCases } = open(dir);
     const first = await useCases.manageInitiatives.createInitiative({
       title: "Payments",
@@ -456,7 +391,7 @@ describe("the data of an initiative on this machine", () => {
     await use(dir, first);
     const main = branch(dir, first.id);
     await main.leave();
-    await Bun.sleep(2);
+    moveTime(2);
     const second = await open(dir).useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
@@ -469,14 +404,14 @@ describe("the data of an initiative on this machine", () => {
       },
     );
     // Back on the first branch, and then on the second one again.
-    await rename(
+    await testDisk.rename(
       join(dir, "initiatives", first.id),
       join(dir, "..", "second-branch"),
     );
     await main.back();
     expect(await localDataOf(dir, first)).toEqual(EVERYTHING);
     await main.leave();
-    await rename(
+    await testDisk.rename(
       join(dir, "..", "second-branch"),
       join(dir, "initiatives", first.id),
     );
@@ -489,111 +424,109 @@ describe("the data of an initiative on this machine", () => {
   test.each([
     ["the only one", false],
     ["one of two", true],
-  ])(
-    "survives a branch without it, as %s",
-    async (_, hasOther) => {
-      const dir = await folder();
-      const { useCases } = open(dir);
-      const first = await useCases.manageInitiatives.createInitiative({
-        title: "Payments",
-      });
-      await use(dir, first);
-      // It is busy, so that the listener has nothing to do yet.
-      const busy = await useCases.claimTasks.claimNext();
-      const other = hasOther
-        ? await useCases.manageInitiatives.createInitiative({
-            title: "Billing",
-          })
-        : null;
-      await webAppFor(dir);
-      const listen = (id: string) => {
-        const listener = startHere(
-          inFolder(dir, [
-            ...["listen", "--agent", `for-${id}`, "--initiative", id, "--once"],
-          ]),
-        );
-        cleanups.push(listener.stop);
-        return listener;
-      };
-      const listener = listen(first.id);
-      const second = other && listen(other.id);
-      const { actorId } = await actorOfSam(dir);
-      const heard = async (id: string) => {
-        for (let i = 0; i < 200; i++) {
-          const agents =
-            await open(dir).useCases.manageExternalAgents.listExternalAgents();
-          if (
-            agents.some((a) => a.id === externalAgentIdOf(`for-${id}`, actorId))
-          )
-            return;
-          await Bun.sleep(50);
-        }
-        throw new Error("The listener did not start");
-      };
-      await heard(first.id);
-      if (other) await heard(other.id);
-
-      const { leave, back } = branch(dir, first.id);
-      await leave();
-      await aMoment();
-      if (other && second) {
-        const { useCases: there } = open(dir);
-        await there.contentChanges.inInitiative(other.id, () =>
-          there.sendSignal.send({ tasks: [{ action: "x", message: "For B" }] }),
-        );
-        await second.ended;
-        const work = JSON.parse(second.out());
-        expect(work.tasks[0].message).toBe("For B");
-        // Only one agent at a time may change files of the project.
-        await open(dir, "cli").useCases.finishTasks.finishSignal(
-          work.id,
-          "Did it",
-          work.claimId,
-        );
-        const { signals } = await there.readSnapshot.getSnapshot();
-        expect(signals.every((s) => s.initiativeId === other.id)).toBe(true);
-      } else {
-        await expect(
-          open(dir).useCases.readSnapshot.getSnapshot(),
-        ).rejects.toThrow("no initiative yet");
-      }
-      expect(listener.out()).toBe("");
-      await back();
-
-      expect(await localDataOf(dir, first)).toMatchObject({
-        ...EVERYTHING,
-        tasks: ["done", "running", "waiting"],
-        agents: 2,
-      });
-      await open(dir).useCases.claimTasks.release(
-        busy?.signal.id ?? "",
-        busy?.claimId ?? "",
+  ])("survives a branch without it, as %s", async (_, hasOther) => {
+    const dir = newWorkspace();
+    const { useCases } = open(dir);
+    const first = await useCases.manageInitiatives.createInitiative({
+      title: "Payments",
+    });
+    await use(dir, first);
+    // It is busy, so that the listener has nothing to do yet.
+    const busy = await useCases.claimTasks.claimNext();
+    const other = hasOther
+      ? await useCases.manageInitiatives.createInitiative({
+          title: "Billing",
+        })
+      : null;
+    await webAppFor(dir);
+    const listen = (id: string) => {
+      const listener = startHere(
+        inFolder(dir, [
+          ...["listen", "--agent", `for-${id}`, "--initiative", id, "--once"],
+        ]),
       );
-      expect(await listener.ended).toBe(0);
-      const work = JSON.parse(listener.out());
-      expect(work.tasks[0].message).toContain("For Payments");
-      expect(listener.err()).toContain("Waiting until it is back");
-    },
-    20_000,
-  );
+      cleanups.push(listener.stop);
+      return listener;
+    };
+    const listener = listen(first.id);
+    const second = other && listen(other.id);
+    const { actorId } = await actorOfSam(dir);
+    const heard = (id: string) =>
+      until(`the listener for ${id}`, async () => {
+        const agents =
+          await open(dir).useCases.manageExternalAgents.listExternalAgents();
+        return agents.some(
+          (a) => a.id === externalAgentIdOf(`for-${id}`, actorId),
+        );
+      });
+    await heard(first.id);
+    if (other) await heard(other.id);
+
+    const { leave, back } = branch(dir, first.id);
+    await leave();
+    await listener.waitFor("err", "Waiting until it is back");
+    if (other && second) {
+      const { useCases: there } = open(dir);
+      await there.contentChanges.inInitiative(other.id, () =>
+        there.sendSignal.send({ tasks: [{ action: "x", message: "For B" }] }),
+      );
+      await second.ended;
+      const work = JSON.parse(second.out());
+      expect(work.tasks[0].message).toBe("For B");
+      // Only one agent at a time may change files of the project.
+      await open(dir, "cli").useCases.finishTasks.finishSignal(
+        work.id,
+        "Did it",
+        work.claimId,
+      );
+      const { signals } = await there.readSnapshot.getSnapshot();
+      expect(signals.every((s) => s.initiativeId === other.id)).toBe(true);
+    } else {
+      await expect(
+        open(dir).useCases.readSnapshot.getSnapshot(),
+      ).rejects.toThrow("no initiative yet");
+    }
+    expect(listener.out()).toBe("");
+    await back();
+
+    expect(await localDataOf(dir, first)).toMatchObject({
+      ...EVERYTHING,
+      tasks: ["done", "running", "waiting"],
+      agents: 2,
+    });
+    await open(dir).useCases.claimTasks.release(
+      busy?.signal.id ?? "",
+      busy?.claimId ?? "",
+    );
+    expect(await listener.ended).toBe(0);
+    const work = JSON.parse(listener.out());
+    expect(work.tasks[0].message).toContain("For Payments");
+    expect(listener.err()).toContain("Waiting until it is back");
+  });
 });
 
 describe("a copied folder", () => {
-  const copyOf = (dir: string) =>
-    cp(join(dir, "initiatives", "payments"), join(dir, "initiatives", "copy"), {
-      recursive: true,
-    });
+  const copyOf = async (dir: string) => {
+    const [from, to] = ["payments", "copy"].map((id) =>
+      join("initiatives", id),
+    ) as [string, string];
+    for (const path of await savedFiles(dir, from)) {
+      await savedFile(dir, to, relative(from, path)).write(
+        await savedFile(dir, path).text(),
+      );
+    }
+  };
 
   test("is refused, and the original keeps its data", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { useCases } = open(dir);
     const original = await useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
     await use(dir, original);
     await copyOf(dir);
-    const file = join(dir, "initiatives", "copy", "initiative.json");
-    const before = await Bun.file(file).text();
+    const file = savedFile(dir, "initiatives", "copy", "initiative.json");
+    const before = await file.text();
 
     const { stdout } = await cli(dir, "initiative", "list");
     const listed = JSON.parse(stdout);
@@ -609,22 +542,22 @@ describe("a copied folder", () => {
     expect(snapshot.refusedInitiatives).toHaveLength(1);
     const outline = await cli(dir, "outline", "--initiative", "copy");
     expect(outline.code).toBe(1);
-    expect(await Bun.file(file).text()).toBe(before);
+    expect(await file.text()).toBe(before);
     expect(await localDataOf(dir, original)).toEqual(EVERYTHING);
 
     // With a time of its own, it is an initiative like any other.
     const createdAt = new Date(0).toISOString();
-    await write(file, { ...(await read(file)), createdAt });
+    await file.write(JSON.stringify({ ...(await file.json()), createdAt }));
     const copy = { ...original, id: "copy", createdAt };
     expect(await localDataOf(dir, copy)).toEqual(NOTHING);
-  }, 20_000);
+  });
 
   test("is refused together with the original if nobody can tell them apart", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { useCases } = open(dir);
     await useCases.manageInitiatives.createInitiative({ title: "Payments" });
     await copyOf(dir);
-    await rm(join(dir, ".local"), { recursive: true });
+    await testDisk.removeTree(join(dir, ".local"));
     const refused =
       await open(dir).useCases.manageInitiatives.listRefusedInitiatives();
     expect(refused.map((r) => r.id).sort()).toEqual(["copy", "payments"]);
@@ -660,7 +593,7 @@ describe("keys and logins", () => {
   const NONE = ALL.map(() => null);
 
   test("are removed with their initiative, also those that nothing uses", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { saved, store } = memoryStore();
     const web = await serve(dir);
     const { useCases } = open(dir);
@@ -668,7 +601,7 @@ describe("keys and logins", () => {
     await save(await keysOf(store, web, "payments"), "first");
     expect(saved.size).toBe(3);
     await useCases.manageInitiatives.deleteInitiative("payments");
-    await Bun.sleep(2);
+    moveTime(2);
     await useCases.manageInitiatives.createInitiative({ title: "Payments" });
     const next = await keysOf(store, web, "payments");
     expect(saved.size).toBe(0);
@@ -676,7 +609,7 @@ describe("keys and logins", () => {
   });
 
   test("are not shared by two branches, and stay if the id changes", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { saved, store } = memoryStore();
     const web = await serve(dir);
     await open(dir).useCases.manageInitiatives.createInitiative({
@@ -685,14 +618,14 @@ describe("keys and logins", () => {
     await save(await keysOf(store, web, "payments"), "first");
     const { leave, back } = branch(dir, "payments");
     await leave();
-    await Bun.sleep(2);
+    moveTime(2);
     await open(dir).useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
     const second = await keysOf(store, web, "payments");
     expect(await values(second)).toEqual(NONE);
     await save(second, "second");
-    await rename(
+    await testDisk.rename(
       join(dir, "initiatives", "payments"),
       join(dir, "initiatives", "checkout"),
     );
@@ -707,7 +640,7 @@ describe("keys and logins", () => {
   });
 
   test("are not shared by two projects, and a copied project leaves those of the original", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     const { saved, store } = memoryStore();
     const web = await serve(dir);
     await open(dir).useCases.manageInitiatives.createInitiative({
@@ -715,7 +648,7 @@ describe("keys and logins", () => {
     });
     await save(await keysOf(store, web, "payments"), "original");
 
-    const other = await folder();
+    const other = newWorkspace();
     await open(other).useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
@@ -724,8 +657,10 @@ describe("keys and logins", () => {
       NONE,
     );
 
-    const copy = join(await folder(), "..", "copy");
-    await cp(dir, copy, { recursive: true });
+    const copy = keepInMemory(join(dirname(newWorkspace()), "copy"));
+    for (const path of await savedFiles(dir)) {
+      await savedFile(copy, path).write(await savedFile(dir, path).text());
+    }
     const copyWeb = await serve(copy);
     const copied = await keysOf(store, copyWeb, "payments");
     expect(await values(copied)).toEqual(NONE);

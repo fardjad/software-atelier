@@ -148,7 +148,7 @@ export async function openSession(): Promise<void> {
   window.addEventListener("hashchange", () => {
     if (codeInAddress()) window.location.reload();
   });
-  if (!getKey()) return;
+  if (!getKey()) return change({ kind: "closed" });
   try {
     await refreshSession();
   } catch (err) {

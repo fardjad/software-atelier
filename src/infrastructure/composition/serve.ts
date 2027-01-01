@@ -5,12 +5,14 @@ import {
   type OpenedLink,
   openLinkInBrowser,
 } from "../adapters/open-browser.ts";
-import { isInTerminal } from "../adapters/secret-store.ts";
+import type { Disk } from "../adapters/persistence/disk.ts";
 import { accountPlace } from "../shared/access.ts";
 import type { UseCases } from "../shared/atelier.ts";
 import { extensionApprovals } from "../shared/extension-approvals.ts";
 import type { Machine } from "../shared/machine.ts";
 import type { Values } from "../shared/options.ts";
+import type { Program } from "../shared/program.ts";
+import { TIMERS, type Timers } from "../shared/timers.ts";
 import { DEFAULT_WEB_APP_PORT } from "../shared/web-app.ts";
 import type { startWebApp } from "../web-server/server.ts";
 import type { SignInLinks } from "../web-server/sign-in-links.ts";
@@ -23,9 +25,11 @@ export async function serve(options: {
   readonly workspaceDir: string;
   readonly values: Values;
   readonly machine?: Machine;
+  readonly program: Program;
 }): Promise<void> {
-  const { useCases, events, workspaceDir, values, machine } = options;
-  const login = loginFor(values, machine);
+  const { useCases, events, workspaceDir, values, machine, program } = options;
+  const say = (text: string) => program.out(`${text}\n`);
+  const login = loginFor(values, machine, program);
   const place = await placeFor(values);
 
   // They come first, because an initiative can use the Playbook of one.
@@ -33,22 +37,20 @@ export async function serve(options: {
   const extensionHost = new ExtensionHost({
     workspaceDir,
     useCases,
-    approvals: extensionApprovals(workspaceDir, login.configFolder),
+    approvals: extensionApprovals(workspaceDir, login),
   });
   await extensionHost.load();
   await useCases.checkVersions.checkVersions();
 
   const selfDev = Boolean(values["self-dev"]);
   // A web app that reloads itself starts while programs from before the change still run.
-  if (!selfDev && !process.execArgv.includes("--watch")) {
-    const hint = await activateIfAlone(workspaceDir);
-    if (hint) console.log(`[atelier] ${hint}`);
+  if (!selfDev && !program.bunOptions.includes("--watch")) {
+    const hint = await activateIfAlone(workspaceDir, { disk: machine?.disk });
+    if (hint) say(`[atelier] ${hint}`);
   }
   const { startWebApp: start } = await import("../web-server/server.ts");
-  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
   const { promise: stopped, resolve: stop } = Promise.withResolvers<void>();
-  const onSignal = () => stop();
-  for (const signal of signals) process.on(signal, onSignal);
+  const forgetStop = program.onStop(stop);
   try {
     let onNewSigningKey = () => {};
     const { server, close, closed, signInLinks } = await start({
@@ -64,29 +66,30 @@ export async function serve(options: {
     let forget = async () => {};
     try {
       for (const { name, approval } of extensionHost.waiting) {
-        console.log(
+        say(
           `[atelier] The extension "${name}" ${approval === "new" ? "is new" : "changed"}. Open the web app to look at it and allow it.`,
         );
       }
-      console.log(
+      say(
         `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,
       );
-      for (const line of aboutPlace(place, server.port ?? 0)) console.log(line);
+      for (const line of aboutPlace(place, server.port ?? 0)) say(line);
       const give = async (always: boolean) => {
         await forget();
         forget = await giveLink(signInLinks, {
           always,
-          inTerminal: isInTerminal(),
-          say: console.log,
+          inTerminal: program.inTerminal,
+          say,
           ...(machine?.browser ? { browser: machine.browser } : {}),
+          disk: machine?.disk,
         });
       };
       await give(values["bootstrap-token"]);
       onNewSigningKey = () => {
-        console.log(
+        say(
           "[atelier] There is a new signing key, so everybody is signed out.",
         );
-        give(true).catch((err) => console.error("[atelier]", err));
+        give(true).catch((err) => program.err(`[atelier] ${err}\n`));
       };
       const problem = await Promise.race([stopped, closed]);
       if (problem) throw problem;
@@ -95,7 +98,7 @@ export async function serve(options: {
       await close();
     }
   } finally {
-    for (const signal of signals) process.off(signal, onSignal);
+    forgetStop();
   }
 }
 
@@ -142,9 +145,13 @@ const aboutPlace = (
     : []),
 ];
 
-function loginFor(values: Values, machine: Machine | undefined) {
+function loginFor(
+  values: Values,
+  machine: Machine | undefined,
+  { inTerminal }: Program,
+) {
   const acceptNewSigningKey = values["new-signing-key"];
-  if (acceptNewSigningKey && !isInTerminal()) {
+  if (acceptNewSigningKey && !inTerminal) {
     throw new Error(
       "A new signing key ends all keys in every workspace, so only you can say this. Run the command in a terminal.",
     );
@@ -164,9 +171,11 @@ export async function giveLink(
     readonly inTerminal: boolean;
     readonly say: (text: string) => void;
     readonly browser?: NonNullable<Machine["browser"]>;
+    readonly disk?: Disk | undefined;
+    readonly timers?: Timers;
   },
 ): Promise<() => Promise<void>> {
-  const { always, inTerminal, say, browser } = options;
+  const { always, inTerminal, say, browser, disk, timers } = options;
   const link = always ? await links.make() : await links.first();
   if (!link) return async () => {};
   if (inTerminal) {
@@ -175,7 +184,10 @@ export async function giveLink(
     );
     return async () => {};
   }
-  const opened = await openLinkInBrowser(link, browser).catch(() => null);
+  const opened = await openLinkInBrowser(link, {
+    ...browser,
+    disk,
+  }).catch(() => null);
   if (!opened) {
     say(
       "[atelier] You have to sign in, and Atelier could not open a browser. Run this command in a terminal to get a link.",
@@ -183,24 +195,24 @@ export async function giveLink(
     return async () => {};
   }
   say("[atelier] Your browser opened to sign you in.");
-  return forgetWhenUsed(opened, () => links.works(link));
+  return forgetWhenUsed(opened, () => links.works(link), timers);
 }
 
 /** Deletes the file with the link once nobody can sign in with it any more. */
 function forgetWhenUsed(
   { forget }: OpenedLink,
   works: () => Promise<boolean>,
+  timers: Timers = TIMERS,
 ): () => Promise<void> {
-  const timer = setInterval(() => {
+  const stop = timers.every(LINK_CHECK_MS, () => {
     void works().then(async (isGood) => {
       if (isGood) return;
-      clearInterval(timer);
+      stop();
       await forget();
     });
-  }, LINK_CHECK_MS);
-  timer.unref();
+  });
   return async () => {
-    clearInterval(timer);
+    stop();
     await forget();
   };
 }

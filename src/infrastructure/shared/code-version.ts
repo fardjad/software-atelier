@@ -43,7 +43,7 @@ export function fileHash(path: string): string {
   return hash;
 }
 
-export function hashOnDisk(path: string): string | undefined {
+function hashOnDisk(path: string): string | undefined {
   try {
     return fileHash(path);
   } catch (error) {

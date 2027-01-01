@@ -1,17 +1,8 @@
 /**
- * An extension that signs people in. It uses only the public types, as one of a company would. Its
- * provider is a file next to the workspace, which says what each account may do now.
+ * An extension that signs people in. It uses only the public types, as one of a company would. The
+ * provider, which the test plays, says what each account may do now.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { AuthProvider, SignedInRights } from "software-atelier";
-
-const ACCOUNTS = join(import.meta.dir, "../../../accounts.json");
-
-interface Accounts {
-  readonly isDown?: boolean;
-  readonly rights: Readonly<Record<string, SignedInRights>>;
-}
+import type { AuthProvider } from "software-atelier";
 
 export const id = "acme-login";
 
@@ -47,10 +38,13 @@ export const auth: AuthProvider = {
     };
   },
   rightsOf: async (externalId) => {
-    const { isDown, rights } = JSON.parse(
-      readFileSync(ACCOUNTS, "utf8"),
-    ) as Accounts;
-    if (isDown) throw new Error("The provider does not answer.");
-    return rights[externalId];
+    const account = new URL(
+      `/accounts/${externalId}`,
+      "https://login.acme.example",
+    );
+    const answer = await fetch(account);
+    if (answer.status === 404) return undefined;
+    if (!answer.ok) throw new Error("The provider does not answer.");
+    return answer.json();
   },
 };

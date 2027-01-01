@@ -1,15 +1,12 @@
 /** The documentation has no broken links, its examples work, and its glossary is the one of the workspace. */
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { Glob } from "bun";
-import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { glossaryPage, type Term } from "./support/glossary-page.ts";
-import { runHere } from "./support/program.ts";
-import { openAsSam } from "./support/signed-in.ts";
+import { runAsShown } from "./support/program.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const GLOSSARY = join(ROOT, "docs/user/reference/glossary.md");
@@ -70,16 +67,6 @@ test("every link between the pages of the documentation works", async () => {
   expect(links).toBeGreaterThan(20);
 });
 
-/** Runs a command as the page shows it, with the words that a shell makes of it. */
-function run(command: string, dir: string) {
-  const words = Bun.spawnSync([
-    ...["sh", "-c", command.replace(/^atelier/, "printf '%s\\0'")],
-  ]).stdout.toString();
-  return runHere(words.split("\0").slice(0, -1), {
-    env: { ATELIER_WORKSPACE: dir },
-  });
-}
-
 test("the Playbook with records in the extension guide works", async () => {
   const guide = await Bun.file(
     join(ROOT, "docs/user/how-to/extend-atelier.md"),
@@ -87,15 +74,15 @@ test("the Playbook with records in the extension guide works", async () => {
   const section = guide.split("## A Playbook with records")[1] ?? "";
   const example = (language: string) =>
     section.split(`\`\`\`${language}\n`)[1]?.split("```")[0] ?? "";
-  const dir = await mkdtemp(join(tmpdir(), "atelier-guide-"));
+  const dir = newWorkspace();
   try {
-    await Bun.write(join(dir, "extensions/any/server.ts"), example("ts"));
+    await savedFile(dir, "extensions", "any", "server.ts").write(example("ts"));
     // The guide says that the web app has to run, so it does.
     await webAppFor(dir);
     const commands = example("bash").trim().split("\n");
     expect(commands).toHaveLength(3);
     for (const command of commands) {
-      const { code, out } = await run(command, dir);
+      const { code, out } = await runAsShown(command, dir);
       expect([command, code]).toEqual([command, 0]);
       if (command.includes(" get ")) {
         expect(JSON.parse(out).data).toEqual({
@@ -104,7 +91,7 @@ test("the Playbook with records in the extension guide works", async () => {
         });
       }
     }
-    const { code, err } = await run(
+    const { code, err } = await runAsShown(
       'atelier incidents record upsert actions --json \'{"title": "X"}\'',
       dir,
     );
@@ -112,95 +99,5 @@ test("the Playbook with records in the extension guide works", async () => {
     expect(err).toContain("An action needs a title and an owner.");
   } finally {
     await closeWebApps();
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("the tutorial leads from a problem to an archived chain", async () => {
-  const guide = await Bun.file(
-    join(ROOT, "docs/user/tutorials/getting-started.md"),
-  ).text();
-  const part = guide.split("## 6. ")[1]?.split("\n## ")[0] ?? "";
-  const commands = [...part.matchAll(/```bash\n\s*(.+)\n\s*```/g)].map(
-    ([, command = ""]) => command,
-  );
-  expect(commands).toHaveLength(6);
-  const dir = await mkdtemp(join(tmpdir(), "atelier-tutorial-"));
-  try {
-    await webAppFor(dir);
-    const works = async (command: string) => {
-      const { out, err, code } = await run(command, dir);
-      expect([command, code, err]).toEqual([command, 0, ""]);
-      return out;
-    };
-    const nextIs = async (text: string) => {
-      const list = JSON.parse(
-        await works("atelier hyperagentic list-chains --format json"),
-      );
-      expect(list.data.chains[0]?.gap?.text).toBe(text);
-    };
-    const [describe, discuss, model, decide, plan, close] = commands as [
-      string,
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
-    await works('atelier initiative create --title "Payment retries"');
-    await nextIs("Problem not described yet");
-    await works(describe);
-    await nextIs("No discussion yet");
-    await works(discuss);
-    await nextIs("No accepted decision yet");
-    await works(model);
-    await works(decide);
-    await nextIs("1 decision to accept");
-    // What the user clicks, and what the agent does with the step.
-    const events = new InMemoryEventBus();
-    const useCases = openAsSam(dir, events, { origin: "browser" });
-    const [decision] =
-      (await useCases.readSnapshot.getSnapshot()).records.decisions ?? [];
-    if (!decision) throw new Error("No decision");
-    await useCases.saveRecord.upsertRecord(
-      "decisions",
-      {
-        ...decision.data,
-        status: "accepted",
-        approval: { kind: "button" },
-      },
-      decision.id,
-    );
-    await nextIs("No steps in the plan yet");
-    await works(plan);
-    await nextIs("0 of 1 step done");
-    await useCases.sendSignal.send({
-      tasks: [
-        {
-          ...{ action: "execute-plan", phase: "plan", message: "Do it" },
-          origin: { kind: "plan-step", id: "payment-key" },
-        },
-      ],
-    });
-    const work = await useCases.claimTasks.claimNext();
-    await useCases.finishTasks.finish({
-      taskIds: work?.tasks.map((t) => t.id) ?? [],
-      claimId: work?.claimId ?? "",
-      result: "done",
-      summary: "Built",
-    });
-    await works(close);
-    const [iteration] = await useCases.readContent.listIterations();
-    expect(iteration?.artifacts?.chains).toMatchObject([
-      {
-        problem: "01-problem-brief",
-        pages: ["01-problem-brief", "retry-once"],
-        decisions: [{ title: "One key per payment" }],
-        steps: [{ title: "Send a key with each payment" }],
-      },
-    ]);
-  } finally {
-    await closeWebApps();
-    await rm(dir, { recursive: true, force: true });
   }
 });

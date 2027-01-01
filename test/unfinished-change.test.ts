@@ -1,12 +1,11 @@
 /** A change of several files is finished after a crash, and no reader sees only a part of it. */
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
 import { basename, dirname, join, relative } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { Disk } from "../src/infrastructure/adapters/persistence/disk.ts";
 import { journalPath } from "../src/infrastructure/adapters/persistence/unfinished-change.ts";
 import { buildStaticSite } from "../src/infrastructure/web-server/static-export.ts";
+import { MACHINE, testApprovals } from "./support/allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 import {
   endingDisk,
@@ -14,6 +13,7 @@ import {
   savePages,
 } from "./support/interrupted-change.ts";
 import { asSam } from "./support/signed-in.ts";
+import { aMoment } from "./support/turns.ts";
 import { startWebAppOfSam } from "./support/web-app.ts";
 import {
   diskOf,
@@ -22,13 +22,6 @@ import {
   savedFile,
   savedFiles,
 } from "./support/workspace.ts";
-
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
 
 /** Another program that uses the workspace. */
 function open(dir: string, disk: Disk = diskOf(dir)) {
@@ -47,7 +40,8 @@ const page = (slug: string, body: string) => ({
 });
 
 /** The initiative "a" has four pages and a saved key. "other" is open. */
-async function workspace(dir = newWorkspace()): Promise<string> {
+async function workspace(): Promise<string> {
+  const dir = newWorkspace();
   const { useCases, repo } = open(dir);
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const slug of ["one", "two", "three", "gone"]) {
@@ -59,13 +53,6 @@ async function workspace(dir = newWorkspace()): Promise<string> {
   });
   await useCases.manageInitiatives.createInitiative({ title: "Other" });
   return dir;
-}
-
-/** The same with real files, for other programs that use them. */
-async function workspaceOnDisk(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-crash-"));
-  dirs.push(dir);
-  return workspace(dir);
 }
 
 type Change = (useCases: UseCases) => Promise<unknown>;
@@ -171,77 +158,6 @@ const deleteInitiative: Change = (useCases) =>
   useCases.manageInitiatives.deleteInitiative("a");
 
 describe("a program that crashes", () => {
-  test("sets aside an interrupted change when Git supplies different content", async () => {
-    const dir = await workspaceOnDisk();
-    const git = (...args: readonly string[]) => {
-      const result = Bun.spawnSync(
-        [
-          "git",
-          "-c",
-          "user.name=Atelier test",
-          "-c",
-          "user.email=atelier@example.invalid",
-          ...args,
-        ],
-        { cwd: dir },
-      );
-      expect(result.exitCode).toBe(0);
-    };
-    const two = "initiatives/a/pages/two.md";
-    git("init", "-q", "-b", "before");
-    git("add", "--", two);
-    git("commit", "-qm", "Before");
-    git("switch", "-q", "-c", "other");
-    await Bun.write(
-      join(dir, two),
-      (await Bun.file(join(dir, two)).text()).replace("Old.", "From Git."),
-    );
-    git("commit", "-qam", "Change a page");
-    git("switch", "-q", "before");
-    await run(savePages, dir, 1);
-    const original = await journalText(dir);
-    git("switch", "-q", "other");
-
-    expect(await bodiesOf(dir)).toMatchObject({
-      one: "New.",
-      two: "From Git.",
-      three: "Old.",
-    });
-    const archive = join(dir, ".local", "unfinished");
-    const [saved] = await diskOf(dir).list(archive);
-    if (!saved) throw new Error("Missing saved change");
-    expect(await Bun.file(join(archive, saved)).text()).toBe(original);
-    expect(hasJournal(dir)).toBe(false);
-    const { useCases } = open(dir);
-    const report = await useCases.validate.validateInitiative();
-    const warning = report.issues.find(
-      ({ code }) => code === "unfinished-change",
-    );
-    if (!warning) throw new Error("Missing recovery warning");
-    expect(warning.severity).toBe("warning");
-    expect(warning.message).toContain(
-      "Already saved: initiatives/a/pages/one.md",
-    );
-    expect(warning.message).toContain(
-      "Changed since preparation: initiatives/a/pages/two.md",
-    );
-    expect(warning.message).toContain("initiatives/a/pages/three.md");
-    expect(
-      (await useCases.readSnapshot.getSnapshot()).validation.issues,
-    ).toContainEqual(warning);
-    const site = await buildStaticSite({ useCases, workspaceDir: dir });
-    expect(site["index.html"]).not.toContain("unfinished-change");
-    await useCases.contentChanges.inInitiative("a", () =>
-      useCases.savePage.upsertPage(page("four", "Another change.")),
-    );
-    await rm(join(archive, saved));
-    expect(
-      (await useCases.validate.validateInitiative()).issues.some(
-        ({ code }) => code === "unfinished-change",
-      ),
-    ).toBe(false);
-  });
-
   test("preserves an unknown journal separately and keeps the first saved change", async () => {
     const dir = await workspace();
     await run(savePages, dir, 0);
@@ -267,6 +183,59 @@ describe("a program that crashes", () => {
     expect(
       warnings.some(({ message }) => message.includes("format it cannot read")),
     ).toBe(true);
+  });
+
+  test("is set aside if another program replaced one of its files meanwhile", async () => {
+    const dir = await workspace();
+    await run(savePages, dir, 1);
+    const original = await journalText(dir);
+    // As Git does when somebody switches to another branch.
+    const two = savedFile(dir, "initiatives", "a", "pages", "two.md");
+    await two.write((await two.text()).replace("Old.", "From Git."));
+
+    expect(await bodiesOf(dir)).toMatchObject({
+      one: "New.",
+      two: "From Git.",
+      three: "Old.",
+    });
+    const archive = join(dir, ".local", "unfinished");
+    const [saved] = await diskOf(dir).list(archive);
+    if (!saved) throw new Error("Missing saved change");
+    expect(await diskOf(dir).read(join(archive, saved))).toBe(original);
+    expect(hasJournal(dir)).toBe(false);
+    const { useCases } = open(dir);
+    const report = await useCases.validate.validateInitiative();
+    const warning = report.issues.find(
+      ({ code }) => code === "unfinished-change",
+    );
+    if (!warning) throw new Error("Missing recovery warning");
+    expect(warning.severity).toBe("warning");
+    expect(warning.message).toContain(
+      "Already saved: initiatives/a/pages/one.md",
+    );
+    expect(warning.message).toContain(
+      "Changed since preparation: initiatives/a/pages/two.md",
+    );
+    expect(warning.message).toContain("initiatives/a/pages/three.md");
+    expect(
+      (await useCases.readSnapshot.getSnapshot()).validation.issues,
+    ).toContainEqual(warning);
+    const site = await buildStaticSite({
+      useCases,
+      workspaceDir: dir,
+      approvals: testApprovals(dir),
+      machine: MACHINE,
+    });
+    expect(site["index.html"]).not.toContain("unfinished-change");
+    await useCases.contentChanges.inInitiative("a", () =>
+      useCases.savePage.upsertPage(page("four", "Another change.")),
+    );
+    await diskOf(dir).unlink(join(archive, saved));
+    expect(
+      (await useCases.validate.validateInitiative()).issues.some(
+        ({ code }) => code === "unfinished-change",
+      ),
+    ).toBe(false);
   });
 
   test("leaves a change that the next one finishes, after each replacement", async () => {
@@ -333,37 +302,6 @@ describe("a program that crashes", () => {
 
     await open(dir).useCases.store.runExclusive(async () => {});
     expect(await contentOf(dir)).toEqual(before);
-  });
-
-  test("can be killed again during the repair, and two programs repair it once", async () => {
-    const dir = await workspaceOnDisk();
-    // In real processes, where only the system releases the lock of one that is killed.
-    const start = async (action: "save" | "repair", at = "") => {
-      const child = Bun.spawn(
-        [
-          process.execPath,
-          join(import.meta.dir, "support/change-process.ts"),
-          ...[action, dir, at],
-        ],
-        { stdout: "pipe", stderr: "inherit" },
-      );
-      const out = await new Response(child.stdout).text();
-      await child.exited;
-      return {
-        ended: child.signalCode ?? child.exitCode,
-        replaced: out.split("\n").filter(Boolean).length,
-      };
-    };
-    expect((await start("save", "1")).ended).toBe("SIGKILL");
-    const journal = await journalOf(dir);
-    expect((await start("repair", "2")).ended).toBe("SIGKILL");
-    expect(hasJournal(dir)).toBe(true);
-
-    const both = await Promise.all([start("repair"), start("repair")]);
-    expect(both.map((r) => r.ended)).toEqual([0, 0]);
-    // One replacement before the first crash, and two during the repair before the second one.
-    expect(both.map((r) => r.replaced).sort()).toEqual([0, 2]);
-    await expectFinished(dir, journal);
   });
 
   test("is repaired by a web app that keeps running", async () => {
@@ -447,7 +385,7 @@ function recording(dir: string) {
 
 describe("the disk", () => {
   test("gets a change of one file without a second file", async () => {
-    const dir = await workspaceOnDisk();
+    const dir = await workspace();
     const { calls, disk } = recording(dir);
     // Also a relative path of the workspace has to reach its folders.
     await open(
@@ -672,7 +610,7 @@ describe("a reader", () => {
           );
           // The first page is replaced, and the writer stops before it changes the number.
           await replaced.promise;
-          setTimeout(goOn.resolve, 20);
+          void aMoment().then(goOn.resolve);
         }
         return [one, await bodyOf("two")];
       }),

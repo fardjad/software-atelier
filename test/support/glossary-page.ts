@@ -25,7 +25,7 @@ const PARTS = [
     title: "Embedded Playbook",
     intro:
       "These words belong to the Playbook that comes with Atelier. Another Playbook can have its own instead.",
-    areas: ["Playbook", "Chains", "Decisions", "Plans", "Grilling"],
+    areas: ["Playbook", "Chains", "Decisions", "Plans", "Grilling", "Tests"],
   },
 ];
 

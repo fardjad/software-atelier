@@ -1,40 +1,43 @@
 /** Reload, restart, and the MCP servers that all agents share. */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createMcpConnections } from "../src/infrastructure/adapters/mcp/pi-connections.ts";
-import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,
-  aMoment,
   cleanUpAgents,
   cleanups,
   modelService,
   piInstances,
   SLOWER,
   setUpAgents,
-  until,
 } from "./support/agent-harness.ts";
 import { startLoginServer } from "./support/mcp-login-server.ts";
+import { startMcpServer } from "./support/mcp-server.ts";
+import { temporaryFolder, testDisk } from "./support/memory-disk.ts";
 import { type Answer, finishCall } from "./support/model-service.ts";
 import { LIMIT_MS } from "./support/patience.ts";
+import { aMoment, until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 
-const testServer = {
-  command: process.execPath,
-  args: [...BUN_OPTIONS, join(import.meta.dir, "support/mcp-server.ts")],
-  exposure: "direct",
+/** One with two tools, and no login. */
+const testServer = () => {
+  const server = startMcpServer();
+  cleanups.push(() => server.stop());
+  return { url: server.url, exposure: "direct" };
 };
 const skill = (name: string) =>
   `---\nname: ${name}\ndescription: About ${name}\n---\nDo ${name}.\n`;
 
 /** The setup of a person, with MCP servers and a store for secrets. */
 async function machine() {
-  const home = await mkdtemp(join(tmpdir(), "atelier-user-"));
-  cleanups.push(() => rm(home, { recursive: true, force: true }));
+  const home = await temporaryFolder();
+  const write = async (path: string, content: string) => {
+    const file = join(home, path);
+    await testDisk.makeFolder(dirname(file));
+    await testDisk.write(file, content);
+  };
   const secrets = new Map<string, string>();
   const logged: string[] = [];
   const store = {
@@ -51,12 +54,9 @@ async function machine() {
     secrets,
     logged,
     setServers: (mcpServers: Readonly<Record<string, object>>) =>
-      Bun.write(
-        join(home, ".pi/agent/mcp.json"),
-        JSON.stringify({ mcpServers }),
-      ),
-    addSkill: (name: string) =>
-      Bun.write(join(home, `.agents/skills/${name}/SKILL.md`), skill(name)),
+      write(".pi/agent/mcp.json", JSON.stringify({ mcpServers })),
+    addSkill: (name: string, text = skill(name)) =>
+      write(`.agents/skills/${name}/SKILL.md`, text),
     connections: (
       events: { onChange?: () => void; onLogin?: (name: string) => void } = {},
       cwd = home,
@@ -65,6 +65,7 @@ async function machine() {
       const connections = createMcpConnections({
         cwd,
         piDir: join(home, ".pi/agent"),
+        disk: testDisk,
         store: from,
         onChange: () => {},
         onLogin: () => {},
@@ -219,6 +220,23 @@ describe("restart", () => {
     });
   });
 
+  test("does not wait for the task of an instance that is still starting", async () => {
+    const web = await start();
+    const ready = Promise.withResolvers<void>();
+    web.holdReady(ready.promise);
+    const restart = () =>
+      web.tab.act({ type: "restart", target: {}, now: true });
+    restart();
+    const second = await web.instance(1);
+    const sent = await web.comment("One");
+    await until("task", () => second.has("task"));
+    restart();
+    await web.instance(2);
+    expect(second.stopped).toBe(true);
+    expect((await web.taskOf(sent))?.summary).toContain("You restarted");
+    ready.resolve();
+  });
+
   test("a changed shell setting needs one, and shutting down does not start again", async () => {
     const web = await start();
     await web.change({ shell: false });
@@ -240,13 +258,13 @@ describe("MCP servers", () => {
   test("shows their tools, and why one does not work", async () => {
     const user = await machine();
     await user.setServers({
-      wiki: testServer,
+      wiki: testServer(),
       broken: { command: "/does/not/exist", args: ["--api-key", "k-123"] },
       variable: {
         url: "http://localhost:1/mcp?key=k-123",
         headers: { X: "$NO_SUCH" },
       },
-      off: { ...testServer, enabled: false },
+      off: { ...testServer(), enabled: false },
     });
     const servers = user.connections();
     await servers.open(false);
@@ -361,8 +379,8 @@ describe("MCP servers", () => {
 test("the settings show what was found before and what could not be read", async () => {
   const user = await machine();
   await user.addSkill("fine");
-  await Bun.write(join(user.home, ".agents/skills/bad/SKILL.md"), "No header");
-  await user.setServers({ wiki: testServer, empty: {} });
+  await user.addSkill("bad", "No header");
+  await user.setServers({ wiki: testServer(), empty: {} });
   const service = modelService(() => "Hello");
   const web = await setUpAgents();
   await web.user.manageRoles.changeKnownTools(() => ({
@@ -426,7 +444,7 @@ test(
       },
     );
     const web = await setUpAgents();
-    await Bun.write(join(web.project, "notes.txt"), "notes");
+    await testDisk.write(join(web.project, "notes.txt"), "notes");
     const { controller } = web.connect(
       SLOWER,
       accessTo(service.address),
@@ -450,7 +468,7 @@ test(
 
     await user.addSkill("fresh");
     await user.setServers({
-      wiki: testServer,
+      wiki: testServer(),
       login: { url: server.url, exposure: "direct" },
     });
     tab.act({ type: "reload", target: {} });

@@ -2,6 +2,7 @@ import type { Caller } from "../../application/access/index.ts";
 import { isCoreCommand } from "../../application/extending/index.ts";
 import type { InitiativeRef } from "../../application/workspace/index.ts";
 import type { Need } from "../../model/index.ts";
+import type { Disk } from "../adapters/persistence/disk.ts";
 import { commandRequestSchema } from "../protocol/commands.ts";
 import { skillText } from "../shared/about.ts";
 import type { UseCases } from "../shared/atelier.ts";
@@ -54,13 +55,14 @@ const agentIn = ({ agent }: CommandArguments["values"]): string | undefined =>
 
 export function commandRoute(options: {
   readonly workspaceDir: string;
+  readonly disk: Disk;
   readonly gate: Gate;
   readonly useCases: UseCases;
   readonly session: string;
   readonly codeChanged: () => boolean;
   readonly warnings: () => readonly string[];
 }) {
-  const { useCases, workspaceDir, warnings, gate } = options;
+  const { useCases, workspaceDir, disk, warnings, gate } = options;
   return async function handleCommand(
     request: Request,
     caller: Caller,
@@ -110,6 +112,7 @@ export function commandRoute(options: {
           values: { ...values, workspace },
           useCases,
           workspaceDir,
+          disk,
           output,
         };
         const contributor = isCoreCommand(command)

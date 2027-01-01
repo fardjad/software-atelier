@@ -2,7 +2,6 @@
  * The extensions of a running web app. It loads those that somebody allowed, also one that is
  * allowed later, and knows which ones wait.
  */
-import { realpathSync } from "node:fs";
 import { relative, sep } from "node:path";
 import {
   type DiscoveredWorkspaceExtension,
@@ -164,13 +163,17 @@ export class ExtensionHost {
     return (
       found && {
         ...found,
-        outside: outsideOf(extension.dir, found.code.files.keys()),
+        outside: outsideOf(
+          this.approvals.disk.realPathNow(extension.dir),
+          found.code.files.keys(),
+        ),
       }
     );
   }
 
   #entries(): readonly DiscoveredWorkspaceExtension[] {
-    return discoverWorkspaceExtensions(this.#workspaceDir).entries;
+    return discoverWorkspaceExtensions(this.#workspaceDir, this.approvals.disk)
+      .entries;
   }
 
   #register(extensions: readonly LoadedWorkspaceExtension[]): void {
@@ -195,8 +198,7 @@ function ignoreMissing(err: NodeJS.ErrnoException): null {
 }
 
 /** Names packages, and other files by their path from the folder of the extension. */
-function outsideOf(dir: string, files: Iterable<string>): readonly string[] {
-  const folder = realpathSync(dir);
+function outsideOf(folder: string, files: Iterable<string>): readonly string[] {
   const outside = new Set<string>();
   for (const file of files) {
     const parts = relative(folder, file).split(sep);

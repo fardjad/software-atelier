@@ -36,6 +36,7 @@ import type { McpServer } from "../../protocol/agents.ts";
 import { getErrorMessage } from "../../shared/errors.ts";
 import { readServers } from "../../shared/mcp-servers.ts";
 import { withoutKeyVariables } from "../../shared/model-variables.ts";
+import type { Disk } from "../persistence/disk.ts";
 import type { SecretStore } from "../secret-store.ts";
 import { readConfigValue } from "./config-value.ts";
 import type { McpConnections, McpEvents } from "./connections.ts";
@@ -96,13 +97,15 @@ export function createMcpConnections(
     readonly cwd: string;
     /** The folder where the user keeps servers for Pi. */
     readonly piDir: string;
+    /** Where those folders are, if not on the disk of this machine. */
+    readonly disk?: Disk | undefined;
     /** Only has what belongs to this initiative. */
     readonly store: SecretStore;
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly log: (text: string) => void;
   } & McpEvents,
 ): McpConnections {
-  const { cwd, piDir, store, onChange, onLogin, log } = options;
+  const { cwd, piDir, disk, store, onChange, onLogin, log } = options;
   const env = withoutKeyVariables(options.env ?? process.env);
   const servers = new Map<string, Server>();
   /** They outlive the list of servers, because that is read again on each reload. */
@@ -380,7 +383,7 @@ export function createMcpConnections(
 
   return {
     open: async (trusted) => {
-      const { servers: found, errors } = readServers(piDir, cwd, trusted);
+      const { servers: found, errors } = readServers(piDir, cwd, trusted, disk);
       problems = errors;
       const before = new Map(servers);
       servers.clear();

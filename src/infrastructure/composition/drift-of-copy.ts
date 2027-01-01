@@ -2,6 +2,7 @@
  * `atelier drift --without-web-app`: lists the drift of a workspace that no web app serves, such as
  * the copy that somebody makes before an upgrade. It only reads files.
  */
+import { DISK } from "../adapters/persistence/disk.ts";
 import type { UseCases } from "../shared/atelier.ts";
 import type { CommandArguments } from "../shared/command-arguments.ts";
 import {
@@ -28,9 +29,7 @@ export async function driftOfCopy(options: {
   const extensions = new ExtensionHost({
     workspaceDir,
     useCases,
-    approvals: allowedOnMachine(
-      extensionApprovals(workspaceDir, machine?.configFolder),
-    ),
+    approvals: allowedOnMachine(extensionApprovals(workspaceDir, machine)),
   });
   await extensions.load();
   await useCases.checkVersions.checkVersions();
@@ -41,6 +40,7 @@ export async function driftOfCopy(options: {
       command: "drift",
       useCases,
       workspaceDir,
+      disk: machine?.disk ?? DISK,
       output: {
         log: (text) => program.out(`${text}\n`),
         error: printError,

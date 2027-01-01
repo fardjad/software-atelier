@@ -11,6 +11,7 @@ import {
   testExtensionHost,
 } from "./allowed-extensions.ts";
 import { createTestUseCases } from "./atelier.ts";
+import { testDisk } from "./memory-disk.ts";
 import { signInTo } from "./signed-in.ts";
 import type { ListenerWork } from "./web-app.ts";
 import { repositoryOf } from "./workspace.ts";
@@ -35,7 +36,7 @@ async function open(dir: string) {
     warnings: host.warnings,
   };
   const routes = {
-    command: commandRoute({ ...shared, workspaceDir: dir }),
+    command: commandRoute({ ...shared, workspaceDir: dir, disk: testDisk }),
     listen: listenRoute(shared),
   };
   return async (route: keyof typeof routes, body: object, token: string) => {
@@ -62,7 +63,7 @@ async function ask(
 }
 
 /**
- * What `atelier <args>` prints for Sam in this workspace, and its exit code. `test/cli.test.ts`
+ * What `atelier <args>` prints for Sam in this workspace, and its exit code. `test/real/cli.real.ts`
  * checks the way from a real process to here.
  */
 export async function runCommand(

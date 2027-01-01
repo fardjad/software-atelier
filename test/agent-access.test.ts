@@ -1,6 +1,4 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createKeySuppliers } from "../src/infrastructure/adapters/key-suppliers.ts";
 import {
@@ -17,8 +15,9 @@ import {
   cleanUpAgents,
   cleanups,
   setUpAgents,
-  until,
 } from "./support/agent-harness.ts";
+import { temporaryFolder, testDisk } from "./support/memory-disk.ts";
+import { until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 
@@ -351,20 +350,23 @@ describe("access to models", () => {
 
   test("an extension supplies keys only while you allow its code", async () => {
     const service = startService(["ext-1", "ext-2"]);
-    const dir = await mkdtemp(join(tmpdir(), "atelier-key-ext-"));
-    cleanups.push(() => rm(dir, { recursive: true, force: true }));
-    await mkdir(join(dir, "company"));
+    const dir = await temporaryFolder();
+    await testDisk.makeFolder(join(dir, "company"));
     const module = join(dir, "company", "server.ts");
-    const trace = join(dir, "trace.txt");
+    /** What the code did, which runs in this process. */
+    const trace: string[] = [];
+    Object.assign(globalThis, { traceOfSupplier: trace });
+    cleanups.push(async () => {
+      Reflect.deleteProperty(globalThis, "traceOfSupplier");
+    });
     const write = (extra = "") =>
-      Bun.write(
+      testDisk.write(
         module,
-        `import { appendFileSync } from "node:fs";
-appendFileSync(${JSON.stringify(trace)}, "loaded\\n");
+        `traceOfSupplier.push("loaded");
 let n = 0;
 export const modelKeys = {
   getKey: async ({ roleId, rejected }) => {
-    appendFileSync(${JSON.stringify(trace)}, \`\${roleId || "check"} \${rejected}\\n\`);
+    traceOfSupplier.push(\`\${roleId || "check"} \${rejected}\`);
     n++;
     if (n > 3) throw new Error("login secret-login failed");
     return { key: \`ext-\${n > 2 ? 2 : 1}\`, expiresAt: new Date(Date.now() + 3_600_000).toISOString() };
@@ -388,6 +390,7 @@ ${extra}`,
           asked.push(digest);
           return digest === allowed;
         },
+        disk: testDisk,
       });
     const suppliers = connect();
     const { store } = memoryStore();
@@ -395,7 +398,7 @@ ${extra}`,
     await access.open([]);
     await access.save({ address: service.address, source: "company" });
     expect(access.problem("hyperagentic.editor")).toContain("Allow it again");
-    expect(await Bun.file(trace).exists()).toBe(false);
+    expect(trace).toEqual([]);
     allow();
     await access.refresh([]);
     expect(access.state().sharedAccess.status).toBe("works");
@@ -404,9 +407,12 @@ ${extra}`,
     expect((await access.keyFor("hyperagentic.editor")).key).toBe("ext-1");
     expect(await access.reject("hyperagentic.editor", "ext-1")).toBe(true);
     expect((await access.keyFor("hyperagentic.editor")).key).toBe("ext-2");
-    expect(await Bun.file(trace).text()).toBe(
-      "loaded\ncheck false\nhyperagentic.editor false\nhyperagentic.editor true\n",
-    );
+    expect(trace).toEqual([
+      "loaded",
+      "check false",
+      "hyperagentic.editor false",
+      "hyperagentic.editor true",
+    ]);
 
     expect(await access.reject("hyperagentic.editor", "ext-2")).toBe(false);
     expect(access.problem("hyperagentic.editor")).toContain(
@@ -415,18 +421,18 @@ ${extra}`,
     expect(JSON.stringify([access.state(), log])).not.toContain("secret-login");
 
     await write("// changed");
-    await Bun.write(trace, "");
+    trace.length = 0;
     const later = openAccess({ store, suppliers }).access;
     await later.open([]);
     expect(later.problem("hyperagentic.editor")).toContain("Allow it again");
-    expect(await Bun.file(trace).text()).toBe("");
+    expect(trace).toEqual([]);
     // The code from before is still in memory, so this controller cannot use the new one.
     allow();
     await later.refresh([]);
     expect(later.problem("hyperagentic.editor")).toContain(
       "Restart the controller",
     );
-    expect(await Bun.file(trace).text()).toBe("");
+    expect(trace).toEqual([]);
   });
 
   test("tasks wait for access, and continue with a new key", async () => {

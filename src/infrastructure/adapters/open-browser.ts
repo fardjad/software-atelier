@@ -4,9 +4,9 @@
  */
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { account } from "./account.ts";
+import { DISK, type Disk } from "./persistence/disk.ts";
 import { accountRuntimeFolder } from "./secret-store.ts";
 
 /** Opens a file in the browser. False if this machine cannot. */
@@ -35,20 +35,25 @@ export async function openLinkInBrowser(
   {
     home = account()?.home ?? null,
     open = openWithSystem,
-  }: { readonly home?: string | null; readonly open?: OpenFile } = {},
+    disk = DISK,
+  }: {
+    readonly home?: string | null;
+    readonly open?: OpenFile;
+    readonly disk?: Disk | undefined;
+  } = {},
 ): Promise<OpenedLink | null> {
   if (!home) return null;
   const folder = join(home, FOLDER);
-  await mkdir(folder, { recursive: true, mode: 0o700 });
-  await deleteOld(folder);
+  await disk.makeFolder(folder, 0o700);
+  await deleteOld(folder, disk);
   const file = join(folder, `${randomBytes(12).toString("hex")}.html`);
   const forget = async () => {
-    await rm(file, { force: true });
+    await disk.removeTree(file);
     // Another web app can have a link in it.
-    await rmdir(folder).catch(() => {});
+    await disk.removeFolder(folder).catch(() => {});
   };
   try {
-    await writeFile(file, forwardTo(link), { mode: 0o600, flag: "wx" });
+    await disk.write(file, forwardTo(link), 0o600);
     if (await open(file)) return { forget };
   } catch (err) {
     await forget();
@@ -59,11 +64,11 @@ export async function openLinkInBrowser(
 }
 
 /** What a web app left there that did not stop by itself. */
-async function deleteOld(folder: string): Promise<void> {
-  for (const name of await readdir(folder)) {
+async function deleteOld(folder: string, disk: Disk): Promise<void> {
+  for (const name of await disk.list(folder)) {
     const path = join(folder, name);
-    const { mtimeMs } = await stat(path).catch(() => ({ mtimeMs: Date.now() }));
-    if (Date.now() - mtimeMs > TOO_OLD_MS) await rm(path, { force: true });
+    const changedAt = (await disk.changedAt(path)) ?? Date.now();
+    if (Date.now() - changedAt > TOO_OLD_MS) await disk.removeTree(path);
   }
 }
 

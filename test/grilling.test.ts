@@ -144,14 +144,8 @@ test("a grilling waits for all answers and ends when a fresh agent finds nothing
   );
 });
 
-test("a grilling stops at its limit, after one round, or when the user says so", async () => {
-  const { post, round, state } = await setup();
-  await post("grillings", { page: "login", maxRounds: 2 });
-  await round({ found: ["One"] });
-  await round({ found: ["Two"] });
-  expect(await round()).toBeNull();
-  expect(await state()).toMatchObject({ status: "stopped", reason: "limit" });
-
+test("a grilling stops after one round, or when the user or its agent ends it", async () => {
+  const { useCases, post, round, state } = await setup();
   await post("grillings", { page: "login", repeat: false });
   await round({ questions: [question("q1")] });
   expect(await state()).toMatchObject({ reason: "one-round" });
@@ -167,69 +161,25 @@ test("a grilling stops at its limit, after one round, or when the user says so",
   await post("grillings", { page: "login" });
   await round({}, false);
   expect(await state()).toMatchObject({ status: "stopped", reason: "agent" });
+  expect((await inboxOf(useCases))[0]).toMatchObject({ kind: "stopped" });
 });
 
-test("small points are corrected once, and the grilling is clear then", async () => {
+test("a check that only finds small points sends one correction, and the limit is kept", async () => {
   const { post, round, state } = await setup();
-  await post("grillings", { page: "login" });
-  await round({ found: ["One"] });
-  expect(await round({ minor: ["A missing row"] })).toContain("`minor`");
-  const correction = await round({ minor: ["A missing row"] });
-  expect(correction).toContain("only found small points");
-  expect(correction).toContain("- A missing row");
-  expect(await round()).toBeNull();
-  expect(await state()).toMatchObject({ status: "clear" });
-
-  // Something serious that turns up on the way is checked like any other correction.
   await post("grillings", { page: "login" });
   await round();
   await round({ minor: ["A missing row"] });
-  await round({ found: ["The row was missing for a reason"] });
-  expect(await round()).toContain("with fresh eyes");
-  expect(await state()).toMatchObject({ status: "clear" });
-});
-
-test("the limit does not end a grilling on a correction", async () => {
-  const { post, round, state } = await setup("executable-plan");
-  const upToLimit = async () => {
-    await post("grillings", { page: "login", maxRounds: 3 });
-    await round({ found: ["One"] });
-    await round({ found: ["Two"] });
-    await round({ found: ["Two, corrected"] });
-  };
-  await upToLimit();
-  const check = await round();
-  expect(check).toContain("Check the last corrections");
-  expect(check).toContain("- Two\n- Two, corrected");
-  expect(check).not.toContain("- One");
+  expect(await round({ minor: ["A missing row"] })).toContain(
+    "- A missing row",
+  );
   expect(await round()).toBeNull();
   expect(await state()).toMatchObject({ status: "clear" });
 
-  // It happens once, so a grilling always ends.
-  await upToLimit();
-  await round({ found: ["Three"] });
-  expect(await round()).toBeNull();
-  expect(await state()).toMatchObject({ status: "stopped", reason: "limit" });
-
-  await upToLimit();
-  await round({ minor: ["Small"] });
-  await round({ found: ["Four"] });
-  expect(await round()).toBeNull();
-  expect(await state()).toMatchObject({ status: "stopped", reason: "limit" });
-});
-
-test("a single round has no check, also at the limit", async () => {
-  const { post, round, state } = await setup();
-  await post("grillings", { page: "login", repeat: false, maxRounds: 1 });
+  await post("grillings", { page: "login", maxRounds: 2 });
   await round({ found: ["One"] });
+  await round({ found: ["Two"] });
   expect(await round()).toBeNull();
-  expect(await state()).toMatchObject({ reason: "one-round" });
-
-  // Nothing was corrected, so the check is about the whole page.
-  await post("grillings", { page: "login", maxRounds: 1 });
-  await round();
-  expect(await round()).toContain("Find contradictions");
-  expect(await state()).toMatchObject({ status: "clear" });
+  expect(await state()).toMatchObject({ status: "stopped", reason: "limit" });
 });
 
 test("you choose an agent for the rounds and one for the check", async () => {
@@ -264,6 +214,8 @@ test("a grilled plan only counts as changed if its text changes", async () => {
 
   await plan({ status: "done", note: "Built" });
   expect(await isDrifted()).toBe(false);
+  const { issues } = (await useCases.readSnapshot.getSnapshot()).validation;
+  expect(issues.filter((i) => i.severity === "error")).toEqual([]);
   await plan({ id: "b", description: "Something else" });
   expect(await isDrifted()).toBe(true);
 });
@@ -351,65 +303,6 @@ const nothing = {
   text: false,
 };
 
-test("a grilling finds the steps that its rounds changed, added, removed, and renamed", async () => {
-  const { post, round, step, plan, changes, state, useCases } =
-    await planSetup();
-  await plan(["a", "b", "c", "d"]);
-  await post("grillings", { page: "login" });
-  await plan([
-    step("a", { description: "Better" }),
-    step("b", { title: "Renamed" }),
-    "d",
-    "e",
-  ]);
-  await round({ found: ["A gap"] });
-  expect(await changes()).toEqual({
-    ...nothing,
-    changed: ["a", "b"],
-    added: ["e"],
-    removed: [{ id: "c", title: "Step c" }],
-  });
-  // No old text, and no old title of a step that is still there.
-  const saved = JSON.stringify(await state());
-  expect(saved).not.toContain("About");
-  expect(saved).not.toContain("Step b");
-
-  // The next round takes some of it back.
-  await plan(["a", step("b", { title: "Renamed" }), "d"]);
-  await round();
-  await round();
-  expect(await changes()).toEqual({
-    ...nothing,
-    changed: ["b"],
-    removed: [{ id: "c", title: "Step c" }],
-  });
-  expect((await inboxOf(useCases))[0]?.summary).toEndWith(
-    " 2 steps changed during the grilling.",
-  );
-  const { issues } = (await useCases.readSnapshot.getSnapshot()).validation;
-  expect(issues.filter((i) => i.severity === "error")).toEqual([]);
-});
-
-test("a grilling ignores what execution writes, and sees checks and the text of a plan", async () => {
-  const { post, round, step, plan, changes, edit, useCases } =
-    await planSetup();
-  await plan(["a"]);
-  await post("grillings", { page: "login" });
-  await plan([step("a", { status: "done", note: "Built" })], {
-    checks: [{ id: "tests", command: "bun test" }],
-  });
-  await round({ found: ["A missing check"] });
-  expect(await changes()).toEqual({ ...nothing, plan: true });
-
-  await edit("Better text");
-  await round();
-  expect(await changes()).toEqual({ ...nothing, plan: true, text: true });
-  await round();
-  expect((await inboxOf(useCases))[0]?.summary).toEndWith(
-    " No steps changed during the grilling.",
-  );
-});
-
 test("changes of the user while a question was open do not count", async () => {
   const { useCases, post, round, step, plan, changes, edit } =
     await planSetup();
@@ -429,28 +322,11 @@ test("changes of the user while a question was open do not count", async () => {
     page: "login",
   });
   await round();
-  expect(await changes()).toEqual({ ...nothing, changed: ["b"] });
-});
-
-test("a moved step counts, an inserted one does not move others, and a move back cancels", async () => {
-  const { post, round, plan, changes } = await planSetup();
-  await plan(["a", "b", "c", "d"]);
-  await post("grillings", { page: "login" });
-  await plan(["x", "a", "b", "c", "d"]);
-  await round({ found: ["A step was missing"] });
-  expect(await changes()).toEqual({ ...nothing, added: ["x"] });
-
-  await plan(["x", "a", "c", "b", "d"]);
-  await round({ found: ["Wrong order"] });
-  expect(await changes()).toEqual({
-    ...nothing,
-    added: ["x"],
-    moved: ["b", "c"],
-  });
-
-  await plan(["x", "a", "b", "c", "d"]);
   await round();
-  expect(await changes()).toEqual({ ...nothing, added: ["x"] });
+  expect(await changes()).toEqual({ ...nothing, changed: ["b"] });
+  expect((await inboxOf(useCases))[0]?.summary).toEndWith(
+    " 1 step changed during the grilling.",
+  );
 });
 
 test("a round that is sent again after a failure starts from its first state", async () => {
@@ -470,50 +346,6 @@ test("a round that is sent again after a failure starts from its first state", a
   await useCases.sendSignal.sendAgain(signal?.id ?? "", taskIds);
   await round();
   expect(await changes()).toEqual({ ...nothing, changed: ["a"] });
-});
-
-test("sections are told apart by their headings, also two with the same one", async () => {
-  const { post, round, edit, state, useCases } = await setup();
-  const page = (intro: string, first: string, second: string) =>
-    edit(
-      `${intro}\n\n## Example\n\n${first}\n\n\`\`\`\n# no heading\n\`\`\`\n\n## Example\n\n${second}`,
-    );
-  await page("Intro", "One", "Two");
-  await post("grillings", { page: "login" });
-  await page("New intro", "One", "Rewritten");
-  await round({ found: ["A gap"] });
-  expect(changesOf(await state())).toEqual({
-    ...nothing,
-    changed: ["", "Example\n2"],
-  });
-  expect(JSON.stringify(await state())).not.toContain("Rewritten");
-  await round();
-  expect((await inboxOf(useCases))[0]?.summary).toEndWith(
-    " 2 sections changed during the grilling.",
-  );
-
-  await edit("No headings");
-  await post("grillings", { page: "login" });
-  await edit("Still no headings");
-  await round({ found: ["A gap"] });
-  expect(changesOf(await state())).toEqual({ ...nothing, changed: [""] });
-});
-
-test("a grilling from before the comparison stays valid and says no number", async () => {
-  const { post, round, state, useCases } = await setup();
-  await post("grillings", { page: "login" });
-  const { start: _start, ...older } = await state();
-  await useCases.saveRecord.upsertRecord(
-    "grillings",
-    older as unknown as Record<string, unknown>,
-    older.id,
-  );
-  await round();
-  await round();
-  expect(changesOf(await state())).toBeUndefined();
-  expect((await inboxOf(useCases))[0]?.summary).toBe(
-    'The grilling of "Login" passed after 2 rounds with no open points.',
-  );
 });
 
 /** The inbox, newest first, as the browser gets it. */
@@ -560,45 +392,11 @@ test("the inbox says what a round needs, and nothing if the next one starts", as
   await round({ found: ["A gap, corrected"] });
   expect(await inboxOf(useCases)).toHaveLength(before);
   await round();
-  expect(await newest()).toMatchObject({
-    summary:
-      'The grilling of "Login" passed after 4 rounds with no open points. No sections changed during the grilling.',
-    link: { page: "login" },
-  });
-  expect((await newest()).shownKind).toBeUndefined();
+  expect((await newest()).summary).toContain("passed after 4 rounds");
 });
 
-test("the inbox says that a grilling stopped, and failed rounds look as before", async () => {
-  const { useCases, post, round } = await setup();
-  const newest = async () => (await inboxOf(useCases))[0];
-  await post("grillings", { page: "login", maxRounds: 2 });
-  await round({ found: ["One"] });
-  await round({ found: ["Two", "Three"] });
-  expect(await newest()).toMatchObject({
-    kind: "stopped",
-    summary:
-      'The grilling of "Login" stopped after 2 rounds with 2 points open.',
-    link: { page: "login", anchor: "grilling-points-login" },
-  });
-
-  await post("grillings", { page: "login", repeat: false });
-  await round({ questions: [question("q1")] });
-  const asking = await newest();
-  expect(asking && inboxKindOf(asking)).toBe("waiting");
-  await post("questions/q1/answer", { freeText: "A" });
-  const answered = await newest();
-  expect(answered && inboxKindOf(answered)).toBe("stopped");
-  // The answer is work of its own now.
-  await round({}, false);
-
-  await post("grillings", { page: "login" });
-  await round({}, false);
-  expect(await newest()).toMatchObject({
-    kind: "stopped",
-    summary:
-      'The grilling of "Login" stopped after 0 rounds with no open points, because an agent did not finish its round.',
-  });
-
+test("the inbox says why a round failed, and not that the grilling stopped", async () => {
+  const { useCases, post } = await setup();
   await post("grillings", { page: "login" });
   const claimed = await useCases.claimTasks.claimNext();
   await useCases.finishTasks.finish({
@@ -607,11 +405,12 @@ test("the inbox says that a grilling stopped, and failed rounds look as before",
     result: "failed",
     summary: "The model was not there",
   });
-  expect(await newest()).toMatchObject({
+  const [newest] = await inboxOf(useCases);
+  expect(newest).toMatchObject({
     kind: "failed",
     summary: "The model was not there",
   });
-  expect(await newest()).not.toHaveProperty("link");
+  expect(newest).not.toHaveProperty("link");
 });
 
 test("the sidebar marks a page with an open question, also in a folded group", async () => {

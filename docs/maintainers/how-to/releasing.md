@@ -19,13 +19,18 @@ A new `"version"` in `package.json` on `main` starts a release. A workflow then 
    bun run check
    bun run typecheck
    bun run test
+   bun run test:real
    bun run check:binary
    npm pack --dry-run
    ```
+
+   `check:binary` needs Chrome or Chromium, because it opens the web app in a real browser without a window. It starts one of its own, and never uses one that is open.
+
+   If Pi or what Atelier asks a model service changed, run `bun run check:models` as well. It asks for a key of OpenRouter, does not save it, and costs less than a cent. It shows where the played service of the tests differs from the real one.
 3. Commit and push to `main`.
 4. `.github/workflows/publish.yml` runs automatically on pushes touching `package.json`:
    - Checks whether tag `v<package.json version>` already exists. If it does (for example, a dependency or script edit), the workflow skips cleanly.
-   - Runs `bun run check`, `bun run typecheck`, and `bun run test`.
+   - Runs `bun run check`, `bun run typecheck`, `bun run test`, and `bun run test:real`.
    - Publishes `software-atelier` to npm with `--provenance --access public` (running `prepack` to bundle `dist/client/`).
    - Compiles standalone binaries for `darwin`, `linux`, and `windows` (`arm64` and `x64`), writes `checksums.txt`, and creates the GitHub Release tagged `v<version>` with auto-generated release notes.
 

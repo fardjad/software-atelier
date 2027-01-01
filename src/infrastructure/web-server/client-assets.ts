@@ -11,12 +11,14 @@ import {
   keepExtensionBundle,
 } from "../adapters/extensions/browser-bundle.ts";
 import { reportExtensionFailure } from "../adapters/extensions/workspace-extensions.ts";
+import { DISK, type Disk } from "../adapters/persistence/disk.ts";
 import {
   hasClient,
   prebuiltAssetsDir,
   skillRoot,
 } from "../adapters/prebuilt-client.ts";
 import type { ExtensionApprovals } from "../shared/extension-approvals.ts";
+import type { Machine } from "../shared/machine.ts";
 import { TIMERS, type Timers } from "../shared/timers.ts";
 
 const CLIENT_FILES = ["client.js", "client.js.map", "styles.css"] as const;
@@ -25,11 +27,11 @@ type ClientFile = (typeof CLIENT_FILES)[number];
 /** The browser code of Atelier itself, which is the same for every workspace. */
 export type ClientFiles = Readonly<Partial<Record<ClientFile, string>>>;
 
-async function filesIn(dir: string): Promise<ClientFiles> {
+async function filesIn(dir: string, disk: Disk = DISK): Promise<ClientFiles> {
   const files: Partial<Record<ClientFile, string>> = {};
   for (const name of CLIENT_FILES) {
-    const file = Bun.file(join(dir, name));
-    if (await file.exists()) files[name] = await file.text();
+    const file = join(dir, name);
+    if (disk.kind(file)) files[name] = await disk.read(file);
   }
   return files;
 }
@@ -46,7 +48,11 @@ async function buildFiles(production: boolean): Promise<ClientFiles> {
 }
 
 /** What came with the program, or a new build if there is nothing, as in a new clone. */
-export async function clientFiles(production: boolean): Promise<ClientFiles> {
+export async function clientFiles(
+  production: boolean,
+  { clientDir, disk }: Pick<Machine, "clientDir" | "disk"> = {},
+): Promise<ClientFiles> {
+  if (clientDir) return filesIn(clientDir, disk);
   const embedded = getEmbeddedAssets();
   if (embedded) {
     return {
@@ -75,6 +81,8 @@ export interface ClientAssetsOptions {
   readonly selfDev: boolean;
   /** Has the files of Atelier already. Then nothing is built, also not for extensions. */
   readonly assetsDir?: string;
+  /** Where the built browser app is, if it is not the one of this installation. */
+  readonly clientDir?: string | undefined;
   readonly approvals: ExtensionApprovals;
 }
 
@@ -85,8 +93,9 @@ export function createClientAssets(
   options: ClientAssetsOptions,
   /** Whether the code of Atelier changed since the last build. */
   sourceChanged = () => false,
+  disk: Disk = DISK,
 ): ClientAssets {
-  const { workspaceDir, selfDev, assetsDir, approvals } = options;
+  const { workspaceDir, selfDev, assetsDir, clientDir, approvals } = options;
   const bundleFor = keepExtensionBundle(
     { workspaceDir, approvals, production: !selfDev },
     reportExtensionFailure,
@@ -97,13 +106,13 @@ export function createClientAssets(
 
   const build = async (): Promise<boolean> => {
     if (assetsDir) {
-      files ??= await filesIn(assetsDir);
+      files ??= await filesIn(assetsDir, disk);
       return false;
     }
     if (rebuildsItself(options)) {
       if (!files || sourceChanged()) files = await buildFiles(false);
     } else {
-      files ??= await clientFiles(true);
+      files ??= await clientFiles(true, { clientDir, disk });
     }
     extensions = await bundleFor(files["client.js"] ?? "");
     const parts = [
@@ -146,6 +155,7 @@ export async function createLiveClientAssets(
   options: ClientAssetsOptions,
   events: EventBus,
   timers: Timers = TIMERS,
+  disk: Disk = DISK,
 ): Promise<{
   readonly assets: ClientAssets;
   readonly rebuild: (file: string) => void;
@@ -153,13 +163,17 @@ export async function createLiveClientAssets(
 }> {
   // Earlier versions kept builds there. Nothing reads them any more.
   const oldBuilds = join(options.workspaceDir, ".local", "client-cache");
-  await rm(oldBuilds, { recursive: true, force: true });
+  await disk.removeTree(oldBuilds);
   let edited = false;
-  const assets = createClientAssets(options, () => {
-    const was = edited;
-    edited = false;
-    return was;
-  });
+  const assets = createClientAssets(
+    options,
+    () => {
+      const was = edited;
+      edited = false;
+      return was;
+    },
+    disk,
+  );
   await assets.refresh();
 
   let stopWaiting = () => {};

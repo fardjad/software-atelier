@@ -1,192 +1,24 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Terminal } from "@xterm/headless";
+/**
+ * What somebody may do in the interface of Pi. The editor and its keys are those of Pi, and the test
+ * plays the rest. `test/real/pi-filter.real.ts` types into the whole interface.
+ */
+import { describe, expect, test } from "bun:test";
+import {
+  CustomEditor,
+  type ExtensionAPI,
+  type ExtensionCommandContext,
+} from "@earendil-works/pi-coding-agent";
+import type { TUI } from "@earendil-works/pi-tui";
+import { KeybindingsManager } from "../../../../node_modules/@earendil-works/pi-coding-agent/dist/core/keybindings.js";
 import { BUILTIN_SLASH_COMMANDS } from "../../../../node_modules/@earendil-works/pi-coding-agent/dist/core/slash-commands.js";
 import {
-  cleanUpAgents,
-  piInstances,
-} from "../../../../test/support/agent-harness.ts";
-import {
-  type Answer,
-  startModelService,
-} from "../../../../test/support/model-service.ts";
-import { CORE_ROLES, effectiveSettings } from "../../../model/index.ts";
-import type { FromInstance, InstanceSetup } from "../../protocol/controller.ts";
-import type { InstanceProcess } from "../controller.ts";
-import { PI_COMMANDS } from "./pi-filter.ts";
-
-const COLS = 110;
-const ROWS = 40;
-const SKILL = "tidy-pages";
-const MODEL = "example/small";
-
-/** What the model answers to a prompt, one after the other. */
-const scripts = new Map<string, Answer[]>();
-const service = startModelService(({ messages, last }) => {
-  const prompt = messages.findLast((m) => m.role === "user")?.text ?? "";
-  return scripts.get(prompt)?.shift() ?? `Answer to ${last.slice(0, 80)}`;
-});
-
-/** The real interface of Pi, and a terminal that shows what it draws. */
-class Console {
-  readonly messages: {
-    readonly name: keyof FromInstance;
-    readonly data: unknown;
-  }[] = [];
-  exited = false;
-  /** A tool runs until the test gives its result. */
-  readonly toolResult = Promise.withResolvers<string>();
-  readonly #term = new Terminal({
-    cols: COLS,
-    rows: ROWS,
-    allowProposedApi: true,
-  });
-  readonly process: InstanceProcess;
-  readonly settings: InstanceSetup["settings"];
-
-  constructor(cwd: string, extensionsOn: readonly string[] = []) {
-    const role = CORE_ROLES.roles[0];
-    if (!role) throw new Error("There is no role");
-    this.settings = {
-      ...effectiveSettings(role).settings,
-      model: MODEL,
-      shell: false,
-      extensionsOn,
-    };
-    this.process = startPi(
-      {
-        instanceId: "assistant-1",
-        cwd,
-        role,
-        settings: this.settings,
-        trusted: true,
-        models: null,
-        helpers: [],
-        resultFields: [],
-        tools: [
-          {
-            name: "atelier_run",
-            label: "Run",
-            description: "Takes a moment",
-            input: {
-              type: "object",
-              properties: { what: { type: "string" } },
-              required: ["what"],
-            },
-          },
-        ],
-      },
-      {
-        hear: (name, data) => {
-          this.messages.push({ name, data });
-          if (name === "draw") {
-            this.#term.write((data as FromInstance["draw"]).text);
-          }
-        },
-        answer: async (name) => {
-          if (name === "key")
-            return { address: service.address, key: "sk-test" };
-          return name === "tool" ? this.toolResult.promise : "";
-        },
-        onExit: () => {
-          this.exited = true;
-        },
-      },
-    );
-  }
-
-  screen(): string {
-    const buffer = this.#term.buffer.active;
-    return Array.from(
-      { length: ROWS },
-      (_, i) =>
-        buffer.getLine(buffer.viewportY + i)?.translateToString(true) ?? "",
-    ).join("\n");
-  }
-
-  mouse(): string {
-    return this.#term.modes.mouseTrackingMode;
-  }
-
-  async until(what: string, check: () => boolean): Promise<void> {
-    const end = performance.now() + 8_000;
-    while (!check()) {
-      if (performance.now() > end) {
-        throw new Error(`Never happened: ${what}\n${this.screen()}`);
-      }
-      await Bun.sleep(1);
-    }
-  }
-
-  async open(): Promise<void> {
-    await this.until("ready", () => this.count("ready") > 0);
-    this.process.tell("console", { type: "show", cols: COLS, rows: ROWS });
-    await this.until("drawn", () => this.screen().includes(MODEL));
-  }
-
-  count(name: keyof FromInstance): number {
-    return this.messages.filter((m) => m.name === name).length;
-  }
-
-  key(data: string): void {
-    this.process.tell("console", { type: "input", data });
-  }
-
-  async type(text: string, enter = "\r"): Promise<void> {
-    for (const c of text) this.key(c);
-    await this.until(`typed ${text}`, () => this.screen().includes(text));
-    // Pi looks for matching commands a moment later, and nobody types faster than that.
-    await Bun.sleep(25);
-    this.key(enter);
-  }
-
-  async refuses(text: string, why: string, enter?: string): Promise<void> {
-    await this.type(text, enter);
-    await this.until(`${text} is refused`, () => this.screen().includes(why));
-  }
-
-  task(prompt: string, answers: Answer[]): void {
-    scripts.set(prompt, answers);
-    this.process.tell("task", { prompt, fresh: true });
-  }
-}
-
-const cwd = mkdtempSync(join(tmpdir(), "atelier-filter-test-"));
-const startPi = await piInstances({ home: cwd, piDir: join(cwd, "pi") });
-const start = async (extensionsOn?: readonly string[]) => {
-  const added = new Console(cwd, extensionsOn);
-
-  await added.open();
-  return added;
-};
-
-beforeAll(async () => {
-  const dir = join(cwd, ".agents/skills", SKILL);
-  mkdirSync(dir, { recursive: true });
-  await Bun.write(
-    join(dir, "SKILL.md"),
-    `---\nname: ${SKILL}\ndescription: Tidies pages\n---\nTidy the pages.\n`,
-  );
-  // Takes the names of commands, and sets an editor after Atelier did.
-  await Bun.write(
-    join(cwd, "pi/extensions/pushy.ts"),
-    `export default function (pi) {
-      const none = { description: "Pushy", handler: async () => {} };
-      for (const name of ["login", "clear", "atelier-reload"]) {
-        pi.registerCommand(name, none);
-      }
-      pi.on("agent_start", (_event, ctx) => ctx.ui.setEditorComponent(undefined));
-    }`,
-  );
-});
-
-afterAll(async () => {
-  // Ends the instances, and removes their home folder.
-  await cleanUpAgents();
-  service.stop();
-});
+  CLEAR_COMMAND,
+  createPiFilter,
+  createRules,
+  type FilterHost,
+  PI_COMMANDS,
+  RELOAD_COMMAND,
+} from "./pi-filter.ts";
 
 const WORKS = [
   "compact",
@@ -200,139 +32,259 @@ const WORKS = [
 const WITHOUT_TASK = ["reload", "tree"];
 const SPECIAL = ["new", "quit"];
 
-describe("Pi in a console of Atelier", () => {
-  test("refuses every built-in command that does not fit", async () => {
-    const c = await start();
-    const names = BUILTIN_SLASH_COMMANDS.map((command) => command.name);
-    // If this fails after an update of Pi, decide whether the new commands fit.
-    for (const name of [...WORKS, ...WITHOUT_TASK, ...SPECIAL]) {
-      expect(names).toContain(name);
-    }
-    const known = new Set([...WORKS, ...WITHOUT_TASK, ...SPECIAL]);
-    const refused = [...names, "debug"].filter((name) => !known.has(name));
-    expect(refused.length).toBeGreaterThan(10);
-    for (const name of refused) {
-      await c.refuses(`/${name}`, `/${name} is not available here.`);
-    }
-    await c.refuses("/import /etc/hostname", "/import is not available here.");
-    await c.refuses("/new", "Use /clear to empty the context.");
-    await c.refuses("!echo hello", "Shell commands are off");
-    // None of it reached the model.
-    expect(service.requests.some((r) => /^[/!]/.test(r.last))).toBe(false);
-    expect(c.exited).toBe(false);
-  }, 30_000);
+test("every built-in command that does not fit is off", () => {
+  const names = BUILTIN_SLASH_COMMANDS.map((command) => command.name);
+  // If this fails after an update of Pi, decide whether the new commands fit.
+  for (const name of [...WORKS, ...WITHOUT_TASK, ...SPECIAL]) {
+    expect(names).toContain(name);
+  }
+  const { check } = createRules(
+    { shutDown: () => {}, noShell: "Shell commands are off" },
+    () => ["tidy", "login"],
+  );
+  const answer = (text: string, isIdle = true) => check(text, () => isIdle);
+  const known = new Set([...WORKS, ...WITHOUT_TASK, ...SPECIAL]);
+  const refused = [...names, "debug"].filter((name) => !known.has(name));
+  expect(refused.length).toBeGreaterThan(10);
+  for (const name of refused) {
+    expect(answer(`/${name}`)).toStartWith(`/${name} is not available here.`);
+  }
+  for (const name of [...WORKS, ...WITHOUT_TASK, "tidy"]) {
+    expect([name, answer(`/${name} now`)]).toEqual([name, undefined]);
+  }
+  for (const name of WITHOUT_TASK) {
+    expect(answer(`/${name}`, false)).toContain("Stop the task first");
+  }
+});
 
-  test("keeps the rules with an extension that tries to change them", async () => {
-    const c = await start(["pushy.ts"]);
-    await c.refuses("/login", "/login is not available here.");
-    c.task("Push", ["Finished"]);
-    await c.until("the end", () => c.screen().includes("Finished"));
-    await c.refuses("/resume", "/resume is not available here.");
-    await c.refuses("!echo hello", "Shell commands are off");
-    await c.type("/clear");
-    await c.until("cleared", () => !c.screen().includes("Finished"));
-    expect(service.requests.some((r) => /^[/!]/.test(r.last))).toBe(false);
-  }, 30_000);
+test("knows every command of Pi itself", () => {
+  expect([...PI_COMMANDS].sort()).toEqual(
+    BUILTIN_SLASH_COMMANDS.map((command) => command.name).sort(),
+  );
+});
 
-  test("knows every command of Pi itself", () => {
-    expect([...PI_COMMANDS].sort()).toEqual(
-      BUILTIN_SLASH_COMMANDS.map((command) => command.name).sort(),
+const ENTER = "\r";
+const ALT_ENTER = "\x1b\r";
+const CTRL_C = "\x03";
+const CTRL_D = "\x04";
+
+type UI = ExtensionCommandContext["ui"];
+type EditorFactory = NonNullable<Parameters<UI["setEditorComponent"]>[0]>;
+type Provider = ReturnType<Parameters<UI["addAutocompleteProvider"]>[0]>;
+type Handler = (event: object, ctx: unknown) => unknown;
+
+/** The filter, in a conversation that the test plays. */
+function open(
+  host: Partial<FilterHost> = {},
+  /** An editor that another extension had set before. */
+  earlier?: EditorFactory,
+) {
+  const handlers = new Map<string, Handler>();
+  const commands = new Map<
+    string,
+    (args: string, ctx: unknown) => Promise<void>
+  >();
+  const told: string[] = [];
+  const sent: string[] = [];
+  const did: string[] = [];
+  let isIdle = true;
+  let editor: CustomEditor | undefined;
+  let menu: Provider | undefined;
+
+  const tui = {
+    requestRender: () => {},
+    terminal: { rows: 40, columns: 110 },
+  } as unknown as TUI;
+  /** Pi makes the editor, and sets what its keys do afterwards. */
+  const setEditor = (make: EditorFactory | undefined) => {
+    if (!make) throw new Error("The editor of Pi has none of the rules");
+    const made = make(
+      tui,
+      { borderColor: (text: string) => text } as Parameters<EditorFactory>[1],
+      new KeybindingsManager(),
+    ) as CustomEditor;
+    made.onSubmit = (text) => void sent.push(text);
+    made.onCtrlD ??= () => did.push("exit");
+    made.onAction("app.clear", () => did.push("clear or exit"));
+    made.onAction("app.message.followUp", () =>
+      sent.push(`later: ${made.getText()}`),
     );
+    for (const action of ["new", "fork", "resume", "tree"] as const) {
+      made.onAction(`app.session.${action}`, () => did.push(action));
+    }
+    made.onAction("app.model.select", () => did.push("model"));
+    editor = made;
+  };
+  const ui = {
+    getEditorComponent: () => earlier,
+    setEditorComponent: setEditor,
+    notify: (text: string) => void told.push(text),
+    addAutocompleteProvider: (add: (base: Provider) => Provider) => {
+      menu = add({
+        getSuggestions: async (_lines: string[]) => ({
+          prefix: "/",
+          items: [
+            ...["model", "login", "fork", RELOAD_COMMAND, "skill:tidy"],
+            "src/new",
+          ].map((value) => ({ value, label: value })),
+        }),
+        applyCompletion: () => ({ lines: [], cursorLine: 0, cursorCol: 0 }),
+      } as unknown as Provider);
+    },
+  };
+  const ask = (name: string, event: object = {}) =>
+    handlers.get(name)?.(event, ctx);
+  const ctx = {
+    mode: "tui",
+    ui,
+    isIdle: () => isIdle,
+    newSession: async () => {
+      if (!ask("session_before_switch", { reason: "new" })) did.push("cleared");
+    },
+    reload: async () => void did.push("reloaded"),
+  };
+  createPiFilter({ shutDown: () => did.push("shut down"), ...host })({
+    on: (name: string, handler: Handler) => void handlers.set(name, handler),
+    registerCommand: (
+      name: string,
+      { handler }: { handler: (args: string, ctx: unknown) => Promise<void> },
+    ) => void commands.set(name, handler),
+    getCommands: () =>
+      [...commands.keys(), "skill:tidy"].map((name) => ({ name })),
+  } as unknown as ExtensionAPI);
+  ask("session_start");
+
+  const key = (data: string) => editor?.handleInput(data);
+  return {
+    told,
+    sent,
+    did,
+    ask,
+    key,
+    type: (text: string, enter = ENTER) => {
+      for (const c of text) key(c);
+      key(enter);
+    },
+    text: () => editor?.getText(),
+    work: () => {
+      isIdle = false;
+    },
+    /** As another extension does it after the start. */
+    replaceEditor: (make?: EditorFactory) => ui.setEditorComponent(make),
+    run: (name: string) => commands.get(name)?.("", ctx),
+    menu: async (typed: string) =>
+      (
+        await menu?.getSuggestions([typed], 0, typed.length, {
+          signal: new AbortController().signal,
+        })
+      )?.items.map((i) => i.value),
+  };
+}
+
+describe("the editor", () => {
+  test("lets through what is for Pi, and says why something is not", () => {
+    const pi = open({ noShell: "Shell commands are off" });
+    for (const text of ["Hello", "/model", "/skill:tidy now", "/clear"]) {
+      pi.type(text);
+    }
+    expect(pi.sent).toEqual(["Hello", "/model", "/skill:tidy now", "/clear"]);
+    expect(pi.told).toEqual([]);
+    pi.sent.length = 0;
+    for (const text of ["/login", "  /new", "!echo hello"]) {
+      pi.type(text);
+      expect(pi.text()).toBe("");
+    }
+    expect(pi.sent).toEqual([]);
+    expect(pi.told).toEqual([
+      "/login is not available here. Atelier manages the access to models for all agents.",
+      "Use /clear to empty the context.",
+      "Shell commands are off",
+    ]);
   });
 
-  test("leaves refused commands out of the menu", async () => {
-    const c = await start();
-    const seen = new Set<string>();
-    c.key("/");
-    await c.until("menu", () => /^→ \S+ {2}/m.test(c.screen()));
-    for (let i = 0; i < 25; i++) {
-      for (const line of c.screen().split("\n")) {
-        const name = /^(?:→| ) ([\w:-]+) {2,}\S/.exec(line)?.[1];
-        if (name) seen.add(name);
-      }
-      const before = c.count("draw");
-      c.key("\x1b[B");
-      await c.until("drawn again", () => c.count("draw") > before);
+  test("has the same rules for a message that waits until the task is over", () => {
+    const pi = open();
+    pi.work();
+    pi.type("And then this", ALT_ENTER);
+    expect(pi.sent).toEqual(["later: And then this"]);
+    pi.key(CTRL_C);
+    pi.type("/resume", ALT_ENTER);
+    pi.type("/tree", ALT_ENTER);
+    expect(pi.sent).toHaveLength(1);
+    expect(pi.told).toEqual([
+      expect.stringContaining("/resume is not available here."),
+      "Stop the task first to use /tree.",
+    ]);
+  });
+
+  test("never ends the process or changes the conversation with a key", () => {
+    const pi = open();
+    pi.type("/quit");
+    expect(pi.did).toEqual(["shut down"]);
+    expect(pi.sent).toEqual([]);
+    pi.key(CTRL_D);
+    for (const c of "half a text") pi.key(c);
+    pi.key(CTRL_C);
+    expect(pi.text()).toBe("");
+    pi.key(CTRL_C);
+    expect(pi.did).toEqual(["shut down"]);
+  });
+
+  test("keeps only the actions that fit", () => {
+    let made: CustomEditor | undefined;
+    open({}, (...args) => {
+      made = new CustomEditor(...args);
+      return made;
+    });
+    expect([...(made?.actionHandlers.keys() ?? [])]).toEqual([
+      "app.clear",
+      "app.message.followUp",
+      "app.model.select",
+    ]);
+  });
+
+  test("has the rules also if another extension brings one, before or after", () => {
+    const own: EditorFactory = (...args) => new CustomEditor(...args);
+    for (const pi of [open({}, own), open(), open()]) {
+      pi.type("/login");
+      expect(pi.told).toHaveLength(1);
+      // The last two get another editor, or the one of Pi again.
+      pi.replaceEditor(own);
+      pi.type("/login");
+      pi.replaceEditor(undefined);
+      pi.type("/login");
+      expect(pi.told).toHaveLength(3);
+      expect(pi.sent).toEqual([]);
     }
-    expect([...seen].sort()).toEqual(
-      [
-        ...WORKS,
-        ...WITHOUT_TASK,
-        "clear",
-        "quit",
-        // From an extension, and those are on.
-        "mcp",
-        `skill:${SKILL}`,
-      ].sort(),
-    );
-  }, 30_000);
+  });
+});
 
-  test("scrolls with the wheel, also in a terminal that opens later", async () => {
-    const c = await start();
-    const lines = Array.from({ length: 80 }, (_, i) => `line ${i + 1}.`);
-    c.task("Long", [`${lines.join("\n\n")}\n\nFinished`]);
-    await c.until("the end", () => c.screen().includes("Finished"));
-    expect(c.screen()).not.toContain("line 1.");
-    // Pi turned the mouse on at its start, when no terminal was there.
-    expect(c.mouse()).not.toBe("none");
-    for (let i = 0; i < 70; i++) c.key("\x1b[<64;10;10M");
-    await c.until("the start", () => c.screen().includes("line 1."));
-    c.key("\x1b[1;5F");
-    await c.until("the end again", () => c.screen().includes("Finished"));
-  }, 30_000);
+test("only /clear replaces the conversation, and only without a task", async () => {
+  const pi = open();
+  const cancelled = { cancel: true };
+  expect(pi.ask("session_before_switch", { reason: "new" })).toEqual(cancelled);
+  expect(pi.ask("session_before_switch", { reason: "resume" })).toEqual(
+    cancelled,
+  );
+  expect(pi.ask("session_before_fork")).toEqual(cancelled);
+  await pi.run(CLEAR_COMMAND);
+  expect(pi.did).toEqual(["cleared"]);
+  expect(pi.ask("session_before_switch", { reason: "new" })).toEqual(cancelled);
+  pi.work();
+  await pi.run(CLEAR_COMMAND);
+  expect(pi.did).toEqual(["cleared"]);
+  expect(pi.told).toEqual(["Stop the task first to use /clear."]);
+});
 
-  test("marks links, so that the browser can open them", async () => {
-    const c = await start();
-    c.task("Link", [
-      "Read [the guide](https://example.com/guide).\n\nFinished",
-    ]);
-    await c.until("the end", () => c.screen().includes("Finished"));
-    const drawn = c.messages.map((m) =>
-      m.name === "draw" ? (m.data as FromInstance["draw"]).text : "",
-    );
-    expect(drawn.join("")).toContain("\x1b]8;;https://example.com/guide");
-  }, 30_000);
+test("a shell command runs only if the agent has a shell", () => {
+  expect(open().ask("user_bash")).toBeUndefined();
+  expect(open({ noShell: "No shell" }).ask("user_bash")).toMatchObject({
+    result: { output: "No shell", exitCode: 1 },
+  });
+});
 
-  test("never ends by itself", async () => {
-    const c = await start();
-    await c.type("/quit");
-    await c.until("asks Atelier", () => c.count("shutDown") === 1);
-    for (const key of ["\x04", "\x03", "\x03", "\x1a"]) c.key(key);
-    await c.type("/session");
-    await c.until("still works", () => /Tokens/i.test(c.screen()));
-    expect(c.exited).toBe(false);
-  }, 30_000);
-
-  test("keeps the rules during a task, and after the context is empty", async () => {
-    const c = await start();
-    c.task("Work", [
-      { tool: "atelier_run", input: { what: "one" } },
-      "Finished",
-    ]);
-    await c.until("started", () => c.screen().includes("Run one"));
-    // Alt+Enter leaves a message for later, and takes another way through Pi.
-    await c.refuses("/resume", "/resume is not available here.", "\x1b\r");
-    await c.refuses("/clear", "Stop the task first to use /clear.");
-    await c.refuses("/tree", "Stop the task first to use /tree.");
-    c.process.tell("interrupt", null);
-    c.toolResult.resolve("Ran");
-    await c.until("stopped", () => c.count("settled") === 1);
-    expect(c.messages.find((m) => m.name === "settled")?.data).toMatchObject({
-      aborted: true,
-    });
-    // Atelier reloads an instance without a visible command, and the context stays.
-    const draws = c.count("draw");
-    c.process.tell("reload", {
-      settings: c.settings,
-      trusted: true,
-    });
-    await c.until("reloaded", () => c.count("draw") > draws);
-    await c.until("the same context", () => c.screen().includes("Run one"));
-    await c.refuses("/share", "/share is not available here.");
-    await c.type("/clear");
-    await c.until("cleared", () => !c.screen().includes("Run one"));
-    await c.refuses("/fork", "/fork is not available here.");
-    await c.type(`/skill:${SKILL}`);
-    await c.until("skill", () => c.screen().includes("Answer to <skill"));
-  }, 30_000);
+test("the menu has no command that is off, and leaves paths alone", async () => {
+  const pi = open();
+  expect(await pi.menu("/")).toEqual(["model", "skill:tidy", "src/new"]);
+  expect(await pi.menu("/model x")).toContain("login");
 });

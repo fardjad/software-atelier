@@ -4,6 +4,7 @@
  */
 import { assertCurrentVersions } from "../../application/workspace/index.ts";
 import type { PlaybookBundle } from "../../model/index.ts";
+import type { Disk } from "../adapters/persistence/disk.ts";
 import { FilesystemRepository } from "../adapters/persistence/filesystem-repository.ts";
 import { webAppHelp } from "../shared/web-app.ts";
 
@@ -15,10 +16,13 @@ import { webAppHelp } from "../shared/web-app.ts";
 export async function checkWithoutWebApp(
   workspaceDir: string,
   playbooks: readonly PlaybookBundle[],
+  disk?: Disk,
 ): Promise<{ readonly isNew: boolean }> {
   const { stored, playbooks: declared } = await new FilesystemRepository(
     workspaceDir,
     playbooks,
+    undefined,
+    disk,
   ).readVersionState();
   assertCurrentVersions(stored, declared);
   return { isNew: stored.isNew && stored.local.isNew };

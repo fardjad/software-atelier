@@ -1,19 +1,47 @@
-import { afterAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
+import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { memoryDisk } from "../../../../test/support/memory-disk.ts";
+import type { Disk } from "../../adapters/persistence/disk.ts";
 import { protectFiles } from "./secrets.ts";
 
-const folder = await mkdtemp(join(tmpdir(), "atelier-secrets-"));
-afterAll(() => rm(folder, { recursive: true, force: true }));
+const folder = "/project";
+const memory = memoryDisk();
+for (const name of ["config", ".atelier/extensions"]) {
+  await memory.makeFolder(join(folder, name));
+}
+for (const name of [".env", ".env.example"]) {
+  await memory.write(join(folder, name), "SECRET=\n");
+}
 
-type Handler = (event: unknown, ctx: unknown) => unknown;
+/** What these names in the folder lead to. */
+const LINKS = {
+  "config.txt": ".env",
+  shortcut: "config",
+  notes: ".atelier",
+};
+const disk: Disk = {
+  ...memory,
+  realPath: (path) => {
+    for (const [name, target] of Object.entries(LINKS)) {
+      const link = join(folder, name);
+      if (path === link || path.startsWith(link + sep)) {
+        return memory.realPath(join(folder, target) + path.slice(link.length));
+      }
+    }
+    return memory.realPath(path);
+  },
+};
+
+type Handler = (event: unknown, ctx: unknown) => Promise<unknown>;
 
 function handlersOf(privateDirs: readonly string[]) {
   const handlers = new Map<string, Handler>();
-  protectFiles({ privateDirs, workspaceDir: join(folder, ".atelier") })({
+  protectFiles(
+    { privateDirs, workspaceDir: join(folder, ".atelier") },
+    disk,
+  )({
     on: (name: string, fn: Handler) => handlers.set(name, fn),
   } as unknown as ExtensionAPI);
   return handlers;
@@ -25,32 +53,26 @@ function guard(privateDirs: readonly string[]): Handler {
 }
 
 test("blocks percent-encoded file:// URLs and symlinks to .env", async () => {
-  const envFile = join(folder, ".env");
-  const linkFile = join(folder, "config.txt");
-  await writeFile(envFile, "SECRET=1\n");
-  await symlink(envFile, linkFile);
-
   const onCall = guard([]);
 
   const baseUrl = pathToFileURL(folder).href;
   for (const path of [
     `${baseUrl}/%2Eenv`,
     `${baseUrl}/.%65nv`,
-    pathToFileURL(linkFile).href,
+    pathToFileURL(join(folder, "config.txt")).href,
     "config.txt",
     ".env",
   ]) {
-    const res = onCall(
+    const res = (await onCall(
       { toolName: "read", input: { path } },
       { cwd: folder },
-    ) as { block?: boolean } | undefined;
+    )) as { block?: boolean } | undefined;
     expect(res?.block).toBe(true);
   }
 
   // Non-secret file:// URL is allowed
   const okFile = join(folder, ".env.example");
-  await writeFile(okFile, "SECRET=\n");
-  const allowed = onCall(
+  const allowed = await onCall(
     { toolName: "read", input: { path: pathToFileURL(okFile).href } },
     { cwd: folder },
   );
@@ -58,40 +80,45 @@ test("blocks percent-encoded file:// URLs and symlinks to .env", async () => {
 });
 
 test("keeps out of the logins, and only reads in the workspace", async () => {
-  const logins = join(folder, "config");
-  await mkdir(logins);
-  await mkdir(join(folder, ".atelier/extensions"), { recursive: true });
-  await symlink(logins, join(folder, "shortcut"));
-  await symlink(join(folder, ".atelier"), join(folder, "notes"));
-  const onCall = guard([logins]);
-  const isBlocked = (toolName: string, path: string) =>
-    onCall({ toolName, input: { path } }, { cwd: folder }) !== undefined;
+  const onCall = guard([join(folder, "config")]);
+  const isBlocked = async (toolName: string, path: string) =>
+    (await onCall({ toolName, input: { path } }, { cwd: folder })) !==
+    undefined;
 
   for (const tool of ["read", "write", "edit", "grep", "ls"]) {
-    expect(isBlocked(tool, "config/logins.json")).toBe(true);
-    expect(isBlocked(tool, "shortcut/new.json")).toBe(true);
-    expect(isBlocked(tool, "sub/../config")).toBe(true);
-    expect(isBlocked(tool, "@config/access.json")).toBe(true);
-    expect(isBlocked(tool, "configuration.md")).toBe(false);
+    expect(await isBlocked(tool, "config/logins.json")).toBe(true);
+    expect(await isBlocked(tool, "shortcut/new.json")).toBe(true);
+    expect(await isBlocked(tool, "sub/../config")).toBe(true);
+    expect(await isBlocked(tool, "@config/access.json")).toBe(true);
+    expect(await isBlocked(tool, "configuration.md")).toBe(false);
   }
   const role = "initiatives/first/roles/hyperagentic.editor.json";
   for (const tool of ["write", "edit"]) {
-    expect(isBlocked(tool, `.atelier/${role}`)).toBe(true);
-    expect(isBlocked(tool, `notes/${role}`)).toBe(true);
-    expect(isBlocked(tool, ".atelier/extensions/../.local/x")).toBe(true);
-    expect(isBlocked(tool, ".atelier/extensions/mine/server.ts")).toBe(false);
-    expect(isBlocked(tool, "src/index.ts")).toBe(false);
+    expect(await isBlocked(tool, `.atelier/${role}`)).toBe(true);
+    expect(await isBlocked(tool, `notes/${role}`)).toBe(true);
+    expect(await isBlocked(tool, ".atelier/extensions/../.local/x")).toBe(true);
+    expect(await isBlocked(tool, ".atelier/extensions/mine/server.ts")).toBe(
+      false,
+    );
+    expect(await isBlocked(tool, "src/index.ts")).toBe(false);
   }
-  expect(isBlocked("read", `.atelier/${role}`)).toBe(false);
+  expect(await isBlocked("read", `.atelier/${role}`)).toBe(false);
 });
 
 test("a search through a folder above leaves the logins out", async () => {
   const onResult = handlersOf([join(folder, "config")]).get("tool_result");
   const text = ["config/logins.json:1: key", "readme.md:1: key"].join("\n");
   expect(
-    onResult?.(
+    await onResult?.(
       { toolName: "grep", input: {}, content: [{ type: "text", text }] },
       { cwd: folder },
     ),
   ).toEqual({ content: [{ type: "text", text: "readme.md:1: key" }] });
+});
+
+test("an extension cannot change the path while it is being checked", async () => {
+  const input = { path: "notes.txt" };
+  const checked = guard([])({ toolName: "edit", input }, { cwd: folder });
+  expect(Reflect.set(input, "path", ".env")).toBe(false);
+  expect(await checked).toBeUndefined();
 });

@@ -7,7 +7,8 @@ import type {
   AtelierRepository,
 } from "../../shared/atelier-adapters.ts";
 import { DOTENV_PATH } from "../../shared/dotenv.ts";
-import { changesPlace, localPath } from "../persistence/local-files.ts";
+import { DISK } from "../persistence/disk.ts";
+import { changesPlace, listOn, localPath } from "../persistence/local-files.ts";
 
 /** What changed while an agent worked, without what the agent said about it. */
 interface DetectedChanges {
@@ -274,6 +275,7 @@ export class GitChangeTracker implements AtelierChanges {
     const index = await localPath(
       changesPlace(this.#workspaceDir),
       found.localName,
+      listOn(DISK),
     );
     return this.#withIndex(index, null, async (env) => {
       const git = (args: readonly string[]) =>

@@ -1,5 +1,6 @@
 /** `atelier export`: gets the website from the web app, and writes it to the folder of `--out`. */
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import type { Disk } from "../adapters/persistence/disk.ts";
 import {
   EXPORT_PATH,
   type ExportedFile,
@@ -7,13 +8,14 @@ import {
 } from "../protocol/export.ts";
 import { askWith, type Connection, isRefusal } from "../shared/connection.ts";
 import type { Values } from "../shared/options.ts";
-import { PROCESS, type Program } from "../shared/program.ts";
+import type { Program } from "../shared/program.ts";
 import { usableSession } from "./remote.ts";
 
 export async function runExport(
   connection: Connection,
   values: Values,
   program: Program,
+  disk: Disk,
 ): Promise<void> {
   const session = usableSession(connection.webApp);
   // A relative folder means one of this command, not of the web app.
@@ -32,17 +34,20 @@ export async function runExport(
   }
   if ("error" in answer) throw new Error(answer.error);
   for (const warning of answer.warnings) program.err(`${warning}\n`);
-  await writeSite(answer.files, outDir, values.format, program);
+  await writeSite(answer.files, outDir, values.format, program, disk);
 }
 
 export async function writeSite(
   files: Partial<Record<ExportedFile, string>>,
   outDir: string,
   format: Values["format"],
-  program: Program = PROCESS,
+  program: Program,
+  disk: Disk,
 ): Promise<void> {
   for (const [name, content] of Object.entries(files)) {
-    await Bun.write(join(outDir, name), content);
+    const file = join(outDir, name);
+    await disk.makeFolder(dirname(file));
+    await disk.write(file, content);
   }
   const message =
     format === "json"

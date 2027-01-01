@@ -68,8 +68,10 @@
     "check": "biome check . && dprint check",
     "fix": "biome check --write . && dprint fmt",
     "test": "bun test --parallel --no-isolate --timeout 90000",
+    "test:real": "bun --config=/dev/null test --parallel --no-isolate --timeout 90000 ./test/real/*.real.ts",
     "typecheck": "tsc --noEmit",
-    "check:binary": "bun scripts/check-agents-binary.ts"
+    "check:binary": "bun scripts/check-agents-binary.ts",
+    "check:models": "bun scripts/check-model-service.ts"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.12.0",

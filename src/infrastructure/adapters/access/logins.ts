@@ -4,9 +4,9 @@
  * Only where there is no password store, the keys are in that file too.
  */
 import { createHash } from "node:crypto";
-import { mkdir, open, readFile, realpath, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
+import { DISK, type Disk, replaceFile } from "../persistence/disk.ts";
 import { WorkspaceLock } from "../persistence/workspace-lock.ts";
 import { MissingSecretStoreError, type SecretStore } from "../secret-store.ts";
 import { ensureWorkspaceKey, readWorkspaceKey } from "./workspace-id.ts";
@@ -44,15 +44,19 @@ export class Logins {
   readonly #path: string;
   readonly #secrets: () => SecretStore;
   readonly #lock: WorkspaceLock;
+  readonly #disk: Disk;
   /** So that a listener does not open the password store again and again. */
   readonly #known = new Map<string, string>();
 
   /** `secrets` is asked only when it is needed, because some systems have no password store. */
-  constructor(folder: string, secrets: () => SecretStore) {
+  constructor(folder: string, secrets: () => SecretStore, disk: Disk = DISK) {
+    this.#disk = disk;
     this.#folder = folder;
     this.#path = join(folder, FILE);
     this.#secrets = secrets;
-    this.#lock = new WorkspaceLock(join(folder, "logins.lock"));
+    this.#lock = new WorkspaceLock(join(folder, "logins.lock"), {
+      tryLock: disk.tryLock,
+    });
   }
 
   async find(identity: Identity): Promise<SavedLogin | null> {
@@ -61,7 +65,7 @@ export class Logins {
 
   /** The one that a folder uses whose web app is elsewhere. */
   async ofFolder(workspaceDir: string): Promise<SavedLogin | null> {
-    const folder = await nameOfFolder(workspaceDir);
+    const folder = await nameOfFolder(this.#disk, workspaceDir);
     const { folders, logins } = await this.#read();
     const id = folder === null ? undefined : folders[folder];
     return (id === undefined ? undefined : logins[id]) ?? null;
@@ -69,7 +73,7 @@ export class Logins {
 
   /** The login of a workspace on this machine, also while its web app does not run. */
   async ofWorkspace(workspaceDir: string): Promise<SavedLogin | null> {
-    const workspace = await readWorkspaceKey(workspaceDir);
+    const workspace = await readWorkspaceKey(workspaceDir, this.#disk);
     const { logins } = await this.#read();
     return (
       Object.values(logins).find((login) => login.workspace === workspace) ??
@@ -129,7 +133,7 @@ export class Logins {
    * another project that is put there later has none.
    */
   async link(workspaceDir: string, identity: Identity): Promise<void> {
-    const folder = await nameOfFolder(workspaceDir, true);
+    const folder = await nameOfFolder(this.#disk, workspaceDir, true);
     if (folder === null) return;
     // The web app of this folder is on this machine, and is found without this.
     if (folder === identity.workspace) return;
@@ -165,7 +169,7 @@ export class Logins {
   async #read(): Promise<LoginsFile> {
     let text: string;
     try {
-      text = await readFile(this.#path, "utf8");
+      text = await this.#disk.read(this.#path);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") {
         return { logins: {}, folders: {} };
@@ -184,22 +188,14 @@ export class Logins {
   async #change(
     apply: (file: LoginsFile) => Promise<LoginsFile>,
   ): Promise<void> {
-    await mkdir(this.#folder, { recursive: true, mode: 0o700 });
+    await this.#disk.makeFolder(this.#folder, 0o700);
     await this.#lock.run(async () => {
       const next = await apply(await this.#read());
-      const temporary = `${this.#path}.${crypto.randomUUID()}.tmp`;
-      try {
-        const file = await open(temporary, "wx", 0o600);
-        try {
-          await file.writeFile(`${JSON.stringify(next, null, 2)}\n`);
-          await file.sync();
-        } finally {
-          await file.close();
-        }
-        await rename(temporary, this.#path);
-      } finally {
-        await rm(temporary, { force: true });
-      }
+      await replaceFile(
+        this.#disk,
+        this.#path,
+        `${JSON.stringify(next, null, 2)}\n`,
+      );
     });
   }
 }
@@ -209,20 +205,21 @@ export class Logins {
  * no name, unless `make` says to save an id.
  */
 async function nameOfFolder(
+  disk: Disk,
   workspaceDir: string,
   make = false,
 ): Promise<string | null> {
-  const isThere = await realpath(workspaceDir).then(
+  const isThere = await disk.realPath(workspaceDir).then(
     () => true,
     () => false,
   );
   if (isThere) {
     return make
-      ? ensureWorkspaceKey(workspaceDir)
-      : readWorkspaceKey(workspaceDir);
+      ? ensureWorkspaceKey(workspaceDir, disk)
+      : readWorkspaceKey(workspaceDir, disk);
   }
   const path = resolve(workspaceDir);
-  const parent = await realpath(dirname(path)).catch(() => dirname(path));
+  const parent = await disk.realPath(dirname(path)).catch(() => dirname(path));
   return `path:${join(parent, basename(path))}`;
 }
 

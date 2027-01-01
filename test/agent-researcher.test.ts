@@ -1,6 +1,5 @@
 /** Agents that send the researcher with a question. The model is simulated, and Pi is real. */
 import { afterEach, expect, test } from "bun:test";
-import { join } from "node:path";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,
@@ -9,7 +8,6 @@ import {
   piInstances,
   SLOWER,
   setUpAgents,
-  until,
 } from "./support/agent-harness.ts";
 import {
   type Answer,
@@ -17,6 +15,8 @@ import {
   type ModelRequest,
 } from "./support/model-service.ts";
 import { LIMIT_MS } from "./support/patience.ts";
+import { playedShell } from "./support/played-shell.ts";
+import { until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 
@@ -25,6 +25,10 @@ const QUESTION = "Read test.log. Which test fails?";
 
 const isResearcher = ({ messages }: ModelRequest) =>
   messages.some((m) => m.text.includes("Another agent asks you this"));
+
+/** Together more than an agent gets, and less than Pi itself cuts. */
+const OK = "ok\n".repeat(700);
+const FOUND = "FAIL price.test: expected 20\n";
 
 async function start(
   researcher: (request: ModelRequest) => Answer | Promise<Answer>,
@@ -46,6 +50,11 @@ async function start(
     },
     { keys: ["sk-test", ...(ownKey ? [ownKey] : [])] },
   );
+  const shell = playedShell((command) =>
+    command === "wait"
+      ? { ends: "never" }
+      : { prints: `${OK}${FOUND}${OK}${FOUND}` },
+  );
   const web = await setUpAgents();
   await web.user.manageRoles.changeSharedSettings(
     ["hyperagentic.researcher"],
@@ -54,8 +63,6 @@ async function start(
       ...settings,
     }),
   );
-  const log = `${"ok\n".repeat(3000)}FAIL price.test: expected 20\n${"ok\n".repeat(3000)}`;
-  await Bun.write(join(web.project, "test.log"), log);
   const running = web.connect(
     SLOWER,
     accessTo(
@@ -63,7 +70,7 @@ async function start(
       "sk-test",
       ownKey ? { "hyperagentic.researcher": ownKey } : {},
     ),
-    await piInstances(),
+    await piInstances({ shell }),
   );
   const tab = await web.watch();
   // The only place for a researcher is taken by a task of its own.
@@ -85,6 +92,7 @@ async function start(
   return {
     ...web,
     ...running,
+    shell,
     service,
     tab,
     sent,
@@ -111,12 +119,11 @@ test(
     );
     const researchers = requests.filter(isResearcher);
     expect(own).toHaveLength(2);
-    expect(JSON.stringify(own).length).toBeLessThan(25_000);
+    expect(JSON.stringify(own)).not.toContain("ok\\nok");
     // It starts with an empty context and its own model, and cannot send or edit.
     expect(researchers[0]?.messages).toHaveLength(1);
-    // It gets the output as Pi gives it.
-    expect(researchers[1]?.last).toContain("[Showing lines ");
-    expect(researchers[1]?.last).not.toContain("This output is too long");
+    // It gets the whole output.
+    expect(researchers[1]?.last).toContain(`${OK}${FOUND}${OK}${FOUND}`);
     expect(researchers[0]?.model).toBe("b/model");
     expect(own[0]?.tools).toContain(ASK);
     expect(own[0]?.system).toContain("ask the researcher");
@@ -195,15 +202,12 @@ test(
         messages.at(-1)?.role === "user"
           ? {
               tool: "bash",
-              input: { command: "echo $$ > pid; sleep 60; echo late" },
+              input: { command: "wait" },
             }
           : "Late",
       { max: 1 },
     );
-    const pid = await until("the command", async () => {
-      const file = Bun.file(join(web.project, "pid"));
-      return (await file.exists()) ? Number(await file.text()) : 0;
-    });
+    await until("the command", () => web.shell.running.has("wait"));
     web.tab.act({ type: "interrupt", instanceId: "editor-1" });
     expect((await web.task()).status).toBe("closed");
     await until("the researcher stopped", () => web.researcherGroup()?.endedAt);
@@ -211,7 +215,7 @@ test(
       status: "closed",
       reason: "The agent that sent it stopped.",
     });
-    expect(() => process.kill(pid, 0)).toThrow();
+    expect(web.shell.running.size).toBe(0);
     // The editor can work again, and there is one researcher too many.
     await until("one researcher", () => {
       const all = web.controller.state().instances;

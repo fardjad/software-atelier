@@ -1,6 +1,5 @@
 /** What the page "Keys and people" does, through the web app. */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IssuedKey } from "../src/application/access/index.ts";
 import type {
@@ -13,11 +12,14 @@ import {
   SIGN_IN_PATH,
 } from "../src/infrastructure/protocol/sign-in.ts";
 import { EVERYTHING, READING_AND_COMMENTING } from "../src/model/index.ts";
+import { testDisk } from "./support/memory-disk.ts";
+import { until } from "./support/turns.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
+import { everyText } from "./support/workspace.ts";
 
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second", onDisk: true });
+  web = await webAppWithLogin({ second: "Second" });
 });
 afterEach(() => web[Symbol.asyncDispose]());
 
@@ -229,9 +231,7 @@ describe("Keys and people", () => {
     for (const key of [admin, cli, controller]) {
       expect(await works(key)).toBe(false);
     }
-    for (let i = 0; i < 200 && web.signingKeys.new === 0; i++) {
-      await Bun.sleep(10);
-    }
+    await until("the web app noticed", () => web.signingKeys.new > 0);
     expect(web.signingKeys.new).toBe(1);
   });
 });
@@ -277,7 +277,7 @@ test("no key, no code of a link, and no signing key is saved in the workspace", 
   );
   const signing = Object.values(
     JSON.parse(
-      await readFile(join(web.machine.folder, "secrets.json"), "utf8"),
+      await testDisk.read(join(web.machine.folder, "secrets.json")),
     ) as Record<string, string>,
   );
   expect(signing.length).toBeGreaterThan(0);
@@ -287,15 +287,9 @@ test("no key, no code of a link, and no signing key is saved in the workspace", 
     ...signing,
   ];
   expect(secrets.every((secret) => secret.length > 20)).toBe(true);
-  let files = 0;
-  for (const entry of await readdir(web.dir, {
-    recursive: true,
-    withFileTypes: true,
-  })) {
-    if (!entry.isFile()) continue;
-    files++;
-    const text = await readFile(join(entry.parentPath, entry.name), "utf8");
+  const files = await everyText(web.dir);
+  for (const { text } of files) {
     for (const secret of secrets) expect(text).not.toContain(secret);
   }
-  expect(files).toBeGreaterThan(3);
+  expect(files.length).toBeGreaterThan(3);
 });

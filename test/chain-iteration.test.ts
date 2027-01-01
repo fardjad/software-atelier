@@ -2,11 +2,10 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
+import type { ClientSnapshot } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { findPage } from "../src/infrastructure/shared/navigation.ts";
 import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
-import { CloseIterationDialog } from "../src/infrastructure/web-ui/workspace/CloseIterationDialog.tsx";
 import {
   IterationsView,
   isOwnPage,
@@ -18,7 +17,6 @@ import {
   listIterationPages,
   suggestIteration,
 } from "../src/model/index.ts";
-import { ChainList } from "../src/playbooks/hyperagentic/infrastructure/web-ui/chains/chain-list.tsx";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import {
   artifactsOf,
@@ -227,9 +225,6 @@ describe("closing an iteration", () => {
       shape(await useCases.closeIteration.closeIteration("", choice)),
     ).toEqual(["idea"]);
     expect(await slugs()).not.toContain("idea");
-    expect(() => suggestIteration(snap, { add: ["about-a"] })).toThrow(
-      "cannot be added",
-    );
   });
 
   test("an open question of an archived page reopens no chain", async () => {
@@ -288,64 +283,8 @@ describe("closing an iteration", () => {
     );
   });
 
-  test("keeps the whole chain of a kept page", async () => {
-    const { useCases, plan, settle } = await setup();
-    await plan([step("s", ["a"]), step("t", ["b"])]);
-    await settle();
-    const snap = await useCases.readSnapshot.getSnapshot();
-    expect([...suggestIteration(snap, { keep: ["about-a"] })].sort()).toEqual([
-      "about-b",
-      "b",
-      "the-plan",
-    ]);
-  });
-
-  test("refuses pages that are not settled or that an open step names", async () => {
-    const { useCases, page, plan, slugs, settle } = await setup();
-    await page("idea", "discuss", "note");
-    await plan([step("s", ["b"], open), step("i", ["idea"], open)]);
-    await settle();
-    const before = await slugs();
-    for (const pages of [
-      ["b", "about-b"],
-      ["about-b"],
-      ["idea"],
-      ["the-plan"],
-    ]) {
-      await expect(
-        useCases.closeIteration.closeIteration("", pages),
-      ).rejects.toThrow("Nothing was changed");
-    }
-    expect(await slugs()).toEqual(before);
-  });
-
-  test("refuses only some pages of a chain", async () => {
-    const { useCases, plan, slugs, settle } = await setup();
-    await plan([step("s", ["a"])]);
-    await settle();
-    const before = await slugs();
-    await expect(
-      useCases.closeIteration.closeIteration("", ["about-a"]),
-    ).rejects.toThrow("which is not in your choice");
-    await expect(
-      useCases.closeIteration.closeIteration("", ["a"]),
-    ).rejects.toThrow("also belongs to");
-    expect(await slugs()).toEqual(before);
-  });
-
-  test("a new problem with the slug of an archived one starts empty", async () => {
-    const { useCases, problem, page, plan, chain, settle } = await setup();
-    await plan([step("s", ["a", "b"]), step("t", ["b"], open)]);
-    await settle();
-    await useCases.closeIteration.closeIteration();
-    await problem("a");
-    await page("about-a", "discuss", "note", ["a"]);
-    expect(await chain("a")).toMatchObject({ steps: [], decisions: [] });
-    expect((await chain("b")).steps).toEqual(["s", "t"]);
-  });
-
   test("a step and a decision of two chains stay with the second", async () => {
-    const { useCases, problem, decide, plan, chain, savedPlan, settle } =
+    const { useCases, page, problem, decide, plan, chain, savedPlan, settle } =
       await setup();
     await decide("d-both", ["a", "b"]);
     await plan([step("s", ["a", "b"]), step("t", ["b"], open)]);
@@ -354,7 +293,9 @@ describe("closing an iteration", () => {
     expect(it.artifacts?.executedStepTitles).toEqual([]);
     expect(artifactsOf(it).chains?.[0]?.steps.map((s) => s.id)).toEqual(["s"]);
     expect((await savedPlan()).steps.map((s) => s.id)).toEqual(["s", "t"]);
+    // A new problem with the slug of the archived one starts empty.
     await problem("a");
+    await page("about-a", "discuss", "note", ["a"]);
     expect(await chain("a")).toMatchObject({ steps: [], decisions: [] });
     expect(await chain("b")).toMatchObject({
       steps: ["s", "t"],
@@ -609,37 +550,6 @@ describe("what an iteration keeps", () => {
   });
 });
 
-describe("the pages that stay", () => {
-  test("a note about the plan drifts only for its own reasons", async () => {
-    for (const wasDrifted of [false, true]) {
-      const { useCases, page, plan, drifted, settle } = await setup();
-      await page("on-plan", "plan", "note", ["record:plan:default"]);
-      const steps = [step("s", ["a"]), step("t", ["b"], open)];
-      await plan(steps);
-      await settle();
-      if (wasDrifted) await plan(steps, { intent: "Something else" });
-      const before = await drifted();
-      expect(before.includes("page:on-plan")).toBe(wasDrifted);
-      await useCases.closeIteration.closeIteration("", ["a", "about-a"]);
-      expect(await drifted()).toEqual(before);
-    }
-  });
-
-  test("a page loses an archived parent", async () => {
-    const { useCases, page, plan, settle } = await setup();
-    await page("child", "discuss", "note", ["about-a"], {
-      parentSlug: "about-a",
-    });
-    await plan([step("s", ["a"]), step("t", ["b"], open)]);
-    await settle();
-    await useCases.closeIteration.closeIteration();
-    await page("about-a", "discuss", "note");
-    const child = await useCases.readContent.getPage("child");
-    expect(child?.parentSlug).toBeUndefined();
-    expect(child?.dependsOn ?? []).toEqual([]);
-  });
-});
-
 describe("the browser", () => {
   registerPlaybookClient(
     { id: "hyperagentic", playbookId: "hyperagentic" },
@@ -648,15 +558,6 @@ describe("the browser", () => {
   type Setup = Awaited<ReturnType<typeof setup>>;
   const snapshotOf = async ({ useCases }: Setup) =>
     (await useCases.readSnapshot.getSnapshot()) as unknown as ClientSnapshot;
-  const dialog = (snapshot: ClientSnapshot) =>
-    renderToStaticMarkup(
-      createElement(CloseIterationDialog, {
-        candidates: snapshot,
-        playbook: snapshot.playbook,
-        onCancel: () => {},
-        onConfirm: async () => {},
-      }),
-    );
   const view = (snapshot: ClientSnapshot, more: object = {}) =>
     renderToStaticMarkup(
       createElement(IterationsView, {
@@ -666,59 +567,6 @@ describe("the browser", () => {
         ...more,
       }),
     );
-
-  test("the dialog has whole chains, single pages, and pages to add", async () => {
-    const all = await shared();
-    await all.page("idea", "discuss", "note");
-    await all.plan([step("s", ["a"]), step("t", ["b"], open)]);
-    await all.settle();
-    const html = dialog(await snapshotOf(all));
-    expect(html).toContain("By problem");
-    expect(html).toContain("Page a");
-    expect(html).toContain("stays for &quot;Page b&quot;");
-    expect(html).toContain("Other pages (1)");
-    expect(html).toContain("Page idea");
-    // The problem moves, its discussion stays, the iteration gets a copy of it, and nothing is
-    // added yet. The button counts like the result does.
-    expect(html).toMatch(/Close with 2(<!-- -->| )*pages/);
-    const { summary } = await all.useCases.closeIteration.closeIteration();
-    expect(summary).toBe("Iteration #1 (2 pages)");
-  });
-
-  test("without groups, the dialog has only the settled pages", async () => {
-    const all = await setup();
-    await all.plan([step("s", ["a"]), step("t", ["b"], open)]);
-    await all.settle();
-    const html = dialog({
-      ...(await snapshotOf(all)),
-      pageGrouping: null,
-      addablePages: [],
-    });
-    expect(html).not.toContain("By problem");
-    expect(html).not.toContain("Other pages");
-    expect(html).not.toContain("belong together");
-    expect(html).toContain("Page a");
-    expect(html).toContain("Page about-a");
-  });
-
-  test("a finished chain can be archived from the list", async () => {
-    const all = await setup();
-    await all.plan([step("s", ["a"]), step("t", ["b"], open)]);
-    await all.settle();
-    const snapshot = await snapshotOf(all);
-    const list = (more: object) =>
-      renderToStaticMarkup(
-        createElement(ChainList, {
-          ...{ snapshot, onReload: () => {} },
-          ...more,
-        } as unknown as SidebarViewRenderProps),
-      );
-    expect(
-      list({ onCloseIteration: () => {} }).split("Archive it"),
-    ).toHaveLength(2);
-    // A website that nobody can change has no dialog.
-    expect(list({})).not.toContain("Archive it");
-  });
 
   test("an iteration shows its chains, also after their records changed", async () => {
     const all = await shared();

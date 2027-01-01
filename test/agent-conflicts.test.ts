@@ -1,11 +1,8 @@
 /** Agents and the user change the same pages and decisions. */
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  cleanUpAgents,
-  FAST,
-  setUpAgents,
-  until,
-} from "./support/agent-harness.ts";
+import { cleanUpAgents, FAST, setUpAgents } from "./support/agent-harness.ts";
+import { moveTime } from "./support/clock.ts";
+import { until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 
@@ -113,6 +110,7 @@ describe("two requests about one page", () => {
     await editor.finish("done", "Asked");
     editor.settle();
     // What was finished before the user wrote is part of what they saw.
+    moveTime(1);
     const third = await web.comment("Add a unit");
     await until("third task", () =>
       editor.taskIds().includes(`${third.signal.id}.1`),
@@ -229,6 +227,7 @@ describe("a decision that changes", () => {
     const [old] = editor.taskIds();
     await incorporate(web, editor, "one", "15 minutes");
     // Another agent records what the user said next.
+    moveTime(1);
     await web.decide("5 minutes");
     await expect(incorporate(web, editor, "two", "15 minutes")).rejects.toThrow(
       "The decision changed",

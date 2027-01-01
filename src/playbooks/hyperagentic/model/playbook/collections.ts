@@ -16,6 +16,7 @@ import {
   PLAN_COLLECTION,
   REPORT_COLLECTION,
 } from "../plans/index.ts";
+import { TESTS_COLLECTION } from "../tests/index.ts";
 
 export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
   DECISIONS_COLLECTION,
@@ -29,4 +30,5 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
   MEASURES_COLLECTION,
   ASSESSMENT_COLLECTION,
   REPORT_COLLECTION,
+  TESTS_COLLECTION,
 ];

@@ -1,6 +1,4 @@
 import { expect, test } from "bun:test";
-import { rm } from "node:fs/promises";
-import { networkInterfaces } from "node:os";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { startWebAppOfSam } from "./support/web-app.ts";
@@ -49,15 +47,10 @@ test("the server only accepts requests made on this machine by its own page", as
     expect(await send({})).toBe(201);
 
     expect(server.hostname).toBe("127.0.0.1");
-    const external = Object.values(networkInterfaces())
-      .flat()
-      .find((address) => address?.family === "IPv4" && !address.internal);
-    if (external) {
-      const url = `http://${external.address}:${server.port}/api/initiatives/a`;
-      await expect(fetch(url)).rejects.toThrow();
-    }
+    // Another address of the same machine, which the rest of its network can reach.
+    const url = `http://192.0.2.7:${server.port}/api/initiatives/a`;
+    await expect(fetch(url)).rejects.toThrow("Unable to connect");
   } finally {
     await close();
-    await rm(dir, { recursive: true, force: true });
   }
-}, 20_000);
+});

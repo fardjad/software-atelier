@@ -226,8 +226,11 @@ export function createController(options: {
   readonly times?: Partial<ControllerTimes>;
   readonly timers?: Timers;
   readonly log?: (text: string) => void;
+  /** The files of a folder that changed after a time. Git says so by default. */
+  readonly filesChanged?: typeof filesChangedSince;
 }): Controller {
   const { app, startInstance, timers = TIMERS } = options;
+  const { filesChanged = filesChangedSince } = options;
   const log = options.log ?? (() => {});
   const times = { ...CONTROLLER_TIMES, ...options.times };
   let setup: ControllerSetup | undefined;
@@ -1068,7 +1071,8 @@ export function createController(options: {
     if (instance.gone) return;
     instance.next = "restart";
     publish();
-    if (instance.status !== "idle" && instance.status !== "starting") {
+    if (instance.work) {
+      // It can have a task before it has started.
       if (now) {
         await stopWork(instance, {
           reason:
@@ -1076,9 +1080,9 @@ export function createController(options: {
           result: "skipped",
         });
       }
-      return;
+    } else if (["idle", "starting"].includes(instance.status)) {
+      await remove(instance);
     }
-    if (!instance.work) await remove(instance);
   };
 
   const onCrash = (instance: Instance, problem: string) => {
@@ -1220,7 +1224,7 @@ export function createController(options: {
     const files = (
       await Promise.all(
         [...dirs].map(async (dir) =>
-          (await filesChangedSince(dir, since)).map((f) => join(dir, f)),
+          (await filesChanged(dir, since)).map((f) => join(dir, f)),
         ),
       )
     ).flat();

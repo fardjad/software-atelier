@@ -2,7 +2,10 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { captureGitBaseline, diffGitBaseline } from "./git-baseline.ts";
+import {
+  captureGitBaseline,
+  diffGitBaseline,
+} from "../../src/infrastructure/controller/git-baseline.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {

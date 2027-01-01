@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { rm } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -69,7 +68,6 @@ test("the sidebar Impact badge combines recorded results and calculated activity
     expect(row).toContain(">1/2</span>");
     expect(row).toContain("background-color:var(--positive-subtle)");
   } finally {
-    await rm(dir, { recursive: true, force: true });
   }
 });
 
@@ -146,6 +144,5 @@ test("the Impact editor replaces measures and refuses to overwrite a newer resul
         .observed,
     ).toBe("3");
   } finally {
-    await rm(dir, { recursive: true, force: true });
   }
 });

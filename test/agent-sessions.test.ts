@@ -2,19 +2,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { RoleSettings } from "../src/model/index.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
-
 import {
   accessTo,
-  aMoment,
   cleanUpAgents,
   type FakeInstance,
   modelService,
   piInstances,
   SLOWER,
   setUpAgents,
-  until,
 } from "./support/agent-harness.ts";
 import { finishCall } from "./support/model-service.ts";
+import { aMoment, until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 
@@ -181,12 +179,12 @@ describe("a reply", () => {
   });
 
   test("gets the thread and an empty context after the time limit", async () => {
-    const web = await start({ min: 1, idleMinutes: 1 }, 150);
+    const web = await start({ min: 1, idleMinutes: 1 });
     const root = await web.add("Shorten the goals");
     await web.send();
     const { instance } = await web.next(1);
     await web.complete(instance, "Shortened them");
-    await until("an empty context", () => instance.has("clear"));
+    await web.untilLater("an empty context", () => instance.has("clear"));
     await web.reply(root.id, "Even shorter");
     const again = await web.next(2);
     expect(again.instance).toBe(instance);

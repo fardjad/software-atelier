@@ -3,8 +3,6 @@
  * lines, and a note that says where the rest is. It has to run after all other `tool_result` hooks,
  * and works on what they left.
  */
-import { constants, createReadStream, existsSync, realpathSync } from "node:fs";
-import { chmod, copyFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import type {
@@ -12,6 +10,7 @@ import type {
   ToolResultEvent,
   TruncationResult,
 } from "@earendil-works/pi-coding-agent";
+import type { Disk } from "../../adapters/persistence/disk.ts";
 import type { Kept } from "../../protocol/controller.ts";
 import {
   type Excerpt,
@@ -24,6 +23,7 @@ import {
 } from "./excerpt.ts";
 
 export interface ShortOutputsHost {
+  readonly disk: Disk;
   /** Says who can be asked, and with `save` also gives a new folder for the full text. */
   readonly keep: (save: boolean) => Promise<Kept>;
   /** The files in these folders are instructions, so they are never shortened. */
@@ -160,24 +160,24 @@ function scriptSource(event: ToolResultEvent): Source {
   };
 }
 
-const realPath = (path: string): string => {
-  try {
-    return realpathSync(path);
-  } catch {
-    return resolve(path);
-  }
-};
+async function isInside(
+  disk: Disk,
+  file: string,
+  dirs: readonly string[],
+): Promise<boolean> {
+  const realPath = (path: string) =>
+    disk.realPath(path).catch(() => resolve(path));
+  const real = await realPath(file);
+  const folders = await Promise.all(dirs.map(realPath));
+  return folders.some((folder) => real.startsWith(`${folder}${sep}`));
+}
 
-const isInside = (file: string, dirs: readonly string[]): boolean => {
-  const real = realPath(file);
-  return dirs.some((dir) => real.startsWith(`${realPath(dir)}${sep}`));
-};
-
-function fileSource(
+async function fileSource(
+  disk: Disk,
   event: ToolResultEvent,
   cwd: string,
   skillDirs: readonly string[],
-): Source | undefined {
+): Promise<Source | undefined> {
   const { path, offset, limit } = event.input as {
     readonly path?: string;
     readonly offset?: number | null;
@@ -189,10 +189,10 @@ function fileSource(
   if (event.content.some((c) => c.type !== "text")) return undefined;
   const given = path.replace(/^@/, "").replace(/^~(?=\/|$)/, homedir());
   const file = resolve(cwd, given);
-  if (isInside(file, skillDirs)) return undefined;
+  if (await isInside(disk, file, skillDirs)) return undefined;
   const text = textsOf(event.content).join("\n");
   const source: Source = { kind: "file", body: text };
-  if (!existsSync(file)) return source;
+  if (!disk.kind(file)) return source;
   const cut = (event.details as CommandDetails | undefined)?.truncation;
   const isFromPi =
     cut?.truncated &&
@@ -224,19 +224,9 @@ function searchSource(event: ToolResultEvent): Source {
   };
 }
 
-const move = async (from: string, to: string) => {
-  try {
-    await rename(from, to);
-  } catch {
-    // The temporary folder can be on another file system.
-    await copyFile(from, to, constants.COPYFILE_EXCL);
-    await unlink(from).catch(() => {});
-  }
-  await chmod(to, 0o600);
-};
-
 /** Where the agent finds the full text, unless it could not be saved. */
 async function save(
+  disk: Disk,
   source: Source,
   dir: string | undefined,
 ): Promise<string | undefined> {
@@ -244,8 +234,8 @@ async function save(
   if (!dir) return undefined;
   const path = join(dir, "output.log");
   try {
-    if (source.move) await move(source.move, path);
-    else await writeFile(path, source.body, { mode: 0o600, flag: "wx" });
+    if (source.move) await disk.moveFile(source.move, path);
+    else await disk.write(path, source.body, 0o600);
     return path;
   } catch {
     return undefined;
@@ -343,6 +333,7 @@ function note(
 
 export const createShortOutputs =
   (host: ShortOutputsHost) => (pi: ExtensionAPI) => {
+    const { disk } = host;
     /** The details of the last partial result of each command. */
     const updates = new Map<string, CommandDetails | undefined>();
     pi.on(
@@ -358,10 +349,10 @@ export const createShortOutputs =
       updates.delete(toolCallId);
     });
 
-    const sourceOf = (
+    const sourceOf = async (
       event: ToolResultEvent,
       cwd: string,
-    ): Source | undefined => {
+    ): Promise<Source | undefined> => {
       const { toolName, toolCallId } = event;
       if (toolName === "bash" || toolName === "powershell") {
         return commandSource(
@@ -373,7 +364,7 @@ export const createShortOutputs =
       }
       if (toolName === "codemode") return scriptSource(event);
       if (toolName === "read") {
-        return fileSource(event, cwd, host.skillDirs());
+        return fileSource(disk, event, cwd, host.skillDirs());
       }
       if (toolName === "grep" || toolName === "find" || toolName === "ls") {
         return searchSource(event);
@@ -388,7 +379,7 @@ export const createShortOutputs =
     ) => {
       if (!source?.move) return undefined;
       const { dir } = await host.keep(true).catch((): Kept => ({}));
-      const path = await save(source, dir);
+      const path = await save(disk, source, dir);
       if (!path) return undefined;
       const from = source.move;
       return {
@@ -409,7 +400,7 @@ export const createShortOutputs =
 
     // If this fails, the agent gets the result as Pi gave it.
     pi.on("tool_result", async (event, ctx) => {
-      const source = sourceOf(event, ctx.cwd);
+      const source = await sourceOf(event, ctx.cwd);
       // Scripts and roles with full outputs still need their Pi spill files moved.
       if (event.parentToolCallId || host.shorten === false) {
         return moveSpillOnly(event, source);
@@ -419,9 +410,7 @@ export const createShortOutputs =
         return moveSpillOnly(event, source);
       }
       const excerpt = await excerptOf(
-        source.file
-          ? createReadStream(source.file, { encoding: "utf8" })
-          : [source.body],
+        source.file ? disk.readInParts(source.file) : [source.body],
         limits,
         source.first,
       );
@@ -442,7 +431,7 @@ export const createShortOutputs =
       const { helper, dir } = await host
         .keep(!source.own)
         .catch((): Kept => ({}));
-      const path = await save(source, dir);
+      const path = await save(disk, source, dir);
       return {
         content: [
           {

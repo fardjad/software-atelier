@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono, MiddlewareHandler } from "hono";
 import YAML from "yaml";
@@ -21,6 +20,7 @@ import {
   extensionApprovals,
 } from "../../shared/extension-approvals.ts";
 import type { EventBus } from "../events/event-bus.ts";
+import type { Disk } from "../persistence/disk.ts";
 import {
   type DiscoveredWorkspaceExtension,
   discoverWorkspaceExtensions,
@@ -58,6 +58,11 @@ export interface PlaybookServerContext {
   readonly basePath: string;
   readonly atelier: Atelier;
   readonly events: EventBus;
+  /**
+   * The text of a file of the project, by its path there. Null for one that is not there, that is
+   * hidden, or that can have secrets.
+   */
+  readonly readProjectFile: (path: string) => Promise<string | null>;
 }
 
 export interface WorkspaceServerExtension extends AccessBundle, AuthBundle {
@@ -100,7 +105,8 @@ export async function loadAllowedExtensions(
   report = reportExtensionFailure,
 ): Promise<readonly LoadedWorkspaceExtension[]> {
   const loaded: LoadedWorkspaceExtension[] = [];
-  for (const ext of discoverWorkspaceExtensions(workspaceDir).entries) {
+  const { entries } = discoverWorkspaceExtensions(workspaceDir, approvals.disk);
+  for (const ext of entries) {
     try {
       const next = await loadExtension(ext, approvals, loaded);
       if (next) loaded.push(next);
@@ -118,8 +124,9 @@ export async function loadExtension(
   others: readonly LoadedWorkspaceExtension[],
 ): Promise<LoadedWorkspaceExtension | null> {
   if (!ext.serverModule) return null;
-  const module = await importServerModule(await approvals.require(ext));
-  const id = extensionId(ext, module);
+  const { disk } = approvals;
+  const module = await importServerModule(await approvals.require(ext), disk);
+  const id = extensionId(ext, module, disk);
   if (others.some((other) => other.id === id)) {
     throw new Error(`Another extension already has the id "${id}".`);
   }
@@ -129,11 +136,13 @@ export async function loadExtension(
 /** `code` has to be what somebody allowed. */
 async function importServerModule(
   code: ExtensionCode,
+  disk: Disk,
 ): Promise<Partial<WorkspaceServerExtension>> {
   if (!code.serverEntry) return {};
   const mod = (await importAllowed(
     code.serverEntry,
     code,
+    disk,
   )) as Partial<WorkspaceServerExtension> & {
     default?: Partial<WorkspaceServerExtension>;
   };
@@ -143,15 +152,14 @@ async function importServerModule(
 type PlaybookIds = Partial<Pick<Playbook, "id" | "extendsPlaybookId">>;
 
 /** What `playbook.yaml` says, or null if there is none. */
-function playbookInFile({
-  dir,
-  folder,
-}: DiscoveredWorkspaceExtension): PlaybookIds | null {
+function playbookInFile(
+  { dir, folder }: DiscoveredWorkspaceExtension,
+  disk: Disk,
+): PlaybookIds | null {
   const path = join(dir, "playbook.yaml");
-  if (!existsSync(path)) return null;
-  const { id = folder, extendsPlaybookId } = (YAML.parse(
-    readFileSync(path, "utf8"),
-  ) ?? {}) as PlaybookIds;
+  if (!disk.isFile(path)) return null;
+  const { id = folder, extendsPlaybookId } = (YAML.parse(disk.readNow(path)) ??
+    {}) as PlaybookIds;
   return { id, ...(extendsPlaybookId ? { extendsPlaybookId } : {}) };
 }
 
@@ -174,14 +182,16 @@ export async function listClientExtensions(
   approvals = extensionApprovals(workspaceDir),
 ): Promise<readonly ClientExtension[]> {
   const found: ClientExtension[] = [];
-  for (const ext of discoverWorkspaceExtensions(workspaceDir).entries) {
+  const { disk } = approvals;
+  for (const ext of discoverWorkspaceExtensions(workspaceDir, disk).entries) {
     if (!ext.clientModule) continue;
     try {
       const code = await approvals.require(ext);
-      const module = await importServerModule(code);
-      const id = extensionId(ext, module);
+      const module = await importServerModule(code, disk);
+      const id = extensionId(ext, module, disk);
       if (found.some((e) => e.id === id)) continue;
-      const playbook = module.playbookBundle?.manifest ?? playbookInFile(ext);
+      const playbook =
+        module.playbookBundle?.manifest ?? playbookInFile(ext, disk);
       const playbookId = playbook?.extendsPlaybookId ?? playbook?.id;
       found.push({
         id,
@@ -197,8 +207,10 @@ export async function listClientExtensions(
 function extensionId(
   ext: DiscoveredWorkspaceExtension,
   { id: own, playbookBundle }: Partial<WorkspaceServerExtension>,
+  disk: Disk,
 ): string {
-  const ofPlaybook = playbookBundle?.manifest.id ?? playbookInFile(ext)?.id;
+  const ofPlaybook =
+    playbookBundle?.manifest.id ?? playbookInFile(ext, disk)?.id;
   if (own && ofPlaybook && own !== ofPlaybook) {
     throw new Error(
       `It has two ids, "${own}" and "${ofPlaybook}" in its Playbook. Give both the same one, or remove \`id\`.`,

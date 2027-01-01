@@ -26,6 +26,7 @@ import {
   waitingFor,
 } from "../../model/index.ts";
 import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
+import type { Disk } from "../adapters/persistence/disk.ts";
 import {
   driftedOf,
   outlineText,
@@ -83,6 +84,8 @@ export interface CommandContext {
   readonly useCases: UseCases;
   readonly output: CommandOutput;
   readonly workspaceDir: string;
+  /** Where the documentation is. */
+  readonly disk: Disk;
   /** The command, such as `page` of `page list`. */
   readonly command: string;
   /** Such as `list` of `page list`. */
@@ -172,7 +175,8 @@ export async function runCommand(
   name: string,
   context: CommandContext,
 ): Promise<void> {
-  const { useCases, workspaceDir, action, args, values, output } = context;
+  const { useCases, workspaceDir, disk, action, args, values, output } =
+    context;
   const { asJson, view, print } = outputOf(context);
   const verbose = Boolean(values.verbose);
   const ifRevision = values["if-revision"];
@@ -893,7 +897,7 @@ export async function runCommand(
 
     case "search": {
       const query = args.join(" ").trim();
-      const docs = scanDocsExplorer(workspaceDir);
+      const docs = scanDocsExplorer(workspaceDir, { disk });
       const filter: SearchScopeFilter = {
         scope:
           (values.scope as SearchScopeFilter["scope"] | undefined) ?? "all",

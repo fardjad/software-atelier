@@ -3,9 +3,13 @@
  * these lines, so they always agree. The files stay on this machine.
  */
 
-import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { timeInLocalName } from "../../model/index.ts";
-import { localPath, usagePlace } from "../adapters/persistence/local-files.ts";
+import type { Disk } from "../adapters/persistence/disk.ts";
+import {
+  listOn,
+  localPath,
+  usagePlace,
+} from "../adapters/persistence/local-files.ts";
 import { type AgentsUsage, NO_USAGE, type Totals } from "../protocol/agents.ts";
 import type { UsageEntry } from "../protocol/controller.ts";
 
@@ -36,10 +40,13 @@ const plus = (totals: Totals | undefined, entry: UsageEntry): Totals => ({
 
 export function createUsageLog(
   workspaceDir: string,
+  disk: Disk,
   /** Throws if nothing may be saved for this initiative. */
   mayWrite: (initiative: string) => Promise<void> = async () => {},
 ): UsageLog {
   const place = usagePlace(workspaceDir);
+  const pathOf = (initiative: string) =>
+    localPath(place, initiative, listOn(disk));
   /** By the time in the local name, because an initiative can get another id. */
   const keyOf = (initiative: string) =>
     timeInLocalName(initiative) ?? initiative;
@@ -72,10 +79,7 @@ export function createUsageLog(
   };
 
   const load = async (initiative: string): Promise<AgentsUsage> => {
-    const text = await readFile(
-      await localPath(place, initiative),
-      "utf8",
-    ).catch(() => "");
+    const text = await disk.read(await pathOf(initiative)).catch(() => "");
     let usage = NO_USAGE;
     for (const line of text.split("\n")) {
       if (!line) continue;
@@ -100,10 +104,10 @@ export function createUsageLog(
       .catch(() => {})
       .then(async () => {
         await mayWrite(initiative);
-        await mkdir(place.dir, { recursive: true });
+        await disk.makeFolder(place.dir);
         // Starts with a new line, because the last one can be incomplete.
-        await appendFile(
-          await localPath(place, initiative),
+        await disk.append(
+          await pathOf(initiative),
           `\n${JSON.stringify(line)}`,
         );
       });

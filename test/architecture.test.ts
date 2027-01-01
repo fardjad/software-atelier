@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { isBuiltin } from "node:module";
-import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { PlaybookServerContext } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
   applyMarkdownPatches,
   type PlaybookBundle,
@@ -18,12 +16,13 @@ import {
 } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { appOfSam } from "./support/web-app.ts";
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 async function makeTempWorkspace(
   bundles: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
 ) {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-v2-test-"));
-  const repo = new FilesystemRepository(dir, bundles);
+  const dir = newWorkspace();
+  const repo = repositoryOf(dir, bundles);
   const events = new InMemoryEventBus();
   const useCases = createTestUseCases(repo, events, { playbooks: bundles });
   await useCases.manageInitiatives.createInitiative({
@@ -47,19 +46,33 @@ async function listTsFilesRecursive(dir: string): Promise<string[]> {
   return out;
 }
 
-const tsTranspiler = new Bun.Transpiler({ loader: "ts" });
-const tsxTranspiler = new Bun.Transpiler({ loader: "tsx" });
+const transpilers = {
+  ts: new Bun.Transpiler({ loader: "ts" }),
+  tsx: new Bun.Transpiler({ loader: "tsx" }),
+};
+
+/** Several rules look at the same files, so each text is scanned once. */
+const scanned = new Map<string, readonly Bun.Import[]>();
+
+/** What a file loads, so without the imports of types. */
+function scan(filePath: string, text: string): readonly Bun.Import[] {
+  const known = scanned.get(text);
+  if (known) return known;
+  const loader = filePath.endsWith(".tsx") ? "tsx" : "ts";
+  const { imports } = transpilers[loader].scan(text);
+  scanned.set(text, imports);
+  return imports;
+}
 
 /** Every module that a file names, also for types only. */
 const importsOf = (filePath: string, text: string): string[] => {
-  const transpiler = filePath.endsWith(".tsx") ? tsxTranspiler : tsTranspiler;
-  const scanned = transpiler.scan(text).imports.map((i) => i.path);
   const typeImports = [
     ...text.matchAll(
       /\b(?:import|export)\b\s*(?:type\s+[^"']*?|\{[^}]*\})\s*from\s*["']([^"']+)["']/g,
     ),
   ].map((m) => m[1] ?? "");
-  return [...new Set([...scanned, ...typeImports])];
+  const loaded = scan(filePath, text).map((i) => i.path);
+  return [...new Set([...loaded, ...typeImports])];
 };
 
 describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensions)", () => {
@@ -93,6 +106,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         /\bone[- ]way(?:[- ]doors?|[- ]decisions?)\b|["'`]one-way["'`]|\b\w*OneWayDoor\w*\b/i,
       Question:
         /["'`](?:questions?|answer-question|record-choice)(?=[:'`"])|\b(?:open questions?|phase-questions|\w*(?:AskedQuestion|QuestionSupport|AnswerQuestion|Question(?:Record|Schema|View))\w*)\b/i,
+      "Test layer": /\btest[- ]layers?\b|\bTestLayer\w*\b/i,
+      "Test pyramid": /\btest[- ]pyramids?\b|\bTestPyramid\w*\b/i,
       Topic:
         /["'`]topics?(?=[:'`"])|\b(?:decision topics?|\w*DecisionTopic\w*)\b/i,
       "Build report": /\bbuild[- ]reports?\b|\b\w*BuildReport\w*\b/i,
@@ -172,9 +187,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const wrong: string[] = [];
     for (const path of await listTsFilesRecursive("src")) {
       if (path.startsWith(instance) || /\.test\.tsx?$/.test(path)) continue;
-      const transpiler = path.endsWith(".tsx") ? tsxTranspiler : tsTranspiler;
       // Without the imports of types, which load nothing.
-      const { imports } = transpiler.scan(await Bun.file(path).text());
+      const imports = scan(path, await Bun.file(path).text());
       for (const { path: imp } of imports) {
         if (/^@earendil-works\/pi-(coding-agent|tui)(\/|$)/.test(imp)) {
           wrong.push(`${path}: loads ${imp}`);
@@ -224,9 +238,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       const composes = path.startsWith(`${root}composition/`);
       // `composition/` imports a program only when it starts it.
       const imports = composes
-        ? tsTranspiler
-            .scan(text)
-            .imports.filter((i) => i.kind === "import-statement")
+        ? scan(path, text)
+            .filter((i) => i.kind === "import-statement")
             .map((i) => i.path)
         : importsOf(path, text);
       for (const imp of imports) {
@@ -242,8 +255,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
   test("a command that goes through the web app does not read or write workspace files", async () => {
     const infrastructure = "src/infrastructure/";
     const runtimeImports = async (path: string) => {
-      const transpiler = path.endsWith(".tsx") ? tsxTranspiler : tsTranspiler;
-      return transpiler.scan(await Bun.file(path).text()).imports;
+      return scan(path, await Bun.file(path).text());
     };
     /** Everything that a module loads when it runs, with the modules of Node that each names. */
     async function loadedBy(entry: string) {
@@ -266,34 +278,35 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         /adapters\/(persistence|docs|changes|handoff|extensions)\//.test(path),
       ),
     ).toEqual([]);
-    // Besides the file that `--json` names, only these read files: the code of Atelier, and the
-    // address of the web app.
+    // Besides the file that `--json` names, only this reads files: the code of Atelier.
     expect(
       [...sending]
         .filter(([, builtins]) => builtins.some((b) => /\bfs\b/.test(b)))
         .map(([path]) => path.slice(infrastructure.length))
         .sort(),
-    ).toEqual(["shared/code-version.ts", "shared/web-app.ts"]);
+    ).toEqual(["shared/code-version.ts"]);
 
-    // The listener and `export` ask the web app, and load nothing that opens the workspace. The
-    // only files that they read are the address of the web app and the code of Atelier.
+    // The listener and `export` ask the web app, and load nothing that opens the workspace. They
+    // only use the disk itself, for the website, and the code of Atelier.
+    const disk = ["disk.ts", "workspace-lock.ts"].map(
+      (name) => `adapters/persistence/${name}`,
+    );
     for (const entry of ["listener/listen.ts", "commands/export.ts"]) {
       const loaded = await loadedBy(`${infrastructure}${entry}`);
       expect(
-        [...loaded.keys()].filter((path) =>
-          /adapters\/(persistence|docs|changes|handoff|extensions)\/|^src\/application\/|web-server\//.test(
-            path,
-          ),
+        [...loaded.keys()].filter(
+          (path) =>
+            /adapters\/(persistence|docs|changes|handoff|extensions)\/|^src\/application\/|web-server\//.test(
+              path,
+            ) && !disk.some((file) => path.endsWith(file)),
         ),
       ).toEqual([]);
       expect(
         [...loaded]
           .filter(([, builtins]) => builtins.some((b) => /\bfs\b/.test(b)))
           .map(([path]) => path.slice(infrastructure.length))
-          // The address of the web app, and the code of Atelier.
           .filter(
-            (path) =>
-              !["shared/code-version.ts", "shared/web-app.ts"].includes(path),
+            (path) => ![...disk, "shared/code-version.ts"].includes(path),
           ),
       ).toEqual([]);
       const own = await Bun.file(`${infrastructure}${entry}`).text();
@@ -307,7 +320,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       `${infrastructure}commands`,
     )) {
       for (const { path: imp } of await runtimeImports(path)) {
-        if (imp.includes("/persistence/")) opening.push(path);
+        if (/\/persistence\/(?!disk\.ts)/.test(imp)) opening.push(path);
       }
     }
     expect(opening).toEqual([`${infrastructure}commands/without-web-app.ts`]);
@@ -331,7 +344,14 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
 
   test("Hyperagentic keeps its rules in inward layers and areas and uses only public Core entry points", async () => {
     const root = "src/playbooks/hyperagentic";
-    const areas = ["decisions", "plans", "grilling", "chains", "playbook"];
+    const areas = [
+      "decisions",
+      "plans",
+      "grilling",
+      "chains",
+      "tests",
+      "playbook",
+    ];
     const model = "src/model/index.ts";
     const application = "src/application/index.ts";
     const coreExports: Readonly<Record<string, string>> = {
@@ -461,8 +481,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const violations: string[] = [];
     // A Set visits paths appended during iteration and scans each file only once.
     for (const path of pending) {
-      const transpiler = path.endsWith(".tsx") ? tsxTranspiler : tsTranspiler;
-      const { imports } = transpiler.scan(await Bun.file(path).text());
+      const imports = scan(path, await Bun.file(path).text());
       for (const { path: specifier } of imports) {
         if (isBuiltin(specifier)) {
           violations.push(`${path} -> ${specifier}`);
@@ -479,7 +498,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
   test("the public application entry point is types-only and does not import infrastructure", async () => {
     const path = "src/application/index.ts";
     const text = await Bun.file(path).text();
-    expect(tsTranspiler.transformSync(text).trim()).toBe("");
+    expect(transpilers.ts.transformSync(text).trim()).toBe("");
     expect(
       importsOf(path, text).filter((imp) => imp.includes("infrastructure/")),
     ).toEqual([]);
@@ -737,182 +756,173 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const { dir, useCases, events } = await makeTempWorkspace([
       rfcPlaybookBundle,
     ]);
-    try {
-      // Upsert custom RFC record + page referencing it
-      const rec = await useCases.saveRecord.upsertRecord(
-        "rfcs",
-        { id: "RFC-42", title: "Adopt Event Sourcing", status: "draft" },
-        "RFC-42",
-      );
-      expect(rec.collection).toBe("rfcs");
+    // Upsert custom RFC record + page referencing it
+    const rec = await useCases.saveRecord.upsertRecord(
+      "rfcs",
+      { id: "RFC-42", title: "Adopt Event Sourcing", status: "draft" },
+      "RFC-42",
+    );
+    expect(rec.collection).toBe("rfcs");
 
-      await useCases.savePage.upsertPage({
-        slug: "rfc-001",
-        phase: "draft",
-        pageType: "rfc-proposal",
-        title: "RFC-001: Event Sourcing",
-        summary: "Covers RFC-42",
-        body: "See `RFC-42` for ledger status.",
-      });
-      await useCases.reconcile.markArtifactsReconciled();
+    await useCases.savePage.upsertPage({
+      slug: "rfc-001",
+      phase: "draft",
+      pageType: "rfc-proposal",
+      title: "RFC-001: Event Sourcing",
+      summary: "Covers RFC-42",
+      body: "See `RFC-42` for ledger status.",
+    });
+    await useCases.reconcile.markArtifactsReconciled();
 
-      // Still aligned (not settled) while RFC-42 status === "draft"
-      const before = await useCases.readSnapshot.getSnapshot();
-      expect(before.pageStates["rfc-001"]).toBe("aligned");
+    // Still aligned (not settled) while RFC-42 status === "draft"
+    const before = await useCases.readSnapshot.getSnapshot();
+    expect(before.pageStates["rfc-001"]).toBe("aligned");
 
-      // Ratify RFC-42 -> settles automatically via declarative AlignmentPolicy!
-      await useCases.saveRecord.upsertRecord(
-        "rfcs",
-        { id: "RFC-42", title: "Adopt Event Sourcing", status: "ratified" },
-        "RFC-42",
-      );
-      await useCases.reconcile.markArtifactsReconciled();
-      const settled = await useCases.readSnapshot.getSnapshot();
-      expect(settled.pageStates["rfc-001"]).toBe("settled");
+    // Ratify RFC-42 -> settles automatically via declarative AlignmentPolicy!
+    await useCases.saveRecord.upsertRecord(
+      "rfcs",
+      { id: "RFC-42", title: "Adopt Event Sourcing", status: "ratified" },
+      "RFC-42",
+    );
+    await useCases.reconcile.markArtifactsReconciled();
+    const settled = await useCases.readSnapshot.getSnapshot();
+    expect(settled.pageStates["rfc-001"]).toBe("settled");
 
-      // Search indexes the custom collection
-      const searchRes = await useCases.search.search("Event Sourcing");
-      expect(searchRes.hits.some((h) => h.collection === "rfcs")).toBe(true);
+    // Search indexes the custom collection
+    const searchRes = await useCases.search.search("Event Sourcing");
+    expect(searchRes.hits.some((h) => h.collection === "rfcs")).toBe(true);
 
-      // Archive iteration snapshots pagesByPhase["draft"] + collections.rfcs
-      const archived =
-        await useCases.closeIteration.closeIteration("RFC #42 archived");
-      expect(archived.pagesByPhase.draft?.length).toBe(1);
-      expect(archived.collections?.rfcs).toEqual(["RFC-42"]);
+    // Archive iteration snapshots pagesByPhase["draft"] + collections.rfcs
+    const archived =
+      await useCases.closeIteration.closeIteration("RFC #42 archived");
+    expect(archived.pagesByPhase.draft?.length).toBe(1);
+    expect(archived.collections?.rfcs).toEqual(["RFC-42"]);
 
-      // Its own route is below the initiative.
-      const { id } = await useCases.manageInitiatives.getInitiative();
-      const { app } = await appOfSam({
-        useCases,
-        events,
-        workspaceDir: dir,
-        port: 0,
-        selfDev: false,
-      });
-      const page = `/initiatives/${id}/phases/draft`;
-      const phasePage = await app.request(page);
-      expect(phasePage.status).toBe(200);
-      const policy = phasePage.headers.get("Content-Security-Policy");
-      const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
-      expect(nonce).toBeTruthy();
-      expect(await phasePage.text()).toContain(`nonce="${nonce}"`);
-      expect(
-        (await app.request(page)).headers.get("Content-Security-Policy"),
-      ).not.toBe(policy);
-      expect(
-        (await app.request("/robots.txt")).headers.get("Content-Type"),
-      ).toStartWith("text/plain");
-      expect((await app.request("/llms.txt")).status).toBe(404);
-      expect((await app.request("/.well-known/ard.json")).status).toBe(404);
+    // Its own route is below the initiative.
+    const { id } = await useCases.manageInitiatives.getInitiative();
+    const { app } = await appOfSam({
+      useCases,
+      events,
+      workspaceDir: dir,
+      port: 0,
+      selfDev: false,
+    });
+    const page = `/initiatives/${id}/phases/draft`;
+    const phasePage = await app.request(page);
+    expect(phasePage.status).toBe(200);
+    const policy = phasePage.headers.get("Content-Security-Policy");
+    const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(await phasePage.text()).toContain(`nonce="${nonce}"`);
+    expect(
+      (await app.request(page)).headers.get("Content-Security-Policy"),
+    ).not.toBe(policy);
+    expect(
+      (await app.request("/robots.txt")).headers.get("Content-Type"),
+    ).toStartWith("text/plain");
+    expect((await app.request("/llms.txt")).status).toBe(404);
+    expect((await app.request("/.well-known/ard.json")).status).toBe(404);
 
-      const pingRes = await app.request(
-        `/api/initiatives/${id}/playbooks/rfc-workflow/ping`,
-      );
-      expect(pingRes.status).toBe(200);
-      const pingJson = (await pingRes.json()) as {
-        ok: boolean;
-        id: string;
-        basePath: string;
-      };
-      expect(pingJson).toEqual({
-        ok: true,
-        id: "rfc-workflow",
-        basePath: "/api/initiatives/:initiative/playbooks/rfc-workflow",
-      });
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    const pingRes = await app.request(
+      `/api/initiatives/${id}/playbooks/rfc-workflow/ping`,
+    );
+    expect(pingRes.status).toBe(200);
+    const pingJson = (await pingRes.json()) as {
+      ok: boolean;
+      id: string;
+      basePath: string;
+    };
+    expect(pingJson).toEqual({
+      ok: true,
+      id: "rfc-workflow",
+      basePath: "/api/initiatives/:initiative/playbooks/rfc-workflow",
+    });
   });
 
   test("every collection of Hyperagentic is saved, found, and listed the same way, in an outline under 3 KB", async () => {
-    const { dir, useCases } = await makeTempWorkspace([
+    const { useCases } = await makeTempWorkspace([
       HYPERAGENTIC_PLAYBOOK_BUNDLE,
     ]);
-    try {
-      await useCases.saveRecord.upsertRecord("decisions", {
-        id: "dec-1",
-        title: "Use Hexagonal Architecture",
-        verdict: "Inward-only dependencies",
-        rationale: "Keep domain pure",
-        reversalCost: "one-way",
-        status: "accepted",
-        approval: { kind: "quote", quote: "Yes, do that" },
-      });
-      await useCases.saveRecord.upsertRecord("questions", {
-        id: "q-1",
-        phase: "discuss",
-        title: "Which adapter?",
-        prompt: "Pick persistence adapter",
-        kind: "single-choice",
-        reversalCost: "cheap",
-        options: [{ id: "fs", label: "Filesystem" }],
-        status: "open",
-      });
-      await useCases.saveRecord.upsertRecord("glossary", {
-        id: "term-1",
-        area: "Core",
-        term: "Record Collection",
-        definition: "Storage-agnostic typed records",
-      });
-      await useCases.saveRecord.upsertRecord("diagrams", {
-        id: "diag-1",
-        phase: "model",
-        title: "Context Diagram",
-        description: "System context",
-        kind: "mermaid",
-        mermaidSource: "flowchart LR\n  A --> B",
-      });
-      await useCases.saveRecord.upsertRecord("sources", {
-        id: "src-1",
-        title: "Audit Notes",
-        kind: "note",
-        content: "Observed baseline reality",
-      });
-      await useCases.saveRecord.upsertRecord("plan", {
-        title: "Plan v2",
-        intent: "Ship clean Core",
-        steps: [
-          { id: "s1", title: "Step 1", description: "Build", status: "done" },
-        ],
-        checks: [
-          { id: "c1", label: "Tests", command: "bun test", kind: "acceptance" },
-        ],
-        measures: [],
-        reportInstruction: "Submit report",
-      });
-      await useCases.saveRecord.upsertRecord("report", {
-        status: "passed",
-        summary: "All checks green",
-      });
+    await useCases.saveRecord.upsertRecord("decisions", {
+      id: "dec-1",
+      title: "Use Hexagonal Architecture",
+      verdict: "Inward-only dependencies",
+      rationale: "Keep domain pure",
+      reversalCost: "one-way",
+      status: "accepted",
+      approval: { kind: "quote", quote: "Yes, do that" },
+    });
+    await useCases.saveRecord.upsertRecord("questions", {
+      id: "q-1",
+      phase: "discuss",
+      title: "Which adapter?",
+      prompt: "Pick persistence adapter",
+      kind: "single-choice",
+      reversalCost: "cheap",
+      options: [{ id: "fs", label: "Filesystem" }],
+      status: "open",
+    });
+    await useCases.saveRecord.upsertRecord("glossary", {
+      id: "term-1",
+      area: "Core",
+      term: "Record Collection",
+      definition: "Storage-agnostic typed records",
+    });
+    await useCases.saveRecord.upsertRecord("diagrams", {
+      id: "diag-1",
+      phase: "model",
+      title: "Context Diagram",
+      description: "System context",
+      kind: "mermaid",
+      mermaidSource: "flowchart LR\n  A --> B",
+    });
+    await useCases.saveRecord.upsertRecord("sources", {
+      id: "src-1",
+      title: "Audit Notes",
+      kind: "note",
+      content: "Observed baseline reality",
+    });
+    await useCases.saveRecord.upsertRecord("plan", {
+      title: "Plan v2",
+      intent: "Ship clean Core",
+      steps: [
+        { id: "s1", title: "Step 1", description: "Build", status: "done" },
+      ],
+      checks: [
+        { id: "c1", label: "Tests", command: "bun test", kind: "acceptance" },
+      ],
+      measures: [],
+      reportInstruction: "Submit report",
+    });
+    await useCases.saveRecord.upsertRecord("report", {
+      status: "passed",
+      summary: "All checks green",
+    });
 
-      const outline = await useCases.readContent.getOutline();
-      expect(Object.keys(outline.collections).sort()).toEqual([
-        "assessment",
-        "chains",
-        "decisions",
-        "diagrams",
-        "glossary",
-        "grillings",
-        "measures",
-        "plan",
-        "questions",
-        "report",
-        "sources",
-      ]);
-      expect(Buffer.byteLength(JSON.stringify(outline), "utf8")).toBeLessThan(
-        3072,
-      );
+    const outline = await useCases.readContent.getOutline();
+    expect(Object.keys(outline.collections).sort()).toEqual([
+      "assessment",
+      "chains",
+      "decisions",
+      "diagrams",
+      "glossary",
+      "grillings",
+      "measures",
+      "plan",
+      "questions",
+      "report",
+      "sources",
+      "tests",
+    ]);
+    expect(Buffer.byteLength(JSON.stringify(outline), "utf8")).toBeLessThan(
+      3072,
+    );
 
-      const searchHit = await useCases.search.search("Hexagonal Architecture");
-      expect(searchHit.hits.some((h) => h.collection === "decisions")).toBe(
-        true,
-      );
+    const searchHit = await useCases.search.search("Hexagonal Architecture");
+    expect(searchHit.hits.some((h) => h.collection === "decisions")).toBe(true);
 
-      const validation = await useCases.validate.validateInitiative();
-      expect(validation.valid).toBe(true);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    const validation = await useCases.validate.validateInitiative();
+    expect(validation.valid).toBe(true);
   });
 });
 

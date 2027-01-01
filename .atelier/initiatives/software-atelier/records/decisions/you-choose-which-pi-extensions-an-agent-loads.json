@@ -31,11 +31,24 @@
         "skills-mcp-servers-and-pi-extensions-follow-one-rule"
       ],
       "approval": {
+        "confirmedAt": "2027-01-01T10:43:04.769Z",
+        "confirmedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "user",
+          "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+        },
         "kind": "quote",
         "quote": "there shouldn't be a difference between skills and mcp servers and pi extensions all of them should follow the same. Let's do it like skills for all of them",
         "at": "2026-12-31T15:23:53.360Z"
       }
     }
   },
-  "updatedAt": "2026-12-31T15:23:53.360Z"
+  "updatedAt": "2027-01-01T10:43:04.769Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
 }

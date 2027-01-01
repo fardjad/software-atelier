@@ -40,6 +40,8 @@ async function optionsWork(): Promise<boolean> {
 /** Why this process, or one that it starts, may have loaded files of the project. */
 export async function bunOptionsProblem(
   given: readonly string[] = process.execArgv,
+  /** Finds out whether Bun keeps to them. */
+  doThey: () => Promise<boolean> = optionsWork,
 ): Promise<string | undefined> {
   // The standalone program was built with these options.
   if (getEmbeddedAssets()) return undefined;
@@ -49,7 +51,7 @@ export async function bunOptionsProblem(
   if (!given.includes("--no-env-file") || !hasConfig) {
     return `Bun may have loaded the .env files and the bunfig.toml of this folder. Start the controller with the installed atelier program, or with: bun ${BUN_OPTIONS.join(" ")} <path to src/bin.ts> controller`;
   }
-  return (await optionsWork())
+  return (await doThey())
     ? undefined
     : `Bun ${Bun.version} cannot leave out the .env files and the bunfig.toml of a project. Install a newer version of Bun.`;
 }

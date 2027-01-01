@@ -16,7 +16,19 @@ export interface Program {
   readonly readSecret: (question: string) => Promise<string>;
   /** Ends with the exit code 1, but goes on until then. */
   readonly fail: () => void;
+  /** Whether a person sees what it prints, and can type. */
+  readonly inTerminal: boolean;
+  /** The options of Bun that it was started with. */
+  readonly bunOptions: readonly string[];
+  /** Whether these options work. Without it, Atelier tries them with another process. */
+  readonly bunOptionsWork?: () => Promise<boolean>;
+  /** Calls back when somebody asks it to stop, such as with Ctrl+C. Returns how to end that. */
+  readonly onStop: (stop: () => void) => () => void;
+  /** Ends at once, without cleaning up. */
+  readonly exit: (code: number) => void;
 }
+
+const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 export const PROCESS: Program = {
   env: process.env,
@@ -31,6 +43,19 @@ export const PROCESS: Program = {
   fail: () => {
     process.exitCode = 1;
   },
+  get inTerminal() {
+    return Boolean(process.stdin.isTTY && process.stdout.isTTY);
+  },
+  bunOptions: process.execArgv,
+  onStop: (stop) => {
+    // A handler also gets the name of the signal, which is nothing for the caller.
+    const onSignal = () => stop();
+    for (const name of STOP_SIGNALS) process.on(name, onSignal);
+    return () => {
+      for (const name of STOP_SIGNALS) process.off(name, onSignal);
+    };
+  },
+  exit: (code) => process.exit(code),
 };
 
 async function askHidden(question: string): Promise<string> {

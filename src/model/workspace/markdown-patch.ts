@@ -27,6 +27,26 @@ function normalizeHeading(raw: string): string {
     .toLowerCase();
 }
 
+interface Heading {
+  /** The index of its line. */
+  readonly at: number;
+  readonly level: number;
+  readonly text: string;
+}
+
+/** The headings of a text, without lines in code blocks that only look like one. */
+function headingsIn(lines: readonly string[]): readonly Heading[] {
+  const headings: Heading[] = [];
+  let inFence = false;
+  for (const [at, line] of lines.entries()) {
+    if (/^\s*```/.test(line)) inFence = !inFence;
+    const [, marks, text] =
+      (!inFence && /^(#{1,6})\s+(.+?)\s*$/.exec(line)) || [];
+    if (marks && text) headings.push({ at, level: marks.length, text });
+  }
+  return headings;
+}
+
 function applySectionHunk(
   markdown: string,
   hunk: {
@@ -36,73 +56,44 @@ function applySectionHunk(
   },
 ): string {
   const lines = markdown.split(/\r?\n/);
-  const targetNorm = normalizeHeading(hunk.section);
-  if (!targetNorm) {
+  const wanted = normalizeHeading(hunk.section);
+  if (!wanted) {
     throw new Error("Section heading cannot be empty.");
   }
-
-  let startIdx = -1;
-  let headingLevel = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i]?.match(/^(#{1,6})\s+(.+?)\s*$/);
-    if (!m) continue;
-    if (normalizeHeading(m[2] ?? "") === targetNorm) {
-      startIdx = i;
-      headingLevel = (m[1] ?? "").length;
-      break;
-    }
-  }
-
-  if (startIdx === -1) {
+  const headings = headingsIn(lines);
+  const index = headings.findIndex((h) => normalizeHeading(h.text) === wanted);
+  const heading = headings[index];
+  if (!heading) {
     throw new Error(`Section "${hunk.section}" not found in page body.`);
   }
+  const next = headings.slice(index + 1).find((h) => h.level <= heading.level);
 
-  let endIdx = lines.length;
-  for (let i = startIdx + 1; i < lines.length; i++) {
-    const m = lines[i]?.match(/^(#{1,6})\s+/);
-    if (m && (m[1] ?? "").length <= headingLevel) {
-      endIdx = i;
-      break;
-    }
-  }
-
-  const headingLine = lines[startIdx] ?? "";
-  const before = lines.slice(0, startIdx);
-  const after = lines.slice(endIdx);
-
-  if (hunk.body !== undefined) {
-    const replacementLines =
-      hunk.body.trim().length > 0
-        ? ["", ...hunk.body.trim().split(/\r?\n/), ""]
-        : [""];
-    return [...before, headingLine, ...replacementLines, ...after]
+  // The first line keeps its indent, which can mean code.
+  const textOf = (from: number, to?: number) =>
+    lines
+      .slice(from, to)
       .join("\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-  }
-
-  if (hunk.append !== undefined) {
-    const existingContent = lines
-      .slice(startIdx + 1, endIdx)
-      .join("\n")
+      .replace(/^(\s*\n)+/, "")
       .trimEnd();
-    const appended = existingContent
-      ? `${existingContent}\n${hunk.append}`
-      : `\n${hunk.append}`;
-    return [
-      ...before,
-      headingLine,
-      ...appended.split(/\r?\n/),
-      ...(after.length > 0 ? ["", ...after] : []),
-    ]
-      .join("\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
+  let content = hunk.body?.trim();
+  if (content === undefined) {
+    if (hunk.append === undefined) {
+      throw new Error(
+        `Section hunk for "${hunk.section}" must specify either "body" or "append".`,
+      );
+    }
+    content = `${textOf(heading.at + 1, next?.at)}\n${hunk.append}`
+      .replace(/^\n+/, "")
+      .trimEnd();
   }
-
-  throw new Error(
-    `Section hunk for "${hunk.section}" must specify either "body" or "append".`,
-  );
+  return [
+    textOf(0, heading.at),
+    lines[heading.at] ?? "",
+    content,
+    next ? textOf(next.at) : "",
+  ]
+    .filter((part) => part !== "")
+    .join("\n\n");
 }
 
 function applyFindReplaceHunk(
@@ -157,12 +148,7 @@ export function applyMarkdownPatches(
  * Extracts Markdown headings (`#` through `###`) for compact warm-signal / outline payloads.
  */
 export function extractPageHeadings(markdown: string): readonly string[] {
-  const headings: string[] = [];
-  for (const line of markdown.split(/\r?\n/)) {
-    const m = line.match(/^(#{1,3})\s+(.+?)\s*$/);
-    if (m?.[2]) {
-      headings.push(`${m[1]} ${m[2].trim()}`);
-    }
-  }
-  return headings;
+  return headingsIn(markdown.split(/\r?\n/))
+    .filter(({ level }) => level <= 3)
+    .map(({ level, text }) => `${"#".repeat(level)} ${text}`);
 }

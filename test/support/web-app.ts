@@ -1,5 +1,5 @@
 /** A web app for a temporary workspace, which the commands of a test go through. */
-import { realpath } from "node:fs/promises";
+import { join } from "node:path";
 import type { IssuedKey } from "../../src/application/access/index.ts";
 import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-change-tracker.ts";
 import type { EventBus } from "../../src/infrastructure/adapters/events/event-bus.ts";
@@ -7,6 +7,7 @@ import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-me
 import { MermaidDiagramValidator } from "../../src/infrastructure/adapters/validation/mermaid-diagram-validator.ts";
 import { createUseCases } from "../../src/infrastructure/shared/atelier.ts";
 import { extensionApprovals } from "../../src/infrastructure/shared/extension-approvals.ts";
+import type { Timers } from "../../src/infrastructure/shared/timers.ts";
 import { ExtensionHost } from "../../src/infrastructure/web-server/extension-host.ts";
 import type { LoginPlace } from "../../src/infrastructure/web-server/gate.ts";
 import {
@@ -22,10 +23,31 @@ import {
   testExtensionHost,
 } from "./allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./atelier.ts";
+import { testDisk } from "./memory-disk.ts";
+import { canStartPrograms } from "./no-programs.ts";
 import { appAsSam, fetchAsSam, signInTo, withoutSam } from "./signed-in.ts";
+import { testTimers } from "./timers.ts";
 import { isInMemory, keepInMemory, repositoryOf } from "./workspace.ts";
 
 type WebApp = Awaited<ReturnType<typeof startWebApp>>;
+type TrackCode = NonNullable<Parameters<typeof startWebApp>[0]["trackCode"]>;
+
+/** For all tests that do not change code, because looking at hundreds of files takes time. */
+const sameCode: TrackCode = (_workspace, { folder, version }) => ({
+  addExtension: () => {},
+  captureImports: () => {},
+  captureSoon: () => {},
+  status: () => ({ folder, version, files: {}, changed: false }),
+  close: () => {},
+});
+/** Whether the code of extensions counts, whose next web app has to be another process. */
+const tracking = (workspaceDir: string): { readonly trackCode?: TrackCode } =>
+  testDisk.isFolder(join(workspaceDir, "extensions"))
+    ? {}
+    : { trackCode: sameCode };
+
+/** In memory, a web app waits only when a test moves the time. */
+const ownTimers = () => (canStartPrograms() ? {} : { timers: testTimers() });
 
 /** A web app, and what Sam sends to it in a browser. */
 export type WebAppOfSam = WebApp & {
@@ -44,7 +66,7 @@ export async function webAppFor(
   workspaceDir: string,
   playbooks: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
 ): Promise<WebAppOfSam> {
-  const key = await realpath(workspaceDir).catch(() => workspaceDir);
+  const key = await testDisk.realPath(workspaceDir);
   let web = running.get(key);
   if (!web) {
     web = startSignedIn(workspaceDir, playbooks);
@@ -76,6 +98,8 @@ export const startWebAppOfSam = async (
     options.workspaceDir,
     await startWebApp({
       login: MACHINE,
+      ...ownTimers(),
+      ...tracking(options.workspaceDir),
       ...(options.extensions
         ? {}
         : {
@@ -114,7 +138,7 @@ async function start(
   login: LoginPlace = MACHINE,
   more: Pick<
     Parameters<typeof startWebApp>[0],
-    "onNewSigningKey" | "publicAddress" | "listenAddress"
+    "onNewSigningKey" | "publicAddress" | "listenAddress" | "timers"
   > & { readonly events?: EventBus } = {},
 ): Promise<WebApp> {
   const repo = repositoryOf(workspaceDir, playbooks);
@@ -130,10 +154,12 @@ async function start(
   });
   await allowExtensions(workspaceDir);
   return startWebApp({
+    ...ownTimers(),
+    ...tracking(workspaceDir),
     extensionHost: new ExtensionHost({
       workspaceDir,
       useCases,
-      approvals: extensionApprovals(workspaceDir, login.configFolder),
+      approvals: extensionApprovals(workspaceDir, login),
     }),
     useCases,
     events,
@@ -164,6 +190,7 @@ export async function webAppWithLogin(
     readonly publicAddress?: string;
     readonly listenAddress?: string;
     readonly ssoLastsMs?: number;
+    readonly timers?: Timers;
     /** With the files of the workspace on the disk. */
     readonly onDisk?: boolean;
   } = {},
@@ -191,12 +218,13 @@ export async function webAppWithLogin(
     ...(publicAddress ? { publicAddress } : {}),
     ...(listenAddress ? { listenAddress } : {}),
     ...(options.onDisk ? {} : { events }),
+    ...(options.timers ? { timers: options.timers } : {}),
     onNewSigningKey: () => {
       signingKeys.new++;
     },
   });
   // Another program of the same machine, which reads the same keys.
-  const access = await machine.open(dir, { ...login, now: () => new Date() });
+  const access = await machine.open(dir, login);
   const admin = await signInAsYou(access);
   const make = async (
     kind: "cli" | "client" | "controller",

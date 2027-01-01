@@ -77,7 +77,7 @@ Results name the Playbook or the extension as well. Roles, page templates, pages
 
 Core gives an extension neither its own [Hono](https://hono.dev/) app nor the paths of files in the workspace. It creates a router for each one and mounts it at the address in the table above, so a route always belongs to one initiative.
 
-`registerRoutes` gets `{ router, needs, id, basePath, atelier, events }`. `atelier` reads and changes the initiative in the address:
+`registerRoutes` gets `{ router, needs, id, basePath, atelier, events, readProjectFile }`. `readProjectFile(path)` gives the text of a file beside the workspace, and null for one that is hidden or can have secrets. `atelier` reads and changes the initiative in the address:
 
 ```ts
 import type { PlaybookServerContext } from "software-atelier";

@@ -1,0 +1,26 @@
+{
+  "id": "test-layer",
+  "collection": "glossary",
+  "data": {
+    "id": "test-layer",
+    "area": "Tests",
+    "term": "Test layer",
+    "definition": "One part of the test pyramid, such as unit or end-to-end. It says how much of the system is real in a test, and so how fast and how certain its result is.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2027-01-01T10:16:08.918Z"
+  },
+  "updatedAt": "2027-01-01T10:16:08.918Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

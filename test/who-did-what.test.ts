@@ -1,7 +1,5 @@
 /** The names on what is saved, the list of what was done with a key, and who is here now. */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { IssuedKey } from "../src/application/access/index.ts";
 import {
   type AppLink,
@@ -12,12 +10,14 @@ import type {
   PersonHere,
 } from "../src/infrastructure/protocol/access.ts";
 import { type ActorRef, EVERYTHING } from "../src/model/index.ts";
+import { aMoment, until } from "./support/turns.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
+import { everyText, savedFile } from "./support/workspace.ts";
 
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 let ann: IssuedKey;
 beforeEach(async () => {
-  web = await webAppWithLogin({ onDisk: true });
+  web = await webAppWithLogin();
   ann = await web.invite("Ann", { lists: EVERYTHING });
 });
 afterEach(() => web[Symbol.asyncDispose]());
@@ -109,16 +109,14 @@ const controller = async (): Promise<AppLink> => {
     onConnection: () => {},
     onRefused: () => {},
   });
-  for (let i = 0; i < 200; i++) {
-    const got = link.call("roleToken", { roleId: ROLE });
-    if (await got.catch(() => null)) return link;
-    await Bun.sleep(20);
-  }
-  throw new Error("The controller was not accepted");
+  await until("the controller is accepted", () =>
+    link.call("roleToken", { roleId: ROLE }).catch(() => null),
+  );
+  return link;
 };
 const leave = async (link: AppLink) => {
   link.tell("bye");
-  await Bun.sleep(50);
+  await aMoment();
   link.close();
 };
 
@@ -334,19 +332,11 @@ describe("the name comes from the key, on", () => {
       output: 1,
       cost: 0.1,
     });
-    let text = "";
-    for (let i = 0; i < 200 && !text; i++) {
-      await Bun.sleep(10);
-      const files = new Bun.Glob("**/*.jsonl").scan({
-        cwd: web.dir,
-        dot: true,
-        absolute: true,
-      });
-      for await (const file of files) {
-        const content = await readFile(file, "utf8");
-        if (content.includes('"cost":0.1')) text = content;
-      }
-    }
+    const text = await until("the usage is saved", async () =>
+      (await everyText(web.dir))
+        .map((file) => file.text)
+        .find((content) => content.includes('"cost":0.1')),
+    );
     expect(JSON.parse(text)).toMatchObject({
       actor: {
         kind: "agent",
@@ -380,7 +370,7 @@ test("the name that a command gives with --agent is only what it says", async ()
 });
 
 test("what was saved without names loads, and has no new version of the data", async () => {
-  const version = () => readFile(join(web.dir, "workspace.json"), "utf8");
+  const version = savedFile(web.dir, "workspace.json").text;
   const before = await version();
   // Without a caller, as before the login.
   await inFirst(() =>
@@ -425,13 +415,12 @@ describe("the list of what was done with a key", () => {
       rights: { lists: { allow: "everything", block: [] } },
     });
 
-    const folder = join(web.dir, "extensions", "notes");
-    await mkdir(folder, { recursive: true });
-    await writeFile(
-      join(folder, "atelier-extension.json"),
+    const extension = (name: string) =>
+      savedFile(web.dir, "extensions", "notes", name);
+    await extension("atelier-extension.json").write(
       JSON.stringify({ id: "notes", server: "server.ts" }),
     );
-    await writeFile(join(folder, "server.ts"), "export const operations = [];");
+    await extension("server.ts").write("export const operations = [];");
     const { waiting } = await web.json(ann, "GET", "/api/extensions");
     for (const { name, digest } of waiting) {
       await web.json(ann, "POST", `/api/extensions/${name}/allow`, { digest });
@@ -464,11 +453,10 @@ describe("the list of what was done with a key", () => {
     ];
     const missing = () =>
       all.filter((text) => !actions.some((action) => action.includes(text)));
-    for (let i = 0; i < 100; i++) {
+    await until("everything is listed", async () => {
       actions = await actionsOf(ann);
-      if (missing().length === 0) break;
-      await Bun.sleep(20);
-    }
+      return missing().length === 0;
+    }).catch(() => {});
     expect({ missing: missing(), actions }).toMatchObject({ missing: [] });
     socket.close();
     await leave(link);
@@ -497,7 +485,6 @@ async function open(key: IssuedKey) {
   url.protocol = "ws:";
   const socket = new WebSocket(url);
   const heard: (readonly string[])[] = [];
-  const { promise, resolve } = Promise.withResolvers<void>();
   socket.onopen = () =>
     socket.send(JSON.stringify({ type: "key", key: key.token }));
   socket.onmessage = ({ data }) => {
@@ -505,25 +492,32 @@ async function open(key: IssuedKey) {
       people?: readonly PersonHere[];
     };
     if (people) heard.push(people.map(({ name }) => name));
-    resolve();
   };
-  await promise;
-  await Bun.sleep(50);
-  return { socket, heard };
+  const hears = (names: readonly string[]) =>
+    until(`hears ${names}`, () => Bun.deepEquals(heard.at(-1), names));
+  return { socket, heard, hears };
 }
 
 test("everybody sees who has the web app open, once for all of their tabs", async () => {
   const first = await open(web.keys.admin);
+  await first.hears(["Sam"]);
   const theirs = await open(ann);
+  await theirs.hears(["Ann", "Sam"]);
   const theirSecond = await open(ann);
-  expect(first.heard).toEqual([[], ["Sam"], ["Ann", "Sam"]]);
-  expect(theirs.heard).toEqual([["Sam"], ["Ann", "Sam"]]);
+  await theirSecond.hears(["Ann", "Sam"]);
+  await first.hears(["Ann", "Sam"]);
+  const closed = Promise.withResolvers<unknown>();
+  theirs.socket.onclose = closed.resolve;
   theirs.socket.close();
-  await Bun.sleep(50);
-  expect(first.heard.length).toBe(3);
+  await closed.promise;
   theirSecond.socket.close();
-  await Bun.sleep(50);
-  expect(first.heard.at(-1)).toEqual(["Sam"]);
+  await first.hears(["Sam"]);
+  // Neither the second tab nor the end of the first one was news.
+  expect(first.heard.filter((names) => names.length > 0)).toEqual([
+    ["Sam"],
+    ["Ann", "Sam"],
+    ["Sam"],
+  ]);
   first.socket.close();
 });
 
@@ -539,9 +533,9 @@ test("whoever can only open one initiative does not hear of people of others", a
   const kim = await open(await limitedTo("Kim", "first"));
   const lee = await open(await limitedTo("Lee", "second"));
   const sam = await open(web.keys.admin);
-  expect(kim.heard.at(-1)).toEqual(["Kim", "Sam"]);
-  expect(lee.heard.at(-1)).toEqual(["Lee", "Sam"]);
-  expect(sam.heard.at(-1)).toEqual(["Kim", "Lee", "Sam"]);
+  await sam.hears(["Kim", "Lee", "Sam"]);
+  await kim.hears(["Kim", "Sam"]);
+  await lee.hears(["Lee", "Sam"]);
   expect(kim.heard.flat()).not.toContain("Lee");
   expect(lee.heard.flat()).not.toContain("Kim");
   for (const { socket } of [kim, lee, sam]) socket.close();

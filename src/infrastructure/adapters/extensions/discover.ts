@@ -1,6 +1,6 @@
 /** Finds the extensions of a workspace. It runs none of their code. */
-import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { DISK, type Disk } from "../persistence/disk.ts";
 
 export interface DiscoveredWorkspaceExtension {
   /** The name of its folder. */
@@ -16,24 +16,26 @@ export interface DiscoveredWorkspaceExtensions {
 }
 
 function findEntrypoint(
+  disk: Disk,
   dir: string,
   basename: "server" | "client",
 ): string | null {
   for (const ext of [".tsx", ".ts", ".jsx", ".js"]) {
     const candidate = join(dir, `${basename}${ext}`);
-    if (existsSync(candidate) && statSync(candidate).isFile()) {
-      return candidate;
-    }
+    if (disk.isFile(candidate)) return candidate;
   }
   return null;
 }
 
 /** What the folder of an extension has. */
-export const extensionAt = (dir: string): DiscoveredWorkspaceExtension => ({
+export const extensionAt = (
+  dir: string,
+  disk: Disk = DISK,
+): DiscoveredWorkspaceExtension => ({
   folder: basename(dir),
   dir,
-  serverModule: findEntrypoint(dir, "server"),
-  clientModule: findEntrypoint(dir, "client"),
+  serverModule: findEntrypoint(disk, dir, "server"),
+  clientModule: findEntrypoint(disk, dir, "client"),
 });
 
 /**
@@ -41,9 +43,10 @@ export const extensionAt = (dir: string): DiscoveredWorkspaceExtension => ({
  */
 export function discoverWorkspaceExtensions(
   workspaceDir: string,
+  disk: Disk = DISK,
 ): DiscoveredWorkspaceExtensions {
   const extensionsDir = resolve(workspaceDir, "extensions");
-  if (!existsSync(extensionsDir) || !statSync(extensionsDir).isDirectory()) {
+  if (!disk.isFolder(extensionsDir)) {
     return {
       extensionsDir,
       entries: [],
@@ -52,11 +55,11 @@ export function discoverWorkspaceExtensions(
 
   const entries: DiscoveredWorkspaceExtension[] = [];
 
-  for (const entry of readdirSync(extensionsDir).sort()) {
+  for (const entry of disk.listNow(extensionsDir).sort()) {
     if (entry.startsWith(".")) continue;
     const extDir = join(extensionsDir, entry);
-    if (!statSync(extDir).isDirectory()) continue;
-    entries.push(extensionAt(extDir));
+    if (!disk.isFolder(extDir)) continue;
+    entries.push(extensionAt(extDir, disk));
   }
 
   return { extensionsDir, entries };

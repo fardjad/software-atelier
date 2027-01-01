@@ -2,6 +2,7 @@
  * Signs Sam in to the temporary workspaces of a test, as an admin. The keys are on the machine that
  * all tests of this process share, and never in your account.
  */
+
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { IssuedKey } from "../../src/application/access/index.ts";
 import { ensureWorkspaceKey } from "../../src/infrastructure/adapters/access/workspace-id.ts";
@@ -23,6 +24,7 @@ import {
 import { ADDRESS, NO_ROLES, signInAsYou } from "./access.ts";
 import { MACHINE } from "./allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./atelier.ts";
+import { testDisk } from "./memory-disk.ts";
 import { repositoryOf } from "./workspace.ts";
 
 export interface SignedIn {
@@ -36,9 +38,37 @@ export interface SignedIn {
 
 const known = new Map<string, Promise<SignedIn>>();
 
+/** More than a test uses. Each change saves the keys of all workspaces again. */
+const KEPT = 30;
+
+/** Removes the keys of workspaces that tests before this one had. */
+const forgetOld = ({ registry }: Access) =>
+  registry.change((current) => {
+    const old = new Set([...known.keys()].slice(0, -KEPT));
+    for (const workspace of old) known.delete(workspace);
+    const without = <T>(
+      entries: Readonly<Record<string, T>>,
+      workspaceOf: (name: string, entry: T) => string,
+    ) =>
+      Object.fromEntries(
+        Object.entries(entries).filter(
+          ([name, entry]) => !old.has(workspaceOf(name, entry)),
+        ),
+      );
+    return [
+      {
+        ...current,
+        keys: without(current.keys, (_, key) => key.workspace),
+        links: without(current.links, (_, link) => link.workspace),
+        workspaces: without(current.workspaces, (name) => name),
+      },
+      undefined,
+    ];
+  });
+
 /** Always the same keys for a workspace, also after its web app started again. */
 export async function signInTo(workspaceDir: string): Promise<SignedIn> {
-  const workspace = await ensureWorkspaceKey(workspaceDir);
+  const workspace = await ensureWorkspaceKey(workspaceDir, testDisk);
   let found = known.get(workspace);
   if (!found) {
     found = signIn(workspaceDir, workspace);
@@ -54,7 +84,7 @@ const accessOf = async (
 ): Promise<Access> =>
   createAccess({
     ...MACHINE,
-    workspace: await ensureWorkspaceKey(workspaceDir),
+    workspace: await ensureWorkspaceKey(workspaceDir, testDisk),
     workspaceDir,
     permissions: () => CORE_PERMISSIONS,
     roles: NO_ROLES,
@@ -67,6 +97,7 @@ async function signIn(
 ): Promise<SignedIn> {
   const access = await accessOf(workspaceDir);
   await access.signingKey.open();
+  if (known.size >= 2 * KEPT) await forgetOld(access);
   const admin = await signInAsYou(access);
   const make = (kind: "cli" | "controller") =>
     access.manageKeys.make(admin.key.id, { kind, name: kind });

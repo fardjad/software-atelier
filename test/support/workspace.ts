@@ -12,15 +12,13 @@ import { FilesystemRepository } from "../../src/infrastructure/adapters/persiste
 import type { PlaybookBundle } from "../../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { machineFolder } from "./allowed-extensions.ts";
-import { memoryDisk } from "./memory-disk.ts";
+import { testDisk } from "./memory-disk.ts";
+import { canStartPrograms } from "./no-programs.ts";
 
-/** All of them share one, as all programs on a machine do. */
-const memory = memoryDisk();
 const inMemory = new Set<string>();
 
 /**
- * The folder of a new workspace. The folder itself is there, for extensions and for the id of the
- * workspace, but what `repositoryOf` saves is only in memory.
+ * The folder of a new workspace. In `test/real/`, where other programs read it, it is on the disk.
  */
 export function newWorkspace(): string {
   return keepInMemory(
@@ -30,14 +28,15 @@ export function newWorkspace(): string {
 
 /** The same for a folder that the test names. */
 export function keepInMemory(dir: string): string {
-  mkdirSync(dir, { recursive: true });
+  if (canStartPrograms()) mkdirSync(dir, { recursive: true });
+  else void testDisk.makeFolder(dir);
   inMemory.add(dir);
   return dir;
 }
 
 /** Where the files of this workspace are. */
 export const diskOf = (dir: string): Disk =>
-  inMemory.has(dir) ? memory : DISK;
+  inMemory.has(dir) ? testDisk : DISK;
 
 /** What another program of this machine reads and saves there too. */
 export const repositoryOf = (
@@ -77,3 +76,25 @@ export async function savedFiles(
 }
 
 export const isInMemory = (dir: string): boolean => inMemory.has(dir);
+
+/** The text of every file of a workspace. */
+export async function everyText(
+  dir: string,
+  folder?: string,
+): Promise<readonly { readonly path: string; readonly text: string }[]> {
+  return Promise.all(
+    (await savedFiles(dir, folder)).map(async (path) => ({
+      path,
+      text: await savedFile(dir, path).text(),
+    })),
+  );
+}
+
+/** The same by path, to compare it with what is there later. */
+export const contentOf = async (
+  dir: string,
+  folder?: string,
+): Promise<Readonly<Record<string, string>>> =>
+  Object.fromEntries(
+    (await everyText(dir, folder)).map((f) => [f.path, f.text]),
+  );

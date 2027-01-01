@@ -2,8 +2,9 @@
  * Finds the Atelier processes that use a workspace. A version from before recovery cannot say that
  * it is there, so this looks at all processes of the machine.
  */
-import { readdir, readFile, readlink, realpath } from "node:fs/promises";
+import { readdir, readFile, readlink } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { DISK, type Disk } from "../persistence/disk.ts";
 
 export interface ProcessEntry {
   readonly pid: number;
@@ -16,8 +17,21 @@ export interface Writer extends ProcessEntry {
   readonly command: string;
 }
 
-/** Null where this program cannot list the processes and their folders. */
-export async function listProcesses(): Promise<readonly ProcessEntry[] | null> {
+/** The processes of this machine. It is behind an interface, so that tests can say what runs. */
+export interface Processes {
+  /** The id of this one. */
+  readonly own: number;
+  /** Null where this program cannot list the processes and their folders. */
+  list(): Promise<readonly ProcessEntry[] | null>;
+  /** The folder that a process runs in, or null if nobody can tell. */
+  folderOf(pid: number): Promise<string | null>;
+  /** What `ATELIER_WORKSPACE` says to a process. */
+  workspaceVariableOf(pid: number): Promise<string | undefined>;
+  /** One that is gone already is fine. */
+  signal(pid: number, name: NodeJS.Signals): void;
+}
+
+async function listProcesses(): Promise<readonly ProcessEntry[] | null> {
   if (process.platform === "linux") {
     const pids = (await readdir("/proc")).filter((n) => /^\d+$/.test(n));
     const found = await Promise.all(
@@ -95,14 +109,25 @@ async function workspaceVariableOf(pid: number): Promise<string | undefined> {
     ?.slice(prefix.length);
 }
 
-async function isSourceOfAtelier(script: string): Promise<boolean> {
-  const path = await realpath(script).catch(() => null);
+export const PROCESSES: Processes = {
+  own: process.pid,
+  list: listProcesses,
+  folderOf,
+  workspaceVariableOf,
+  signal: (pid, name) => {
+    try {
+      process.kill(pid, name);
+    } catch {
+      // It is gone already.
+    }
+  },
+};
+
+async function isSourceOfAtelier(script: string, disk: Disk): Promise<boolean> {
+  const path = await disk.realPath(script).catch(() => null);
   if (!path || !["bin.ts", "cli.ts"].includes(basename(path))) return false;
   try {
-    const text = await readFile(
-      join(dirname(dirname(path)), "package.json"),
-      "utf8",
-    );
+    const text = await disk.read(join(dirname(dirname(path)), "package.json"));
     return (JSON.parse(text) as { name?: string }).name === "software-atelier";
   } catch {
     return false;
@@ -113,6 +138,7 @@ async function isSourceOfAtelier(script: string): Promise<boolean> {
 async function atelierArgs(
   argv: readonly string[],
   folder: () => Promise<string | null>,
+  disk: Disk,
 ): Promise<readonly string[] | null> {
   const program = basename(argv[0] ?? "");
   // The standalone program.
@@ -128,7 +154,7 @@ async function atelierArgs(
   if (!script) return null;
   const from = await folder();
   if (from === null) return null;
-  return (await isSourceOfAtelier(resolve(from, script)))
+  return (await isSourceOfAtelier(resolve(from, script), disk))
     ? argv.slice(at + 1)
     : null;
 }
@@ -173,24 +199,26 @@ export function withDescendants(
 export async function atelierProcesses(
   workspaceDir: string,
   processes: readonly ProcessEntry[],
+  machine: Pick<Processes, "folderOf" | "workspaceVariableOf">,
+  disk: Disk = DISK,
 ): Promise<readonly Writer[]> {
-  const real = (path: string) => realpath(path).catch(() => resolve(path));
+  const real = (path: string) => disk.realPath(path).catch(() => resolve(path));
   const wanted = await real(workspaceDir);
   const found = await Promise.all(
     processes.map(async (entry): Promise<Writer | null> => {
       let folder: Promise<string | null> | undefined;
       const folderOnce = () => {
-        folder ??= folderOf(entry.pid);
+        folder ??= machine.folderOf(entry.pid);
         return folder;
       };
-      const args = await atelierArgs(entry.argv, folderOnce);
+      const args = await atelierArgs(entry.argv, folderOnce, disk);
       const command = args?.[0];
       if (!args || !command || command.startsWith("-")) return null;
       const from = await folderOnce();
       if (from === null) return null;
       const named =
         workspaceFlag(args) ??
-        (await workspaceVariableOf(entry.pid)) ??
+        (await machine.workspaceVariableOf(entry.pid)) ??
         ".atelier";
       return (await real(resolve(from, named))) === wanted
         ? { ...entry, command }

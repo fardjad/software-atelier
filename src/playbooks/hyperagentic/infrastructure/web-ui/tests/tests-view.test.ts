@@ -1,0 +1,64 @@
+/** The screens of the view, from the pyramid down to one test. */
+import { afterEach, expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { SidebarViewRenderProps } from "../../../../../client.ts";
+import { testsSchema } from "../../../model/tests/index.ts";
+import { testsView } from "./tests-view.tsx";
+
+const plainWindow = Reflect.get(globalThis, "window");
+afterEach(() => {
+  Reflect.set(globalThis, "window", plainWindow);
+});
+
+function show(hash: string, input: object | null): string {
+  Reflect.set(globalThis, "window", { location: { hash } });
+  const records = input ? [{ data: testsSchema.parse(input) }] : [];
+  return renderToStaticMarkup(
+    createElement(testsView.render, {
+      records,
+    } as unknown as SidebarViewRenderProps),
+  );
+}
+
+const linksIn = (html: string): readonly string[] =>
+  [...html.matchAll(/href="[^"]*\/views\/tests(#[^"]+)"/g)].map(
+    ([, hash = ""]) => hash,
+  );
+
+const TESTS = {
+  groups: [
+    {
+      file: "test/rights of 50%.test.ts",
+      title: "Who may pay",
+      piece: "Payments & more",
+      layer: "component",
+      tests: [{ name: "a guest pays nothing", ms: 3 }],
+    },
+  ],
+  pieces: [{ name: "Payments & more", total: 10, covered: 9, lowest: 2 }],
+  gaps: [{ title: "Refunds", risk: "Nobody tests a refund." }],
+};
+
+test("each link leads one level down, to what it names", () => {
+  const overview = show("", TESTS);
+  expect(overview).not.toContain("a guest pays nothing");
+  const layer = linksIn(overview).find((l) => l === "#layer-component") ?? "";
+  const piece = linksIn(overview).find((l) => l.startsWith("#piece-")) ?? "";
+  const gaps = linksIn(overview).find((l) => l === "#look-gap") ?? "";
+  expect(show(gaps, TESTS)).toContain("Nobody tests a refund.");
+  expect(show(piece, TESTS)).toContain("Payments &amp; more</h2>");
+  const files = linksIn(show(layer, TESTS));
+  expect(new Set(files).size).toBe(1);
+  const file = show(files[0] ?? "", TESTS);
+  expect(file).toContain("Who may pay</h2>");
+  expect(file).toContain("a guest pays nothing");
+  expect(file).toContain("Nobody wrote it down.");
+});
+
+test("an address that leads nowhere shows the pyramid, and no tests say how to start", () => {
+  for (const hash of ["#file-gone.ts", "#layer-toString", "#piece-%"]) {
+    expect(show(hash, TESTS)).toContain("What each layer costs");
+  }
+  expect(show("", null)).toContain("import-tests");
+});

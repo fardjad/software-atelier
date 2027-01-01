@@ -1,4 +1,5 @@
 /** The process of one instance, which the controller starts. */
+import { DISK } from "../../adapters/persistence/disk.ts";
 import { TASK_VARIABLE } from "../../protocol/commands.ts";
 import {
   endCommands,
@@ -29,6 +30,7 @@ const running = runInstance({
     process.env[TASK_VARIABLE] = taskIds.join(",");
   },
   timers: TIMERS,
+  disk: DISK,
   serverEnvironment: { [MARK_VARIABLE]: serverMark(mark) },
 });
 await running;

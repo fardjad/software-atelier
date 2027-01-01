@@ -5,6 +5,10 @@ import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { trialMachine } from "../../scripts/trial-machine.ts";
+import { memoryDisk } from "../support/memory-disk.ts";
+import { FOUND, useSecrets } from "../support/secret-steps.ts";
+
 /** Each test has a message bus of its own, so none reaches the password store of your account. */
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -13,8 +17,10 @@ afterEach(async () => {
 
 const MODULE = join(
   import.meta.dir,
-  "../src/infrastructure/adapters/secret-store.ts",
+  "../../src/infrastructure/adapters/secret-store.ts",
 );
+
+const STEPS = join(import.meta.dir, "../support/secret-steps.ts");
 
 async function runtimeFolder(): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "atelier-bus-"));
@@ -36,12 +42,10 @@ async function use(
   };
   const code = `
     const { systemSecretStore } = await import(${JSON.stringify(MODULE)});
+    const { useSecrets } = await import(${JSON.stringify(STEPS)});
     const store = systemSecretStore(${JSON.stringify(place)});
     try {
-      const before = await store.get("test");
-      await store.set("test", "secret");
-      console.log(JSON.stringify([before, await store.get("test")]));
-      await store.delete("test");
+      console.log(JSON.stringify(await useSecrets(store)));
     } catch (err) {
       console.log(err.name + ": " + err.message);
     }`;
@@ -94,6 +98,11 @@ const hasLibrary = (() => {
   }
 })();
 
+test("the store of the tests keeps, replaces, and deletes", async () => {
+  const { secrets } = trialMachine("/trial", { disk: memoryDisk() });
+  expect(await useSecrets(secrets)).toEqual(FOUND);
+});
+
 test.if(process.platform === "linux")(
   "without a message bus, there is no password store",
   async () => {
@@ -126,7 +135,7 @@ test.if(has("dbus-daemon"))(
 );
 
 test.if(hasLibrary && has("dbus-daemon", "gnome-keyring-daemon"))(
-  "without a terminal, a variable cannot make the store look missing",
+  "a real store does the same as the one of the tests, and no variable hides it",
   async () => {
     const runtime = await runtimeFolder();
     await startBus(runtime);
@@ -153,7 +162,7 @@ test.if(hasLibrary && has("dbus-daemon", "gnome-keyring-daemon"))(
       keyring.kill();
       await keyring.exited;
     });
-    const saved = JSON.stringify([null, "secret"]);
+    const saved = JSON.stringify(FOUND);
     let said = "";
     for (let i = 0; i < 40 && said !== saved; i++) {
       said = await use(runtime);

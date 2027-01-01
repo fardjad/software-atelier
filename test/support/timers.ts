@@ -1,16 +1,18 @@
 /** The time of a test, which only moves when the test says so. */
-import { setSystemTime } from "bun:test";
 import type { Timers } from "../../src/infrastructure/shared/timers.ts";
+import { moveTime } from "./clock.ts";
+import { afterTurns, turn } from "./turns.ts";
 
 /** Such a short time only bundles what happens at once, so nobody has to move the time for it. */
 const BUNDLES_MS = 100;
+/** Until something that repeats so often does so again. A moment has several of them. */
+const TURNS_BETWEEN = 30;
 
 export interface TestTimers extends Timers {
   /** Moves the time of everything that runs in this process, and runs what is due until then. */
   readonly moveOn: (ms: number) => Promise<void>;
 }
 
-/** Put the time back with `setSystemTime()` after the test. */
 export function testTimers(): TestTimers {
   const waiting = new Set<{ due: number; readonly run: () => void }>();
   let passed = 0;
@@ -21,8 +23,7 @@ export function testTimers(): TestTimers {
   };
   const after: Timers["after"] = (ms, run) => {
     if (ms <= BUNDLES_MS) {
-      const timer = setTimeout(run);
-      return () => clearTimeout(timer);
+      return afterTurns(1, run);
     }
     const { entry, stop } = wait(ms, () => {
       waiting.delete(entry);
@@ -34,8 +35,13 @@ export function testTimers(): TestTimers {
     after,
     every: (ms, run) => {
       if (ms <= BUNDLES_MS) {
-        const timer = setInterval(run, 5);
-        return () => clearInterval(timer);
+        let stop = () => {};
+        const again = () => {
+          stop = afterTurns(TURNS_BETWEEN, again);
+          run();
+        };
+        stop = afterTurns(TURNS_BETWEEN, again);
+        return () => stop();
       }
       const { entry, stop } = wait(ms, () => {
         entry.due += ms;
@@ -51,12 +57,12 @@ export function testTimers(): TestTimers {
           .filter((w) => w.due <= end)
           .sort((a, b) => a.due - b.due)[0];
         const until = next?.due ?? end;
-        setSystemTime(Date.now() + until - passed);
+        moveTime(until - passed);
         passed = until;
         if (!next) return;
         next.run();
         // What it started goes as far as it can.
-        await Bun.sleep(0);
+        await turn();
       }
     },
   };

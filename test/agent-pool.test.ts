@@ -2,12 +2,11 @@
 import { afterEach, expect, test } from "bun:test";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
-  aMoment,
   cleanUpAgents,
   type FakeInstance,
   setUpAgents,
-  until,
 } from "./support/agent-harness.ts";
+import { aMoment, until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 

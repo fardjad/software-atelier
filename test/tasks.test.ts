@@ -1,4 +1,4 @@
-import { afterEach, expect, setSystemTime, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { atelierFor } from "../src/infrastructure/shared/atelier.ts";
@@ -6,6 +6,7 @@ import type { PlaybookBundle } from "../src/model/index.ts";
 import { registerHyperagenticServerRoutes } from "../src/playbooks/hyperagentic/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import type { UseCases } from "./support/atelier.ts";
+import { moveTime } from "./support/clock.ts";
 import { listenOnce, runCommand } from "./support/commands.ts";
 import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
@@ -13,7 +14,6 @@ import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 afterEach(async () => {
-  setSystemTime();
   await closeWebApps();
 });
 
@@ -125,7 +125,7 @@ test("after a claim expires, the next agent gets only unfinished work", async ()
   const { useCases } = await setup();
   await sendComments(useCases, "a", "b");
   const first = await claim(useCases, 60_000);
-  setSystemTime(Date.now() + 2 * 60_000);
+  moveTime(2 * 60_000);
   // Nobody else has taken it yet, but a claim that ran out saves no result.
   const didA = {
     taskIds: first.ids.slice(0, 1),
@@ -144,7 +144,7 @@ test("after a claim expires, the next agent gets only unfinished work", async ()
   await useCases.claimTasks.renew(first.signal.id, first.claimId, 60_000);
   // Finishing renews the claim on the rest.
   await useCases.finishTasks.finish(didA);
-  setSystemTime(Date.now() + 2 * 60_000);
+  moveTime(2 * 60_000);
   expect(await useCases.claimTasks.claimNext()).toBeNull();
 
   await useCases.claimTasks.release(first.signal.id);
@@ -168,7 +168,7 @@ test("finishing a signal finishes ready, claimed, expired, and released work", a
   await useCases.finishTasks.finishSignal(claimed.id, "ok");
   const expired = await sendComments(useCases, "expired");
   await claim(useCases, 60_000);
-  setSystemTime(Date.now() + 2 * 60_000);
+  moveTime(2 * 60_000);
   await useCases.finishTasks.finishSignal(expired.id, "ok");
   const released = await sendComments(useCases, "released");
   await claim(useCases);
@@ -206,6 +206,7 @@ test("a waiting task continues with its answer, which finishing the signal leave
     waitsFor,
   );
 
+  moveTime(3 * 60_000);
   await answerQuestion(useCases);
   expect(
     await useCases.readSignals.isAwaited({ collection: "questions", id: "q1" }),
@@ -223,7 +224,7 @@ test("a waiting task continues with its answer, which finishing the signal leave
   await useCases.finishTasks.finishSignal(id, "Did a", next.claimId);
   const done = await signalById(useCases, id);
   expect(done.status).toBe("done");
-  expect(done.waitedMs).toBeGreaterThan(0);
+  expect(done.waitedMs).toBe(3 * 60_000);
 });
 
 test("a question answered before the task waits is delivered at once", async () => {
@@ -454,6 +455,7 @@ async function answerInBrowser(useCases: UseCases) {
     basePath: "",
     events: new InMemoryEventBus(),
     needs: () => (_c, next) => next(),
+    readProjectFile: async () => null,
   });
   const body = JSON.stringify({ freeText: "10" });
   await router.request("/questions/q1/answer", { method: "POST", body });

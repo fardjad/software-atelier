@@ -28,7 +28,7 @@ import {
   type SecretStore,
   systemSecretStore,
 } from "../adapters/secret-store.ts";
-import type { Machine } from "./machine.ts";
+import type { Account } from "./machine.ts";
 
 const NO_EXTENSIONS: SsoExtensions = {
   list: () => [],
@@ -39,6 +39,7 @@ const NO_EXTENSIONS: SsoExtensions = {
 export function createAccess(
   options: Omit<Here, "now" | "sso"> & {
     readonly configFolder: string;
+    readonly disk?: Account["disk"];
     /** The `.atelier` folder, which has the log of what was changed there. */
     readonly workspaceDir: string;
     readonly secrets: SecretStore;
@@ -60,7 +61,7 @@ export function createAccess(
     { workspace, now, lastsMs: options.ssoLastsMs },
   );
   const here: Here = { workspace, permissions, now, sso };
-  const registry = new RegistryFile(options.configFolder);
+  const registry = new RegistryFile(options.configFolder, options.disk);
   const signing = new ChangeSigningKey(
     {
       registry,
@@ -88,8 +89,8 @@ export function createAccess(
       {
         registry,
         logs: [
-          accessActivity(options.configFolder),
-          workspaceActivity(options.workspaceDir),
+          accessActivity(options.configFolder, options.disk),
+          workspaceActivity(options.workspaceDir, options.disk),
         ],
       },
       here,
@@ -100,9 +101,7 @@ export function createAccess(
 }
 
 /** Where a program keeps people and keys: in your account, or in the folder of a trial. */
-export function accountPlace(
-  machine?: Pick<Machine, "configFolder" | "secrets">,
-): Pick<Machine, "configFolder" | "secrets"> {
+export function accountPlace(machine?: Account): Account {
   const configFolder = machine?.configFolder ?? accountConfigFolder();
   if (!configFolder) {
     throw new Error(
@@ -111,6 +110,9 @@ export function accountPlace(
   }
   return {
     configFolder,
+    disk: machine?.disk,
+    build: machine?.build,
+    clientDir: machine?.clientDir,
     secrets:
       machine?.secrets ?? systemSecretStore({ inTerminal: isInTerminal() }),
   };
@@ -125,7 +127,10 @@ export async function openAccess(
   /** Whether you said that all keys may end because the signing key changed. */
   acceptNewSigningKey = false,
 ): Promise<Access> {
-  const workspace = await ensureWorkspaceKey(options.workspaceDir);
+  const workspace = await ensureWorkspaceKey(
+    options.workspaceDir,
+    options.disk,
+  );
   const access = createAccess({ ...options, workspace });
   await access.signingKey.open({ accept: acceptNewSigningKey });
   return access;

@@ -158,7 +158,7 @@ export const OLD_NAMES: readonly OldName[] = [
       },
       {
         files:
-          /^src\/infrastructure\/(controller|listener|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|own-addresses|hub|gate|needs|socket-gate|sign-in-routes|key-routes|web-app-proof|atelier-tools|usage-log|run-history|saved-outputs|command-route|export-route|listen-route)|web-ui\/(access\/session|agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents|reach-atelier-from-other-machines|extend-atelier|explanation\/(signing-in|architecture)|permissions-and-keys)\.md$/,
+          /^src\/infrastructure\/(controller|listener|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|own-addresses|hub|gate|needs|socket-gate|sign-in-routes|key-routes|web-app-proof|atelier-tools|usage-log|run-history|saved-outputs|command-route|export-route|listen-route)|web-ui\/(access\/session|agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.(test|real)\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents|reach-atelier-from-other-machines|extend-atelier|explanation\/(signing-in|architecture)|permissions-and-keys)\.md$/,
         why: "A request to a web server or a model",
       },
       {
@@ -364,7 +364,7 @@ export const OLD_NAMES: readonly OldName[] = [
 
 /** Files about the past: the instructions for an upgrade, and the results of measurements. */
 const NAMES_THE_PAST =
-  /^src\/application\/workspace\/check-versions\/(core-upgrades|upgrade-gate)\.ts$|^src\/playbooks\/[^/]+\/(model\/[^/]+\/)?upgrades\.ts$|^test\/upgrade-gate\.test\.ts$|^test\/support\/exports-0\.2\.0\.json$|^scripts\/measurements\/[^/]+\.json$/;
+  /^src\/application\/workspace\/check-versions\/(core-upgrades|upgrade-gate)\.ts$|^src\/playbooks\/[^/]+\/(model\/[^/]+\/)?upgrades\.ts$|^test\/(real\/)?upgrade-gate\.(test|real)\.ts$|^test\/support\/exports-0\.2\.0\.json$|^scripts\/measurements\/[^/]+\.json$/;
 
 export interface Place {
   readonly file: string;

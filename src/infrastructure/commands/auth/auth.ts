@@ -31,7 +31,7 @@ export async function runAuth(options: AuthOptions): Promise<void> {
   }
   if (action === "logout") {
     checkNone(action, args);
-    return logOut({ workspaceDir, logins, program });
+    return logOut({ workspaceDir, disk: machine?.disk, logins, program });
   }
   if (action === "login") {
     const publicKey = values["public-key"];
@@ -53,6 +53,7 @@ export async function runAuth(options: AuthOptions): Promise<void> {
   return requestAccess({
     address,
     workspaceDir,
+    disk: machine?.disk,
     logins,
     ownPublicKey: await ownPublicKey(machine),
     program,

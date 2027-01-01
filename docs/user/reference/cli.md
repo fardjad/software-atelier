@@ -332,17 +332,26 @@ The command fails if the initiative uses another Playbook, and names the right o
 
 Its id is `hyperagentic`, so its commands start with `atelier hyperagentic`.
 
-Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `measures`, `assessment`, `plan`, and `report`. `assessment`, `plan`, and `report` have only one record, so you can leave out its id: `atelier hyperagentic record get plan`.
+Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `measures`, `assessment`, `plan`, `report`, and `tests`. `assessment`, `plan`, `report`, and `tests` have only one record, so you can leave out its id: `atelier hyperagentic record get plan`.
 
-| Operation               | What it does                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `incorporate-decision`  | Apply an accepted decision to the pages that you list, link them to it, and reconcile them with this decision only |
-| `request-decision-task` | Send a task to apply an accepted decision, or with `earlierOnly` only to correct pages with an earlier version     |
-| `list-chains`           | List the chain of each problem: its pages, the steps of the plan, and what is missing first. It needs no `--json`  |
-| `start-grilling`        | Start to grill a page in rounds                                                                                    |
-| `save-grilling-round`   | Save what a round found, ask its questions, and send the next round                                                |
-| `continue-grilling`     | Send the next round once all questions have an answer. The browser does this itself                                |
-| `stop-grilling`         | Stop the grilling of a page                                                                                        |
+| Operation               | What it does                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `incorporate-decision`  | Apply an accepted decision to the pages that you list, link them to it, and reconcile them with this decision only  |
+| `request-decision-task` | Send a task to apply an accepted decision, or with `earlierOnly` only to correct pages with an earlier version      |
+| `list-chains`           | List the chain of each problem: its pages, the steps of the plan, and what is missing first. It needs no `--json`   |
+| `start-grilling`        | Start to grill a page in rounds                                                                                     |
+| `save-grilling-round`   | Save what a round found, ask its questions, and send the next round                                                 |
+| `continue-grilling`     | Send the next round once all questions have an answer. The browser does this itself                                 |
+| `stop-grilling`         | Stop the grilling of a page                                                                                         |
+| `import-tests`          | Save what a run of all tests found out: each test with its time, and which code they run                            |
+| `describe-tests`        | Say what the tests of a file protect, in which layer of the test pyramid they are, and why no lower one can show it |
+| `show-tests`            | Show the test pyramid, what each layer costs, and what to look at. It needs no `--json`                             |
+
+#### Tests
+
+`import-tests` takes the result of all tests in a form that does not depend on a test program, so an agent converts the report of yours, such as JUnit. With `--help`, it prints this form. A new run replaces the old one. What `describe-tests` saved about a file stays, and a file that did not run is removed.
+
+[See whether your tests are healthy](../how-to/check-the-health-of-your-tests.md) has the steps.
 
 #### Decisions
 

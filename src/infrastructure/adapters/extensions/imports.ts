@@ -1,8 +1,8 @@
 /** What a file imports, read from its text without running it. */
-import { existsSync, readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Disk } from "../persistence/disk.ts";
 
 /** The files that can contain code, and how Bun reads them. */
 export const LOADERS: Readonly<Record<string, "ts" | "tsx" | "js" | "jsx">> = {
@@ -20,7 +20,7 @@ export const LOADERS: Readonly<Record<string, "ts" | "tsx" | "js" | "jsx">> = {
 /** Without the modules of Bun and Node. Empty for a file that is no code or has a mistake. */
 export function importsIn(
   path: string,
-  text = () => readFileSync(path, "utf8"),
+  text: () => string,
 ): readonly Bun.Import[] {
   const loader = LOADERS[extname(path)];
   if (!loader) return [];
@@ -83,14 +83,15 @@ export function packageNameOf(specifier: string): string | undefined {
 
 /** The folder of an installed package that code in `folder` gets, or the one that it is part of. */
 export function packageFolder(
+  disk: Disk,
   name: string,
   folder: string,
 ): string | undefined {
   for (let at = folder; ; at = dirname(at)) {
     const installed = join(at, "node_modules", name);
-    if (existsSync(installed)) return installed;
+    if (disk.isFolder(installed)) return installed;
     try {
-      const own = JSON.parse(readFileSync(join(at, "package.json"), "utf8"));
+      const own = JSON.parse(disk.readNow(join(at, "package.json")));
       if (own?.name === name) return at;
     } catch {
       // No package here, or one that cannot be read.
@@ -99,11 +100,12 @@ export function packageFolder(
   }
 }
 
-export const hasPackage = (name: string, folder: string): boolean =>
-  packageFolder(name, folder) !== undefined;
+export const hasPackage = (disk: Disk, name: string, folder: string): boolean =>
+  packageFolder(disk, name, folder) !== undefined;
 
 /** The file that an import names, or undefined if there is none now. */
 export function resolveImport(
+  disk: Disk,
   specifier: string,
   folder: string,
 ): string | undefined {
@@ -111,22 +113,26 @@ export function resolveImport(
     if (specifier.startsWith("file:")) return fileURLToPath(specifier);
     const name = packageNameOf(specifier);
     if (name) {
-      for (const path of aliasesOf(specifier, folder)) {
-        const found = resolvePath(path, folder);
+      for (const path of aliasesOf(disk, specifier, folder)) {
+        const found = resolvePath(disk, path, folder);
         if (found) return found;
       }
       // Asking Bun for a package that is not there can make it look for it online.
-      if (!hasPackage(name, folder)) return undefined;
+      if (!hasPackage(disk, name, folder)) return undefined;
     }
-    return Bun.resolveSync(specifier, folder);
+    return disk.findModule(folder, specifier);
   } catch {
     return undefined;
   }
 }
 
-function resolvePath(path: string, folder: string): string | undefined {
+function resolvePath(
+  disk: Disk,
+  path: string,
+  folder: string,
+): string | undefined {
   try {
-    return Bun.resolveSync(path, folder);
+    return disk.findModule(folder, path);
   } catch {
     return undefined;
   }
@@ -143,11 +149,11 @@ interface Settings {
 }
 
 /** The `tsconfig.json` or `jsconfig.json` that Bun uses for a folder, with those it extends. */
-export function settingsFor(folder: string): readonly Settings[] {
+export function settingsFor(disk: Disk, folder: string): readonly Settings[] {
   for (let at = folder; ; at = dirname(at)) {
     for (const name of ["tsconfig.json", "jsconfig.json"]) {
       const path = join(at, name);
-      if (existsSync(path)) return withBase(path);
+      if (disk.isFile(path)) return withBase(disk, path);
     }
     if (dirname(at) === at) return [];
   }
@@ -162,27 +168,33 @@ interface SavedSettings {
   };
 }
 
-function readSettings(path: string): SavedSettings | null {
+function readSettings(disk: Disk, path: string): SavedSettings | null {
   try {
-    return Bun.JSONC.parse(readFileSync(path, "utf8")) as SavedSettings | null;
+    return Bun.JSONC.parse(disk.readNow(path)) as SavedSettings | null;
   } catch {
     // Bun ignores one that it cannot read as well.
     return null;
   }
 }
 
-function withBase(path: string, seen: readonly string[] = []): Settings[] {
+function withBase(
+  disk: Disk,
+  path: string,
+  seen: readonly string[] = [],
+): Settings[] {
   if (seen.includes(path)) return [];
-  const saved = readSettings(path);
+  const saved = readSettings(disk, path);
   const { baseUrl, jsxImportSource, paths = {} } = saved?.compilerOptions ?? {};
   const from = dirname(path);
   const base = baseUrl === undefined ? undefined : resolve(from, baseUrl);
   const bases = [saved?.extends ?? []].flat().flatMap((name) => {
     const found =
-      resolvePath(name, from) ??
-      resolvePath(`${name}.json`, from) ??
+      resolvePath(disk, name, from) ??
+      resolvePath(disk, `${name}.json`, from) ??
       (packageNameOf(name) ? undefined : resolve(from, name));
-    return found && existsSync(found) ? withBase(found, [...seen, path]) : [];
+    return found && disk.isFile(found)
+      ? withBase(disk, found, [...seen, path])
+      : [];
   });
   return [
     {
@@ -203,8 +215,12 @@ export const jsxImportsOf = (settings: readonly Settings[]) =>
   );
 
 /** Where `paths` and `baseUrl` say that an import can be. */
-function aliasesOf(specifier: string, folder: string): readonly string[] {
-  return settingsFor(folder).flatMap(({ baseUrl, paths, pathsFrom }) => [
+function aliasesOf(
+  disk: Disk,
+  specifier: string,
+  folder: string,
+): readonly string[] {
+  return settingsFor(disk, folder).flatMap(({ baseUrl, paths, pathsFrom }) => [
     ...Object.entries(paths).flatMap(([pattern, targets]) => {
       const [start = "", end] = pattern.split("*");
       if (end === undefined) {

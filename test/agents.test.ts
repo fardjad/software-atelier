@@ -1,6 +1,4 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
 import { PlaybookRegistry } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import {
@@ -13,16 +11,12 @@ import {
   EMBEDDED_PLAYBOOK_BUNDLES,
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "../src/playbooks/index.ts";
-import { runCommand } from "./support/commands.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { closeWebApps } from "./support/web-app.ts";
+import { closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace, savedFile, savedFiles } from "./support/workspace.ts";
 
-const cleanups: (() => Promise<unknown>)[] = [];
-afterEach(async () => {
-  await closeWebApps();
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-});
+afterEach(closeWebApps);
 
 const PLAYBOOK = HYPERAGENTIC_PLAYBOOK_BUNDLE.manifest.id;
 
@@ -52,10 +46,6 @@ const translator = {
   editsProjectFiles: false,
   systemInstructions: "Translate.",
 };
-async function cli(dir: string, ...args: string[]) {
-  const { stdout, stderr, code } = await runCommand(dir, ...args);
-  return { out: stdout, err: stderr, code };
-}
 
 describe("roles of an initiative", () => {
   test("come from Core and the Playbook", () => {
@@ -209,18 +199,14 @@ describe("roles of an initiative", () => {
 
   test("are listed by the CLI, with those of an extension", async () => {
     const dir = newWorkspace();
-    cleanups.push(() => rm(dir, { recursive: true, force: true }));
-    await mkdir(join(dir, "extensions", "translations"), { recursive: true });
-    await Bun.write(
-      join(dir, "extensions", "translations", "server.js"),
-      `export const playbookBundle = ${JSON.stringify(
-        extension("translations", {
-          roles: [translator],
-        }),
-      )};`,
-    );
-    await cli(dir, "init", "--title", "Payments");
-    const text = await cli(dir, "role", "list");
+    await webAppFor(dir, [
+      ...EMBEDDED_PLAYBOOK_BUNDLES,
+      extension("translations", { roles: [translator] }),
+    ]);
+    const cli = (...args: readonly string[]) =>
+      runHere([...args, "--workspace", dir]);
+    await cli("init", "--title", "Payments");
+    const text = await cli("role", "list");
     expect(text.err).toBe("");
     expect(text.out.match(/^From .*:$/gm)).toEqual([
       "From Core:",
@@ -229,9 +215,9 @@ describe("roles of an initiative", () => {
     ]);
     expect(text.out.match(/^ {2}\S/gm)).toHaveLength(8);
     expect(text.out).toContain("translations.translator: Translations");
-    const json = await cli(dir, "role", "list", "--format", "json");
+    const json = await cli("role", "list", "--format", "json");
     expect(JSON.parse(json.out).roles[0].id).toBe("assistant");
-  }, 20_000);
+  });
 });
 
 describe("settings of roles", () => {

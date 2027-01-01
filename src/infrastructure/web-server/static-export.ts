@@ -7,6 +7,7 @@ import {
   type ExtensionApprovals,
   extensionApprovals,
 } from "../shared/extension-approvals.ts";
+import type { Machine } from "../shared/machine.ts";
 import { clientFiles } from "./client-assets.ts";
 
 type Files = Partial<Record<ExportedFile, string>>;
@@ -18,8 +19,9 @@ type Files = Partial<Record<ExportedFile, string>>;
 async function buildAssets(
   workspaceDir: string,
   approvals: ExtensionApprovals,
+  machine?: Pick<Machine, "clientDir" | "disk">,
 ): Promise<Files> {
-  const own = await clientFiles(true);
+  const own = await clientFiles(true, machine);
   const extensions = await buildExtensions({
     workspaceDir,
     approvals,
@@ -57,10 +59,13 @@ export async function buildStaticSite(options: {
   readonly workspaceDir: string;
   /** What is allowed on this machine, unless the web app was started with something else. */
   readonly approvals?: ExtensionApprovals;
+  /** Where the files are, if they are not on the disk of this machine. */
+  readonly machine?: Pick<Machine, "clientDir" | "disk"> | undefined;
 }): Promise<Files> {
   const {
     useCases,
     workspaceDir,
+    machine,
     approvals = extensionApprovals(workspaceDir),
   } = options;
   const live = await useCases.readSnapshot.getSnapshot();
@@ -81,11 +86,11 @@ export async function buildStaticSite(options: {
       },
     },
   };
-  const files = await buildAssets(workspaceDir, approvals);
+  const files = await buildAssets(workspaceDir, approvals, machine);
   const data = JSON.stringify({
     readOnly: true,
     snapshot,
-    docs: scanDocsExplorer(workspaceDir),
+    docs: scanDocsExplorer(workspaceDir, { disk: machine?.disk }),
   }).replaceAll("<", "\\u003c");
 
   files["index.html"] = `<!doctype html>

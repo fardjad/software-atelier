@@ -19,7 +19,7 @@ import {
 } from "../../model/index.ts";
 import { type Access, openAccess } from "../shared/access.ts";
 import type { UseCases } from "../shared/atelier.ts";
-import type { Machine } from "../shared/machine.ts";
+import type { Account } from "../shared/machine.ts";
 import type { ExtensionHost } from "./extension-host.ts";
 import { rolesOfInitiatives } from "./roles-of-initiatives.ts";
 import { ssoExtensions } from "./sso-extensions.ts";
@@ -39,7 +39,7 @@ export class RefusedError extends Error {
 }
 
 /** Where a key and what is saved about it are. */
-export interface LoginPlace extends Pick<Machine, "configFolder" | "secrets"> {
+export interface LoginPlace extends Account {
   /** Whether you said that all keys may end because the signing key changed. */
   readonly acceptNewSigningKey?: boolean;
   /** How long an answer of an extension that signs people in counts. For tests. */
@@ -85,6 +85,7 @@ export class Gate {
     const access = await openAccess(
       {
         configFolder: login.configFolder,
+        disk: login.disk,
         secrets: login.secrets,
         workspaceDir,
         permissions: () => registry.permissions(),

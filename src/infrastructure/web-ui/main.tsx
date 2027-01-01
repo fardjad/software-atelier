@@ -1,25 +1,11 @@
 import * as React from "react";
-import { useState } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import * as ReactDOM from "react-dom";
 import * as ReactDOMClient from "react-dom/client";
 import * as atelierClient from "../../client.ts";
 import * as atelierModel from "../../model/index.ts";
-import { ACCESS_PAGE } from "../protocol/access.ts";
-import { ALLOW_PAGE } from "../protocol/keys.ts";
-import { App } from "./App.tsx";
-import { AllowScreen } from "./access/AllowScreen.tsx";
-import { KeysAndPeople } from "./access/KeysAndPeople.tsx";
-import { SignInScreen } from "./access/SignInScreen.tsx";
-import {
-  asksWhoYouAre,
-  codeInAddress,
-  isSignedIn,
-  openSession,
-  useSession,
-} from "./access/session.ts";
-import { isStaticReadOnlyMode } from "./api.ts";
-import { ExtensionApproval } from "./extending/ExtensionApproval.tsx";
+import { asksWhoYouAre, isSignedIn, openSession } from "./access/session.ts";
+import { Page } from "./Page.tsx";
 
 Reflect.set(globalThis, "__ATELIER_RUNTIME__", {
   React,
@@ -62,37 +48,6 @@ async function readText(url: string): Promise<string> {
   const answer = await fetch(url);
   // An extension can have no styles.
   return answer.ok ? answer.text() : "";
-}
-
-function Page() {
-  const session = useSession();
-  // A link that somebody opens in a browser that is signed in already.
-  const [hasLink, setHasLink] = useState(() => codeInAddress() !== null);
-  if (session.kind === "closed") {
-    return <SignInScreen why={session.why} canRetry={session.canRetry} />;
-  }
-  if (window.location.pathname === ALLOW_PAGE && session.me) {
-    return <AllowScreen me={session.me} />;
-  }
-  if (window.location.pathname === ACCESS_PAGE && session.me && !hasLink) {
-    return <KeysAndPeople me={session.me} />;
-  }
-  if (hasLink) {
-    return (
-      <SignInScreen
-        onCancel={() => {
-          window.history.replaceState(null, "", window.location.pathname);
-          setHasLink(false);
-        }}
-      />
-    );
-  }
-  return (
-    <>
-      <App />
-      {!isStaticReadOnlyMode() && <ExtensionApproval />}
-    </>
-  );
 }
 
 async function mount(): Promise<void> {

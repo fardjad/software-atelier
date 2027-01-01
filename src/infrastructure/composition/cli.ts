@@ -8,6 +8,7 @@ import {
 import type { PlaybookBundle, SignalTarget } from "../../model/index.ts";
 import { GitChangeTracker } from "../adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../adapters/events/in-memory-event-bus.ts";
+import { DISK } from "../adapters/persistence/disk.ts";
 import { FilesystemRepository } from "../adapters/persistence/filesystem-repository.ts";
 import { MermaidDiagramValidator } from "../adapters/validation/mermaid-diagram-validator.ts";
 import { skillText, versionText } from "../shared/about.ts";
@@ -62,6 +63,7 @@ export async function runCli(
 ): Promise<void> {
   const [command, ...rest] = argv;
   const { playbooks = [], machine, program = PROCESS } = options;
+  const disk = machine?.disk ?? DISK;
   const print = (text: string) => program.out(`${text}\n`);
   const help = () => print(helpText(resultOptionsOf(playbooks)));
 
@@ -85,7 +87,14 @@ export async function runCli(
     const connection = await connect(workspaceDir, options);
     if (!connection.webApp) throw connection.problem;
     const { runRemoteCommand } = await import("../commands/remote.ts");
-    return runRemoteCommand(connection, argv, workspace, undefined, program);
+    return runRemoteCommand(
+      connection,
+      argv,
+      workspace,
+      undefined,
+      program,
+      disk,
+    );
   }
 
   if (command === "auth") checkAuthAction(rest);
@@ -106,6 +115,7 @@ export async function runCli(
     await runController({
       initiativeId: values.initiative,
       workspaceDir,
+      program,
       ...(values.port === undefined
         ? {}
         : { url: `http://localhost:${values.port}` }),
@@ -150,7 +160,7 @@ export async function runCli(
     if (connection.webApp) {
       if (name === "export") {
         const { runExport } = await import("../commands/export.ts");
-        return runExport(connection, values, program);
+        return runExport(connection, values, program, disk);
       }
       const { runRemoteCommand } = await import("../commands/remote.ts");
       return runRemoteCommand(
@@ -159,13 +169,19 @@ export async function runCli(
         values.workspace,
         parsed.json,
         program,
+        disk,
       );
     }
     // Before there is a workspace, `init` creates it without a web app.
     if (name !== "init" || !connection.isNew) throw connection.problem;
   }
 
-  const repo = new FilesystemRepository(workspaceDir, playbooks);
+  const repo = new FilesystemRepository(
+    workspaceDir,
+    playbooks,
+    undefined,
+    disk,
+  );
   const events = new InMemoryEventBus();
   const useCases = createUseCases(repo, events, {
     diagramValidator: new MermaidDiagramValidator(),
@@ -187,7 +203,14 @@ export async function runCli(
   if (name === "serve" && values.export !== undefined) {
     const { exportSite } = await import("./export-site.ts");
     const outDir = resolve(program.folder, values.export);
-    return exportSite({ useCases, workspaceDir, outDir, values, machine });
+    return exportSite({
+      useCases,
+      workspaceDir,
+      outDir,
+      values,
+      machine,
+      program,
+    });
   }
 
   // Only the web app runs the code of extensions.
@@ -195,7 +218,14 @@ export async function runCli(
     await useCases.checkVersions.checkVersions();
     const { runLocalCommand } = await import("../commands/local.ts");
     const run = () =>
-      runLocalCommand(name, { useCases, repo, workspaceDir, values, program });
+      runLocalCommand(name, {
+        useCases,
+        repo,
+        workspaceDir,
+        disk,
+        values,
+        program,
+      });
     if (values.initiative === undefined) await run();
     else await useCases.contentChanges.inInitiative(values.initiative, run);
     return;
@@ -207,6 +237,7 @@ export async function runCli(
     events,
     workspaceDir,
     values,
+    program,
     ...(machine ? { machine } : {}),
   });
 }
@@ -230,7 +261,7 @@ async function connect(
   );
   const { isNew } = connection.isElsewhere
     ? { isNew: false }
-    : await checkWithoutWebApp(workspaceDir, playbooks);
+    : await checkWithoutWebApp(workspaceDir, playbooks, machine?.disk);
   return {
     webApp: null,
     isNew,

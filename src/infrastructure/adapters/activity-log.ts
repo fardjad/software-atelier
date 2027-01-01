@@ -52,5 +52,7 @@ export const workspaceActivity = (
  * Of people, keys, and saved keys of providers. It is beside the registry, so that an agent that
  * works in the project does not change it by accident.
  */
-export const accessActivity = (configFolder: string): ActivityLog =>
-  new ActivityLog(join(configFolder, "access-log.jsonl"));
+export const accessActivity = (
+  configFolder: string,
+  disk?: Disk,
+): ActivityLog => new ActivityLog(join(configFolder, "access-log.jsonl"), disk);

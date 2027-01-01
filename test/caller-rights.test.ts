@@ -7,6 +7,7 @@ import { createAppWithExtensions } from "../src/infrastructure/web-server/server
 import { computeRecordRevision, localNameOf } from "../src/model/index.ts";
 import { signInAsYou, testMachine } from "./support/access.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { aMoment, until } from "./support/turns.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
 import { repositoryOf } from "./support/workspace.ts";
 
@@ -374,7 +375,7 @@ test("a route of an extension saves only what its caller or its need allows", as
     login: machine.machine,
     extensions: [{ id: "words", module: { operations: [], registerRoutes } }],
   });
-  const access = await machine.open(web.dir, { now: () => new Date() });
+  const access = await machine.open(web.dir);
   const admin = await signInAsYou(access);
   const cli = (...names: string[]) =>
     access.manageKeys.make(admin.key.id, {
@@ -458,15 +459,15 @@ describe("a key for one initiative", () => {
         title: "P",
       });
     // What was saved before the tabs opened can still arrive.
-    await Bun.sleep(150);
+    await aMoment();
     const count = own.heard.length;
     const allBefore = all.heard.length;
     await write("second", "p");
-    await until(() => all.heard.length > allBefore);
-    await Bun.sleep(100);
+    await until("heard", () => all.heard.length > allBefore);
+    await aMoment();
     expect(own.heard.length).toBe(count);
     await write("first", "p");
-    await until(() => own.heard.length > count);
+    await until("heard", () => own.heard.length > count);
 
     await web.access.manageKeys.end(web.keys.admin.key.id, key.key.id);
     await write("first", "p2");
@@ -494,7 +495,7 @@ test("the state of the agents leaves out what they do for a key without `see-out
   const controller = await open("controller?controller=c", web.keys.controller);
   const tell = (name: string, data: object) =>
     controller.socket.send(JSON.stringify({ tell: name, data }));
-  await until(() => controller.heard.length > 0);
+  await until("accepted", () => controller.heard.length > 0);
   const reader = await open(
     "agents/state",
     await web.invite("Reader", only("read")),
@@ -527,20 +528,13 @@ test("the state of the agents leaves out what they do for a key without `see-out
   });
   const all = ({ heard }: typeof reader) => heard.join("\n");
   await until(
+    "the output",
     () =>
       all(watcher).includes("SECRET COMMAND") &&
       all(watcher).includes("FINISHED WORK"),
   );
-  await until(() => all(reader).includes("editor-1"));
+  await until("the state", () => all(reader).includes("editor-1"));
   expect(all(reader)).not.toContain("SECRET COMMAND");
   expect(all(reader)).not.toContain("FINISHED WORK");
   for (const { socket } of [controller, reader, watcher]) socket.close();
 });
-
-async function until(isTrue: () => boolean): Promise<void> {
-  const end = Date.now() + 5000;
-  while (!isTrue()) {
-    if (Date.now() > end) throw new Error("It did not happen");
-    await Bun.sleep(1);
-  }
-}

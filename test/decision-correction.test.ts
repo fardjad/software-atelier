@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
+import { moveTime } from "./support/clock.ts";
 import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { signInBrowser } from "./support/signed-in-browser.ts";
@@ -13,9 +14,7 @@ import { newWorkspace } from "./support/workspace.ts";
 
 beforeAll(signInBrowser);
 
-afterEach(async () => {
-  await closeWebApps();
-});
+afterEach(closeWebApps);
 
 /** A proposed decision about how long a claim lasts, and three pages that depend on it. */
 async function setup() {
@@ -385,6 +384,8 @@ test("a decision that is saved in the chat sends work only when the agent asks",
   await claim();
   await incorporate(["one"]);
   expect(await request({ earlierOnly: true })).toContain("sent: false");
+  // The time of an approval says which version of the decision it is for.
+  moveTime(1);
   await cli(
     ...["record", "upsert", "decisions", "--id", "claims", "--json"],
     JSON.stringify({

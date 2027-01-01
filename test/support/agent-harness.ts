@@ -1,7 +1,7 @@
-import { setSystemTime } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { BashOperations } from "@earendil-works/pi-coding-agent";
 import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../../src/infrastructure/adapters/extensions/workspace-extensions.ts";
@@ -26,19 +26,23 @@ import type {
   InstanceSetup,
 } from "../../src/infrastructure/protocol/controller.ts";
 import { createPeer } from "../../src/infrastructure/shared/peer.ts";
-import { TIMERS } from "../../src/infrastructure/shared/timers.ts";
+import { TIMERS, type Timers } from "../../src/infrastructure/shared/timers.ts";
 import { localNameOf, type Signal } from "../../src/model/index.ts";
 import { testProgram } from "./allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./atelier.ts";
+import { temporaryFolder, testDisk } from "./memory-disk.ts";
 import { asSam, fetchAsSam, signInTo, socketAsSam } from "./signed-in.ts";
 import { testTimers } from "./timers.ts";
+import { aMoment, turn, until } from "./turns.ts";
 import { startWebAppOfSam } from "./web-app.ts";
 import { newWorkspace, repositoryOf } from "./workspace.ts";
 
 export { accessTo, SLOWER } from "./agent-setup.ts";
 
 import { startModelService } from "./model-service.ts";
-import { PATIENCE_MS } from "./patience.ts";
+import type { PlayedChanges } from "./played-changes.ts";
+import { playedPi } from "./played-pi.ts";
+import { playedShell } from "./played-shell.ts";
 
 /** What a test has to undo. */
 export const cleanups: (() => Promise<unknown>)[] = [];
@@ -64,25 +68,6 @@ export const FAST: Partial<ControllerTimes> = {
   interruptMs: 200,
   minuteMs: 60_000,
 };
-
-/** Long enough for whatever would happen next. Its timers do not wait in a test. */
-export const aMoment = (): Promise<void> => Bun.sleep(10);
-
-let patienceMs = PATIENCE_MS;
-
-export async function until<T>(
-  what: string,
-  check: () => T | Promise<T>,
-): Promise<NonNullable<T>> {
-  // Less than the limit of a test, so that the message is seen.
-  const end = performance.now() + patienceMs;
-  for (;;) {
-    const found = await check();
-    if (found) return found as NonNullable<T>;
-    if (performance.now() > end) throw new Error(`Never happened: ${what}`);
-    await Bun.sleep(1);
-  }
-}
 
 /** Access to every model, without a service. */
 const freeAccess = (): ModelAccesses => ({
@@ -143,24 +128,19 @@ export class FakeInstance {
   }
 }
 
-async function workspaceOnDisk(): Promise<string> {
-  const project = await mkdtemp(join(tmpdir(), "atelier-controller-"));
-  cleanups.push(() => rm(project, { recursive: true, force: true }));
-  return join(project, ".atelier");
-}
-
 /** A web app with one initiative, and controllers whose instances the test plays. */
 export async function setUpAgents(
   options: {
     readonly extensions?: readonly LoadedWorkspaceExtension[];
-    /** With the files of the workspace on the disk, and Git that finds out what changed. */
+    /** In `test/real/`: the web app watches the files, and Git finds out what changed. */
     readonly onDisk?: boolean;
+    /** What the test says that agents changed in the project. */
+    readonly changes?: PlayedChanges;
   } = {},
 ) {
   const timers = testTimers();
-  cleanups.push(async () => void setSystemTime());
   // Agents work in this folder, so nothing else may be in it.
-  const dir = options.onDisk ? await workspaceOnDisk() : newWorkspace();
+  const dir = newWorkspace();
   const project = dirname(dir);
   // The web app watches the files on a disk. In memory, it hears of a change directly.
   const shared = new InMemoryEventBus();
@@ -170,6 +150,7 @@ export async function setUpAgents(
     const useCases = createTestUseCases(repo, events, {
       origin,
       ...(options.onDisk ? { changes: new GitChangeTracker(dir, repo) } : {}),
+      ...(options.changes ? { changes: options.changes } : {}),
     });
     return { events, useCases };
   };
@@ -234,10 +215,13 @@ export async function setUpAgents(
     } = {},
   ) => {
     const instances: FakeInstance[] = [];
+    let starting: Promise<unknown> | undefined;
     const startInstance: StartInstance = (setup, events) => {
       const instance = new FakeInstance(setup, events);
       instances.push(instance);
-      setTimeout(() => events.hear("ready", null), 5);
+      void turn()
+        .then(() => starting)
+        .then(() => events.hear("ready", null));
       return {
         tell: (name, data) => {
           instance.told.push({ name, data });
@@ -314,6 +298,10 @@ export async function setUpAgents(
       holdActive: (over: Promise<unknown>) => {
         held = over;
       },
+      /** Until this is over, an instance that starts is not ready. */
+      holdReady: (over: Promise<unknown>) => {
+        starting = over;
+      },
       /** A claim on its way knows only who was free when it left. */
       isClaiming: () => claims > 0,
       logged,
@@ -343,6 +331,7 @@ export async function setUpAgents(
   return {
     /** Moves the time forward for the web app, its controllers, and their claims. */
     moveOn: timers.moveOn,
+    timers,
     /**
      * Moves it in small steps until something has happened, such as a new connection. Work that
      * goes on meanwhile needs real time, so use `moveOn` if you know how long it takes.
@@ -351,7 +340,7 @@ export async function setUpAgents(
       until(what, async () => {
         const found = await check();
         if (found) return found;
-        await timers.moveOn(50);
+        await timers.moveOn(150);
         await aMoment();
         return null;
       }),
@@ -421,27 +410,53 @@ export async function setUpAgents(
   };
 }
 
+const NO_COMMANDS = playedShell((command) => {
+  throw new Error(`The test does not play this command: ${command}`);
+});
+
+/** An instance that waits for something looks again right away. */
+const IMPATIENT: Timers = {
+  ...TIMERS,
+  sleep: turn,
+};
+
 /**
  * Instances with the real Pi, in the process of the test, because a process for each takes half a
- * second. Use `realInstances` for what depends on the process, such as its commands.
+ * second. Its files are on `testDisk`. Use `realInstances` for what depends on the process, such as
+ * its commands.
  */
 export async function piInstances(
   user: {
     readonly home?: string;
     /** Where the user keeps what belongs to Pi. */
     readonly piDir?: string;
+    /** What runs the commands of the agents. Without it, they have no shell that works. */
+    readonly shell?: BashOperations;
+    /** What the code of the extensions in `piDir` does, by the name of the file. */
+    readonly extensions?: Parameters<typeof playedPi>[0]["extensions"];
   } = {},
 ): Promise<StartInstance> {
-  const home = user.home ?? (await mkdtemp(join(tmpdir(), "atelier-home-")));
-  const { piDir = join(home, ".pi", "agent") } = user;
+  const home = user.home ?? (await temporaryFolder());
+  const {
+    piDir = join(home, ".pi", "agent"),
+    shell = NO_COMMANDS,
+    extensions = {},
+  } = user;
   const before = { ...process.env };
   // Pi must not find the skills and settings of the person who runs the test.
-  Object.assign(process.env, { HOME: home, PI_OFFLINE: "1" });
+  Object.assign(process.env, {
+    HOME: home,
+    PI_CODING_AGENT_DIR: join(home, "pi"),
+    PI_OFFLINE: "1",
+  });
   const started: ReturnType<StartInstance>[] = [];
   cleanups.push(async () => {
     await Promise.all(started.map((p) => p.quit()));
-    process.env.HOME = before.HOME;
-    await rm(home, { recursive: true, force: true });
+    for (const name of ["HOME", "PI_CODING_AGENT_DIR", "PI_OFFLINE"]) {
+      if (before[name] === undefined) delete process.env[name];
+      else process.env[name] = before[name];
+    }
+    await testDisk.removeTree(home);
   });
   return (setup, events) => {
     const own = join(home, `instance-${started.length}`);
@@ -471,7 +486,14 @@ export async function piInstances(
       },
       endCommands: async () => {},
       setTasks: () => {},
-      timers: TIMERS,
+      timers: IMPATIENT,
+      disk: testDisk,
+      pi: playedPi({
+        cwd: setup.cwd,
+        shell,
+        extensions,
+        skillFolders: [join(home, ".agents", "skills"), join(piDir, "skills")],
+      }),
       serverEnvironment: {},
     });
     const instance: ReturnType<StartInstance> = {
@@ -492,11 +514,6 @@ export async function piInstances(
 export async function realInstances(
   env: Readonly<Record<string, string>> = {},
 ): Promise<StartInstance> {
-  // On a busy machine, their start alone can take seconds. These tests have a higher limit.
-  patienceMs = Math.max(PATIENCE_MS, 15_000);
-  cleanups.push(async () => {
-    patienceMs = PATIENCE_MS;
-  });
   const home = await mkdtemp(join(tmpdir(), "atelier-home-"));
   const start = createStartInstance({
     retryDelayMs: 10,

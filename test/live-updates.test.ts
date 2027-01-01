@@ -1,29 +1,24 @@
-import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import type { ExtensionsAnswer } from "../src/infrastructure/protocol/extensions.ts";
 import { keyMessage } from "../src/infrastructure/protocol/hub-codes.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { allowExtensions } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
-import { PATIENCE_MS } from "./support/patience.ts";
+import { testDisk } from "./support/memory-disk.ts";
 import { asSam, signInTo } from "./support/signed-in.ts";
 import { testTimers } from "./support/timers.ts";
+import { aMoment, until } from "./support/turns.ts";
 import { startWebAppOfSam } from "./support/web-app.ts";
-
-afterEach(() => void setSystemTime());
+import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 
 async function startWorkspace() {
   const timers = testTimers();
-  const dir = await mkdtemp(join(tmpdir(), "atelier-live-"));
+  const dir = newWorkspace();
+  /** Another program has other events, so only the files tell the web app what it does. */
   const open = () => {
     const events = new InMemoryEventBus();
-    const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
-    const useCases = createTestUseCases(repo, events);
-    return { events, useCases };
+    return { events, useCases: createTestUseCases(repositoryOf(dir), events) };
   };
   const { events, useCases } = open();
   await useCases.manageInitiatives.createInitiative({ title: "A" });
@@ -40,26 +35,15 @@ async function startWorkspace() {
     events,
     url: server.url,
     fetch,
-    /** What the disk has to tell arrives, and is not only collected any more. */
+    /** Everything that happened until now has its effect, also what the web app collects first. */
     settle: async () => {
-      await Bun.sleep(25);
+      await aMoment();
       await timers.moveOn(200);
-      await Bun.sleep(25);
+      await aMoment();
     },
     agent: asSam(dir, open().useCases, "command"),
-    stop: async () => {
-      await close();
-      await rm(dir, { recursive: true, force: true });
-    },
+    stop: close,
   };
-}
-
-async function until(check: () => boolean) {
-  const end = performance.now() + PATIENCE_MS;
-  while (!check()) {
-    if (performance.now() > end) throw new Error("It did not happen.");
-    await Bun.sleep(2);
-  }
 }
 
 test("the server announces changes written by another process, and reading causes none", async () => {
@@ -70,7 +54,7 @@ test("the server announces changes written by another process, and reading cause
     await settle();
     announced = 0;
     await fn();
-    await until(() => announced > 0);
+    await until("an announcement", () => announced > 0);
   };
 
   try {
@@ -103,10 +87,9 @@ test("the browser gets an edited extension once it is allowed, and a broken edit
   events.subscribe((ev) => {
     if (ev.type === "hmr-reload") reloads++;
   });
-  const extension = join(dir, "extensions/demo/client.tsx");
+  const extension = savedFile(dir, "extensions/demo/client.tsx");
   const save = (label: string) =>
-    Bun.write(
-      extension,
+    extension.write(
       `export default { blocks: { demo: () => <p>${label}</p> } };`,
     );
   /** As the browser does it. */
@@ -122,25 +105,20 @@ test("the browser gets an edited extension once it is allowed, and a broken edit
     });
     expect(allowed.status).toBe(200);
   };
-  const reloaded = async (count: number) => {
-    await settle();
-    await until(() => reloads >= count);
-    expect(reloads).toBe(count);
-  };
   const servedClient = async () =>
     (await fetch(new URL("/assets/extensions.js", url))).text();
 
   try {
-    await mkdir(join(dir, "extensions/demo"), { recursive: true });
     await save("first-label");
     await settle();
     expect(reloads).toBe(0);
     expect(await servedClient()).not.toContain("first-label");
     await allow();
-    await reloaded(1);
+    await settle();
+    expect(reloads).toBe(1);
     expect(await servedClient()).toContain("first-label");
 
-    await Bun.write(extension, "export default {{{");
+    await extension.write("export default {{{");
     await allowExtensions(dir);
     await settle();
     expect(reloads).toBe(1);
@@ -150,8 +128,13 @@ test("the browser gets an edited extension once it is allowed, and a broken edit
     await settle();
     expect(await servedClient()).toContain("first-label");
     await allow();
-    await reloaded(2);
+    await settle();
+    expect(reloads).toBe(2);
     expect(await servedClient()).toContain("second-label");
+
+    await testDisk.removeTree(join(dir, "extensions/demo"));
+    await settle();
+    expect(await servedClient()).not.toContain("second-label");
   } finally {
     await stop();
   }
@@ -184,7 +167,7 @@ test("tells every open tab about a change, but no other website", async () => {
     const other = await open("https://example.com");
     expect(other.ws.readyState).toBe(WebSocket.CLOSED);
     events.publish({ type: "hmr-reload", at: "now" });
-    await until(() =>
+    await until("every tab knows", () =>
       tabs.every((t) => t.messages.some((m) => m.type === "hmr-reload")),
     );
     for (const { ws, messages } of tabs) {

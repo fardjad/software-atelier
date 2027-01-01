@@ -1,17 +1,16 @@
 /** What a real Pi rarely does. The rest is in `agent-outputs.test.ts`. */
-import { afterAll, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect, test } from "bun:test";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { memoryDisk } from "../../../../test/support/memory-disk.ts";
 import type { RoleSettings } from "../../../model/index.ts";
 import type { Kept } from "../../protocol/controller.ts";
 import { outputLimits } from "./excerpt.ts";
 import { createShortOutputs } from "./outputs.ts";
 
-const folder = await mkdtemp(join(tmpdir(), "atelier-outputs-"));
-afterAll(() => rm(folder, { recursive: true, force: true }));
+const disk = memoryDisk();
+const folder = "/outputs";
+await disk.makeFolder(folder);
 
 const many = Array.from({ length: 500 }, (_, i) => `row ${i + 1}`).join("\n");
 
@@ -31,6 +30,7 @@ async function shorten(
   const handlers: Record<string, (event: unknown, ctx: unknown) => unknown> =
     {};
   createShortOutputs({
+    disk,
     keep: async () => kept,
     skillDirs: () => [],
     limits: () => outputLimits(settings),
@@ -59,7 +59,7 @@ const piCut = (path: string) =>
 
 test("a path in text is neither shown nor moved", async () => {
   const other = join(folder, "other.log");
-  await writeFile(other, "not of this command");
+  await disk.write(other, "not of this command");
   const note = await shorten({
     text: `${piCut(other)}\n\nCommand timed out after 5 seconds`,
     details: {},
@@ -72,7 +72,7 @@ test("a path in text is neither shown nor moved", async () => {
   expect(note).toContain("Its line 1 is line 4501 here.");
   expect(note).not.toContain(other);
   expect(note).toEndWith("Command timed out after 5 seconds");
-  expect(existsSync(other)).toBe(true);
+  expect(disk.kind(other)).toBe("file");
 });
 
 test("a note says that the full text could not be saved", async () => {
@@ -109,7 +109,7 @@ test("a note says that the full text could not be saved", async () => {
 
   // The file of Pi stays where it is if it cannot be moved.
   const file = join(folder, "pi.log");
-  await writeFile(file, many);
+  await disk.write(file, many);
   const unmoved = await shorten(
     {
       text: piCut(file),
@@ -121,7 +121,28 @@ test("a note says that the full text could not be saved", async () => {
     gone,
   );
   expect(unmoved).toContain("The full text could not be saved");
-  expect(existsSync(file)).toBe(true);
+  expect(disk.kind(file)).toBe("file");
+});
+
+test("what Pi cut is counted and shown from the file that Pi saved", async () => {
+  const file = join(folder, "whole.log");
+  const whole = Array.from({ length: 3000 }, (_, i) => `row ${i + 1}`);
+  await disk.write(file, `${whole.join("\n")}\n`);
+  const content = whole.slice(-500).join("\n");
+  const note = await shorten({
+    text: `${content}\n\n[Showing lines 2501-3000 of 3000. Full output: ${file}]\n\nCommand exited with code 3`,
+    details: {
+      truncation: { truncated: true, content },
+      fullOutputPath: file,
+    },
+    isError: true,
+  });
+  expect(note).toContain("(3,000 lines, ");
+  expect(note).toContain("[Lines 1-50]\nrow 1\nrow 2\n");
+  expect(note).toContain("[Lines 2951-3000]\nrow 2951\n");
+  expect(note).not.toContain("[Showing");
+  expect(note).not.toContain(file);
+  expect(note).toEndWith("Command exited with code 3");
 });
 
 test("leaves alone what is short, not an output, or for a script", async () => {
@@ -177,13 +198,14 @@ test("moves Pi's /tmp spill file into the task folder even for scripts, off/high
   ] as const) {
     const spill = join(dir, `pi-bash-${label}.log`);
     const taskDir = join(dir, `task-${label}`);
-    await mkdir(taskDir, { recursive: true });
-    await writeFile(spill, "line\n".repeat(400));
+    await disk.makeFolder(taskDir);
+    await disk.write(spill, "line\n".repeat(400));
     const handlers = new Map<
       string,
       (event: unknown, ctx: unknown) => Promise<unknown>
     >();
     createShortOutputs({
+      disk,
       keep: async () => ({ dir: taskDir }),
       skillDirs: () => [],
       ...("limits" in opts ? { limits: () => outputLimits(opts.limits) } : {}),
@@ -228,11 +250,11 @@ test("moves Pi's /tmp spill file into the task folder even for scripts, off/high
           details: { fullOutputPath: string };
         }
       | undefined;
-    expect(existsSync(spill)).toBe(false);
+    expect(disk.kind(spill)).toBeNull();
     expect(out).toBeDefined();
     if (!out) throw new Error("expected tool_result output");
     expect(out.details.fullOutputPath.startsWith(taskDir)).toBe(true);
-    expect(existsSync(out.details.fullOutputPath)).toBe(true);
+    expect(disk.kind(out.details.fullOutputPath)).toBe("file");
     const first = out.content[0];
     if (!first) throw new Error("expected first content item");
     expect(first.text).toContain(out.details.fullOutputPath);

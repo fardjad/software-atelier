@@ -60,6 +60,7 @@ jobs:
       # Agents without shell commands search with the first two. The others are a password store.
       - run: sudo apt-get update && sudo apt-get install -y ripgrep fd-find libsecret-1-0 gnome-keyring
       - run: bun run test
+      - run: bun run test:real
       - run: npm publish --provenance --access public
 
   binaries:

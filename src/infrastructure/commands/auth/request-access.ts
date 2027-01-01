@@ -2,13 +2,15 @@
  * `atelier auth request` and `auth request-from`: prints a code, and waits until a person types it
  * in the browser. An agent can run them, because it sees neither a link nor a key.
  */
+
 import type { Logins } from "../../adapters/access/logins.ts";
+import type { Disk } from "../../adapters/persistence/disk.ts";
 import { checkAddress } from "../../shared/find-connection.ts";
+import { findWebApp } from "../../shared/find-web-app.ts";
 import type { Program } from "../../shared/program.ts";
 import { askForKey, endKey, keyInfo } from "../../shared/program-key.ts";
 import {
   askWebApp,
-  findWebApp,
   isOnThisMachine,
   type ProvenWebApp,
   proven,
@@ -21,6 +23,7 @@ export async function requestAccess(options: {
   /** Of a web app that is not the one of this folder. */
   readonly address: string | undefined;
   readonly workspaceDir: string;
+  readonly disk: Disk | undefined;
   readonly logins: Logins;
   readonly ownPublicKey: string | null;
   readonly program: Program;
@@ -58,6 +61,7 @@ export async function requestAccess(options: {
 async function provenWebApp(options: {
   readonly address: string | undefined;
   readonly workspaceDir: string;
+  readonly disk: Disk | undefined;
   readonly ownPublicKey: string | null;
 }): Promise<ProvenWebApp> {
   const { workspaceDir, ownPublicKey } = options;
@@ -65,7 +69,7 @@ async function provenWebApp(options: {
     options.address === undefined ? undefined : checkAddress(options.address);
   const webApp = address
     ? await askWebApp(address)
-    : await findWebApp(workspaceDir);
+    : await findWebApp(workspaceDir, options.disk);
   if (!webApp) {
     throw new Error(
       address

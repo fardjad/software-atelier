@@ -1,17 +1,21 @@
 /** `atelier auth logout`: ends the key of this folder in its web app, and deletes it here. */
+
 import type { Logins } from "../../adapters/access/logins.ts";
+import type { Disk } from "../../adapters/persistence/disk.ts";
 import { KEY_VARIABLE, LoginNeededError } from "../../shared/connection.ts";
+import { findWebApp } from "../../shared/find-web-app.ts";
 import type { Program } from "../../shared/program.ts";
 import { endKey } from "../../shared/program-key.ts";
-import { askWebApp, findWebApp } from "../../shared/web-app.ts";
+import { askWebApp } from "../../shared/web-app.ts";
 
 export async function logOut(options: {
   readonly workspaceDir: string;
+  readonly disk: Disk | undefined;
   readonly logins: Logins;
   readonly program: Program;
 }): Promise<void> {
   const { workspaceDir, logins, program } = options;
-  const local = await findWebApp(workspaceDir);
+  const local = await findWebApp(workspaceDir, options.disk);
   const login =
     (local?.identity
       ? await logins.find(local.identity)

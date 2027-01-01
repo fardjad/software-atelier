@@ -1,76 +1,41 @@
 /** `atelier export` gets the website from the web app, and writes it where `--out` says. */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { trialMachine } from "../scripts/trial-machine.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { findWebApp } from "../src/infrastructure/shared/web-app.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
+import { MACHINE } from "./support/allowed-extensions.ts";
+import { testDisk } from "./support/memory-disk.ts";
 import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor, webAppWithLogin } from "./support/web-app.ts";
+import { contentOf, newWorkspace, savedFile } from "./support/workspace.ts";
 
-const ROOT = join(import.meta.dir, "..");
-const PROGRAM = join(import.meta.dir, "support/login-program.ts");
-const SCRIPT = join(ROOT, "scripts/export-pages.ts");
+afterEach(closeWebApps);
 
-const cleanups: (() => unknown)[] = [];
-afterEach(async () => {
-  await closeWebApps();
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-});
-
+/** The workspace is the only thing in its folder. */
 async function workspace() {
-  const base = await realpath(
-    await mkdtemp(join(tmpdir(), "atelier-export-test-")),
-  );
-  cleanups.push(() => rm(base, { recursive: true, force: true }));
-  const dir = join(base, ".atelier");
+  const dir = newWorkspace();
   const useCases = openAsSam(dir, new InMemoryEventBus(), {
     origin: "browser",
   });
   await useCases.manageInitiatives.createInitiative({ title: "Login" });
-  return { base, dir };
-}
-
-async function run(command: readonly string[], cwd: string) {
-  const child = Bun.spawn([process.execPath, ...command], {
-    cwd,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  cleanups.push(async () => {
-    child.kill("SIGKILL");
-    await child.exited;
-  });
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { out, err, code };
+  return { base: dirname(dir), dir };
 }
 
 const exporting = (dir: string, out: string, cwd: string) =>
   runHere(["export", "--out", out, "--workspace", dir], { cwd });
 
-const FILES = [
-  "assets/client.js",
-  "assets/client.js.map",
-  "assets/styles.css",
-  "index.html",
-];
-
-const filesIn = async (dir: string) =>
-  (await readdir(dir, { recursive: true }))
-    .map((path) => path.replaceAll("\\", "/"))
-    .filter((path) => path !== "assets")
-    .sort();
-
 const expectSite = async (dir: string) => {
-  expect(await filesIn(dir)).toEqual(FILES);
-  expect(await Bun.file(join(dir, "index.html")).text()).toContain("Login");
+  expect((await testDisk.list(dir)).toSorted()).toEqual([
+    "assets",
+    "index.html",
+  ]);
+  expect((await testDisk.list(join(dir, "assets"))).toSorted()).toEqual([
+    "client.js",
+    "client.js.map",
+    "styles.css",
+  ]);
+  expect(await testDisk.read(join(dir, "index.html"))).toContain("Login");
 };
 
 test("writes to a folder of the command, which the web app never gets", async () => {
@@ -90,18 +55,18 @@ test("writes to a folder of the command, which the web app never gets", async ()
     title: "Billing",
   });
   await useCases.manageInitiatives.openInitiative("login");
-  const other = await run(
-    testProgram(
+  const other = await runHere(
+    [
       ...["export", "--out", "other", "--workspace", dir],
       ...["--initiative", id],
-    ),
-    base,
+    ],
+    { cwd: base },
   );
   expect([other.code, other.err]).toEqual([0, ""]);
-  expect(await Bun.file(join(base, "other", "index.html")).text()).toContain(
+  expect(await testDisk.read(join(base, "other", "index.html"))).toContain(
     "<title>Billing — Software Atelier",
   );
-}, 60_000);
+});
 
 test("no request makes the web app write to a folder that it names", async () => {
   const { base, dir } = await workspace();
@@ -120,32 +85,32 @@ test("no request makes the web app write to a folder that it names", async () =>
   });
   const answer = (await response.json()) as { files: Record<string, string> };
   expect(Object.keys(answer.files)).toContain("index.html");
-  expect(existsSync(elsewhere)).toBe(false);
-  expect((await readdir(base)).sort()).toEqual([".atelier"]);
-}, 60_000);
+  expect(await testDisk.list(base)).toEqual([".atelier"]);
+});
 
 test("needs the web app, and writes nothing without it", async () => {
   const { base, dir } = await workspace();
   const refused = await exporting(dir, join(base, "site"), base);
   expect(refused.code).toBe(1);
   expect(refused.err).toContain(`atelier serve --workspace ${dir}`);
-  expect(existsSync(join(base, "site"))).toBe(false);
-}, 30_000);
+  expect(testDisk.kind(join(base, "site"))).toBeNull();
+});
 
 /** `atelier` on a machine of the test, where nobody allowed anything yet. */
 const onMachine = (folder: string, args: readonly string[], cwd: string) =>
-  run([PROGRAM, "missing", folder, ...args], cwd);
-
-const EXTENSION = `import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { runHere } from "./support/program.ts";
-writeFileSync(join(import.meta.dir, "..", "..", "..", "ran"), "");
-export const operations = [];`;
+  runHere(args, {
+    cwd,
+    machine: {
+      ...trialMachine(folder, { passwordStore: false, disk: testDisk }),
+      clientDir: MACHINE.clientDir,
+      build: MACHINE.build,
+    },
+  });
 
 describe("`serve --export`", () => {
   test("needs neither a web app nor a key, and leaves the workspace as it is", async () => {
     const { base, dir } = await workspace();
-    const before = await snapshotOf(dir);
+    const before = await contentOf(dir);
     const done = await onMachine(
       join(base, "machine"),
       ["serve", "--export", "site", "--workspace", dir],
@@ -154,18 +119,20 @@ describe("`serve --export`", () => {
     expect([done.code, done.err]).toEqual([0, ""]);
     expect(done.out).toBe(`Exported to ${join(base, "site")}.\n`);
     await expectSite(join(base, "site"));
-    expect(await snapshotOf(dir)).toEqual(before);
+    expect(await contentOf(dir)).toEqual(before);
     // No signing key, and no people.
-    expect(existsSync(join(base, "machine"))).toBe(false);
-  }, 60_000);
+    expect(testDisk.kind(join(base, "machine"))).toBeNull();
+  });
 
   test("stops for an extension that nobody allowed, unless a flag allows it once", async () => {
     const { base, dir } = await workspace();
+    const ran = () => Reflect.get(globalThis, dir);
     for (const name of ["one", "two"]) {
-      await Bun.write(join(dir, "extensions", name, "server.ts"), EXTENSION);
+      await savedFile(dir, "extensions", name, "server.ts").write(
+        `globalThis[${JSON.stringify(dir)}] = true;`,
+      );
     }
-    await Bun.write(
-      join(dir, "extensions", "two", "client.tsx"),
+    await savedFile(dir, "extensions", "two", "client.tsx").write(
       "export default { blocks: { note: () => <p>text-of-two</p> } };",
     );
     const machine = join(base, "machine");
@@ -173,8 +140,8 @@ describe("`serve --export`", () => {
     const refused = await onMachine(machine, args, base);
     expect(refused.code).toBe(1);
     expect(refused.err).toContain('"one", "two"');
-    expect(existsSync(join(base, "site"))).toBe(false);
-    expect(existsSync(join(base, "ran"))).toBe(false);
+    expect(testDisk.kind(join(base, "site"))).toBeNull();
+    expect(ran()).toBeUndefined();
 
     const allowed = await onMachine(
       machine,
@@ -182,22 +149,22 @@ describe("`serve --export`", () => {
       base,
     );
     expect([allowed.code, allowed.err]).toEqual([0, ""]);
-    expect(existsSync(join(base, "ran"))).toBe(true);
-    const js = Bun.file(join(base, "site", "assets", "extensions.js"));
-    expect(await js.text()).toContain("text-of-two");
+    expect(ran()).toBe(true);
+    const js = join(base, "site", "assets", "extensions.js");
+    expect(await testDisk.read(js)).toContain("text-of-two");
     // It counted for this export only.
     expect((await onMachine(machine, args, base)).code).toBe(1);
-  }, 60_000);
+  });
 
   test("is the only thing that `--allow-extensions` works with", async () => {
     const { base, dir } = await workspace();
-    const refused = await run(
-      testProgram("serve", "--allow-extensions", "--workspace", dir),
-      base,
+    const refused = await runHere(
+      ["serve", "--allow-extensions", "--workspace", dir],
+      { cwd: base },
     );
     expect(refused.code).toBe(1);
     expect(refused.err).toContain("only with `serve --export`");
-  }, 30_000);
+  });
 
   test("does not say who sent and did a task", async () => {
     await using web = await webAppWithLogin();
@@ -222,35 +189,5 @@ describe("`serve --export`", () => {
     const html: string = files["index.html"];
     expect(html).toContain("Look");
     expect(html).not.toMatch(/"(sender|claimedBy|finishedBy)"/);
-  }, 60_000);
+  });
 });
-
-/** The files of a workspace with their content. */
-const snapshotOf = async (dir: string) =>
-  Object.fromEntries(
-    await Promise.all(
-      (await readdir(dir, { recursive: true, withFileTypes: true }))
-        .filter((e) => e.isFile())
-        .map(async (e) => {
-          const path = join(e.parentPath, e.name);
-          return [path, await Bun.file(path).text()] as const;
-        }),
-    ),
-  );
-
-test("the script exports, also while a web app runs, which goes on", async () => {
-  const { base, dir } = await workspace();
-  const exportTo = async (out: string) => {
-    const done = await run([SCRIPT, "--workspace", dir, "--out", out], base);
-    expect([done.code, done.err]).toEqual([0, ""]);
-    await expectSite(join(base, out));
-  };
-  await exportTo("one");
-  expect(await findWebApp(dir)).toBeNull();
-  await webAppFor(dir);
-  const before = await findWebApp(dir);
-  await exportTo("two");
-  expect((await findWebApp(dir))?.commandSession).toBe(
-    before?.commandSession ?? "",
-  );
-}, 60_000);

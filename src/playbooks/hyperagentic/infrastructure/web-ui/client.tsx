@@ -31,6 +31,7 @@ import { ExecutablePlanBlock } from "./plans/executable-plan.tsx";
 import { impactRecordViews } from "./plans/impact-records.tsx";
 import { PhaseCover } from "./playbook/phase-cover.tsx";
 import { formatSignalLabel } from "./playbook/signal-label.ts";
+import { TestPyramidBlock, testsView } from "./tests/tests-view.tsx";
 
 export const HYPERAGENTIC_CLIENT: PlaybookClient = {
   blocks: {
@@ -42,6 +43,7 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
     "source-list": SourcesBlock,
     "diagrams-canvas": DiagramsBlock,
     "glossary-table": GlossaryBlock,
+    "test-pyramid": TestPyramidBlock,
   },
   placeholders: { question: QuestionPlaceholder, diagram: DiagramPlaceholder },
   sidebarViews: [
@@ -52,6 +54,7 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
     diagramsView,
     glossaryView,
     sourcesView,
+    testsView,
   ],
   views: {
     initiativeHome: StartPage,

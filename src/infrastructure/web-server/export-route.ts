@@ -6,6 +6,7 @@ import {
 } from "../protocol/export.ts";
 import type { UseCases } from "../shared/atelier.ts";
 import type { ExtensionApprovals } from "../shared/extension-approvals.ts";
+import type { Machine } from "../shared/machine.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
 import type { Gate } from "./gate.ts";
 import { needOfCommand } from "./needs.ts";
@@ -13,6 +14,7 @@ import { buildStaticSite } from "./static-export.ts";
 
 export function exportRoute(options: {
   readonly workspaceDir: string;
+  readonly machine?: Pick<Machine, "clientDir" | "disk"> | undefined;
   readonly gate: Gate;
   readonly useCases: UseCases;
   readonly approvals: ExtensionApprovals;
@@ -20,7 +22,8 @@ export function exportRoute(options: {
   readonly codeChanged: () => boolean;
   readonly warnings: () => readonly string[];
 }) {
-  const { useCases, workspaceDir, approvals, warnings, gate } = options;
+  const { useCases, workspaceDir, machine, approvals, warnings, gate } =
+    options;
   return async function handleExport(
     request: Request,
     caller: Caller,
@@ -42,7 +45,7 @@ export function exportRoute(options: {
       }
       await useCases.checkVersions.checkVersions();
       const build = () =>
-        buildStaticSite({ useCases, workspaceDir, approvals });
+        buildStaticSite({ useCases, workspaceDir, machine, approvals });
       const { manageInitiatives, contentChanges } = useCases;
       const asked =
         initiative ??

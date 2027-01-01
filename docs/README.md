@@ -18,6 +18,7 @@ The pages follow [Diátaxis](https://diataxis.fr/): a tutorial to learn, guides 
 | How-to      | [Reach Atelier from other machines](user/how-to/reach-atelier-from-other-machines.md) | Use it on another laptop, with other people, or with an agent elsewhere         |
 | How-to      | [Run Atelier in a container or in CI](user/how-to/run-in-a-container.md)              | Export, run commands, or run the web app where there is no password store       |
 | How-to      | [Upgrade a workspace](user/how-to/upgrade-a-workspace.md)                             | Continue when a new version of Atelier needs the data in another form           |
+| How-to      | [See whether your tests are healthy](user/how-to/check-the-health-of-your-tests.md)   | See what each layer of your tests costs, and what nothing tests                 |
 | How-to      | [Export a static site](user/how-to/export-static-site.md)                             | Publish an initiative as a website that cannot be changed                       |
 | How-to      | [Extend Atelier](user/how-to/extend-atelier.md)                                       | Add a Playbook, a view, an operation, or routes, or use Atelier as a library    |
 | Reference   | [Installation and commands](user/reference/cli.md)                                    | Look up how to install Atelier, and all commands with their options             |

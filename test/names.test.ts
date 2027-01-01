@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { $ } from "bun";
 import { OLD_NAMES, oldNamesIn, type Place } from "./support/old-names.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -11,18 +10,12 @@ const SKIPPED =
   /^(\.atelier|\.agents)\/|^test\/(names\.test\.ts|support\/old-names)|(^|\/)THIRD_PARTY/;
 
 async function findOldNames(): Promise<Place[]> {
-  const files = await $`git ls-files --cached --others --exclude-standard`
-    .cwd(ROOT)
-    .text();
+  const files = new Bun.Glob("{*,{src,test,docs,scripts,references}/**/*}");
   const places = await Promise.all(
-    files
-      .split("\n")
+    [...files.scanSync(ROOT)]
       .filter((f) => READ.test(f) && !SKIPPED.test(f))
       .map(async (file) => {
-        const content = Bun.file(join(ROOT, file));
-        // Git still lists a file that you deleted.
-        if (!(await content.exists())) return [];
-        return oldNamesIn(file, await content.text());
+        return oldNamesIn(file, await Bun.file(join(ROOT, file)).text());
       }),
   );
   return places.flat();

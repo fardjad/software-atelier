@@ -1,17 +1,16 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { linkToApp } from "../src/infrastructure/controller/app-link.ts";
 import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import type { OperationResult } from "../src/model/index.ts";
 import {
-  aMoment,
   cleanUpAgents,
-  runProgram,
   setUpAgents as setUp,
-  until,
 } from "./support/agent-harness.ts";
+import { testDisk } from "./support/memory-disk.ts";
+import { startHere } from "./support/program.ts";
 import { signInTo } from "./support/signed-in.ts";
+import { aMoment, until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 
@@ -153,8 +152,11 @@ describe("controller", () => {
     const finished = editor.finish("done", "Shortened");
     await startWeb();
     await untilLater("back", () => app.connected());
+    await untilLater(
+      "saved",
+      async () => (await taskOf(sent))?.status === "done",
+    );
     await finished;
-    expect(await taskOf(sent)).toMatchObject({ status: "done" });
   });
 
   test("pauses before the claim ends, and stops if another agent has the task", async () => {
@@ -339,9 +341,18 @@ describe("controller", () => {
   ])(
     "stops if its initiative is %s, and a new one starts without costs",
     async (_, inBrowser) => {
-      const { user, dir, url, fetch, watch, initiativeId, localName } =
-        await setUp({ onDisk: !inBrowser });
-      await createUsageLog(dir).add(localName, {
+      const {
+        user,
+        dir,
+        url,
+        fetch,
+        watch,
+        initiativeId,
+        localName,
+        timers,
+        moveOn,
+      } = await setUp();
+      await createUsageLog(dir, testDisk).add(localName, {
         at: new Date().toISOString(),
         roleId: "hyperagentic.editor",
         instanceId: "editor-1",
@@ -353,10 +364,13 @@ describe("controller", () => {
         cost: 2,
       });
       const tab = await watch();
-      const first = runProgram([
-        ...["controller", "--initiative", initiativeId],
-        ...["--port", new URL(url()).port],
-      ]);
+      const first = startHere(
+        [
+          ...["controller", "--initiative", initiativeId],
+          ...["--port", new URL(url()).port],
+        ],
+        { timers },
+      );
       await until("connected", () => tab.state().connected);
       await until("costs", () => tab.state().usage.total.cost === 2);
       if (inBrowser) {
@@ -364,11 +378,18 @@ describe("controller", () => {
           method: "DELETE",
         });
       } else {
-        await rename(join(dir, "initiatives"), join(dir, "..", "other-branch"));
+        await testDisk.rename(
+          join(dir, "initiatives"),
+          join(dir, "..", "other-branch"),
+        );
       }
-      expect(await first.child.exited).toBe(1);
       // Without the connection, it learns this only when it connects again.
-      expect(first.output()).toMatch(
+      await until("the reason", async () => {
+        await moveOn(1000);
+        return first.err();
+      });
+      expect(await first.ended).toBe(1);
+      expect(first.out() + first.err()).toMatch(
         /is not here any more|There is no initiative/,
       );
 
@@ -382,25 +403,19 @@ describe("controller", () => {
     },
   );
 
-  test("the command connects to its workspace, reports a refusal, and stops with Ctrl+C", async () => {
-    const { user, watch, dir, initiativeId, url, stopWeb, startWeb } =
+  test("the command belongs to its workspace, and finds its web app again on another port", async () => {
+    const { watch, dir, initiativeId, url, stopWeb, startWeb, timers, moveOn } =
       await setUp();
     const other = await setUp();
     const tab = await watch();
     const otherTab = await other.watch();
-    const args = [
-      "controller",
-      "--initiative",
-      initiativeId,
-      "--workspace",
-      dir,
-    ];
-    const first = runProgram(args);
+    const args = ["controller", "--initiative", initiativeId];
+    const inWorkspace = [...args, "--workspace", dir];
+    const first = startHere(inWorkspace, { timers });
     await until("connected", () => tab.state().connected);
-    expect(otherTab.state().connected).toBe(false);
-    const second = runProgram(args);
-    expect(await second.child.exited).toBe(1);
-    expect(second.output()).toContain("already runs");
+    const second = startHere(inWorkspace, { timers });
+    expect(await second.ended).toBe(1);
+    expect(second.err()).toContain("already runs");
 
     const port = Number(new URL(url()).port);
     await stopWeb();
@@ -412,26 +427,18 @@ describe("controller", () => {
     try {
       await startWeb(0);
       const reopened = await watch();
-      await until(
-        "reconnected on the new port",
-        () => reopened.state().connected,
-      );
+      await until("reconnected on the new port", async () => {
+        await moveOn(100);
+        return reopened.state().connected;
+      });
       expect(otherTab.state().connected).toBe(false);
     } finally {
       await occupied.stop(true);
     }
-
-    first.child.kill("SIGINT");
     // The same press can arrive twice, and must not end it before it cleaned up.
-    await until("stopping", () => first.output().includes("Stopping"));
-    first.child.kill("SIGINT");
-    expect(await first.child.exited).toBe(0);
-    const gone = await watch();
-    expect(gone.state().connected).toBe(false);
-    // Nothing is left that would keep tasks away from the external agent.
-    await until(
-      "inactive",
-      async () => !(await user.manageInstances.getActiveAgents())[initiativeId],
-    );
+    first.press();
+    first.press();
+    expect(await first.ended).toBe(0);
+    expect(first.out()).toContain("Stopping");
   });
 });

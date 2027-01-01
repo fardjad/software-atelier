@@ -1,6 +1,7 @@
 /** Sends a command to the web app of its workspace, and prints what that answers. */
 
 import { resolve } from "node:path";
+import type { Disk } from "../adapters/persistence/disk.ts";
 import {
   COMMAND_PATH,
   type CommandResponse,
@@ -42,12 +43,13 @@ export async function runRemoteCommand(
   workspaceFlag: string | undefined,
   json: OptionPlace | undefined,
   program: Program,
+  disk: Disk,
 ): Promise<void> {
   const session = usableSession(connection.webApp);
   const tasks = program.env[TASK_VARIABLE]?.split(",").filter(Boolean);
   const body = {
     session,
-    argv: await withFileContent(argv, json, program.folder),
+    argv: await withFileContent(argv, json, program.folder, disk),
     ...(tasks?.length ? { tasks } : {}),
     workspace: workspaceFlag ?? program.env.ATELIER_WORKSPACE ?? ".atelier",
   };
@@ -76,11 +78,12 @@ async function withFileContent(
   argv: readonly string[],
   json: OptionPlace | undefined,
   folder: string,
+  disk: Disk,
 ): Promise<readonly string[]> {
   const value = json?.value;
   if (!value || /^\s*[[{]/.test(value)) return argv;
-  const file = Bun.file(resolve(folder, value));
-  if (!(await file.exists())) {
+  const file = resolve(folder, value);
+  if (disk.kind(file) === null) {
     // JSON such as `null` or a string starts with no bracket.
     try {
       JSON.parse(value);
@@ -96,7 +99,7 @@ async function withFileContent(
   forwarded.splice(
     json.index + 1,
     json.inlineValue ? 1 : 2,
-    `--json=${await file.text()}`,
+    `--json=${await disk.read(file)}`,
   );
   return forwarded;
 }

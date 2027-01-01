@@ -10,6 +10,7 @@ import {
   readExtensionCode,
 } from "./extensions/extension-code.ts";
 import { importAllowed } from "./extensions/run-allowed-code.ts";
+import { DISK, type Disk } from "./persistence/disk.ts";
 
 export interface SuppliedKey {
   readonly key: string;
@@ -36,8 +37,10 @@ export function createKeySuppliers(options: {
   readonly extensions: () => readonly KeyExtension[];
   /** Whether somebody allowed exactly this code. Waits while the web app is away. */
   readonly isAllowed: (code: ExtensionAllowedCall) => Promise<boolean>;
+  /** Where the extensions are, if not on the disk of this machine. */
+  readonly disk?: Disk | undefined;
 }): KeySuppliers {
-  const { initiativeId, extensions, isAllowed } = options;
+  const { initiativeId, extensions, isAllowed, disk = DISK } = options;
   /** Code that was imported stays in memory, so other code needs another process. */
   const loaded = new Map<
     string,
@@ -54,9 +57,9 @@ export function createKeySuppliers(options: {
         `The extension "${name}" is missing, or nobody has allowed it in the browser.`,
       );
     }
-    const extension = extensionAt(dirname(found.module));
+    const extension = extensionAt(dirname(found.module), disk);
     const { folder } = extension;
-    const code = readExtensionCode(extension);
+    const code = readExtensionCode(extension, disk);
     const digest = code?.digest;
     if (!digest || !(await isAllowed({ folder, digest }))) {
       throw new KeyExtensionWaitsError(
@@ -69,7 +72,7 @@ export function createKeySuppliers(options: {
         `The extension "${name}" changed, and the controller still has the code from before. Restart the controller.`,
       );
     }
-    const module = known?.module ?? importSupplier(code);
+    const module = known?.module ?? importSupplier(code, disk);
     loaded.set(name, { digest, module });
     const supplier = await module;
     if (!supplier) throw new Error(`"${name}" supplies no keys.`);
@@ -102,9 +105,10 @@ export function createKeySuppliers(options: {
 
 async function importSupplier(
   code: ExtensionCode,
+  disk: Disk,
 ): Promise<ModelKeySupplier | undefined> {
   if (!code.serverEntry) return undefined;
-  const module = (await importAllowed(code.serverEntry, code)) as {
+  const module = (await importAllowed(code.serverEntry, code, disk)) as {
     readonly modelKeys?: ModelKeySupplier;
     readonly default?: { readonly modelKeys?: ModelKeySupplier };
   };

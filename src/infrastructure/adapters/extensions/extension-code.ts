@@ -2,9 +2,9 @@
  * Says which code an extension runs, without running it. Somebody allows exactly this code, so a
  * change of any of these files needs their permission again.
  */
-import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, sep } from "node:path";
 import { sourceFolder } from "../../shared/code-version.ts";
+import { DISK, type Disk } from "../persistence/disk.ts";
 import type { DiscoveredWorkspaceExtension } from "./discover.ts";
 import {
   importsIn,
@@ -48,7 +48,7 @@ let ownFolder: string | null | undefined;
 export function isAtelierFile(path: string): boolean {
   if (ownFolder === undefined) {
     const source = sourceFolder();
-    ownFolder = source ? realpathSync(source) : null;
+    ownFolder = source ? DISK.realPathNow(source) : null;
   }
   if (!ownFolder) return false;
   const [top = ""] = relative(ownFolder, path).split(sep);
@@ -56,22 +56,25 @@ export function isAtelierFile(path: string): boolean {
 }
 
 /** Reads it from the disk each time. Null if the extension has no code. */
-export function readExtensionCode({
-  dir,
-  serverModule,
-  clientModule,
-}: Pick<
-  DiscoveredWorkspaceExtension,
-  "dir" | "serverModule" | "clientModule"
->): ExtensionCode | null {
+export function readExtensionCode(
+  {
+    dir,
+    serverModule,
+    clientModule,
+  }: Pick<
+    DiscoveredWorkspaceExtension,
+    "dir" | "serverModule" | "clientModule"
+  >,
+  disk: Disk = DISK,
+): ExtensionCode | null {
   if (!serverModule && !clientModule) return null;
-  const folder = realpathSync(dir);
+  const folder = disk.realPathNow(dir);
   const files = new Map<string, string>();
   /** Which file each import means. Another one can be meant without a change in any file. */
   const links = new Set<string>();
-  const settings = settingsFor(folder);
+  const settings = settingsFor(disk, folder);
   const read = (path: string): ReadFile => {
-    const file = readCached(path);
+    const file = readCached(disk, path);
     files.set(path, file.hash);
     return file;
   };
@@ -88,16 +91,16 @@ export function readExtensionCode({
       const inPackage = packageOf(path);
       if (inPackage && !packages.has(inPackage)) {
         packages.add(inPackage);
-        waiting.push(...filesIn(inPackage));
+        waiting.push(...filesIn(disk, inPackage));
       }
       const { imports } = read(path);
       const implied =
         !inPackage && /x$/.test(path) ? jsxImportsOf(settings) : [];
       for (const name of [...imports, ...implied]) {
         if (inBrowser && Object.hasOwn(BROWSER_RUNTIME, name)) continue;
-        const found = resolveImport(name, dirname(path));
+        const found = resolveImport(disk, name, dirname(path));
         if (!found) continue;
-        const target = realpathSync(found);
+        const target = disk.realPathNow(found);
         links.add([nameOf(path), name, nameOf(target)].join("\0"));
         waiting.push(target);
       }
@@ -108,7 +111,7 @@ export function readExtensionCode({
   const digest = () => digestOf(nameOf, files, links);
   const entry = (kind: string, module: string | null) => {
     if (!module) return null;
-    const path = realpathSync(module);
+    const path = disk.realPathNow(module);
     links.add([kind, nameOf(path)].join("\0"));
     return path;
   };
@@ -117,12 +120,12 @@ export function readExtensionCode({
   if (serverEntry) follow([serverEntry], false);
   const serverDigest = serverEntry ? digest() : null;
   const clientEntry = entry("client", clientModule);
-  const own = filesIn(folder).filter(
+  const own = filesIn(disk, folder).filter(
     (file) => !NO_CODE.has(extname(file).toLowerCase()),
   );
   follow(own, true);
   // Bun looks there for what an import means.
-  for (const { path } of settings) read(realpathSync(path));
+  for (const { path } of settings) read(disk.realPathNow(path));
 
   return { digest: digest(), serverDigest, files, serverEntry, clientEntry };
 }
@@ -147,19 +150,24 @@ interface ReadFile {
 }
 
 /** By path. A package can have thousands of files, and the web app asks often. */
-const cache = new Map<string, ReadFile & { readonly version: string }>();
+const caches = new WeakMap<
+  Disk,
+  Map<string, ReadFile & { readonly version: string | null }>
+>();
 
-function readCached(path: string): ReadFile {
-  const { ino, size, mtimeNs, ctimeNs } = statSync(path, { bigint: true });
-  // A program can set `mtime` back, but not `ctime`.
-  const version = [ino, size, mtimeNs, ctimeNs].join(":");
+function readCached(disk: Disk, path: string): ReadFile {
+  const cache = caches.get(disk) ?? new Map();
+  caches.set(disk, cache);
+  const version = disk.versionNow(path);
   const known = cache.get(path);
-  if (known?.version === version) return known;
-  const bytes = readFileSync(path);
+  if (known && known.version === version) return known;
+  const bytes = disk.readBytesNow(path);
   const file = {
     version,
     hash: Bun.CryptoHasher.hash("sha256", bytes, "hex"),
-    imports: importsIn(path, () => bytes.toString()).map((i) => i.path),
+    imports: importsIn(path, () => new TextDecoder().decode(bytes)).map(
+      (i) => i.path,
+    ),
   };
   cache.set(path, file);
   return file;
@@ -177,20 +185,19 @@ export function packageOf(path: string): string | undefined {
 }
 
 /** Without hidden files and installed packages, which count only if something imports them. */
-function filesIn(folder: string): readonly string[] {
+function filesIn(disk: Disk, folder: string): readonly string[] {
   const files: string[] = [];
   const visited = new Set<string>();
   const visit = (dir: string) => {
-    const real = realpathSync(dir);
+    const real = disk.realPathNow(dir);
     if (visited.has(real)) return;
     visited.add(real);
-    for (const name of readdirSync(real)) {
+    for (const name of disk.listNow(real)) {
       if (name.startsWith(".") || name === "node_modules") continue;
       const path = join(real, name);
+      if (disk.isFolder(path)) visit(path);
       // A link can lead nowhere.
-      const found = statSync(path, { throwIfNoEntry: false });
-      if (found?.isDirectory()) visit(path);
-      else if (found?.isFile()) files.push(realpathSync(path));
+      else if (disk.isFile(path)) files.push(disk.realPathNow(path));
     }
   };
   visit(folder);

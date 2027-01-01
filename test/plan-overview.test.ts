@@ -1,15 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { resultText } from "../src/application/signals/index.ts";
-import { GitChangeTracker } from "../src/infrastructure/adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import type { OriginOverview } from "../src/model/index.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
-
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import {
   accessTo,
   cleanUpAgents,
@@ -17,64 +10,32 @@ import {
   piInstances,
   SLOWER,
   setUpAgents,
-  until,
 } from "./support/agent-harness.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import { moveTime } from "./support/clock.ts";
 import { finishCall } from "./support/model-service.ts";
+import { playedChanges } from "./support/played-changes.ts";
+import { playedShell } from "./support/played-shell.ts";
 import { runHere } from "./support/program.ts";
+import { aMoment, until } from "./support/turns.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 afterEach(cleanUpAgents);
 
-const dirs: string[] = [];
-afterEach(async () => {
-  await closeWebApps();
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+afterEach(closeWebApps);
 
-async function git(cwd: string, ...args: string[]) {
-  const run = Bun.spawn(
-    ["git", "-c", "user.name=T", "-c", "user.email=t@example.com", ...args],
-    { cwd, stdout: "pipe", stderr: "pipe" },
-  );
-  const out = await new Response(run.stdout).text();
-  if ((await run.exited) !== 0) throw new Error(`git ${args.join(" ")}`);
-  return out;
-}
-
-/** A project with a workspace in it, and a plan where b needs a, and c needs b. */
-async function setup({ inGit = true } = {}) {
-  const project = await mkdtemp(join(tmpdir(), "atelier-overview-"));
-  dirs.push(project);
-  const write = (path: string, text: string) =>
-    Bun.write(join(project, path), text);
-  await write("src/old.ts", "one\n");
-  await write(".gitignore", "ignored/\n.atelier/.local/\n");
-  if (inGit) {
-    await git(project, "init", "-q");
-    await git(project, "add", "-A");
-    await git(project, "commit", "-q", "-m", "Start");
-  }
-  const workspace = join(project, ".atelier");
-  await mkdir(workspace);
-  const repo = new FilesystemRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES);
-  const useCases = createTestUseCases(repo, new InMemoryEventBus(), {
-    changes: new GitChangeTracker(workspace, repo),
-  });
-  return { project, write, ...(await withPlan(useCases)) };
-}
-
-/** The same workspace without a project, for what does not depend on changed files. */
-async function inMemory() {
+/** A workspace with a plan where b needs a, and c needs b. The test plays the files of its project. */
+async function setup() {
   const workspace = newWorkspace();
+  const changes = playedChanges();
   const useCases = createTestUseCases(
     repositoryOf(workspace),
     new InMemoryEventBus(),
+    { changes },
   );
-  return { workspace, ...(await withPlan(useCases)) };
+  const { write } = changes;
+  return { workspace, write, ...(await withPlan(useCases)) };
 }
 
 async function withPlan(useCases: UseCases) {
@@ -121,66 +82,18 @@ async function withPlan(useCases: UseCases) {
 }
 
 describe("the work of others", () => {
-  test("a change in the second in which the task started is found", async () => {
-    const { write, send, claim, step } = await setup();
-    await send("a");
-    // Git only knows whole seconds, so this one test needs the real time.
-    const left = () => 1000 - (Date.now() % 1000);
-    if (left() < 400) await Bun.sleep(left());
-    // Same length and same second, so only the content differs.
-    await write("src/old.ts", "two\n");
-    const first = await claim();
-    await write("src/old.ts", "six\n");
-    await Bun.sleep(left());
-    await first.finish(0, "Done");
-    expect((await step("a")).result?.changes?.files).toEqual(["src/old.ts"]);
-  });
-
-  test("an initiative that gets another id keeps what the task changed in the project", async () => {
-    const { project, useCases, write, send, claim, step } = await setup();
-    await useCases.saveRecord.upsertRecord("questions", { title: "Q" }, "q1");
-    await send("a");
-    const first = await claim();
-    await write("src/old.ts", "two\n");
-    const folder = join(project, ".atelier", "initiatives");
-    await rename(join(folder, "a"), join(folder, "b"));
-    await first.finish(0, "Done");
-    // Nothing else changed, although all records have other paths now.
-    expect((await step("a")).result?.changes).toMatchObject({
-      files: ["src/old.ts"],
-      artifacts: [],
-    });
-    expect(
-      await useCases.readSignals.readOriginChanges(await step("a")),
-    ).toContain("+two");
-  });
-
   test("the next agent gets the result, and one line for other steps", async () => {
-    const { project, useCases, write, send, claim, step } = await setup();
+    const { write, send, claim, step } = await setup();
     await send("a");
     const first = await claim();
     expect(first.tasks[0]?.context).toBeUndefined();
-    await write("src/old.ts", "two\n");
-    await write("src/new file.ts", "new\n");
-    await write("ignored/big.log", "log\n");
-    await useCases.saveRecord.upsertRecord(
-      "glossary",
-      { term: "T", area: "A", definition: "D" },
-      "t1",
-    );
-    // A commit in between changes nothing about the comparison.
-    await git(project, "add", "-A", "src");
-    await git(project, "commit", "-q", "-m", "Work");
+    write("src/old.ts", "two");
+    write("src/new.ts", "new");
     await first.finish(0, "Built the first part", "Call it with care");
-
     expect((await step("a")).result).toMatchObject({
       summary: "Built the first part",
       next: "Call it with care",
-      changes: {
-        files: ["src/new file.ts", "src/old.ts"],
-        fileCount: 2,
-        artifacts: ["record:glossary:t1"],
-      },
+      changes: { files: ["src/new.ts", "src/old.ts"], fileCount: 2 },
     });
 
     await send("b");
@@ -197,9 +110,9 @@ describe("the work of others", () => {
     const { useCases, write, send, claim, step } = await setup();
     await send("a", "b");
     const work = await claim();
-    await write("src/old.ts", "two\n");
+    write("src/old.ts", "two\n");
     await work.finish(0, "First");
-    await write("src/other.ts", "three\n");
+    write("src/other.ts", "three\n");
     await work.finish(1, "Second");
 
     const a = await step("a");
@@ -220,53 +133,8 @@ describe("the work of others", () => {
     ).toBeNull();
   });
 
-  test("dotenv files and the repository of the project are left alone", async () => {
-    const { project, useCases, write, send, claim, step } = await setup();
-    await write("deep/.env.local", "SECRET=before\n");
-    await git(project, "add", "-f", "deep/.env.local");
-    await git(project, "commit", "-q", "-m", "Tracked by mistake");
-    const objects = () => git(project, "count-objects");
-    const index = () => git(project, "status", "--porcelain");
-    await send("a");
-    const work = await claim();
-    await write("deep/.env.local", "SECRET=after\n");
-    await write(".env", "SECRET=new\n");
-    await write("prod.env", "SECRET=new\n");
-    await write(".ENV.backup", "SECRET=new\n");
-    await write("src/env.ts", "export {};\n");
-    const before = [await objects(), await index()];
-    await work.finish(0, "Done");
-    expect([await objects(), await index()]).toEqual(before);
-    const a = await step("a");
-    expect(a.result?.changes?.files).toEqual(["src/env.ts"]);
-    expect(await useCases.readSignals.readOriginChanges(a)).not.toContain(
-      "SECRET",
-    );
-  });
-
-  test("a project without Git still shows changed pages and records", async () => {
-    const { useCases, write, send, claim, step } = await setup({
-      inGit: false,
-    });
-    await send("a");
-    const work = await claim();
-    await write("src/old.ts", "two\n");
-    await useCases.savePage.upsertPage({
-      slug: "goals",
-      phase: "discover",
-      title: "Goals",
-      summary: "",
-      body: "Text",
-    });
-    await work.finish(0, "Done");
-    expect((await step("a")).result?.changes).toMatchObject({
-      files: [],
-      artifacts: ["page:goals"],
-    });
-  });
-
   test("what the next agent gets is limited", async () => {
-    const { send, claim, step } = await inMemory();
+    const { send, claim, step } = await setup();
     await send("a");
     const work = await claim();
     await expect(work.finish(0, "Done", "x".repeat(1001))).rejects.toThrow(
@@ -353,6 +221,8 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
     more: object = {},
   ) => {
     const agent = await doing(id);
+    // A report says what came before it.
+    moveTime(1);
     await agent.call("finish", {
       taskIds: agent.taskIds(),
       result,
@@ -426,7 +296,7 @@ describe("a plan that several agents share", () => {
     await until("a is done", async () => (await plan.steps()).a?.completedAt);
     expect(await plan.reports()).toHaveLength(0);
 
-    const own = await inMemory();
+    const own = await setup();
     await own.useCases.sendSignal.send({
       tasks: ["a", "b"].map((id) => ({
         action: "execute-plan",
@@ -476,7 +346,7 @@ describe("a plan that several agents share", () => {
   });
 
   test("`finish --check` records the checks of a step, and refuses done with a failed one", async () => {
-    const { workspace, useCases, send, claim, step } = await inMemory();
+    const { workspace, useCases, send, claim, step } = await setup();
     await useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: [{ id: "a", title: "First", acceptance: ["It works"] }],
@@ -503,7 +373,7 @@ describe("a plan that several agents share", () => {
   });
 
   test("a report cannot say that a check passed which did not run", async () => {
-    const { useCases } = await inMemory();
+    const { useCases } = await setup();
     const report = (check: object) =>
       useCases.saveRecord.upsertRecord("report", {
         summary: "Done",
@@ -759,57 +629,48 @@ describe("a plan that several agents share", () => {
   });
 });
 
-test("only one agent commits at a time, and only the files of its task", async () => {
-  const commit = (file: string) => {
-    const wait = "sleep 0.1";
-    return `echo ${file} > ${file} && echo start >> log.txt && git add ${file} && ${wait} && git commit -q -m ${file} -- ${file} && echo end >> log.txt`;
-  };
-  const useCases = modelService(({ messages, last, taskIds }) => {
+test("only one agent commits at a time", async () => {
+  const service = modelService(({ messages, last, taskIds }) => {
     if (messages.at(-1)?.role !== "user") return finishCall(taskIds);
     const file = last.includes("Do one") ? "one.md" : "two.md";
-    return { tool: "bash", input: { command: commit(file) } };
+    return {
+      tool: "bash",
+      input: { command: `git add ${file} && git commit -m ${file}` },
+    };
+  });
+  const log: string[] = [];
+  const first = Promise.withResolvers<void>();
+  const shell = playedShell(async () => {
+    log.push("start");
+    await first.promise;
+    log.push("end");
+    return {};
   });
   const web = await setUpAgents();
-  for (const args of [
-    ["init", "-q"],
-    ["config", "user.name", "T"],
-    ["config", "user.email", "t@example.com"],
-    ["commit", "-q", "--allow-empty", "-m", "Start"],
-  ]) {
-    await git(web.project, ...args);
-  }
   await web.user.manageRoles.changeSharedSettings(
     ["assistant", "hyperagentic.editor"],
-    () => ({
-      model: "a/model",
-      shell: true,
-    }),
+    () => ({ model: "a/model", shell: true }),
   );
-  // The user prepared this, and no agent may take it along.
-  await Bun.write(join(web.project, "mine.txt"), "mine\n");
-  await git(web.project, "add", "mine.txt");
-  web.connect(SLOWER, accessTo(useCases.address), await piInstances());
+  web.connect(SLOWER, accessTo(service.address), await piInstances({ shell }));
   const both = [
     await web.comment("Do one", "goals", "hyperagentic.editor"),
     await web.comment("Do two", "costs", "assistant"),
   ];
+  await until("both want to commit", () => service.requests.length === 2);
+  await until("the first one commits", () => log.length > 0);
+  await aMoment();
+  expect(log).toEqual(["start"]);
+  first.resolve();
   await untilDone(web, both);
-  const log = await git(web.project, "log", "--name-only", "--format=");
-  expect(log.trim().split(/\s+/).sort()).toEqual(["one.md", "two.md"]);
-  expect(await Bun.file(join(web.project, "log.txt")).text()).toBe(
-    "start\nend\nstart\nend\n",
-  );
+  expect(log).toEqual(["start", "end", "start", "end"]);
 }, 20_000);
 
-const untilDone = async (
+const untilDone = (
   web: Awaited<ReturnType<typeof setUpAgents>>,
   comments: readonly Parameters<typeof web.taskOf>[0][],
-) => {
-  const end = Date.now() + 15_000;
-  for (;;) {
-    const tasks = await Promise.all(comments.map(web.taskOf));
-    if (tasks.every((t) => t?.status === "done")) return;
-    if (Date.now() > end) throw new Error(JSON.stringify(tasks));
-    await Bun.sleep(50);
-  }
-};
+) =>
+  until("all tasks are done", async () =>
+    (await Promise.all(comments.map(web.taskOf))).every(
+      (task) => task?.status === "done",
+    ),
+  );

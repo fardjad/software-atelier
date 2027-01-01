@@ -504,3 +504,15 @@ An agent questions you about a topic, one open point after the other, until ever
 #### Grilling round
 
 One pass of a grilling, with what it found and asked.
+
+### Tests
+
+#### Test layer
+
+One part of the test pyramid, such as unit or end-to-end. It says how much of the system is real in a test, and so how fast and how certain its result is.
+
+#### Test pyramid
+
+All tests of a project, in layers. The lowest ones are fast and depend on nothing else. Each higher layer gives up some of that, and shows something that no lower one can.
+
+- No layer has a right number of tests. A test above the lowest layer needs a reason.

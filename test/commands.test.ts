@@ -1,6 +1,5 @@
 /** The commands and routes have the names that the help, the instructions, and the docs give them. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Glob } from "bun";
 import {
@@ -21,7 +20,7 @@ import { listenOnce, runCommand } from "./support/commands.ts";
 import { oldNamesIn } from "./support/old-names.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam, closeWebApps } from "./support/web-app.ts";
-import { newWorkspace } from "./support/workspace.ts";
+import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const PLAYBOOK = "hyperagentic";
@@ -71,8 +70,7 @@ async function cli(dir: string, ...args: readonly string[]) {
 async function setup() {
   const dir = newWorkspace();
   for (const [name, code] of Object.entries(EXTENSIONS)) {
-    await mkdir(join(dir, "extensions", name), { recursive: true });
-    await Bun.write(join(dir, "extensions", name, "server.js"), code);
+    await savedFile(dir, "extensions", name, "server.js").write(code);
   }
   const events = new InMemoryEventBus();
   const useCases = openAsSam(dir, events);
@@ -105,10 +103,7 @@ let ws: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => {
   ws = await setup();
 });
-afterAll(async () => {
-  await closeWebApps();
-  await rm(ws.dir, { recursive: true, force: true });
-});
+afterAll(closeWebApps);
 const run = (...args: readonly string[]) => cli(ws.dir, ...args);
 
 describe("commands in texts", () => {
@@ -241,7 +236,7 @@ test("an unknown command points to the help and the instructions", async () => {
     // There is no list of what the old ones are called now.
     expect(stderr).not.toContain("page get");
   }
-}, 20_000);
+});
 
 describe("the command of a Playbook", () => {
   test("lists everything that it registers", async () => {
@@ -305,7 +300,7 @@ test("a decision gets a readable id from its title", async () => {
   // A new title does not change it.
   const renamed = await save("Never", "--id", "retry-a-payment-twice");
   expect(JSON.parse(renamed.stdout).id).toBe("retry-a-payment-twice");
-}, 20_000);
+});
 
 describe("extensions", () => {
   const get = async (path: string) => {
@@ -487,4 +482,4 @@ test("results have no old names in their fields and fixed values", async () => {
     look(from, JSON.parse(text));
   }
   expect([...old]).toEqual([]);
-}, 30_000);
+});

@@ -1,7 +1,5 @@
 /** Signing in through an extension, which says who somebody is and what they may do. */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { cp, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import type { IssuedKey, RoleHere } from "../src/application/access/index.ts";
 import type { AccessOverview } from "../src/infrastructure/protocol/access.ts";
 import {
@@ -12,6 +10,7 @@ import {
   type SignedInRights,
 } from "../src/model/index.ts";
 import { NO_ROLES, swap as swapCode } from "./support/access.ts";
+import { copyExtension } from "./support/extension.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
 
 type Web = Awaited<ReturnType<typeof webAppWithLogin>>;
@@ -28,26 +27,42 @@ const WORKING: SignedInRights = {
 };
 
 const EDITOR = "hyperagentic.editor";
-const accounts = () => join(dirname(web.dir), "accounts.json");
-const setAccounts = (
+/** What the provider says about each account now. */
+let accounts: Readonly<Record<string, SignedInRights>>;
+let isDown: boolean;
+function setAccounts(
   rights: Readonly<Record<string, SignedInRights>>,
-  isDown = false,
-) => writeFile(accounts(), JSON.stringify({ rights, isDown }));
+  down = false,
+): void {
+  accounts = rights;
+  isDown = down;
+}
+let provider: Bun.Server<unknown>;
 
 beforeEach(async () => {
+  provider = Bun.serve({
+    hostname: "login.acme.example",
+    port: 443,
+    fetch: ({ url }) => {
+      if (isDown) return new Response(null, { status: 503 });
+      const rights = accounts[new URL(url).pathname.split("/").at(-1) ?? ""];
+      return rights
+        ? Response.json(rights)
+        : new Response(null, { status: 404 });
+    },
+  });
   web = await webAppWithLogin({ second: "Second", ssoLastsMs: 0 });
-  await cp(
-    join(import.meta.dir, "support/sso-extension"),
-    join(web.dir, "extensions/acme"),
-    { recursive: true },
-  );
-  await setAccounts({ ann: READING });
+  await copyExtension(web.dir, ["sso-extension", "acme"], ["server.ts"]);
+  setAccounts({ ann: READING });
   const { waiting } = await web.json(web.keys.admin, "GET", "/api/extensions");
   await web.json(web.keys.admin, "POST", "/api/extensions/acme/allow", {
     digest: waiting[0].digest,
   });
 });
-afterEach(() => web[Symbol.asyncDispose]());
+afterEach(async () => {
+  await web[Symbol.asyncDispose]();
+  await provider.stop(true);
+});
 
 const overview = (key: IssuedKey = web.keys.admin): Promise<AccessOverview> =>
   web.json(key, "GET", "/api/access");
@@ -110,11 +125,8 @@ const accessWithRole = (issuer = "https://login.acme.example") =>
         startSignIn: () => Promise.reject(new Error("Not used")),
         finishSignIn: async () => ({ externalId: "ann", name: "Mallory" }),
         rightsOf: async (externalId) => {
-          const { isDown, rights } = JSON.parse(
-            await readFile(accounts(), "utf8"),
-          );
           if (isDown) throw new Error("The provider does not answer.");
-          return rights[externalId];
+          return accounts[externalId];
         },
       }),
       initiatives: async () => new Map(),
@@ -230,7 +242,7 @@ describe("while an extension signs people in", () => {
   });
 
   test("a CLI key never has admin rights, also of somebody whom it makes an admin", async () => {
-    await setAccounts({ ann: { ...READING, admin: true } });
+    setAccounts({ ann: { ...READING, admin: true } });
     const ann = await signIn("ann", "Ann");
     expect((await web.json(ann, "GET", "/api/me")).isAdmin).toBe(true);
     const cli = await makeKey("cli", ann);
@@ -261,7 +273,7 @@ describe("while an extension signs people in", () => {
   });
 
   test("somebody who signs in only sees the initiatives that it names", async () => {
-    await setAccounts({ ann: { ...WORKING, initiatives: ["second", "gone"] } });
+    setAccounts({ ann: { ...WORKING, initiatives: ["second", "gone"] } });
     const ann = await signIn("ann", "Ann");
     expect(await statusOf(ann, "/api/initiatives/second")).toBe(200);
     expect(await statusOf(ann)).toBe(404);
@@ -274,7 +286,7 @@ describe("while an extension signs people in", () => {
   });
 
   test("what an admin turned off here stays off", async () => {
-    await setAccounts({ ann: WORKING });
+    setAccounts({ ann: WORKING });
     const ann = await signIn("ann", "Ann");
     const permissions = async () =>
       (await web.json(ann, "GET", "/api/me")).permissions;
@@ -305,25 +317,25 @@ describe("while an extension signs people in", () => {
 
   test("its keys end when it says so, and it can take access away", async () => {
     const soon = new Date(Date.now() + 60_000).toISOString();
-    await setAccounts({ ann: { ...WORKING, keysEndAt: soon } });
+    setAccounts({ ann: { ...WORKING, keysEndAt: soon } });
     const ann = await signIn("ann", "Ann");
     expect(ann.key.expiresAt).toBe(soon);
     const cli = await makeKey("cli", ann);
     expect(cli.key.expiresAt).toBe(soon);
-    await setAccounts({
+    setAccounts({
       ann: { ...WORKING, keysEndAt: new Date(Date.now() - 1).toISOString() },
     });
     expect(await statusOf(ann)).toBe(401);
-    await setAccounts({ ann: WORKING });
+    setAccounts({ ann: WORKING });
     expect(await statusOf(ann)).toBe(200);
-    await setAccounts({});
+    setAccounts({});
     expect(await statusOf(ann)).toBe(401);
     expect(await statusOf(cli)).toBe(401);
   });
 
   test("without an answer nobody gets in but the admins who are named here", async () => {
     const ann = await signIn("ann", "Ann");
-    await setAccounts({ ann: READING }, true);
+    setAccounts({ ann: READING }, true);
     const answer = await web.ask(ann, "GET", FIRST);
     // The browser keeps its key, because it can work again.
     expect(answer.status).toBe(503);
@@ -333,7 +345,7 @@ describe("while an extension signs people in", () => {
     expect(await statusOf(web.keys.cli)).toBe(200);
     const entry = (await overview()).people.find((p) => p.name === "Ann");
     expect(entry?.sso?.access).toBe("no-answer");
-    await setAccounts({ ann: READING });
+    setAccounts({ ann: READING });
     expect(await statusOf(ann)).toBe(200);
   });
 
@@ -346,14 +358,14 @@ describe("while an extension signs people in", () => {
       { ...WORKING, admin: "yes" },
       { ...WORKING, initiatives: "second" },
     ]) {
-      await setAccounts({ ann: wrong as SignedInRights });
+      setAccounts({ ann: wrong as SignedInRights });
       expect([wrong, await statusOf(ann)]).toEqual([wrong, 503]);
     }
   });
 
   test("work of somebody goes on by itself after a time without an answer, and a no lets it wait", async () => {
     const { cli } = web.keys;
-    await setAccounts({ ann: WORKING });
+    setAccounts({ ann: WORKING });
     const ann = await signIn("ann", "Ann");
     const send = async (body: string) => {
       await web.json(ann, "POST", `${FIRST}/comments`, {
@@ -371,24 +383,24 @@ describe("while an extension signs people in", () => {
         .filter((t: object) => "waitsForSenderSince" in t).length;
 
     await send("One");
-    await setAccounts({ ann: WORKING }, true);
+    setAccounts({ ann: WORKING }, true);
     expect(await listen()).toBeNull();
     expect(await waits()).toBe(0);
-    await setAccounts({ ann: WORKING });
+    setAccounts({ ann: WORKING });
     const work = await listen();
     expect(JSON.stringify(work)).toContain("One");
 
     await send("Two");
-    await setAccounts({ ann: READING });
+    setAccounts({ ann: READING });
     expect(await listen()).toBeNull();
     expect(await waits()).toBe(1);
     // Somebody has to send it again then.
-    await setAccounts({ ann: WORKING });
+    setAccounts({ ann: WORKING });
     expect(await listen()).toBeNull();
   });
 
   test("whoever it no longer makes an admin loses what only an admin has", async () => {
-    await setAccounts({ ann: { ...WORKING, admin: true } });
+    setAccounts({ ann: { ...WORKING, admin: true } });
     const ann = await signIn("ann", "Ann");
     const controller = await makeKey("controller", ann);
     expect(await statusOf(controller, "/api/saved-keys")).toBe(200);
@@ -420,10 +432,10 @@ describe("while an extension signs people in", () => {
       });
     expect((await asRole()).status).toBe(200);
     expect(await roleMaySend()).toBe(true);
-    await setAccounts({}, true);
+    setAccounts({}, true);
     expect(await roleMaySend()).toBe("no-answer");
 
-    await setAccounts({ ann: WORKING });
+    setAccounts({ ann: WORKING });
     expect(await roleMaySend()).toBe(false);
     await expect(roleToken()).rejects.toThrow("Only the controller");
     expect((await asRole()).status).toBe(401);
@@ -481,7 +493,7 @@ describe("turning it on and off", () => {
       "PUT",
       `/api/access/people/${ann.key.person}/admin`,
     );
-    await setAccounts({});
+    setAccounts({});
     expect((await web.json(ann, "GET", "/api/me")).isAdmin).toBe(true);
     await choose(null, ann);
     expect(await statusOf(ann)).toBe(200);
@@ -499,7 +511,7 @@ describe("turning it on and off", () => {
   test("an extension whose code is gone leaves only the admins who are named here", async () => {
     await choose("acme-login");
     const ann = await signIn("ann", "Ann");
-    const other = await web.machine.open(web.dir, { now: () => new Date() });
+    const other = await web.machine.open(web.dir);
     // This program has no extensions.
     await expect(other.authorize.identify(ann.token)).rejects.toThrow(
       "does not say",

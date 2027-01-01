@@ -26,6 +26,7 @@ import {
   type UserMessage,
 } from "../../model/index.ts";
 import type { EventBus } from "../adapters/events/event-bus.ts";
+import type { Disk } from "../adapters/persistence/disk.ts";
 import {
   type AgentAction,
   type AgentsState,
@@ -288,6 +289,7 @@ const activeSchema = z.object({
 
 export function createAgentHub(options: {
   readonly workspaceDir: string;
+  readonly disk: Disk;
   readonly useCases: UseCases;
   readonly events: EventBus;
   readonly extensions: ExtensionHost;
@@ -296,7 +298,7 @@ export function createAgentHub(options: {
   readonly timers?: Timers;
 }): AgentHub {
   const { gate, useCases, events, workspaceDir, extensions, code } = options;
-  const { timers = TIMERS } = options;
+  const { disk, timers = TIMERS } = options;
   const cwd = dirname(workspaceDir);
   /** By local name, because another initiative can have the same id later. */
   const rooms = new Map<string, Room>();
@@ -323,9 +325,9 @@ export function createAgentHub(options: {
 
   const mayWrite = (localName: string) =>
     useCases.checkVersions.checkLocalData(localName);
-  const history = createRunHistory(workspaceDir, mayWrite);
-  const usageLog = createUsageLog(workspaceDir, mayWrite);
-  const outputs = createSavedOutputs(workspaceDir, mayWrite);
+  const history = createRunHistory(workspaceDir, disk, mayWrite);
+  const usageLog = createUsageLog(workspaceDir, disk, mayWrite);
+  const outputs = createSavedOutputs(workspaceDir, disk, mayWrite);
   const sourceDir = sourceFolder();
 
   /** Why no new task may start today, if that is so. */
@@ -970,7 +972,7 @@ export function createAgentHub(options: {
         if (!operation) {
           // All of them only read.
           return asRole(token, "read", () =>
-            runAtelierTool(name, own, { useCases, workspaceDir }),
+            runAtelierTool(name, own, { useCases, workspaceDir, disk }),
           );
         }
         const data = await asRole(

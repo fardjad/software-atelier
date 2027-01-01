@@ -29,6 +29,7 @@ import {
   HYPERAGENTIC_VALIDATORS,
   PLAYBOOK_ID,
 } from "../../model/playbook/index.ts";
+import { TEST_LAYER_RULE } from "../../model/tests/index.ts";
 import { closeIteration, listChains } from "../chains/index.ts";
 import {
   incorporateDecision,
@@ -43,6 +44,7 @@ import {
 } from "../grilling/index.ts";
 
 import { planStepTasks } from "../plans/index.ts";
+import { describeTests, importTests, showTests } from "../tests/index.ts";
 
 const archive = {
   ...HYPERAGENTIC_ARCHIVE_POLICY,
@@ -80,6 +82,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
     { id: "diagrams", label: "Diagrams", collection: "diagrams", order: 30 },
     { id: "glossary", label: "Glossary", collection: "glossary", order: 40 },
     { id: "sources", label: "Sources", collection: "sources", order: 50 },
+    { id: "tests", label: "Tests", collection: "tests", order: 60 },
   ],
   alignment: HYPERAGENTIC_ALIGNMENT_POLICY,
   archive,
@@ -324,6 +327,9 @@ Its phases are Discover, Discuss, Model, and Plan. Its command is \`atelier hype
 - \`report\` (one record, so leave out its id): the build report, which says what came of the plan
 - \`measures\`: the observed results matched by id to the measure definitions on the plan
 - \`assessment\` (one record, so leave out its id): the summary and optional outcome of those results
+- \`tests\` (one record): all tests of the project, by layer of the test pyramid. Only change it with \`import-tests\` and \`describe-tests\`, and read it with \`show-tests\`
+
+${TEST_LAYER_RULE}
 
 ${RECORD_MEASURES_INSTRUCTIONS}
 
@@ -389,6 +395,9 @@ export const hyperagenticBundle: PlaybookBundle = {
     saveGrillingRound,
     continueGrilling,
     stopGrilling,
+    importTests,
+    describeTests,
+    showTests,
   ],
   roles: HYPERAGENTIC_ROLES,
   signalActions: [

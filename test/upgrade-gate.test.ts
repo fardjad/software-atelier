@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cp, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   assertCurrentVersions,
   CORE_DATA_VERSION,
@@ -10,26 +8,34 @@ import {
   WorkspaceVersionError,
 } from "../src/application/workspace/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";
 import { createRunHistory } from "../src/infrastructure/web-server/run-history.ts";
 import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import { localNameOf } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
+import { cleanUpAgents, setUpAgents } from "./support/agent-harness.ts";
 import type { UseCases } from "./support/atelier.ts";
+import { moveTime } from "./support/clock.ts";
+import { testDisk } from "./support/memory-disk.ts";
 import { runHere, startHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
+import { testTimers } from "./support/timers.ts";
+import { until } from "./support/turns.ts";
 import {
   closeWebApps,
   startWebAppOfSam,
   webAppFor,
 } from "./support/web-app.ts";
+import {
+  contentOf,
+  newWorkspace,
+  repositoryOf,
+  savedFile,
+  savedFiles,
+} from "./support/workspace.ts";
 
-const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
+  await cleanUpAgents();
   await closeWebApps();
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
 const PLAYBOOK = EMBEDDED_PLAYBOOK_BUNDLES[0]?.manifest;
@@ -42,15 +48,9 @@ function open(dir: string) {
   return { useCases, events };
 }
 
-async function folder() {
-  const root = await mkdtemp(join(tmpdir(), "atelier-gate-"));
-  cleanups.push(() => rm(root, { recursive: true, force: true }));
-  return join(root, ".atelier");
-}
-
 /** A workspace with an initiative A that has a comment for an agent. */
 async function workspace(title = "Payments") {
-  const dir = await folder();
+  const dir = newWorkspace();
   const { useCases } = open(dir);
   const initiative = await useCases.manageInitiatives.createInitiative({
     title,
@@ -76,20 +76,24 @@ async function sendComment(useCases: UseCases) {
   return comment;
 }
 
-const read = (path: string) => Bun.file(path).json();
+const read = async (path: string) => JSON.parse(await testDisk.read(path));
+const writeText = async (path: string, text: string) => {
+  await testDisk.makeFolder(dirname(path));
+  await testDisk.write(path, text);
+};
 const write = (path: string, value: unknown) =>
-  Bun.write(path, JSON.stringify(value));
+  writeText(path, JSON.stringify(value));
 const settingsOf = (dir: string, id: string) =>
   join(dir, "initiatives", id, "initiative.json");
 
 /** Removes the versions in Git, as in a workspace from version 0.2.0. */
 async function ageGit(dir: string) {
-  await rm(join(dir, "workspace.json"), { force: true });
-  for (const id of await readdir(join(dir, "initiatives"))) {
+  await testDisk.removeTree(join(dir, "workspace.json"));
+  for (const id of await testDisk.list(join(dir, "initiatives"))) {
     const { playbookDataVersion: _version, ...settings } = await read(
       settingsOf(dir, id),
     );
-    await rm(settingsOf(dir, id));
+    await testDisk.unlink(settingsOf(dir, id));
     await write(join(dir, "initiatives", id, "workspace.json"), {
       id,
       ...settings,
@@ -97,37 +101,8 @@ async function ageGit(dir: string) {
     });
   }
 }
-const ageLocal = (dir: string) => rm(join(dir, ".local", "versions.json"));
-
-/** The content of every file, except the lock, which has none. */
-async function contentOf(dir: string) {
-  const files = await readdir(dir, { recursive: true, withFileTypes: true });
-  const entries = await Promise.all(
-    files
-      .filter((f) => f.isFile() && !f.name.startsWith("write.lock"))
-      .map(async (f) => {
-        const path = join(f.parentPath, f.name);
-        return [path.slice(dir.length), await Bun.file(path).text()] as const;
-      }),
-  );
-  return Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b)));
-}
-
-function start(dir: string, ...args: readonly string[]) {
-  const proc = Bun.spawn(
-    [
-      process.execPath,
-      ...BUN_OPTIONS,
-      ...testProgram(...args, "--workspace", dir),
-    ],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  cleanups.push(async () => {
-    proc.kill();
-    await proc.exited;
-  });
-  return proc;
-}
+const ageLocal = (dir: string) =>
+  testDisk.unlink(join(dir, ".local", "versions.json"));
 
 async function cli(dir: string, ...args: readonly string[]) {
   const { out, err, code } = await runHere([...args, "--workspace", dir]);
@@ -147,12 +122,12 @@ async function gateOf(dir: string): Promise<WorkspaceVersionError | null> {
 
 /** Renames the settings, and sets the versions as the last section of the prompt says. */
 async function setVersions(dir: string, prompt: string) {
-  for (const id of await readdir(join(dir, "initiatives"))) {
+  for (const id of await testDisk.list(join(dir, "initiatives"))) {
     const old = join(dir, "initiatives", id, "workspace.json");
-    if (!(await Bun.file(old).exists())) continue;
+    if (!testDisk.kind(old)) continue;
     const { id: _id, playbookVersion: _old, ...settings } = await read(old);
     await write(settingsOf(dir, id), settings);
-    await rm(old);
+    await testDisk.unlink(old);
     prompt = prompt.replaceAll(
       `\`initiatives/<new id>/initiative.json\` of "${settings.title}"`,
       `\`initiatives/${id}/initiative.json\``,
@@ -169,9 +144,91 @@ async function setVersions(dir: string, prompt: string) {
   for (const [, file, json] of end.matchAll(
     /Write this into `([^`]+)`[\s\S]*?```json\n([\s\S]*?)\n```/g,
   )) {
-    await Bun.write(join(dir, file ?? ""), json ?? "");
+    await writeText(join(dir, file ?? ""), json ?? "");
   }
 }
+
+test("a branch that is not upgraded stops programs that run", async () => {
+  const { dir, a } = await workspace();
+  const { useCases, events } = open(dir);
+  const { claimId } = (await useCases.claimTasks.claimNext())?.signal ?? {};
+  await useCases.claimTasks.release(
+    (await useCases.readSnapshot.getSnapshot()).signals[0]?.id ?? "",
+    claimId,
+  );
+  // Another agent has it, so that the listener waits.
+  await useCases.claimTasks.claimNext();
+  const { server, close, fetch } = await startWebAppOfSam({
+    useCases,
+    events,
+    workspaceDir: dir,
+    port: 0,
+    selfDev: false,
+  });
+  const url = `http://localhost:${server.port}/api`;
+  const timers = testTimers();
+  const listener = startHere([
+    ...["listen", "--agent", "t", "--initiative", a],
+    ...["--workspace", dir],
+  ]);
+  const controller = startHere(
+    ["controller", "--initiative", a, "--workspace", dir],
+    { timers },
+  );
+  await until("both run", async () => {
+    await timers.moveOn(100);
+    const { agents } = (await (
+      await fetch(`${url}/initiatives/${a}`)
+    ).json()) as {
+      readonly agents: { readonly external: readonly unknown[] };
+    };
+    const active = await useCases.manageInstances.getActiveAgents();
+    return agents.external.length > 0 && active[a] !== undefined;
+  });
+
+  const heard: string[] = [];
+  events.subscribe((e) => heard.push(e.type));
+  // The initiative is still there, so only the version can stop them.
+  await write(join(dir, "workspace.json"), { coreDataVersion: 8 });
+  const [reason = ""] = (await gateOf(dir))?.message.split("\n") ?? [];
+  expect(reason).toContain("saved by an older version");
+  expect(await listener.ended).toBe(1);
+  expect(listener.err()).toContain(reason);
+  expect(await controller.ended).toBe(1);
+  expect(controller.err()).toContain(reason);
+
+  await ageGit(dir);
+  const { prompt = "" } = (await gateOf(dir)) ?? {};
+  const git = await contentOf(dir, "initiatives");
+  const refused = await fetch(`${url}/initiatives/${a}/pages`, {
+    method: "POST",
+    body: JSON.stringify({
+      slug: "new",
+      phase: "discuss",
+      title: "New",
+      summary: "",
+      body: "",
+    }),
+  });
+  expect(refused.status).toBe(503);
+  expect(await refused.json()).toMatchObject({ versionsDiffer: true, prompt });
+  expect((await fetch(`${url}/initiatives`)).status).toBe(503);
+  // Open tabs load again, and then they get this answer.
+  await until("the news", () => heard.includes("workspace-updated"));
+  expect(await contentOf(dir, "initiatives")).toEqual(git);
+  expect(testDisk.kind(join(dir, "workspace.json"))).toBeNull();
+
+  await setVersions(dir, prompt);
+  expect((await fetch(`${url}/initiatives/${a}`)).status).toBe(200);
+  await close();
+});
+
+test("a controller that connects again is refused if the workspace got older", async () => {
+  const { dir, connect } = await setUpAgents();
+  await write(join(dir, "workspace.json"), { coreDataVersion: 8 });
+  const { refused } = connect();
+  expect(await until("the refusal", refused)).toContain("another version");
+});
 
 describe("an older workspace", () => {
   test("stops everything that opens it, and is not changed", async () => {
@@ -212,14 +269,14 @@ describe("an older workspace", () => {
     );
     expect([listened.code, listened.stdout]).toEqual([1, ""]);
     expect(listened.stderr).toContain("older version of Atelier");
-  }, 20_000);
+  });
 
   test("says what the login needs, and keeps the drift from before", async () => {
     const { dir, a } = await workspace();
     await write(join(dir, "workspace.json"), { coreDataVersion: 8 });
     const versions = join(dir, ".local", "versions.json");
-    const text = await Bun.file(versions).text();
-    await Bun.write(
+    const text = await testDisk.read(versions);
+    await testDisk.write(
       versions,
       text.replaceAll(/"coreDataVersion": \d+/g, '"coreDataVersion": 8'),
     );
@@ -273,7 +330,7 @@ describe("an older workspace", () => {
     const { dir, a } = await workspace();
     await ageGit(dir);
     const before = await contentOf(dir);
-    const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
+    const repo = repositoryOf(dir);
     const page = {
       slug: "x",
       phase: "discuss",
@@ -298,7 +355,7 @@ describe("an older workspace", () => {
   });
 
   test("from before 0.2.0 is not taken for a new one", async () => {
-    const dir = await folder();
+    const dir = newWorkspace();
     // Early versions saved the only initiative there.
     await write(join(dir, "workspace.json"), { id: "ws-1", title: "Old" });
     expect((await gateOf(dir))?.prompt).toContain("older than 0.2.0");
@@ -325,10 +382,10 @@ test("a newer workspace asks for a newer Atelier, without a prompt", async () =>
 describe("data in Git and on this machine", () => {
   test("a clone opens, and its local data gets the versions", async () => {
     const { dir, nameOfA } = await workspace();
-    await rm(join(dir, ".local"), { recursive: true });
+    await testDisk.removeTree(join(dir, ".local"));
     // Atelier and a listener create these before there is any data.
     await write(join(dir, ".local", "agents", "external.json"), []);
-    await Bun.write(join(dir, ".local", ".gitignore"), "*\n");
+    await writeText(join(dir, ".local", ".gitignore"), "*\n");
     await webAppFor(dir);
     const { code } = await cli(
       dir,
@@ -351,12 +408,12 @@ describe("data in Git and on this machine", () => {
 
   test("an initiative that arrives through Git opens next to others", async () => {
     const { dir, nameOfA } = await workspace();
+    moveTime(1);
     const other = await workspace("Billing");
-    await cp(
-      join(other.dir, "initiatives", other.a),
-      join(dir, "initiatives", other.a),
-      { recursive: true },
-    );
+    const arrives = join("initiatives", other.a);
+    for (const path of await savedFiles(other.dir, arrives)) {
+      await writeText(join(dir, path), await savedFile(other.dir, path).text());
+    }
     expect(await gateOf(dir)).toBeNull();
     const { useCases } = open(dir);
     await useCases.contentChanges.inInitiative(other.a, () =>
@@ -372,7 +429,7 @@ describe("data in Git and on this machine", () => {
   test("only the data in Git is old", async () => {
     const { dir } = await workspace();
     await ageGit(dir);
-    const local = await contentOf(join(dir, ".local"));
+    const local = await contentOf(dir, ".local");
     const { prompt = "" } = (await gateOf(dir)) ?? {};
     expect(prompt).toContain("`.local/` is current. Do not change it.");
     expect(prompt).toContain("data in Git\n");
@@ -380,7 +437,7 @@ describe("data in Git and on this machine", () => {
     expect(prompt).not.toContain("Write this into `.local/");
     await setVersions(dir, prompt);
     expect(await gateOf(dir)).toBeNull();
-    expect(await contentOf(join(dir, ".local"))).toEqual(local);
+    expect(await contentOf(dir, ".local")).toEqual(local);
   });
 
   test("only the data on this machine is old", async () => {
@@ -414,8 +471,8 @@ describe("an initiative that is only on another branch", () => {
         model: "m",
       });
     });
-    await createUsageLog(dir).add(nameOfB, {
-      at: new Date().toISOString(),
+    await createUsageLog(dir, testDisk).add(nameOfB, {
+      at: "2026-06-01T12:00:00.000Z",
       roleId: "hyperagentic.editor",
       instanceId: "editor-1",
       model: "m",
@@ -425,7 +482,7 @@ describe("an initiative that is only on another branch", () => {
       output: 1,
       cost: 2,
     });
-    await createRunHistory(dir).add(nameOfB, "run-1", []);
+    await createRunHistory(dir, testDisk).add(nameOfB, "run-1", []);
     const folderOfB = join(dir, "initiatives", b);
     const elsewhere = join(dir, "..", b);
     return {
@@ -433,8 +490,8 @@ describe("an initiative that is only on another branch", () => {
       a,
       b,
       comment,
-      leave: () => rename(folderOfB, elsewhere),
-      back: () => rename(elsewhere, folderOfB),
+      leave: () => testDisk.rename(folderOfB, elsewhere),
+      back: () => testDisk.rename(elsewhere, folderOfB),
       /** From the file, because nobody sees it while B is away. */
       signalOfB: async () =>
         (
@@ -470,7 +527,7 @@ describe("an initiative that is only on another branch", () => {
     const first = (await gateOf(dir))?.prompt ?? "";
     expect(first).toContain(a);
     expect(first).not.toContain(b);
-    const before = await contentOf(join(dir, ".local", "agents"));
+    const before = await contentOf(dir, ".local/agents");
     await setVersions(dir, first);
     expect(await gateOf(dir)).toBeNull();
     // The upgraded workspace is used before the other branch is.
@@ -485,91 +542,10 @@ describe("an initiative that is only on another branch", () => {
     expect(second).not.toContain("Core: shared data");
     await setVersions(dir, second);
     expect(await gateOf(dir)).toBeNull();
-    expect(await contentOf(join(dir, ".local", "agents"))).toEqual(before);
+    expect(await contentOf(dir, ".local/agents")).toEqual(before);
     expect((await signalOfB())?.tasks[0]?.status).toBe("ready");
   });
 });
-
-test("a branch that is not upgraded stops programs that run", async () => {
-  const { dir, a } = await workspace();
-  const { useCases, events } = open(dir);
-  const { claimId } = (await useCases.claimTasks.claimNext())?.signal ?? {};
-  await useCases.claimTasks.release(
-    (await useCases.readSnapshot.getSnapshot()).signals[0]?.id ?? "",
-    claimId,
-  );
-  // Another agent has it, so that the listener waits.
-  await useCases.claimTasks.claimNext();
-  const { server, close, fetch } = await startWebAppOfSam({
-    useCases,
-    events,
-    workspaceDir: dir,
-    port: 0,
-    selfDev: false,
-  });
-  cleanups.push(close);
-  const url = `http://localhost:${server.port}/api`;
-  const listener = startHere([
-    ...["listen", "--agent", "t", "--initiative", a],
-    ...["--workspace", dir],
-  ]);
-  cleanups.push(listener.stop);
-  const controller = start(
-    dir,
-    "controller",
-    "--initiative",
-    a,
-    "--port",
-    `${server.port}`,
-  );
-  const runs = async () => {
-    const { agents } = (await (
-      await fetch(`${url}/initiatives/${a}`)
-    ).json()) as {
-      readonly agents: { readonly external: readonly unknown[] };
-    };
-    const active = await useCases.manageInstances.getActiveAgents();
-    return agents.external.length > 0 && active[a] !== undefined;
-  };
-  for (const end = Date.now() + 10_000; !(await runs()); ) {
-    if (Date.now() > end) throw new Error("They did not start");
-    await Bun.sleep(2);
-  }
-
-  const heard: string[] = [];
-  events.subscribe((e) => heard.push(e.type));
-  await ageGit(dir);
-  const { message = "", prompt = "" } = (await gateOf(dir)) ?? {};
-  // They can stop at the first old file, and then the instructions after it are shorter.
-  const [reason = ""] = message.split("\n");
-  expect(reason).toContain("saved by an older version");
-  expect(await listener.ended).toBe(1);
-  expect(listener.err()).toContain(reason);
-  expect(await controller.exited).toBe(1);
-  expect(await new Response(controller.stderr).text()).toContain(reason);
-
-  const git = await contentOf(join(dir, "initiatives"));
-  const refused = await fetch(`${url}/initiatives/${a}/pages`, {
-    method: "POST",
-    body: JSON.stringify({
-      slug: "new",
-      phase: "discuss",
-      title: "New",
-      summary: "",
-      body: "",
-    }),
-  });
-  expect(refused.status).toBe(503);
-  expect(await refused.json()).toMatchObject({ versionsDiffer: true, prompt });
-  expect((await fetch(`${url}/initiatives`)).status).toBe(503);
-  // Open tabs load again, and then they get this answer.
-  while (!heard.includes("workspace-updated")) await Bun.sleep(2);
-  expect(await contentOf(join(dir, "initiatives"))).toEqual(git);
-  expect(await Bun.file(join(dir, "workspace.json")).exists()).toBe(false);
-
-  await setVersions(dir, prompt);
-  expect((await fetch(`${url}/initiatives/${a}`)).status).toBe(200);
-}, 30_000);
 
 describe("Playbooks", () => {
   const CURRENT: StoredVersions = {
@@ -675,9 +651,8 @@ describe("Playbooks", () => {
   /** Changes the Playbook of A to one from the extension `x`. */
   async function withExtension(files: Readonly<Record<string, string>>) {
     const { dir, a, nameOfA } = await workspace();
-    await mkdir(join(dir, "extensions", "x"), { recursive: true });
     for (const [name, text] of Object.entries(files)) {
-      await Bun.write(join(dir, "extensions", "x", name), text);
+      await savedFile(dir, "extensions", "x", name).write(text);
     }
     const settings = await read(settingsOf(dir, a));
     await write(settingsOf(dir, a), {

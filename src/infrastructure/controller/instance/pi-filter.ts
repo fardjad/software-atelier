@@ -1,12 +1,11 @@
 /**
  * Keeps Pi's interface to what fits an instance that Atelier manages. It only uses public hooks of
  * Pi. If an update of Pi changes one of them, this could stop working without an error, so
- * `pi-filter.test.ts` types every command into the real interface.
+ * `test/real/pi-filter.real.ts` types into the real interface.
  */
 import {
   CustomEditor,
   type ExtensionAPI,
-  type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 
@@ -97,18 +96,22 @@ const BLOCKED_ACTIONS = new Set([
   "app.suspend",
 ]);
 
-export const createPiFilter = (host: FilterHost) => (pi: ExtensionAPI) => {
-  let clearing = false;
+/** Which of the texts that somebody types are for Pi. */
+export function createRules(
+  host: Pick<FilterHost, "shutDown" | "noShell" | "off">,
+  /** The commands that are not from Pi itself. */
+  added: () => readonly string[],
+) {
   // Pi runs its own command also if an extension or a template has the same name.
   const isOwn = (name: string) =>
-    !PI_COMMANDS.has(name) && pi.getCommands().some((c) => c.name === name);
+    !PI_COMMANDS.has(name) && added().includes(name);
   const isOff = (name: string) =>
     !isOwn(name) &&
     name !== "quit" &&
     (!ALLOWED.has(name) || host.off?.[name] !== undefined);
 
   /** Why this text is not for Pi, "" if it was handled here, or undefined to let it through. */
-  const check = (text: string, ctx: ExtensionContext): string | undefined => {
+  const check = (text: string, isIdle: () => boolean): string | undefined => {
     if (text.startsWith("!")) return host.noShell;
     const name = /^\/([a-z][\w:.-]*)(?=\s|$)/i.exec(text)?.[1];
     if (!name) return undefined;
@@ -120,11 +123,19 @@ export const createPiFilter = (host: FilterHost) => (pi: ExtensionAPI) => {
     if (isOff(name)) {
       return `/${name} is not available here. ${host.off?.[name] ?? REASONS[name] ?? ""}`.trim();
     }
-    if (IDLE_ONLY.has(name) && !isOwn(name) && !ctx.isIdle()) {
+    if (IDLE_ONLY.has(name) && !isOwn(name) && !isIdle()) {
       return `Stop the task first to use /${name}.`;
     }
     return undefined;
   };
+  return { isOff, check };
+}
+
+export const createPiFilter = (host: FilterHost) => (pi: ExtensionAPI) => {
+  let clearing = false;
+  const { isOff, check } = createRules(host, () =>
+    pi.getCommands().map((c) => c.name),
+  );
 
   pi.registerCommand(CLEAR_COMMAND, {
     description: "Empty the context of this instance",
@@ -178,7 +189,7 @@ export const createPiFilter = (host: FilterHost) => (pi: ExtensionAPI) => {
         host.onInterface?.(tui);
         /** Runs `next` unless the text is not for Pi. */
         const guard = (text: string, next: () => void) => {
-          const why = check(text.trim(), ctx);
+          const why = check(text.trim(), () => ctx.isIdle());
           if (why === undefined) {
             next();
             return;

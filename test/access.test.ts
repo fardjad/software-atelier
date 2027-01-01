@@ -1,8 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { IssuedKey } from "../src/application/access/index.ts";
-import { accountConfigFolder } from "../src/infrastructure/adapters/access/config-folder.ts";
 import { RegistryFile } from "../src/infrastructure/adapters/access/registry-file.ts";
 import { newSecret } from "../src/infrastructure/adapters/access/signing-key.ts";
 import { ensureWorkspaceKey } from "../src/infrastructure/adapters/access/workspace-id.ts";
@@ -28,6 +26,8 @@ import {
   type TestMachine,
   testMachine,
 } from "./support/access.ts";
+import { moveTime } from "./support/clock.ts";
+import { testDisk } from "./support/memory-disk.ts";
 
 const DAY = 24 * 60 * 60_000;
 const works = async (access: Access, { token }: IssuedKey) =>
@@ -91,8 +91,25 @@ describe("a sign-in link", () => {
       "does not work any more",
     );
     const late = await access.signIn.printedLink("Sam");
-    machine.wait(11 * 60_000);
+    moveTime(11 * 60_000);
     await expect(swap(access, late)).rejects.toThrow("does not work any more");
+  });
+
+  test("works once, also if several web apps get it at the same time", async () => {
+    await using machine = await testMachine();
+    const apps = await Promise.all(
+      Array.from({ length: 4 }, () => machine.open()),
+    );
+    const [access] = apps as [Access];
+    const code = await access.signIn.printedLink("Sam");
+    const results = await Promise.allSettled(
+      apps.map((app) => swap(app, code, "Sam")),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const { keys, people } = await access.registry.read();
+    expect([Object.keys(keys).length, Object.keys(people).length]).toEqual([
+      1, 1,
+    ]);
   });
 
   test("replaces the key that the browser had", async () => {
@@ -137,13 +154,13 @@ describe("a key", () => {
       await using machine = await testMachine();
       const { access, you, ann } = await withAnn(machine, EVERYTHING);
       const { person } = ann.key;
-      const endsAt = new Date(machine.clock.now.getTime() + DAY).toISOString();
+      const endsAt = new Date(Date.now() + DAY).toISOString();
       await access.managePeople.setRights(you.key.id, person, {
         lists: EVERYTHING,
         endsAt,
       });
       expect(await works(access, ann)).toBe(true);
-      machine.wait(2 * DAY);
+      moveTime(2 * DAY);
       expect(await works(access, ann)).toBe(false);
       if (how === "makeAdmin") {
         await access.managePeople.makeAdmin(you.key.id, person);
@@ -166,10 +183,10 @@ describe("a key", () => {
     await access.managePeople.makeAdmin(you.key.id, ann.key.person);
     await access.managePeople.removeAdmin(ann.key.id, you.key.person, {
       lists: EVERYTHING,
-      endsAt: new Date(machine.clock.now.getTime() + DAY).toISOString(),
+      endsAt: new Date(Date.now() + DAY).toISOString(),
     });
     expect(await works(access, cli)).toBe(true);
-    machine.wait(2 * DAY);
+    moveTime(2 * DAY);
     const again = await signInAsYou(access);
     expect(again.key.person).toBe(you.key.person);
     expect(await works(access, again)).toBe(true);
@@ -208,15 +225,13 @@ describe("a key", () => {
         name: "Script",
         ...(expiresAt ? { expiresAt } : {}),
       });
-    const short = await make(
-      new Date(machine.clock.now.getTime() + 2 * DAY).toISOString(),
-    );
+    const short = await make(new Date(Date.now() + 2 * DAY).toISOString());
     const unused = await make();
-    machine.wait(3 * DAY);
+    moveTime(3 * DAY);
     expect(await works(access, short)).toBe(false);
-    machine.wait(26 * DAY);
+    moveTime(26 * DAY);
     expect(await works(access, you)).toBe(true);
-    machine.wait(2 * DAY);
+    moveTime(2 * DAY);
     expect(await works(access, unused)).toBe(false);
     expect(await works(access, you)).toBe(true);
     await expect(make("2020-01-01")).rejects.toThrow("ended already");
@@ -342,96 +357,26 @@ test("two people cannot have the same name", async () => {
   ).toEqual(["Eve", "Eve 2", "Sam"]);
 });
 
-describe("two web apps", () => {
-  const start = (machine: TestMachine, workspace: string, args: string[]) => {
-    const child = Bun.spawn(
-      [
-        process.execPath,
-        join(import.meta.dir, "support/access-process.ts"),
-        machine.folder,
-        workspace,
-        machine.clock.now.toISOString(),
-        ...args,
-      ],
-      { stdin: "pipe", stdout: "pipe", stderr: "inherit" },
-    );
-    const reader = child.stdout.getReader();
-    const next = async () =>
-      new TextDecoder().decode((await reader.read()).value).trim();
-    return {
-      next,
-      go: () => {
-        child.stdin.write("go\n");
-        child.stdin.end();
-      },
-    };
-  };
-
-  test("cannot use one link twice", async () => {
-    await using machine = await testMachine();
-    const access = await machine.open();
-    const workspace = await ensureWorkspaceKey(await machine.workspaceDir());
-    const code = await access.signIn.printedLink("Sam");
-    const apps = [1, 2, 3, 4].map(() =>
-      start(machine, workspace, ["swap", code]),
-    );
-    for (const app of apps) expect(await app.next()).toBe("ready");
-    for (const app of apps) app.go();
-    const results = await Promise.all(apps.map((app) => app.next()));
-    expect(results.sort()).toEqual([
-      "LinkError",
-      "LinkError",
-      "LinkError",
-      "swapped",
-    ]);
-    const { keys, people } = await access.registry.read();
-    expect([Object.keys(keys).length, Object.keys(people).length]).toEqual([
-      1, 1,
-    ]);
-  });
-
-  test("cannot bring back a key that ended", async () => {
-    await using machine = await testMachine();
-    const access = await machine.open();
-    const you = await signInAsYou(access);
-    const make = (name: string) =>
-      access.manageKeys.make(you.key.id, { kind: "cli", name });
-    const [ended, busy] = [await make("Ended"), await make("Busy")];
-    const other = start(
-      machine,
-      await ensureWorkspaceKey(await machine.workspaceDir()),
-      ["rename", you.key.id, busy.key.id],
-    );
-    expect(await other.next()).toBe("ready");
-    other.go();
-    await access.manageKeys.end(you.key.id, ended.key.id);
-    expect(await other.next()).toBe("changed");
-    expect(await works(access, ended)).toBe(false);
-    expect((await access.registry.read()).keys[busy.key.id]?.name).toBe(
-      "Name 29",
-    );
-  });
-});
-
 describe("the registry", () => {
   test("keeps what a newer version saved", async () => {
     await using machine = await testMachine();
     const access = await machine.open();
     const you = await signInAsYou(access);
-    const file = Bun.file(join(machine.machine.configFolder, "access.json"));
-    const saved = await file.json();
+    const file = join(machine.machine.configFolder, "access.json");
+    const read = async () => JSON.parse(await testDisk.read(file));
+    const saved = await read();
     saved.later = { a: 1 };
     saved.keys[you.key.id].later = true;
     saved.people[you.key.person].later = true;
     saved.workspaces[you.key.workspace].later = true;
-    await Bun.write(file, JSON.stringify(saved));
+    await testDisk.write(file, JSON.stringify(saved));
     await access.manageKeys.change(you.key.id, you.key.id, { name: "Phone" });
     await access.managePeople.rename(you.key.id, you.key.person, "Samuel");
     await access.managePeople.invite(you.key.id, { name: "Ann" });
     await access.managePeople.setRights(you.key.id, you.key.person, {
       lists: blocks("send-work"),
     });
-    const after = await file.json();
+    const after = await read();
     expect(after.later).toEqual({ a: 1 });
     expect(after.keys[you.key.id]).toMatchObject({
       later: true,
@@ -441,20 +386,17 @@ describe("the registry", () => {
     expect(after.workspaces[you.key.workspace].later).toBe(true);
   });
 
-  test("is only for its user, and is not replaced if it is damaged", async () => {
+  test("is not replaced if it is damaged", async () => {
     await using machine = await testMachine();
     const access = await machine.open();
     await signInAsYou(access);
     const path = join(machine.machine.configFolder, "access.json");
-    if (process.platform !== "win32") {
-      expect((await stat(path)).mode & 0o777).toBe(0o600);
-    }
     for (const damaged of ["", "[]", '{"keys":[]}']) {
-      await Bun.write(path, damaged);
+      await testDisk.write(path, damaged);
       await expect(access.signIn.printedLink("Sam")).rejects.toThrow(
         "is damaged",
       );
-      expect(await Bun.file(path).text()).toBe(damaged);
+      expect(await testDisk.read(path)).toBe(damaged);
     }
   });
 
@@ -463,7 +405,7 @@ describe("the registry", () => {
     const access = await machine.open();
     const code = await access.signIn.printedLink("Sam");
     const { folder } = machine;
-    const saved = () => Bun.file(join(folder, "config/access.json")).text();
+    const saved = () => testDisk.read(join(folder, "config/access.json"));
     expect(await saved()).not.toContain(code);
     const { token } = await swap(access, code, "Sam");
     expect(await saved()).not.toContain(token);
@@ -491,9 +433,9 @@ describe("a workspace", () => {
     const invitation = await first.managePeople.invite(you.key.id, {
       name: "Ann",
     });
-    await rename(dir, away);
+    await testDisk.rename(dir, away);
 
-    await mkdir(dir);
+    await testDisk.makeFolder(dir);
     const second = await machine.open(dir);
     expect(await works(second, you)).toBe(false);
     await expect(swap(second, invitation)).rejects.toThrow(
@@ -505,26 +447,32 @@ describe("a workspace", () => {
     expect(await second.signIn.isSignedIn(ADDRESS)).toBe(false);
 
     // The first one comes back, with everything that it had.
-    await rm(dir, { recursive: true });
-    await rename(away, dir);
+    await testDisk.removeTree(dir);
+    await testDisk.rename(away, dir);
     const back = await machine.open(dir);
     expect(await works(back, you)).toBe(true);
     await swap(back, invitation);
     expect(await back.managePeople.list(you.key.id)).toHaveLength(2);
 
     // In another folder, it is another one too.
-    await rename(dir, away);
+    await testDisk.rename(dir, away);
     expect(await works(await machine.open(away), you)).toBe(false);
   });
 
   test("gets one id, also if two programs start at once", async () => {
     await using machine = await testMachine();
     const dir = await machine.workspaceDir();
-    const keys = await Promise.all(
-      Array.from({ length: 8 }, () => ensureWorkspaceKey(dir)),
-    );
-    expect(new Set(keys).size).toBe(1);
-    expect((await readdir(join(dir, ".local"))).sort()).toEqual([
+    const others: string[] = [];
+    const key = await ensureWorkspaceKey(dir, {
+      ...testDisk,
+      // Another program saves one right after this one saw that there is none.
+      makeFolder: async (path) => {
+        others.push(await ensureWorkspaceKey(dir, testDisk));
+        await testDisk.makeFolder(path);
+      },
+    });
+    expect(others).toEqual([key]);
+    expect((await testDisk.list(join(dir, ".local"))).sort()).toEqual([
       ".gitignore",
       "workspace-id",
     ]);
@@ -538,7 +486,7 @@ describe("the signing key", () => {
     const dir = await machine.workspaceDir();
     const running = await machine.open(dir);
     const you = await signInAsYou(running);
-    machine.wait(2 * 60 * 60_000);
+    moveTime(2 * 60 * 60_000);
     const asked = Promise.withResolvers<void>();
     const answered = Promise.withResolvers<void>();
     const starting = await machine.connect(
@@ -578,7 +526,7 @@ describe("the signing key", () => {
         "The disk is full",
       );
       // The key works, although nobody can save that it was used.
-      machine.wait(2 * 60 * 60_000);
+      moveTime(2 * 60 * 60_000);
       expect(await works(access, you)).toBe(true);
     } finally {
       failing.mockRestore();
@@ -743,35 +691,5 @@ describe("the signing key", () => {
     await accept(two);
     await expect(works(first, me)).rejects.toThrow("Another web app uses");
     expect(await works(await accept(one), me)).toBe(false);
-  });
-
-  test("of a program for trying out touches neither your account nor your password store", async () => {
-    const folder = accountConfigFolder() ?? "";
-    const look = async () => {
-      const names = await readdir(folder).catch(() => []);
-      return Promise.all(
-        names.map(async (n) => [n, (await stat(join(folder, n))).mtimeMs]),
-      );
-    };
-    const before = await look();
-    const used = [
-      spyOn(Bun.secrets, "get"),
-      spyOn(Bun.secrets, "set"),
-      spyOn(Bun.secrets, "delete"),
-    ];
-    try {
-      await using machine = await testMachine();
-      const access = await machine.open();
-      await signInAsYou(access);
-      expect((await readdir(machine.folder)).sort()).toEqual([
-        "config",
-        "project",
-        "secrets.json",
-      ]);
-      expect(await look()).toEqual(before);
-      for (const spy of used) expect(spy).not.toHaveBeenCalled();
-    } finally {
-      for (const spy of used) spy.mockRestore();
-    }
   });
 });

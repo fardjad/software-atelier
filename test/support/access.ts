@@ -1,5 +1,3 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { trialMachine } from "../../scripts/trial-machine.ts";
 import { ensureWorkspaceKey } from "../../src/infrastructure/adapters/access/workspace-id.ts";
@@ -8,6 +6,7 @@ import {
   createAccess,
 } from "../../src/infrastructure/shared/access.ts";
 import { CORE_PERMISSIONS } from "../../src/model/index.ts";
+import { temporaryFolder, testDisk } from "./memory-disk.ts";
 
 export const ADDRESS = "http://localhost:4173";
 
@@ -19,12 +18,11 @@ export const NO_ROLES = {
 
 /** A machine of its own, which touches neither your account nor your password store. */
 export async function testMachine() {
-  const folder = await mkdtemp(join(tmpdir(), "atelier-access-"));
-  const machine = trialMachine(folder);
-  const clock = { now: new Date("2026-06-01T12:00:00.000Z") };
+  const folder = await temporaryFolder();
+  const machine = trialMachine(folder, { disk: testDisk });
   const workspaceDir = async (name = "project") => {
     const dir = join(folder, name, ".atelier");
-    await mkdir(dir, { recursive: true });
+    await testDisk.makeFolder(dir);
     return dir;
   };
   type Options = Partial<Parameters<typeof createAccess>[0]>;
@@ -32,17 +30,18 @@ export async function testMachine() {
   const connect = async (options: Options = {}, dir?: string) =>
     createAccess({
       ...machine,
-      workspace: await ensureWorkspaceKey(dir ?? (await workspaceDir())),
+      workspace: await ensureWorkspaceKey(
+        dir ?? (await workspaceDir()),
+        testDisk,
+      ),
       workspaceDir: dir ?? (await workspaceDir()),
       permissions: () => CORE_PERMISSIONS,
       roles: NO_ROLES,
-      now: () => clock.now,
       ...options,
     });
   return {
     folder,
     machine,
-    clock,
     workspaceDir,
     connect,
     /** What a web app of this workspace uses, as after `serve` has started. */
@@ -51,10 +50,7 @@ export async function testMachine() {
       await access.signingKey.open();
       return access;
     },
-    wait: (ms: number) => {
-      clock.now = new Date(clock.now.getTime() + ms);
-    },
-    [Symbol.asyncDispose]: () => rm(folder, { recursive: true, force: true }),
+    [Symbol.asyncDispose]: () => testDisk.removeTree(folder),
   };
 }
 

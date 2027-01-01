@@ -78,10 +78,5 @@ test("a name becomes an id that a listener accepts", () => {
 test("a text with special characters is one word for a shell", () => {
   expect(shellQuote("/home/me/.atelier")).toBe("/home/me/.atelier");
   const text = "it's $HOME `x`";
-  const { stdout } = Bun.spawnSync([
-    "sh",
-    "-c",
-    `printf %s ${shellQuote(text)}`,
-  ]);
-  expect(stdout.toString()).toBe(text);
+  expect(shellQuote(text)).toBe("'it'\\''s $HOME `x`'");
 });

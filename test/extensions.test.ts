@@ -1,14 +1,10 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { registerExtensionPlaybooks } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
-import {
-  allowExtensions,
-  loadExtensions,
-  testProgram,
-} from "./support/allowed-extensions.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { loadExtensions } from "./support/allowed-extensions.ts";
+import { testDisk } from "./support/memory-disk.ts";
 import { runHere, startHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import {
@@ -16,6 +12,7 @@ import {
   startWebAppOfSam,
   webAppFor,
 } from "./support/web-app.ts";
+import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -46,11 +43,9 @@ export const playbookBundle = {
 `;
 
 async function workspace(extensions: Readonly<Record<string, string>>) {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-ext-"));
-  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  const dir = newWorkspace();
   for (const [name, code] of Object.entries(extensions)) {
-    await mkdir(join(dir, "extensions", name), { recursive: true });
-    await Bun.write(join(dir, "extensions", name, "server.js"), code);
+    await savedFile(dir, "extensions", name, "server.js").write(code);
   }
   return dir;
 }
@@ -125,10 +120,10 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
     summary: "",
     body: "text",
   });
-  const settings = join(dir, "initiatives", id, "initiative.json");
-  const stored = await readFile(settings, "utf8");
+  const settings = savedFile(dir, "initiatives", id, "initiative.json");
+  const stored = await settings.text();
 
-  await rm(join(dir, "extensions", "rfc"), { recursive: true });
+  await testDisk.removeTree(join(dir, "extensions", "rfc"));
   const { useCases, events } = await open(dir);
   const { server, close, fetch } = await startWebAppOfSam({
     useCases,
@@ -158,17 +153,21 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
     },
   );
   expect(res.status).toBe(400);
-  expect(await readFile(settings, "utf8")).toBe(stored);
+  expect(await settings.text()).toBe(stored);
 }, 20_000);
 
-test("a running listener continues once a broken extension is fixed", async () => {
+test("a running listener holds work back until the Playbook of its extension is loaded", async () => {
   // The mistake is in a file that the extension imports, not in the extension itself.
-  const entry = 'export { playbookBundle } from "./helper.js";';
-  const dir = await workspace({ rfc: entry });
-  const helper = join(dir, "extensions", "rfc", "helper.js");
-  await Bun.write(helper, RFC);
-  const { useCases } = await open(dir);
-  await useCases.manageInitiatives.createInitiative({
+  const dir = await workspace({
+    rfc: 'export { playbookBundle } from "./helper.js";',
+  });
+  await savedFile(dir, "extensions", "rfc", "helper.js").write(
+    "export const playbookBundle = ;",
+  );
+  const loaded = await loadExtensions(await workspace({ rfc: RFC }));
+  const useCases = openAsSam(dir, new InMemoryEventBus());
+  registerExtensionPlaybooks(useCases.loadPlaybooks, loaded);
+  const { id } = await useCases.manageInitiatives.createInitiative({
     title: "X",
     playbookId: "rfc",
   });
@@ -179,44 +178,7 @@ test("a running listener continues once a broken extension is fixed", async () =
   });
   await useCases.comments.sendQueuedComments();
 
-  await Bun.write(helper, "export const playbookBundle = ;");
-  await allowExtensions(dir);
-  /** Starts the program, and lets the test wait for what it says. */
-  const start = (...args: readonly string[]) => {
-    const child = Bun.spawn(
-      [process.execPath, ...testProgram(...args, "--workspace", dir)],
-      { stdout: "pipe", stderr: "pipe" },
-    );
-    cleanups.push(async () => {
-      child.kill("SIGKILL");
-      await child.exited;
-    });
-    const said = { out: "", err: "" };
-    for (const [key, stream] of [
-      ["out", child.stdout],
-      ["err", child.stderr],
-    ] as const) {
-      void (async () => {
-        const decoder = new TextDecoder();
-        for await (const chunk of stream) said[key] += decoder.decode(chunk);
-      })();
-    }
-    const waitFor = async (key: "out" | "err", text: string) => {
-      const until = Date.now() + 10_000;
-      while (!said[key].includes(text)) {
-        if (Date.now() > until) throw new Error(`Not said: ${said.err}`);
-        await Bun.sleep(2);
-      }
-    };
-    return { child, said, waitFor };
-  };
-  const serve = async () => {
-    const web = start("serve", "--port", "0");
-    await web.waitFor("out", "Atelier running");
-    return web.child;
-  };
-  const web = await serve();
-  const { id } = await useCases.manageInitiatives.getInitiative();
+  await webAppFor(dir);
   const listener = startHere([
     ...["listen", "--agent", "tester", "--once"],
     ...["--initiative", id, "--workspace", dir],
@@ -224,17 +186,15 @@ test("a running listener continues once a broken extension is fixed", async () =
   cleanups.push(listener.stop);
   await listener.waitFor("err", "is held back");
   expect(listener.err()).toContain('extension "rfc" was not loaded');
-
-  // The web app reads the code of an extension when it starts, so the listener waits for that.
-  await Bun.write(helper, RFC);
-  await listener.waitFor("err", "runs older code");
   expect(listener.out()).toBe("");
-  web.kill();
-  await web.exited;
-  await listener.waitFor("err", "Waiting for the web app");
-  await allowExtensions(dir);
-  await serve();
 
+  // Bun loads the code of a path only once, so the next web app has the Playbook without the file.
+  await closeWebApps();
+  await testDisk.removeTree(join(dir, "extensions", "rfc"));
+  await webAppFor(dir, [
+    ...EMBEDDED_PLAYBOOK_BUNDLES,
+    ...loaded.flatMap(({ module }) => module.playbookBundle ?? []),
+  ]);
   expect(await listener.ended).toBe(0);
   expect(JSON.parse(listener.out()).tasks[0].message).toBe("Do this");
 }, 30_000);

@@ -3,9 +3,12 @@
  * controller gives it. Everything that needs the workspace or a key is asked from the controller.
  * Only `instance/` loads the SDK of Pi, and it imports nothing of the controller.
  */
-import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Usage } from "@earendil-works/pi-ai";
+import {
+  InMemoryCredentialStore,
+  InMemoryModelsStore,
+  type Usage,
+} from "@earendil-works/pi-ai";
 import {
   createAgentSessionFromServices,
   createAgentSessionRuntime,
@@ -15,7 +18,10 @@ import {
   createToolSearchExtension,
   type ExtensionAPI,
   type ExtensionContext,
+  type ExtensionFactory,
+  type InlineExtension,
   InteractiveMode,
+  type LoadSkillsResult,
   type McpExtensionOptions,
   ModelRuntime,
   type PromptOptions,
@@ -25,6 +31,7 @@ import {
 import type { TUI } from "@earendil-works/pi-tui";
 import type { UserRequest } from "../../../model/index.ts";
 import { DEFAULT_MAX_CONTEXT_TOKENS } from "../../../model/index.ts";
+import type { Disk } from "../../adapters/persistence/disk.ts";
 import type { Entry } from "../../protocol/agents.ts";
 import type {
   AnswerCall,
@@ -74,6 +81,17 @@ export interface InstanceHost {
   /** Tells the commands of its shell which tasks they are for. */
   readonly setTasks: (taskIds: readonly string[]) => void;
   readonly timers: Timers;
+  readonly disk: Disk;
+  /** What Pi has instead of its own, which uses the files and the shell of this machine. */
+  readonly pi?: {
+    /** Adds tools that replace those of Pi with the same names, such as `read`. */
+    readonly tools: ExtensionFactory;
+    readonly sessions?: SessionManager;
+    /** Asked again for each reload. */
+    readonly skills?: () => LoadSkillsResult;
+    /** Stands for the extensions in these files. */
+    readonly extensions?: (paths: readonly string[]) => InlineExtension[];
+  };
   /** The variables that its MCP servers get. */
   readonly serverEnvironment: Readonly<Record<string, string>>;
 }
@@ -82,7 +100,7 @@ export interface InstanceHost {
 export async function runInstance(
   host: InstanceHost,
 ): Promise<{ readonly stop: () => Promise<void> }> {
-  const { timers } = host;
+  const { timers, disk } = host;
   const early: [keyof ToInstance, unknown][] = [];
   let onTold = (name: keyof ToInstance, data: unknown) => {
     early.push([name, data]);
@@ -674,9 +692,10 @@ export async function runInstance(
   let { settings, trusted } = setup;
   const agentDir = join(setup.home, "pi");
   const modelRuntime = await ModelRuntime.create({
-    authPath: join(agentDir, "auth.json"),
+    // The controller has the key and the list of models, so there is nothing to save.
+    credentials: new InMemoryCredentialStore(),
     modelsPath: null,
-    modelsStorePath: join(agentDir, "models-store.json"),
+    modelsStore: new InMemoryModelsStore(),
   });
   removeOtherProviders(modelRuntime);
   const offer = (models: InstanceStart["models"]) =>
@@ -704,7 +723,7 @@ export async function runInstance(
     ...(mayEdit ? [] : ["edit", "write"]),
   ];
   /** Pi takes this list when it starts, so only a new process can change it. */
-  const extensionPaths = listExtensions(setup.piDir)
+  const extensionPaths = listExtensions(setup.piDir, disk)
     .filter((e) => settings.extensionsOn.includes(e.name))
     .flatMap((e) => e.paths);
   const settingsManager = SettingsManager.inMemory({
@@ -742,7 +761,9 @@ export async function runInstance(
         resourceLoaderOptions: {
           // Only what the user turned on runs. Those of the project would run without that.
           noExtensions: true,
-          additionalExtensionPaths: extensionPaths,
+          ...(host.pi?.extensions
+            ? {}
+            : { additionalExtensionPaths: extensionPaths }),
           extensionsOverride: (loaded) => {
             tell("extensions", {
               problems: loaded.errors.map(({ path, error }) =>
@@ -757,10 +778,11 @@ export async function runInstance(
             }
             return loaded;
           },
-          additionalSkillPaths: [join(setup.piDir, "skills")].filter(
-            existsSync,
+          additionalSkillPaths: [join(setup.piDir, "skills")].filter((folder) =>
+            disk.isFolder(folder),
           ),
-          skillsOverride: ({ skills, diagnostics }) => {
+          skillsOverride: (found) => {
+            const { skills, diagnostics } = host.pi?.skills?.() ?? found;
             skillDirs = skills.map((s) => s.baseDir);
             tell("skills", {
               names: skills.map((s) => s.name),
@@ -783,13 +805,15 @@ export async function runInstance(
               settings.additionalInstructions,
             ].filter(Boolean),
           extensionFactories: [
+            ...(host.pi?.extensions?.(extensionPaths) ?? []),
+            ...(host.pi ? [host.pi.tools] : []),
             createCodemodeExtension(),
             createToolSearchExtension(),
             createMcpExtension({
               logPath: join(agentDir, "mcp.log"),
               loadConfig: () =>
                 allowedServers(
-                  readServers(setup.piDir, setup.cwd, trusted),
+                  readServers(setup.piDir, setup.cwd, trusted, disk),
                   settings.mcpTools,
                   host.serverEnvironment,
                 ),
@@ -802,10 +826,13 @@ export async function runInstance(
               },
               openUrl: () => {},
             }),
-            protectFiles({
-              privateDirs: setup.privateDirs,
-              workspaceDir: setup.workspaceDir,
-            }),
+            protectFiles(
+              {
+                privateDirs: setup.privateDirs,
+                workspaceDir: setup.workspaceDir,
+              },
+              disk,
+            ),
             {
               name: "atelier-work",
               factory: (pi) => {
@@ -844,6 +871,7 @@ export async function runInstance(
             {
               name: "atelier-outputs",
               factory: createShortOutputs({
+                disk,
                 keep: async (save) =>
                   (await controller.call("keep", { save })) as Kept,
                 skillDirs: () => skillDirs,
@@ -868,10 +896,9 @@ export async function runInstance(
     {
       cwd: setup.cwd,
       agentDir,
-      sessionManager: SessionManager.create(
-        setup.cwd,
-        join(setup.home, "sessions"),
-      ),
+      sessionManager:
+        host.pi?.sessions ??
+        SessionManager.create(setup.cwd, join(setup.home, "sessions")),
     },
   );
   const pi = new InteractiveMode(runtime, {

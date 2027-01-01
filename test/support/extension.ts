@@ -1,27 +1,38 @@
 import { join } from "node:path";
 import type { ClientSnapshot, PlaybookScreens } from "../../src/client.ts";
+import { testDisk } from "./memory-disk.ts";
+
+/** Copies files of this folder to an extension of a workspace. */
+export async function copyExtension(
+  workspaceDir: string,
+  [from, to]: readonly [from: string, to: string],
+  names: readonly string[],
+): Promise<void> {
+  const folder = join(workspaceDir, "extensions", to);
+  await testDisk.makeFolder(folder);
+  for (const name of names) {
+    const text = await Bun.file(join(import.meta.dir, from, name)).text();
+    await testDisk.write(join(folder, name), text);
+  }
+}
 
 /** Copies the extension in `extension/` to a workspace. The folder has another name than the id, so that a mix-up of the two is found. */
-export async function writeExtension(workspaceDir: string): Promise<void> {
-  const folder = join(workspaceDir, "extensions", "review-folder");
-  for (const name of ["server.ts", "client.tsx"]) {
-    const file = Bun.file(join(import.meta.dir, "extension", name));
-    await Bun.write(join(folder, name), file);
-  }
-}
+export const writeExtension = (workspaceDir: string): Promise<void> =>
+  copyExtension(
+    workspaceDir,
+    ["extension", "review-folder"],
+    ["server.ts", "client.tsx"],
+  );
 
 /** Copies the Playbook of the guide to a workspace. */
-export async function writeExamplePlaybook(
-  workspaceDir: string,
-): Promise<void> {
-  const folder = join(workspaceDir, "extensions", "meeting-notes");
-  for (const name of ["playbook.yaml", "client.tsx"]) {
-    const file = Bun.file(join(import.meta.dir, "example-playbook", name));
-    await Bun.write(join(folder, name), file);
-  }
-}
+export const writeExamplePlaybook = (workspaceDir: string): Promise<void> =>
+  copyExtension(
+    workspaceDir,
+    ["example-playbook", "meeting-notes"],
+    ["playbook.yaml", "client.tsx"],
+  );
 
-/** The three screens of a Playbook that `showWithExtension` loaded. A missing one is null. */
+/** The three screens of a Playbook that is registered in this process. A missing one is null. */
 export async function showScreens(
   snapshot: ClientSnapshot,
   playbookId = snapshot.playbook.id,

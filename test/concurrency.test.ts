@@ -1,17 +1,27 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { join } from "node:path";
+import { afterEach, describe, expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { WorkspaceLock } from "../src/infrastructure/adapters/persistence/workspace-lock.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { moveTime } from "./support/clock.ts";
 import { runCommand } from "./support/commands.ts";
 import { asSam } from "./support/signed-in.ts";
+import { turn } from "./support/turns.ts";
 import { appOfSam, closeWebApps } from "./support/web-app.ts";
 import { newWorkspace, repositoryOf, savedFiles } from "./support/workspace.ts";
 
-afterEach(async () => {
-  setSystemTime();
-  await closeWebApps();
-});
+afterEach(closeWebApps);
+
+/** A lock that is only in memory. */
+function lockOfOne() {
+  let locked = false;
+  return () => {
+    if (locked) return null;
+    locked = true;
+    return () => {
+      locked = false;
+    };
+  };
+}
 
 function openWorkspace(dir: string) {
   const repo = repositoryOf(dir);
@@ -54,7 +64,7 @@ describe("signal claims", () => {
     expect(first?.signal.id).toBe(id);
     expect(await useCases.claimTasks.claimNext()).toBeNull();
 
-    setSystemTime(Date.now() + 2 * 60_000);
+    moveTime(2 * 60_000);
     const second = await useCases.claimTasks.claimNext();
     expect(second?.signal.id).toBe(id);
     expect(second?.signal.claimId).not.toBe(first?.signal.claimId as string);
@@ -77,7 +87,7 @@ describe("signal claims", () => {
     const { id } = await useCases.sendSignal.send(signalInput);
     const first = await useCases.claimTasks.claimNext(undefined, 60_000);
     await useCases.claimTasks.renew(id, first?.signal.claimId as string);
-    setSystemTime(Date.now() + 2 * 60_000);
+    moveTime(2 * 60_000);
     expect(await useCases.claimTasks.claimNext()).toBeNull();
 
     await useCases.claimTasks.release(id);
@@ -341,44 +351,32 @@ describe("concurrent writes", () => {
     ).toBe((await useCases.readContent.getPage("p"))?.revision as string);
   });
 
-  test("the lock is released when its holder is killed", async () => {
-    const path = join(newWorkspace(), "write.lock");
-    const holder = Bun.spawn(
-      [
-        process.execPath,
-        "-e",
-        `import { WorkspaceLock } from "${import.meta.dir}/../src/infrastructure/adapters/persistence/workspace-lock.ts";
-         await new WorkspaceLock(${JSON.stringify(path)}).run(async () => { console.log("held"); await Bun.sleep(60000); });`,
-      ],
-      { stdout: "pipe" },
-    );
-    await holder.stdout.getReader().read();
-    await expect(
-      new WorkspaceLock(path, 50).run(async () => {}),
-    ).rejects.toThrow("Timed out");
-    holder.kill("SIGKILL");
-    await holder.exited;
-    expect(await new WorkspaceLock(path, 50).run(async () => "free")).toBe(
-      "free",
-    );
+  test("whoever waits gets the lock as soon as it is released, also from another object", async () => {
+    const tryLock = lockOfOne();
+    const open = () => new WorkspaceLock("handed on", { tryLock });
+    const held = Promise.withResolvers<void>();
+    const first = open().run(() => held.promise);
+    let isNext = false;
+    const second = open().run(async () => {
+      isNext = true;
+    });
+    await turn();
+    expect(isNext).toBe(false);
+    held.resolve();
+    await turn();
+    expect(isNext).toBe(true);
+    await Promise.all([first, second]);
   });
 
   test("whoever asks first gets the lock first", async () => {
-    let locked = false;
-    const lock = new WorkspaceLock("lock", undefined, undefined, () => {
-      if (locked) return null;
-      locked = true;
-      return () => {
-        locked = false;
-      };
-    });
+    const lock = new WorkspaceLock("lock", { tryLock: lockOfOne() });
     const order: number[] = [];
     const numbers = Array.from({ length: 20 }, (_, i) => i);
     await Promise.all(
       numbers.map((i) =>
         lock.run(async () => {
           order.push(i);
-          await Bun.sleep(1);
+          await turn();
         }),
       ),
     );

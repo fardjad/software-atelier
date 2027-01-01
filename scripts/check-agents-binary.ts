@@ -3,9 +3,10 @@
  * runs an agent with it. The model is simulated. It signs in with the link that the web app prints.
  * The agent calls a tool of an MCP server, reads a large image, and exports its session, which
  * need files that Pi brings. The program also loads an extension with everything it can bring, and
- * the agent loads an extension of Pi. On Linux, the program cannot see the folder that it was built
+ * the agent loads an extension of Pi. Chrome signs in and visits the main screens. On Linux, the program cannot see the folder that it was built
  * in.
  */
+
 import { mkdir, mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -13,16 +14,19 @@ import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import type { ClientSnapshot } from "../src/client.ts";
 import { newSecret } from "../src/infrastructure/adapters/access/signing-key.ts";
+import {
+  ACCESS_PAGE,
+  ACCESS_PATH,
+  type NewLink,
+} from "../src/infrastructure/protocol/access.ts";
 import type { ExtensionsAnswer } from "../src/infrastructure/protocol/extensions.ts";
 import { keyMessage } from "../src/infrastructure/protocol/hub-codes.ts";
 import {
   captureAtelierCode,
   compareWebAppCode,
 } from "../src/infrastructure/shared/code-version.ts";
-import {
-  findWebApp,
-  webAppAddressFile,
-} from "../src/infrastructure/shared/web-app.ts";
+import { findWebApp } from "../src/infrastructure/shared/find-web-app.ts";
+import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
 import {
   showScreens,
   showWithExtension,
@@ -35,6 +39,7 @@ import {
   startModelService,
 } from "../test/support/model-service.ts";
 import { rewritingExtension } from "../test/support/pi-extension.ts";
+import { checkInBrowser } from "./check-in-browser.ts";
 import { serveAndSignIn } from "./signed-in-program.ts";
 import { buildTrialProgram } from "./trial-program.ts";
 
@@ -141,7 +146,7 @@ try {
   const server = join(work, "server.js");
   await Promise.all([mkdir(project), mkdir(pi)]);
   const bundled = await Bun.build({
-    entrypoints: [join(repoRoot, "test/support/mcp-server.ts")],
+    entrypoints: [join(repoRoot, "test/support/mcp-program.ts")],
     target: "bun",
   });
   await Promise.all([
@@ -328,6 +333,24 @@ try {
     "Passed: An extension has its command, its view, and its placeholders",
   );
 
+  const another = await web.fetch(`${ACCESS_PATH}/links`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  const { link } = (await another.json()) as NewLink;
+  await checkInBrowser({
+    link,
+    person: "Check",
+    start: "Problem Brief & Current Reality",
+    screens: {
+      [`/initiatives/${id}/views/tests`]: "Tests",
+      [`/initiatives/${id}/agents`]: "Connect an agent",
+      [ACCESS_PAGE]: "Make a key",
+    },
+  });
+  console.log("Passed: A real browser signs in and shows the main screens");
+
   const site = join(work, "site");
   const exporting = start(
     { stderr: "pipe", keys: web.forCommands },
@@ -409,7 +432,7 @@ try {
   };
   check(
     "A script called a tool of an MCP server",
-    said.some((s) => s.includes("search answered from process")),
+    said.some((s) => s.includes("search answered")),
   );
   check(
     "A large image was made smaller",

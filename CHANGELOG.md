@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **See whether your tests are healthy.** The new view **Tests** of the embedded Playbook shows all tests of your project as a test pyramid: what each layer costs, why its tests are not lower, and what nothing tests. From there you get to each test and its code. [How to fill and read it](docs/user/how-to/check-the-health-of-your-tests.md).
+- **Extensions can read files of the project** with `readProjectFile` in `registerRoutes`. It gives out no hidden files and no secrets.
+- **Fixed: links in an exported website** led to the overview if they came from the Playbook, such as those of a chain. They now open what they name.
+- **Fixed: `page patch --section` damaged pages with code blocks.** A line such as `# install` in a code block ended the section, so a part of it stayed behind. Empty lines in code blocks are kept as well.
+- **Fixed: "Restart now" was ignored** for an agent that already had a task but was still starting. It now stops the task and starts again.
+- **The fields of the page editor have names**, so a screen reader can say what each one is.
+- **Saving waits less** when several parts of Atelier save at the same time. Whoever waits goes on as soon as the one before is done.
+
 ## 0.5.0
 
 Version 0.5.0 adds a login. Everybody who uses a workspace signs in, commands and agents get keys of their own, and you can invite other people and reach Atelier from other machines. Every workspace has to be upgraded once.

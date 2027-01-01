@@ -3,7 +3,6 @@
  * of the workspace, which only its tools change. A shell can still open all of them. Pi runs the
  * hooks of extensions that the user turned on before these, so they see what those made of an input.
  */
-import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import {
   basename,
@@ -16,6 +15,7 @@ import {
 } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { Disk } from "../../adapters/persistence/disk.ts";
 import { isSecretDotenv } from "../../shared/dotenv.ts";
 
 const DOTENV =
@@ -43,12 +43,14 @@ const normalizePath = (raw: string): string => {
 };
 
 /** Where a path leads, through links. The end of it does not have to exist. */
-function placeOf(path: string): string {
+async function placeOf(disk: Disk, path: string): Promise<string> {
   try {
-    return realpathSync(path);
+    return await disk.realPath(path);
   } catch {
     const parent = dirname(path);
-    return parent === path ? path : join(placeOf(parent), basename(path));
+    return parent === path
+      ? path
+      : join(await placeOf(disk, parent), basename(path));
   }
 }
 
@@ -70,20 +72,25 @@ export interface GuardedFolders {
   readonly workspaceDir: string;
 }
 
-export function protectFiles(folders: GuardedFolders) {
-  const privateDirs = folders.privateDirs.map(placeOf);
-  const workspaceDir = placeOf(folders.workspaceDir);
-  const extensionsDir = join(workspaceDir, "extensions");
+export function protectFiles(folders: GuardedFolders, disk: Disk) {
+  const places = (async () => ({
+    privateDirs: await Promise.all(
+      folders.privateDirs.map((folder) => placeOf(disk, folder)),
+    ),
+    workspaceDir: await placeOf(disk, folders.workspaceDir),
+  }))();
 
   /** Why a tool may not open this path, or undefined. */
-  const problemWith = (
+  const problemWith = async (
     raw: string,
     cwd: string,
     writes: boolean,
-  ): string | undefined => {
+  ): Promise<string | undefined> => {
     const path = normalizePath(raw).replace(/^~(?=[\\/]|$)/, homedir());
-    const place = placeOf(resolve(cwd, path));
+    const place = await placeOf(disk, resolve(cwd, path));
     if (isSecretDotenv(path) || isSecretDotenv(place)) return DOTENV;
+    const { privateDirs, workspaceDir } = await places;
+    const extensionsDir = join(workspaceDir, "extensions");
     if (privateDirs.some((folder) => isIn(place, folder))) return PRIVATE;
     return writes && isIn(place, workspaceDir) && !isIn(place, extensionsDir)
       ? WORKSPACE
@@ -91,35 +98,47 @@ export function protectFiles(folders: GuardedFolders) {
   };
 
   return (pi: ExtensionAPI): void => {
-    pi.on("tool_call", ({ toolName, input }, ctx) => {
+    pi.on("tool_call", async ({ toolName, input }, ctx) => {
       if (!FILE_TOOLS.has(toolName)) return undefined;
+      // The tool runs later. An extension must not change the path from here on.
+      Object.freeze(input);
       const { path, file_path, glob } = input as Record<string, unknown>;
       const writes = WRITING_TOOLS.has(toolName);
       for (const given of [path, file_path, glob]) {
         if (typeof given !== "string") continue;
-        const reason = problemWith(given.replace(/^@/, ""), ctx.cwd, writes);
+        const reason = await problemWith(
+          given.replace(/^@/, ""),
+          ctx.cwd,
+          writes,
+        );
         if (reason) return { block: true, reason };
       }
-      // The tool runs a moment later. An extension must not change the path until then.
-      Object.freeze(input);
       return undefined;
     });
     // A search through a folder also finds them.
-    pi.on("tool_result", ({ toolName, input, content }, ctx) => {
+    pi.on("tool_result", async ({ toolName, input, content }, ctx) => {
       if (toolName !== "grep") return undefined;
       // For a single file, the results only have its name, which was checked above.
       const base = (input as { readonly path?: string }).path ?? ".";
-      const isFine = (line: string) => {
+      const isFine = async (line: string) => {
         const file = FOUND_IN.exec(line)?.[1];
         return (
-          !file || !problemWith(resolve(ctx.cwd, base, file), ctx.cwd, false)
+          !file ||
+          !(await problemWith(resolve(ctx.cwd, base, file), ctx.cwd, false))
         );
       };
+      const fineLines = async (text: string) => {
+        const lines = text.split("\n");
+        const fine = await Promise.all(lines.map(isFine));
+        return lines.filter((_, i) => fine[i]).join("\n");
+      };
       return {
-        content: content.map((part) =>
-          part.type === "text"
-            ? { ...part, text: part.text.split("\n").filter(isFine).join("\n") }
-            : part,
+        content: await Promise.all(
+          content.map(async (part) =>
+            part.type === "text"
+              ? { ...part, text: await fineLines(part.text) }
+              : part,
+          ),
         ),
       };
     });

@@ -1,4 +1,5 @@
 import { handOff } from "../adapters/handoff/cutover.ts";
+import type { Disk } from "../adapters/persistence/disk.ts";
 import type { FilesystemRepository } from "../adapters/persistence/filesystem-repository.ts";
 import type { UseCases } from "../shared/atelier.ts";
 import { createdText, initWorkspace } from "../shared/create-initiative.ts";
@@ -12,12 +13,14 @@ export async function runLocalCommand(
     useCases,
     repo,
     workspaceDir,
+    disk,
     values,
     program,
   }: {
     readonly useCases: UseCases;
     readonly repo: FilesystemRepository;
     readonly workspaceDir: string;
+    readonly disk: Disk;
     readonly values: Values;
     readonly program: Program;
   },
@@ -43,6 +46,7 @@ export async function runLocalCommand(
         throw new Error("--wait must be a number of minutes.");
       const message = await handOff({
         workspaceDir,
+        disk,
         listSignals: () => repo.listSignals(),
         stop: Boolean(values.stop),
         force: Boolean(values.force),

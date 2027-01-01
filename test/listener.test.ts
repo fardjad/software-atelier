@@ -1,15 +1,15 @@
 /** `atelier listen` asks the web app of its workspace, and waits while it cannot. */
 import { afterEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { captureAtelierCode } from "../src/infrastructure/shared/code-version.ts";
 import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
-import { allowExtensions, testProgram } from "./support/allowed-extensions.ts";
-import { aMoment, startHere } from "./support/program.ts";
+import { testDisk } from "./support/memory-disk.ts";
+import { startHere } from "./support/program.ts";
 import { openAsSam, signInTo } from "./support/signed-in.ts";
+import { aMoment } from "./support/turns.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
@@ -18,11 +18,7 @@ afterEach(async () => {
 });
 
 async function workspace() {
-  const base = await realpath(
-    await mkdtemp(join(tmpdir(), "atelier-listener-")),
-  );
-  cleanups.push(() => rm(base, { recursive: true, force: true }));
-  const dir = join(base, ".atelier");
+  const dir = newWorkspace();
   const useCases = openAsSam(dir, new InMemoryEventBus(), {
     origin: "browser",
   });
@@ -32,42 +28,6 @@ async function workspace() {
   const send = (message: string) =>
     useCases.sendSignal.send({ tasks: [{ action: "x", message }] });
   return { dir, id, useCases, send };
-}
-
-/** Starts the program, and collects what it says. */
-function start(dir: string, ...args: readonly string[]) {
-  const child = Bun.spawn(
-    [
-      ...[process.execPath, "--no-env-file", "--config=/dev/null"],
-      ...testProgram(...args, "--workspace", dir),
-    ],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  cleanups.push(async () => {
-    child.kill("SIGKILL");
-    await child.exited;
-  });
-  const said = { out: "", err: "" };
-  const read = async (
-    key: "out" | "err",
-    stream: ReadableStream<Uint8Array>,
-  ) => {
-    const decoder = new TextDecoder();
-    for await (const chunk of stream) said[key] += decoder.decode(chunk);
-  };
-  const ended = Promise.all([
-    read("out", child.stdout),
-    read("err", child.stderr),
-    child.exited,
-  ]).then(([, , code]) => code);
-  const waitFor = async (key: "out" | "err", text: string) => {
-    const until = Date.now() + 10_000;
-    while (!said[key].includes(text)) {
-      if (Date.now() > until) throw new Error(`Not said: ${said.err}`);
-      await Bun.sleep(2);
-    }
-  };
-  return { child, said, ended, waitFor };
 }
 
 const listen = (dir: string, id: string, ...more: readonly string[]) => {
@@ -94,7 +54,7 @@ test("waits without a web app, says how to start one, and connects", async () =>
   expect(messageOf(listener.out())).toBe("Do this");
   // It said once that it waits.
   expect(listener.err().split("Waiting for the web app")).toHaveLength(2);
-}, 30_000);
+});
 
 test("goes on after the web app restarts", async () => {
   const { dir, id, send } = await workspace();
@@ -108,7 +68,14 @@ test("goes on after the web app restarts", async () => {
   await webAppFor(dir);
   expect(await listener.ended).toBe(0);
   expect(messageOf(listener.out())).toBe("After the restart");
-}, 30_000);
+});
+
+/** Says where the web app of this workspace is, as that does itself. */
+async function saveAddress(dir: string, url: string) {
+  const file = webAppAddressFile(dir);
+  await testDisk.makeFolder(dirname(file));
+  await testDisk.write(file, JSON.stringify({ url }));
+}
 
 /** Answers as a web app of this workspace that loaded this version of Atelier. */
 async function fakeWebApp(
@@ -139,11 +106,7 @@ async function fakeWebApp(
     },
   });
   cleanups.push(() => server.stop(true));
-  await mkdir(join(dir, ".local"), { recursive: true });
-  await Bun.write(
-    webAppAddressFile(dir),
-    JSON.stringify({ url: server.url.origin }),
-  );
+  await saveAddress(dir, server.url.origin);
   return { asked: () => asked, stop: () => server.stop(true) };
 }
 
@@ -160,7 +123,7 @@ test("waits while the web app is older, and takes nothing from it", async () => 
   await webAppFor(dir);
   expect(await listener.ended).toBe(0);
   expect(messageOf(listener.out())).toBe("Do this");
-}, 30_000);
+});
 
 test("ends if it is older than the web app, and says to start it again", async () => {
   const { dir, id } = await workspace();
@@ -170,48 +133,37 @@ test("ends if it is older than the web app, and says to start it again", async (
   expect(listener.err()).toContain("Start it again");
   expect(newer.asked()).toBe(0);
   expect(listener.out()).toBe("");
-}, 30_000);
+});
 
 test("waits after an extension changed, until the web app restarts", async () => {
   const { dir, id, send } = await workspace();
-  const extension = join(dir, "extensions", "tools", "server.js");
-  await Bun.write(extension, "export const nothing = 1;");
-  // In a process of its own, because it has to load the changed extension again.
-  const serve = async () => {
-    await allowExtensions(dir);
-    const web = start(dir, "serve", "--port", "0");
-    await web.waitFor("out", "Atelier running");
-    return web.child;
-  };
-  const web = await serve();
-  await Bun.write(extension, "export const nothing = 2;");
+  const extension = savedFile(dir, "extensions", "tools", "server.js");
+  await extension.write("export const nothing = 1;");
+  await webAppFor(dir);
+  await extension.write("export const nothing = 2;");
   await send("Do this");
   const listener = listen(dir, id);
   await listener.waitFor("err", "The web app runs older code");
   await aMoment();
   expect(listener.out()).toBe("");
-  web.kill("SIGKILL");
-  await web.exited;
-  await serve();
+  await closeWebApps();
+  await webAppFor(dir);
   expect(await listener.ended).toBe(0);
   expect(messageOf(listener.out())).toBe("Do this");
-}, 30_000);
+});
 
 test("gets the task to fix a broken extension", async () => {
   const { dir, id, send } = await workspace();
-  await Bun.write(
-    join(dir, "extensions", "broken", "server.js"),
+  await savedFile(dir, "extensions", "broken", "server.js").write(
     "export const a = ;",
   );
-  await allowExtensions(dir);
   await send("Fix the extension");
-  const web = start(dir, "serve", "--port", "0");
-  await web.waitFor("out", "Atelier running");
+  await webAppFor(dir);
   const listener = listen(dir, id);
   expect(await listener.ended).toBe(0);
   expect(messageOf(listener.out())).toBe("Fix the extension");
   expect(listener.err()).toContain('extension "broken" was not loaded');
-}, 30_000);
+});
 
 /** Asks the web app as a listener does. */
 async function claimer(dir: string, initiative: string) {
@@ -264,7 +216,7 @@ test("the same id gets the same claim, also after a restart", async () => {
     summary: "Done",
   });
   expect((await ask("0123456789abcdef")).kind).toBe("nothing");
-}, 30_000);
+});
 
 test("asks with the same id again if an answer got lost", async () => {
   const { dir, id, send } = await workspace();
@@ -308,16 +260,13 @@ test("asks with the same id again if an answer got lost", async () => {
     },
   });
   cleanups.push(() => between.stop(true));
-  await Bun.write(
-    webAppAddressFile(dir),
-    JSON.stringify({ url: between.url.origin }),
-  );
+  await saveAddress(dir, between.url.origin);
   const listener = listen(dir, id);
   expect(await listener.ended).toBe(0);
   expect(messageOf(listener.out())).toBe("Do this");
   expect(lost).toBe(2);
   expect(new Set(ids).size).toBe(1);
-}, 30_000);
+});
 
 test("waits for a web app of another copy of the same version", async () => {
   const { dir, id, send } = await workspace();
@@ -338,4 +287,4 @@ test("waits for a web app of another copy of the same version", async () => {
   await webAppFor(dir);
   expect(await listener.ended).toBe(0);
   expect(messageOf(listener.out())).toBe("Do this");
-}, 30_000);
+});

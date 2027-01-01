@@ -5,7 +5,6 @@ import {
   beforeAll,
   describe,
   expect,
-  setSystemTime,
   test,
 } from "bun:test";
 import { join } from "node:path";
@@ -33,6 +32,8 @@ import {
   EVERYTHING,
   type Signal,
 } from "../src/model/index.ts";
+import { moveTime, setTime } from "./support/clock.ts";
+import { aMoment, turn, until } from "./support/turns.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
 import { savedFile } from "./support/workspace.ts";
 
@@ -50,11 +51,10 @@ const links: AppLink[] = [];
 /** Ends when a controller hears that somebody looks at a console. */
 let shown = Promise.withResolvers<void>();
 afterEach(async () => {
-  setSystemTime();
   for (const link of links.splice(0)) {
     // The web app keeps the place of a controller that did not say goodbye.
     link.tell("bye");
-    await Bun.sleep(3);
+    await aMoment();
     link.close();
   }
 });
@@ -84,14 +84,6 @@ async function connect(initiativeId: string, key = web.keys.controller.token) {
     ((await link.call("roleToken", { roleId })) as RoleToken).token;
   return { link, latest, tokenOf };
 }
-
-const until = async (what: string, check: () => unknown) => {
-  for (let i = 0; i < 3000; i++) {
-    if (await check()) return;
-    await Bun.sleep(1);
-  }
-  throw new Error(`Never happened: ${what}`);
-};
 
 describe("a controller", () => {
   test("calls tools only for a role, and only in its own initiative", async () => {
@@ -331,16 +323,13 @@ describe("a controller", () => {
       conflicts: [{ reason: expect.stringContaining("did not type") }],
     });
     // Nor can it say so long after somebody typed.
-    setSystemTime(Date.now() + 5 * 60_000);
-    try {
-      link.tell("typed", { instance, messageId: "run-1.3" });
-      expect(await accept("late", "run-1.3")).toMatchObject({
-        conflicts: [{ reason: expect.stringContaining("did not type") }],
-      });
-      await expect(message()).rejects.toThrow("who typed this");
-    } finally {
-      setSystemTime();
-    }
+    moveTime(5 * 60_000);
+    link.tell("typed", { instance, messageId: "run-1.3" });
+    expect(await accept("late", "run-1.3")).toMatchObject({
+      conflicts: [{ reason: expect.stringContaining("did not type") }],
+    });
+    await expect(message()).rejects.toThrow("who typed this");
+    setTime();
     await web.access.manageKeys.end(web.keys.admin.key.id, other.key.id);
     expect(await accept("ended", "run-1.1")).toMatchObject({
       conflicts: [{ reason: expect.stringContaining("may decide") }],
@@ -419,7 +408,7 @@ describe("what an admin sees about a role", () => {
     const answer = async (token: string) => {
       const state = await watch("first", token);
       state.send({ type: "trust-project", trusted: true });
-      await Bun.sleep(25);
+      await aMoment();
     };
     await answer(guest.token);
     await answer(web.keys.cli.token);
@@ -502,8 +491,8 @@ describe("the key of the controller", () => {
         timers: {
           ...TIMERS,
           sleep: async (ms) => {
-            setSystemTime(Date.now() + ms);
-            await Bun.sleep(1);
+            moveTime(ms);
+            await turn();
           },
         },
         ...over,

@@ -2,7 +2,6 @@
  * The MCP servers from the setup of Pi, without what the settings of the agent turn off. The
  * controller loads this too, so it must not load the SDK of Pi and takes only types from it.
  */
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
   LoadedMcpConfig,
@@ -10,6 +9,7 @@ import type {
   McpServerEntry,
 } from "@earendil-works/pi-coding-agent";
 import type { RoleSettings } from "../../model/index.ts";
+import { DISK, type Disk } from "../adapters/persistence/disk.ts";
 
 type Json = Readonly<Record<string, unknown>>;
 type McpTools = RoleSettings["mcpTools"];
@@ -28,13 +28,14 @@ export function readServers(
   piDir: string,
   cwd: string,
   trusted: boolean,
+  disk: Disk = DISK,
 ): LoadedMcpConfig {
   const servers = new Map<string, McpServerEntry>();
   const errors: string[] = [];
   const read = (path: string, scope: "global" | "project") => {
     let text: string;
     try {
-      text = readFileSync(path, "utf8");
+      text = disk.readNow(path);
     } catch {
       return;
     }

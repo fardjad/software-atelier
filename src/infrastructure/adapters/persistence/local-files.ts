@@ -1,7 +1,7 @@
 /** Files and folders in `.local/` that belong to one initiative. Their names contain its local name. */
-import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { findLocalName, idInLocalName } from "../../../model/index.ts";
+import type { Disk } from "./disk.ts";
 import type { WorkspaceFiles } from "./workspace-files.ts";
 
 export interface LocalPlace {
@@ -43,7 +43,11 @@ const pathIn = ({ dir, prefix = "", suffix = "" }: LocalPlace, name: string) =>
 
 type List = (dir: string) => Promise<readonly string[]>;
 
-const onDisk: List = (dir) => readdir(dir).catch(() => [] as string[]);
+/** What the disk has now. */
+export const listOn =
+  (disk: Disk): List =>
+  (dir) =>
+    disk.list(dir).catch(() => []);
 
 /**
  * The names in a place, with the local name of each initiative that has something there. The
@@ -51,7 +55,7 @@ const onDisk: List = (dir) => readdir(dir).catch(() => [] as string[]);
  */
 export async function namesIn(
   { dir, prefix = "", suffix = "" }: LocalPlace,
-  list: List = onDisk,
+  list: List,
 ): Promise<readonly string[]> {
   const files = await list(dir);
   return files
@@ -63,7 +67,7 @@ export async function namesIn(
 export async function localPath(
   place: LocalPlace,
   name: string,
-  list: List = onDisk,
+  list: List,
 ): Promise<string> {
   const found = findLocalName(name, await namesIn(place, list));
   return pathIn(place, found ?? name);

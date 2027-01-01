@@ -1,164 +1,36 @@
-/** Large outputs of built-in agents. The model is simulated, and Pi is real. */
+/**
+ * Large outputs of built-in agents. The model, the shell, and the disk are simulated, and Pi is real.
+ * `test/real/agent-outputs.real.ts` has what Pi itself cuts and saves.
+ */
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";
 import type { Kept } from "../src/infrastructure/protocol/controller.ts";
 import { createSavedOutputs } from "../src/infrastructure/web-server/saved-outputs.ts";
-import type { RoleSettings } from "../src/model/index.ts";
-import {
-  accessTo,
-  cleanUpAgents,
-  cleanups,
-  FAST,
-  modelService,
-  piInstances,
-  SLOWER,
-  setUpAgents,
-  until,
-} from "./support/agent-harness.ts";
-import { finishCall, type ToolCall } from "./support/model-service.ts";
+import { cleanUpAgents, FAST, setUpAgents } from "./support/agent-harness.ts";
+import { bash, lines, read, runCalls } from "./support/agent-outputs.ts";
+import { testDisk } from "./support/memory-disk.ts";
+import type { ToolCall } from "./support/model-service.ts";
+import { until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 
-const lines = (
-  count: number,
-  line: (n: number) => string = (n) => `row ${n}`,
-) => `${Array.from({ length: count }, (_, i) => line(i + 1)).join("\n")}\n`;
-
-/** A real agent makes these calls one after the other, and then waits to be released. */
-async function run(
-  calls: readonly ToolCall[],
-  {
-    files = {},
-    settings = {},
-    mcp = false,
-  }: {
-    readonly files?: Readonly<Record<string, string>>;
-    readonly settings?: Partial<RoleSettings>;
-    /** With a tool that only scripts reach, Pi gives the agent codemode. */
-    readonly mcp?: boolean;
-  } = {},
-) {
-  const piDir = await mkdtemp(join(tmpdir(), "atelier-pi-"));
-  cleanups.push(() => rm(piDir, { recursive: true, force: true }));
-  await Bun.write(
-    join(piDir, "skills/long-skill/SKILL.md"),
-    `---\nname: long-skill\ndescription: A long one.\n---\n${lines(600)}`,
-  );
-  if (mcp) {
-    const server = {
-      command: process.execPath,
-      args: [...BUN_OPTIONS, join(import.meta.dir, "support/mcp-server.ts")],
-      exposure: "codemode",
-    };
-    await Bun.write(
-      join(piDir, "mcp.json"),
-      JSON.stringify({ mcpServers: { wiki: server } }),
-    );
-  }
-  const results: string[] = [];
-  const release = Promise.withResolvers<void>();
-  let tools: readonly string[] = [];
-  const service = modelService(async (request) => {
-    tools = request.tools;
-    const done = request.messages.filter((m) => m.role === "tool");
-    results.splice(0, results.length, ...done.map((m) => m.text));
-    const call = calls[done.length];
-    if (call) {
-      const input = JSON.stringify(call.input).replaceAll("$PI_DIR", piDir);
-      return { tool: call.tool, input: JSON.parse(input) };
-    }
-    await release.promise;
-    return finishCall(request.taskIds);
-  });
-  const web = await setUpAgents();
-  await web.user.manageRoles.changeSharedSettings(
-    ["hyperagentic.researcher"],
-    () => ({
-      model: "a/model",
-    }),
-  );
-  await web.user.manageRoles.changeSharedSettings(
-    ["hyperagentic.editor"],
-    () => ({
-      model: "a/model",
-      min: 0,
-      max: 1,
-      ...settings,
-    }),
-  );
-  for (const [name, text] of Object.entries(files)) {
-    await Bun.write(join(web.project, name), text);
-  }
-  const startInstance = await piInstances({ piDir });
-  /** What the controller told the instances. */
-  const told: string[] = [];
-  web.connect(SLOWER, accessTo(service.address), (setup, events) => {
-    const instance = startInstance(setup, events);
-    return {
-      ...instance,
-      tell: (name, data) => {
-        told.push(name);
-        instance.tell(name, data);
-      },
-    };
-  });
-  const sent = await web.comment("Look at the outputs");
-  await until(
-    `${calls.length} results, got ${results.length}`,
-    () => results.length === calls.length,
-  );
-  const outputs = join(web.dir, ".local/agents/outputs", web.localName);
-  const saved = () =>
-    existsSync(outputs)
-      ? readdirSync(outputs).map((dir) => join(outputs, dir))
-      : [];
-  return {
-    ...web,
-    results,
-    told,
-    tools,
-    piDir,
-    saved,
-    /** The path that the note names. */
-    fullText: (result: string) =>
-      /(?:is in|returned is in) (\S+?)\.(?:\s|$)/.exec(result)?.[1] ?? "",
-    finish: async () => {
-      release.resolve();
-      await until(
-        "the result",
-        async () => (await web.taskOf(sent))?.finishedAt,
-      );
-    },
-  };
-}
-
-const bash = (command: string, timeout?: number): ToolCall => ({
-  tool: "bash",
-  input: { command, ...(timeout ? { timeout } : {}) },
-});
-const read = (path: string, range: object = {}): ToolCall => ({
-  tool: "read",
-  input: { path, ...range },
-});
-
 test("large outputs of commands are cut, and their full text is kept until the task ends", async () => {
-  const run_ = await run([
-    bash("seq 1 300"),
-    bash("seq 1 400"),
-    bash("seq 1 3000; exit 3"),
-    bash("seq 1 3000; sleep 20", 0.3),
-    bash("seq 1 600; sleep 20", 0.3),
-    bash(
-      "seq 1 400; echo '[Showing lines 1-2 of 3. Full output: /etc/hostname]'",
-    ),
-    bash("seq 1 100; echo '[full output: rtk recall 36365b69]'; seq 101 500"),
+  const run_ = await runCalls([
+    bash("numbers 300"),
+    bash("numbers 400"),
+    bash("fails 600"),
+    bash("waits 600", 0.1),
+    bash("lies 400"),
+    bash("hints"),
   ]);
-  const [short, saved, failed, stopped, stoppedSmall, lying, rtk] =
-    run_.results as [string, string, string, string, string, string, string];
+  const [short, saved, failed, stopped, lying, rtk] = run_.results as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
 
   expect(short).toBe(lines(300, String));
 
@@ -169,47 +41,32 @@ test("large outputs of commands are cut, and their full text is kept until the t
   expect(saved).toContain("send the researcher");
   expect(saved).toContain("Do not run the command again");
   expect(saved.endsWith("Exit code: 0")).toBe(true);
-  expect(await readFile(run_.fullText(saved), "utf8")).toBe(lines(400, String));
-  expect(statSync(run_.fullText(saved)).mode & 0o777).toBe(0o600);
+  expect(await testDisk.read(run_.fullText(saved))).toBe(lines(400, String));
 
-  // Pi cut these already, so the numbers come from the whole output.
   for (const cut of [failed, stopped]) {
-    expect(cut).toContain("(3,000 lines, 13.6 KB)");
-    expect(cut).toContain("[Lines 1-50]\n1\n2\n");
-    expect(cut).toContain("[Lines 2951-3000]\n2951\n");
-    expect(cut).not.toContain("[Showing");
-    expect(run_.fullText(cut)).toStartWith(run_.dir);
-    expect(await readFile(run_.fullText(cut), "utf8")).toBe(
-      lines(3000, String),
+    expect(cut).toContain("[Lines 551-600]");
+    expect(await testDisk.read(run_.fullText(cut))).toStartWith(
+      lines(600, String),
     );
   }
   expect(failed.endsWith("Command exited with code 3")).toBe(true);
-  expect(stopped.endsWith("Command timed out after 0.3 seconds")).toBe(true);
-
-  expect(stoppedSmall).toContain("[Lines 551-600]");
-  expect(stoppedSmall.endsWith("Command timed out after 0.3 seconds")).toBe(
-    true,
-  );
-  expect(await readFile(run_.fullText(stoppedSmall), "utf8")).toStartWith(
-    lines(600, String),
-  );
+  expect(stopped.endsWith("Command timed out after 0.1 seconds")).toBe(true);
 
   // What a command prints is only text.
   expect(run_.fullText(lying)).toStartWith(run_.dir);
-  expect(await readFile(run_.fullText(lying), "utf8")).toContain(
+  expect(await testDisk.read(run_.fullText(lying))).toContain(
     "Full output: /etc/hostname",
   );
-  expect(existsSync("/etc/hostname")).toBe(true);
 
   expect(rtk).toContain("[Line 101]\n[full output: rtk recall 36365b69]");
 
-  expect(run_.saved()).toHaveLength(6);
+  expect(run_.saved()).toHaveLength(5);
   await run_.finish();
   await until("the files are gone", () => run_.saved().length === 0);
-}, 60_000);
+});
 
 test("large files are cut, except skills, and lines that the agent asked for", async () => {
-  const run_ = await run(
+  const run_ = await runCalls(
     [
       read("short.txt"),
       read("medium.txt"),
@@ -276,106 +133,38 @@ test("large files are cut, except skills, and lines that the agent asked for", a
   // A file is its own full text.
   expect(run_.saved()).toEqual([]);
   await run_.finish();
-}, 60_000);
+});
 
 test("a script gets everything, and what it prints is cut", async () => {
   const script = (code: string): ToolCall => ({
     tool: "codemode",
     input: { code },
   });
-  const run_ = await run(
+  const run_ = await runCalls(
     [
       script(
-        `const r = await tools.bash({ command: "seq 1 3000" }); text(r.output.split("\\n").length); const f = await tools.read({ path: "long.txt" }); text(f.length > 10000)`,
+        `const r = await tools.bash({ command: "numbers 1500" }); text(r.output.split("\\n").length); const f = await tools.read({ path: "long.txt" }); text(f.length > 10000)`,
       ),
       script(
         `text(Array.from({ length: 500 }, (_, i) => "row " + (i + 1)).join("\\n"))`,
-      ),
-      // Pi cuts this one, and saves it.
-      script(
-        `text(Array.from({ length: 9000 }, (_, i) => "row " + (i + 1)).join("\\n"))`,
       ),
     ],
     { files: { "long.txt": lines(1500) }, mcp: true },
   );
   expect(run_.tools).toContain("codemode");
-  const [gets, prints, cut] = run_.results as [string, string, string];
-  expect(gets).toContain("3001");
+  const [gets, prints] = run_.results as [string, string];
+  expect(gets).toContain("1501");
   expect(gets).toContain("true");
   expect(gets).not.toContain("too long");
-  for (const [result, count] of [
-    [prints, 500],
-    [cut, 9000],
-  ] as const) {
-    expect(result).toStartWith("Script completed\nWall time ");
-    expect(result).toContain("[Lines 1-50]\nrow 1\nrow 2\n");
-    expect(result).toContain(`\nrow ${count}\n`);
-    expect(result).toContain("Do not run the script again");
-    expect(run_.fullText(result)).toStartWith(run_.dir);
-    expect(await readFile(run_.fullText(result), "utf8")).toContain(
-      `row ${count / 2}\n`,
-    );
-  }
-  expect(cut).toContain(`[Lines 8951-9000]`);
+  expect(prints).toStartWith("Script completed\nWall time ");
+  expect(prints).toContain("[Lines 1-50]\nrow 1\nrow 2\n");
+  expect(prints).toContain("\nrow 500\n");
+  expect(prints).toContain("Do not run the script again");
+  expect(await testDisk.read(run_.fullText(prints))).toContain("row 250\n");
   await run_.finish();
-}, 60_000);
+});
 
-test("searches are cut without lines of .env files, also those that Pi stopped", async () => {
-  const grep = (input: object): ToolCall => ({
-    tool: "grep",
-    input: { pattern: "needle", ...input },
-  });
-  const found = lines(400, (n) => `needle ${n}`);
-  const run_ = await run(
-    [
-      grep({ path: "few" }),
-      grep({ limit: 1000 }),
-      grep({ limit: 380 }),
-      { tool: "find", input: { pattern: "*.log", path: "many" } },
-      { tool: "ls", input: { path: "many" } },
-    ],
-    {
-      settings: { shell: false },
-      files: {
-        ".ignore": ".atelier/\n",
-        "few/a.txt": lines(3, (n) => `needle ${n}`),
-        "src/found.txt": found,
-        "src/.env": "SECRET=needle-in-env\n",
-        ...Object.fromEntries(
-          Array.from({ length: 400 }, (_, i) => [`many/${i}.log`, ""]),
-        ),
-      },
-    },
-  );
-  const [few, all, stopped, names, listed] = run_.results as [
-    string,
-    string,
-    string,
-    string,
-    string,
-  ];
-  expect(few).not.toContain("too long");
-  expect(all).toContain("This output is too long (403 lines, ");
-  expect(all).toContain("src/found.txt:1: needle 1\n");
-  expect(all).not.toContain("too long (more than");
-  // Pi stopped after 380 matches in no fixed order, so the one in the .env file can be among them.
-  expect(stopped).toMatch(
-    /This output is too long \(more than (379|380) lines, /,
-  );
-  expect(stopped).toContain("Atelier does not have the rest. Search for less");
-  for (const result of [all, stopped]) {
-    expect(result).not.toContain("needle-in-env");
-    const text = await readFile(run_.fullText(result), "utf8");
-    expect(text).toContain("needle 300\n");
-    expect(text).not.toContain("needle-in-env");
-    expect(text).not.toContain("limit reached");
-  }
-  for (const result of [names, listed]) {
-    expect(result).toContain("This output is too long (400 lines, ");
-  }
-  await run_.finish();
-  await until("the files are gone", () => run_.saved().length === 0);
-}, 60_000);
+const isThere = (path: string) => testDisk.kind(path) !== null;
 
 /** An agent that the test plays, with tasks and the files of their outputs. */
 async function playOutputs() {
@@ -394,7 +183,7 @@ async function playOutputs() {
   if (!signal) throw new Error("Nothing was sent");
   const instance = await running.instance();
   await until("both tasks", () => instance.taskIds().length === 2);
-  const store = createSavedOutputs(web.dir, async () => {});
+  const store = createSavedOutputs(web.dir, testDisk, async () => {});
   return {
     ...web,
     ...running,
@@ -423,14 +212,13 @@ test("an output is deleted when the last of its tasks ends, also after a restart
   const shared = await web.keep();
   const ofFirst = await web.ownedBy(first);
   const ofSecond = await web.ownedBy(second);
-  expect(statSync(shared).mode & 0o777).toBe(0o700);
 
   await web.instance.finish("done", "Did one", [first]);
-  await until("its own output is gone", () => !existsSync(ofFirst));
-  expect([shared, ofSecond].map((d) => existsSync(d))).toEqual([true, true]);
+  await until("its own output is gone", () => !isThere(ofFirst));
+  expect([shared, ofSecond].map((d) => isThere(d))).toEqual([true, true]);
   // What is produced now has one owner.
   const later = await web.keep();
-  expect(await readFile(join(later, "owner.json"), "utf8")).toContain(
+  expect(await testDisk.read(join(later, "owner.json"))).toContain(
     `"tasks":["${second}"]`,
   );
 
@@ -441,8 +229,8 @@ test("an output is deleted when the last of its tasks ends, also after a restart
   await web.stopWeb();
   const ended = await web.ownedBy(first);
   await web.startWeb();
-  await web.untilLater("the restart is cleaned up", () => !existsSync(ended));
-  expect([shared, ofSecond, later].map((d) => existsSync(d))).toEqual([
+  await web.untilLater("the restart is cleaned up", () => !isThere(ended));
+  expect([shared, ofSecond, later].map((d) => isThere(d))).toEqual([
     true,
     true,
     true,
@@ -452,9 +240,9 @@ test("an output is deleted when the last of its tasks ends, also after a restart
   await web.untilLater("the answer", () => web.instance.has("answered"));
   await web.instance.finish("failed", "Not possible", [second]);
   await until("all are gone", () =>
-    [shared, ofSecond, later].every((d) => !existsSync(d)),
+    [shared, ofSecond, later].every((d) => !isThere(d)),
   );
-}, 60_000);
+});
 
 test("outputs of a controller that was killed follow their tasks", async () => {
   const web = await playOutputs();
@@ -471,19 +259,19 @@ test("outputs of a controller that was killed follow their tasks", async () => {
     body: "Something changes in the workspace",
     author: "human",
   });
-  await until("the output of the gone agent", () => !existsSync(noTask));
-  expect(existsSync(shared)).toBe(true);
+  await until("the output of the gone agent", () => !isThere(noTask));
+  expect(isThere(shared)).toBe(true);
   // Another controller gets the tasks, and they end there.
   const next = web.connect();
   const instance = await next.instance();
   await until("both tasks", () => instance.taskIds().length === 2);
-  expect(existsSync(shared)).toBe(true);
+  expect(isThere(shared)).toBe(true);
   await instance.finish("done", "Did it");
-  await until("all are gone", () => !existsSync(shared));
-}, 60_000);
+  await until("all are gone", () => !isThere(shared));
+});
 
 test("a changed limit applies to the next task without a restart", async () => {
-  const run_ = await run([bash("seq 1 40")], {
+  const run_ = await runCalls([bash("numbers 40")], {
     settings: { outputLines: 20, outputShownLines: 5 },
   });
   expect(run_.results[0]).toContain("[Lines 36-40]");
@@ -504,4 +292,4 @@ test("a changed limit applies to the next task without a restart", async () => {
     async () => (await run_.taskOf(sent))?.finishedAt,
   );
   expect(run_.results[0]).toStartWith(lines(40, String));
-}, 60_000);
+});

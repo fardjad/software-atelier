@@ -20,6 +20,7 @@ import {
   type SearchScopeFilter,
 } from "../../model/index.ts";
 import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
+import type { Disk } from "../adapters/persistence/disk.ts";
 import type { ToolInfo, ToolResult } from "../protocol/controller.ts";
 import {
   artifactText,
@@ -40,6 +41,7 @@ import type { UseCases } from "../shared/atelier.ts";
 interface ToolContext {
   readonly useCases: UseCases;
   readonly workspaceDir: string;
+  readonly disk: Disk;
 }
 
 interface Tool extends ToolInfo {
@@ -219,7 +221,7 @@ const TOOLS: readonly Tool[] = [
     ),
     run: async (
       { query, collection, page, limit, from },
-      { useCases, workspaceDir },
+      { useCases, workspaceDir, disk },
     ) => {
       const filter: SearchScopeFilter = {
         scope: "all",
@@ -231,7 +233,7 @@ const TOOLS: readonly Tool[] = [
       const { hits } = await useCases.search.search(
         query,
         filter,
-        scanDocsExplorer(workspaceDir),
+        scanDocsExplorer(workspaceDir, { disk }),
       );
       const searched = searchedHits(
         hits,

@@ -494,11 +494,12 @@ const handoffPath = (workspaceDir: string): string =>
 
 export async function pauseClaims(
   workspaceDir: string,
+  disk: Disk = DISK,
 ): Promise<() => Promise<void>> {
   const path = handoffPath(workspaceDir);
-  await DISK.makeFolder(dirname(path));
-  await DISK.write(path, JSON.stringify({ pid: process.pid }));
-  return () => DISK.unlink(path).catch(() => {});
+  await disk.makeFolder(dirname(path));
+  await disk.write(path, JSON.stringify({ pid: process.pid }));
+  return () => disk.unlink(path).catch(() => {});
 }
 
 export async function areClaimsPaused(

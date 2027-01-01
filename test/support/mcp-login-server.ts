@@ -1,3 +1,5 @@
+import { answerMcp } from "./mcp-server.ts";
+
 /** An MCP server for tests that needs a login in the browser, and the service that gives it. */
 export function startLoginServer() {
   let count = 0;
@@ -74,38 +76,9 @@ export function startLoginServer() {
           },
         });
       }
-      const { id, method, params } = (await request.json()) as {
-        readonly id?: number;
-        readonly method: string;
-        readonly params?: { readonly protocolVersion?: string };
-      };
-      if (id === undefined) return new Response(null, { status: 202 });
-      const answers: Record<string, unknown> = {
-        initialize: {
-          protocolVersion: params?.protocolVersion,
-          capabilities: { tools: {} },
-          serverInfo: { name: "test", version: "1" },
-        },
-        "tools/list": {
-          tools: [
-            {
-              name: "whoami",
-              description: "Says who you are",
-              inputSchema: { type: "object", properties: {} },
-            },
-          ],
-        },
-        "tools/call": {
-          content: [{ type: "text", text: "signed in as Kim" }],
-        },
-        ping: {},
-      };
-      return Response.json({
-        jsonrpc: "2.0",
-        id,
-        ...(answers[method]
-          ? { result: answers[method] }
-          : { error: { code: -32601, message: "Unknown method" } }),
+      return answerMcp(request, {
+        tools: [["whoami", "Says who you are"]],
+        call: () => "signed in as Kim",
       });
     },
   });

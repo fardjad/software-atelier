@@ -93,7 +93,7 @@ No program runs code of an extension that nobody allowed. `readExtensionCode` in
 - `adapters/key-suppliers.ts` loads it for the controller, which asks the web app whether it is allowed.
 - `adapters/extensions/browser-bundle.ts` builds `client.tsx`.
 
-The hash alone is not enough, because the search for imports can miss one, and a file can change afterwards. So the first two import through `adapters/extensions/run-allowed-code.ts`, a plugin of Bun for the whole process, and the build has a plugin of its own. Both read each file themselves, compare its hash, and give Bun these bytes. They refuse a file that is not in the list. A gap in the search is then an error and never runs code.
+The hash alone is not enough, because the search for imports can miss one, and a file can change afterwards. So the first two import through `adapters/extensions/run-allowed-code.ts`, a plugin of Bun for the whole process, and `adapters/extensions/build-for-browser.ts` has a plugin of its own for the build. Both read each file themselves, compare its hash, and give Bun these bytes. They refuse a file that is not in the list. A gap in the search is then an error and never runs code.
 
 `test/architecture.test.ts` fails if another file imports a path that is not written out.
 
@@ -204,13 +204,14 @@ The web app keeps keys and people in the account, and nothing in a released prog
 
 `src/playbooks/hyperagentic/` has its own `model/`, `application/`, and `infrastructure/`, with the same rules between the layers as Core. In `model/` and `application/`, an area may import the areas above it through their `index.ts` files:
 
-| Area         | Model                                   | Application                                                                  |
-| ------------ | --------------------------------------- | ---------------------------------------------------------------------------- |
-| `decisions/` | Decisions, approvals, topics, questions | `incorporate-decision`, `request-decision-task`, `decide`, `answer-question` |
-| `plans/`     | Plans, steps, checks, reviews, measures | `execute-plan`, `finish-step`, `edit-plan`, `record-measures`                |
-| `grilling/`  | Grillings, rounds, fresh checks         | `start-grilling`, `save-round`, `continue-grilling`, `stop-grilling`         |
-| `chains/`    | Problems, chains, sources, page states  | `list-chains`, `close-gap`, `close-iteration`, `read-start-page`             |
-| `playbook/`  | Puts the areas together                 | Assembles the Playbook; no use cases of its own                              |
+| Area         | Model                                             | Application                                                                  |
+| ------------ | ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `decisions/` | Decisions, approvals, topics, questions           | `incorporate-decision`, `request-decision-task`, `decide`, `answer-question` |
+| `plans/`     | Plans, steps, checks, reviews, measures           | `execute-plan`, `finish-step`, `edit-plan`, `record-measures`                |
+| `grilling/`  | Grillings, rounds, fresh checks                   | `start-grilling`, `save-round`, `continue-grilling`, `stop-grilling`         |
+| `chains/`    | Problems, chains, sources, page states            | `list-chains`, `close-gap`, `close-iteration`, `read-start-page`             |
+| `tests/`     | The test pyramid, its layers, and what to look at | `import-tests`, `describe-tests`, `show-tests`                               |
+| `playbook/`  | Puts the areas together                           | Assembles the Playbook; no use cases of its own                              |
 
 - `playbook/` is for the Playbook what `extending/` is for Core: its templates, schemas, validators, policies, roles, collections, upgrades, and id. A large file of these is divided by area.
 - Use cases declare their own ports, as in Core. A lower area that needs a higher one takes it through a port or as input. For example, answering a question lets grilling resume a round.
@@ -246,23 +247,42 @@ Inside this repository a Playbook imports the same public files, such as `../../
 - Use glossary terms in types, functions, filenames, commands, routes, and documentation. `test/names.test.ts` rejects old names, and its list of replacements is in `test/support/old-names.ts`.
 - Keep tests of one file next to the file they test as `<name>.test.ts`. Tests that span several areas or programs live in `test/`, and shared helpers and fixtures live in `test/support/`. None of them are published.
 - `test/architecture.test.ts` checks the layers and areas, the ports of use cases, what imports a program, what Playbooks import and do, Hyperagentic terms in all of Core, the agent SDK, what commands, the listener, and `export` load, and that another Playbook works. Whether a module is deep stays a matter of review. When you add a boundary, add a check there.
-- `test/docs.test.ts` checks the glossary page, links between documentation pages, and the examples in the guides.
+- `test/docs.test.ts` checks the glossary page, links between documentation pages, and the examples in the guides. `test/tutorial.test.ts` follows the tutorial.
+- `bun scripts/measure-tests.ts <initiative>` runs all tests and prints what the view **Tests** of our own workspace shows. Save it with `import-tests`, and describe new files with `describe-tests`.
 
 ### Write a test that is fast
 
-All tests together take a few seconds, and it should stay that way. A test does not wait for real time, and uses the disk or another program only if it is about them. What depends on the machine is therefore behind an interface, and a test gives the code something else:
+All tests together take a few seconds, and it should stay that way. A test checks the **contract** of a part: what the part promises to whoever uses it. It sends a request, a message, or a command to that part, in the process of the test. Choose the lowest layer that has the rule.
 
-| What                                 | Interface                                | In a test                                                                                                                                                |
-| ------------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The files of a workspace             | `Disk` in `adapters/persistence/disk.ts` | `newWorkspace()` of `test/support/workspace.ts` keeps them in memory. `test/disk.test.ts` checks that this works like a real disk.                       |
-| Waiting, and work that repeats       | `Timers` in `shared/timers.ts`           | `testTimers()` of `test/support/timers.ts`. The time moves only with `moveOn`.                                                                           |
-| What a command gets from its process | `Program` in `shared/program.ts`         | `runHere` and `startHere` of `test/support/program.ts` run a command in the process of the test.                                                         |
-| The process of an agent              | `StartInstance` in `controller/`         | `piInstances` of `test/support/agent-harness.ts` runs the real Pi in the process of the test. `realInstances` starts a process, for what depends on one. |
-| The account of the user              | `Machine` in `shared/machine.ts`         | `testMachine()` of `test/support/access.ts`. A test never touches your own account.                                                                      |
+`bun run test` starts no program, opens no connection, and writes no file. `bunfig.toml` loads `test/support/only-memory.ts` first. With it, a program that a test starts is not found, every connection stays in memory, and the clock stands still. A test fails if it writes to the real disk, or reads anything there but this repository and its packages. What depends on the machine is behind an interface, and a test gives the code something else:
 
-- Wait for something that happened, with `until` or `waitFor`, and not for a time. A test that passes only if the machine is fast enough fails in CI.
-- Start a real program only for what a process alone can show: that it starts, ends, is killed, or takes a lock from another one.
-- `bun run test` runs several files at once in one process for each CPU core, and the files of one process share their modules. Put back what a test changes for the whole process, such as the time or an environment variable.
+| What                                 | Interface                                              | In a test                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| The files of a workspace             | `Disk` in `adapters/persistence/disk.ts`               | `newWorkspace()` of `test/support/workspace.ts` keeps them in memory, on `testDisk`.                            |
+| People, keys, and logins             | `disk` of `Machine` in `shared/machine.ts`             | `testMachine()` of `test/support/access.ts` keeps them in memory. A test never touches your own account.        |
+| Requests and sockets                 | `fetch`, `WebSocket`, `Bun.serve`                      | `test/support/memory-network.ts` replaces them for all tests.                                                   |
+| Waiting, and work that repeats       | `Timers` in `shared/timers.ts`                         | `testTimers()` of `test/support/timers.ts`. The time moves only with `moveOn`.                                  |
+| What a command gets from its process | `Program` in `shared/program.ts`                       | `runHere` and `startHere` of `test/support/program.ts` run a command in the process of the test.                |
+| The build of browser code            | `build` of `Machine` in `shared/machine.ts`            | `playedBuild` of `test/support/played-build.ts`, which `MACHINE` has already                                    |
+| The process of an agent              | `StartInstance` in `controller/`                       | `piInstances` of `test/support/agent-harness.ts` runs the real Pi in the process of the test.                   |
+| The browser of a person              | `Page` in `web-ui/Page.tsx`                            | `openBrowser` of `test/support/browser.ts` draws the whole app and clicks in it, against a web app of the test. |
+| The shell of an agent                | `BashOperations` of Pi                                 | `playedShell()` of `test/support/played-shell.ts`. The test says what a command prints, and when it ends.       |
+| What changed in the project          | `ChangeTracker`                                        | `playedChanges()` of `test/support/played-changes.ts`                                                           |
+| Processes that use a workspace       | `Processes` in `adapters/handoff/workspace-writers.ts` | A list in the test                                                                                              |
+
+- Wait with `until` for something that happens. Use `aMoment` before you check that nothing happened. Both are in `test/support/turns.ts` and count turns of the event loop, not time. Use `Bun.sleep` only for what has a clock of its own, such as the console of Pi or the system that watches a folder.
+- Every test starts at the same time, and the clock stands still. Two things that a test does one after the other have the same time, so move it with `moveTime` of `test/support/clock.ts` where the order or the age counts. The next test starts at the usual time again. `performance.now()` and the timers of Bun are still the real ones.
+- An extension of a test is in memory too. Bun loads its server code from there through `run-allowed-code.ts`, so the code really runs. It can say so in `globalThis`, and needs no file for that.
+- `bun run test` runs several files at once in one process for each CPU core, and the files of one process share their modules. Put back what a test changes for the whole process, such as an environment variable.
+
+### Check what is outside of Atelier
+
+The tests in `test/real/` use the real thing: processes, signals, Git, the shell, the password store, the disk, and the network. They run with `bun run test:real`.
+
+- Add one only for what the real thing alone can show. Do not repeat a rule there that a test in memory has.
+- If a test plays something, one in `test/real/` has to show that the real one does the same. `disk.real.ts` and `network.real.ts` run the same steps with both. `commands.real.ts` does so for the shell, and `secret-store.real.ts` for the password store. Only the model service needs a key, so `bun run check:models` compares it, and not CI.
+
+`bun run check:binary` builds the program and uses it as a user does. It also opens the web app in Chrome, which shows that the built browser code starts there without an error.
 
 ### Checks
 
@@ -272,6 +292,7 @@ Run these checks before you finish a change:
 bun run check
 bun run typecheck
 bun run test
+bun run test:real
 ```
 
 CI also runs `bun run check:binary` and `bun run export:pages`. The [release guide](../how-to/releasing.md) has the complete verification list.

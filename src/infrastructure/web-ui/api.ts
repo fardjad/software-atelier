@@ -179,6 +179,7 @@ export async function fetchSnapshot(id?: string): Promise<ClientSnapshot> {
         `This website only shows the initiative "${snapshot.initiative.title}".`,
       );
     }
+    setShownInitiative(localNameOf(snapshot.initiative));
     return snapshot;
   }
   if (id) showNamedInitiative(id);

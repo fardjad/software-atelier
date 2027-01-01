@@ -808,6 +808,7 @@ export function PageCard({
                 type="text"
                 value={draft.title}
                 onChange={(e) => change({ title: e.target.value })}
+                aria-label="Title"
                 placeholder="Title"
                 className="at-input w-full px-3 py-1.5 text-sm font-semibold"
               />
@@ -815,11 +816,13 @@ export function PageCard({
                 type="text"
                 value={draft.summary}
                 onChange={(e) => change({ summary: e.target.value })}
+                aria-label="Summary"
                 placeholder="Summary in one line"
                 className="at-input w-full px-3 py-1.5 text-xs"
               />
               <textarea
                 rows={12}
+                aria-label="Text of the page"
                 value={draft.body}
                 onChange={(e) => change({ body: e.target.value })}
                 className="at-input w-full p-3 font-mono text-xs leading-relaxed"

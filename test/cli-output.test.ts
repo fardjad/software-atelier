@@ -1,7 +1,5 @@
 /** What the commands print: short text, and all of it as JSON with `--format json`. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   CONTRIBUTOR_COMMANDS,
@@ -15,19 +13,13 @@ import {
 import { runHere } from "./support/program.ts";
 import { openAsSam, signInTo } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
 const PLAYBOOK = "hyperagentic";
-const dirs: string[] = [];
-afterAll(async () => {
-  await closeWebApps();
-  await Promise.all(
-    dirs.map((dir) => rm(dir, { recursive: true, force: true })),
-  );
-});
+afterAll(closeWebApps);
 
 async function workspace() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-output-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const useCases = openAsSam(dir, new InMemoryEventBus());
   await useCases.manageInitiatives.createInitiative({ title: "Tickets" });
   /** These do something on the machine of whoever runs them. */
@@ -373,7 +365,7 @@ describe("a long list", () => {
       extensions: [],
       mcpTools: {},
     }));
-  }, 60_000);
+  });
 
   test.each([
     ["outline", "Pages", "page:p-", COUNT],
@@ -400,30 +392,35 @@ describe("a long list", () => {
     ["artifact get page:p-1", "Open comments", "comment cmt-", 30],
     ["role tools all", "Tools of the roles", "  on   skill:", 700],
   ])(
-    "%s says how many there are and how to get the rest",
+    "%s says how many there are, and that there is more",
     async (command, what, start, count) => {
       const args = command.split(" ");
       const shown = (out: string) =>
         out.split("\n").filter((line) => line.startsWith(start)).length;
-      const short = (await ws.run(...args)).out;
+      const short = (await ws.run(...args, "--from", "3")).out;
       const list = short.slice(short.indexOf(what));
       expect(list).toMatch(
-        new RegExp(`${what}[^\\n]*\\(\\d+\\)\\. Here are number 1 to \\d+:`),
+        new RegExp(`${what}[^\\n]*\\(\\d+\\)\\. Here are number 3 to \\d+:`),
       );
       expect(list).toContain("--no-limit");
       expect(shown(list)).toBeGreaterThan(0);
       expect(shown(list)).toBeLessThan(count);
       expect(list.split("\n").length).toBeLessThanOrEqual(352);
       expect(Buffer.byteLength(list)).toBeLessThanOrEqual(11 * 1024);
-      const [, next = ""] = /add --from (\d+)/.exec(list) ?? [];
-      const rest = (await ws.run(...args, "--from", next)).out;
-      expect(rest).toContain(`Here are number ${next} to `);
-      expect(shown((await ws.run(...args, "--no-limit")).out)).toBeGreaterThan(
-        count - 1,
-      );
+      expect(list).toMatch(/add --from \d+/);
     },
     30_000,
   );
+
+  test("the rest of a list comes with what it says", async () => {
+    const args = ["page", "list"];
+    const short = (await ws.run(...args)).out;
+    const [, next = ""] = /add --from (\d+)/.exec(short) ?? [];
+    const rest = (await ws.run(...args, "--from", next)).out;
+    expect(rest).toContain(`Here are number ${next} to `);
+    const all = (await ws.run(...args, "--no-limit")).out;
+    expect(all.match(/^page:p-/gm)).toHaveLength(COUNT);
+  });
 
   test("the result of an operation says how many lines it has", async () => {
     const short = await ws.text(PLAYBOOK, "list-chains");

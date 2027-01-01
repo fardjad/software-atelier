@@ -1,4 +1,3 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
@@ -8,6 +7,7 @@ import {
   extractMarkdownHeadings,
   humanizeDocSegment,
 } from "../../../model/workspace/index.ts";
+import { DISK, type Disk } from "../persistence/disk.ts";
 
 interface ParsedFrontmatter {
   readonly body: string;
@@ -72,11 +72,12 @@ function isIndexFileName(name: string): boolean {
 }
 
 function scanDirectory(
+  disk: Disk,
   rootDir: string,
   currentDir: string,
   docs: DocsDocument[],
 ): DocsTreeNode[] {
-  const entries = readdirSync(currentDir).sort((a, b) => {
+  const entries = disk.listNow(currentDir).sort((a, b) => {
     const aIsReadme = a.toLowerCase() === "readme.md";
     const bIsReadme = b.toLowerCase() === "readme.md";
     if (aIsReadme && !bIsReadme) return -1;
@@ -90,11 +91,10 @@ function scanDirectory(
   for (const entry of entries) {
     if (entry.startsWith(".") || entry === "node_modules") continue;
     const full = join(currentDir, entry);
-    const stat = statSync(full);
     const relPosix = relative(rootDir, full).replaceAll("\\", "/");
 
-    if (stat.isDirectory()) {
-      const rawChildren = scanDirectory(rootDir, full, docs);
+    if (disk.isFolder(full)) {
+      const rawChildren = scanDirectory(disk, rootDir, full, docs);
       const indexFile = rawChildren.find(
         (child): child is Extract<DocsTreeNode, { kind: "file" }> =>
           child.kind === "file" && isIndexFileName(child.name),
@@ -112,8 +112,8 @@ function scanDirectory(
           children,
         });
       }
-    } else if (stat.isFile() && extname(entry).toLowerCase() === ".md") {
-      const raw = readFileSync(full, "utf8");
+    } else if (extname(entry).toLowerCase() === ".md") {
+      const raw = disk.readNow(full);
       const fm = parseFrontmatter(raw);
       const title = inferTitle(relPosix, fm.body, fm.title);
       const headings = extractMarkdownHeadings(fm.body);
@@ -154,10 +154,16 @@ export function resolveDocsDir(
 
 export function scanDocsExplorer(
   workspaceDir: string,
-  options?: { readonly docsDir?: string },
+  {
+    docsDir,
+    disk = DISK,
+  }: {
+    readonly docsDir?: string;
+    readonly disk?: Disk | undefined;
+  } = {},
 ): DocsExplorerReport {
-  const rootDir = resolveDocsDir(workspaceDir, options?.docsDir);
-  if (!existsSync(rootDir) || !statSync(rootDir).isDirectory()) {
+  const rootDir = resolveDocsDir(workspaceDir, docsDir);
+  if (!disk.isFolder(rootDir)) {
     return {
       configured: false,
       rootDir,
@@ -168,7 +174,7 @@ export function scanDocsExplorer(
   }
 
   const documents: DocsDocument[] = [];
-  const tree = scanDirectory(rootDir, rootDir, documents);
+  const tree = scanDirectory(disk, rootDir, rootDir, documents);
   const topLevelFolders = tree
     .filter(
       (node): node is Extract<DocsTreeNode, { kind: "dir" }> =>

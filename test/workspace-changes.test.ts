@@ -1,9 +1,6 @@
 /** The files of a change are collected, so that they can be saved together. */
-import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { describe, expect, test } from "bun:test";
+import { dirname, join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
@@ -13,26 +10,35 @@ import {
 } from "../src/infrastructure/adapters/persistence/workspace-files.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import { testDisk } from "./support/memory-disk.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+const isThere = (path: string) => testDisk.kind(path) !== null;
+const write = async (path: string, content: string) => {
+  await testDisk.makeFolder(dirname(path));
+  await testDisk.write(path, content);
+};
 
 /** Saves one file after the other, without what recovers from a crash in between. */
 const commit: CommitChange = async ({ files }) => {
   for (const { path, content } of files) {
-    if (content === null) await rm(path, { force: true });
-    else await Bun.write(path, content);
+    if (content === null) await testDisk.removeTree(path);
+    else await write(path, content);
   }
 };
+
+/** The files of a workspace whose changes are saved with this. */
+const files = (commit?: CommitChange) =>
+  new WorkspaceFiles(commit, undefined, testDisk);
 
 /** Fails at one of the writes and deletions, counted from 1. */
 class FailingFiles extends WorkspaceFiles {
   steps = 0;
   failAt = 0;
+
+  constructor(commit: CommitChange) {
+    super(commit, undefined, testDisk);
+  }
 
   #step(): void {
     this.steps += 1;
@@ -51,7 +57,12 @@ class FailingFiles extends WorkspaceFiles {
 }
 
 function open(dir: string, files?: WorkspaceFiles) {
-  const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES, files);
+  const repo = new FilesystemRepository(
+    dir,
+    EMBEDDED_PLAYBOOK_BUNDLES,
+    files,
+    testDisk,
+  );
   const events = new InMemoryEventBus();
   const useCases = createTestUseCases(repo, events);
   const published: string[] = [];
@@ -61,17 +72,17 @@ function open(dir: string, files?: WorkspaceFiles) {
   return { repo, events, useCases, published };
 }
 
-/** Every file and folder with its content. */
-async function contentOf(dir: string): Promise<Record<string, string>> {
+/** Every file and folder with its content, by its path in the workspace. */
+async function contentOf(
+  dir: string,
+  folder = "",
+): Promise<Record<string, string>> {
   const found: Record<string, string> = {};
-  for (const entry of await readdir(dir, {
-    recursive: true,
-    withFileTypes: true,
-  })) {
-    const path = join(entry.parentPath, entry.name);
-    found[relative(dir, path)] = entry.isDirectory()
-      ? "a folder"
-      : Buffer.from(await Bun.file(path).bytes()).toString("base64");
+  for (const name of (await testDisk.list(join(dir, folder))).sort()) {
+    const path = join(folder, name);
+    if (testDisk.isFolder(join(dir, path))) {
+      Object.assign(found, { [path]: "a folder" }, await contentOf(dir, path));
+    } else found[path] = await testDisk.read(join(dir, path));
   }
   return found;
 }
@@ -97,8 +108,7 @@ const record = (id: string, title: string) => ({
  * "other" is open.
  */
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-changes-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const { repo, useCases } = open(dir);
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const { slug } of (await useCases.readSnapshot.getSnapshot()).pages) {
@@ -155,7 +165,7 @@ async function setup() {
     join(agents, "changes", "tasks", `${taskId}.json`),
     join(agents, "changes", "claims", `${claimId}.json`),
   ];
-  for (const path of local) await Bun.write(path, "{}\n");
+  for (const path of local) await write(path, "{}\n");
 
   await useCases.manageInitiatives.createInitiative({ title: "Other" });
   return { dir, localName, local };
@@ -243,7 +253,7 @@ describe("a collected change", () => {
       expect(await contentOf(dir)).toEqual(before);
       expect(failed.published).toEqual([]);
 
-      const saved = open(dir, new WorkspaceFiles(commit));
+      const saved = open(dir, files(commit));
       await change(saved.useCases);
       await isSaved(open(dir).useCases);
       expect(saved.published).toContain("workspace-updated");
@@ -252,13 +262,10 @@ describe("a collected change", () => {
 
   test("reads what it saved, while everybody else reads the old files", async () => {
     const { dir } = await setup();
-    const { repo, useCases, events, published } = open(
-      dir,
-      new WorkspaceFiles(commit),
-    );
+    const { repo, useCases, events, published } = open(dir, files(commit));
     const newPage = join(dir, "initiatives", "a", "pages", "new.md");
     const savedBeforeEvent: boolean[] = [];
-    events.subscribe(() => savedBeforeEvent.push(existsSync(newPage)));
+    events.subscribe(() => savedBeforeEvent.push(isThere(newPage)));
     const look = () =>
       useCases.contentChanges.inInitiative("a", async () => ({
         pages: (await repo.listPages()).map((p) => [p.slug, p.body]),
@@ -311,7 +318,7 @@ describe("a collected change", () => {
     const changes: CollectedChange[] = [];
     const { useCases } = open(
       dir,
-      new WorkspaceFiles(async (change) => {
+      files(async (change) => {
         changes.push(change);
         await commit(change);
       }),
@@ -331,22 +338,21 @@ describe("a collected change", () => {
     });
     const naming: string[] = [];
     for (const [path, content] of Object.entries(await contentOf(dir))) {
-      const text = Buffer.from(content, "base64").toString();
-      if (path.includes(localName) || text.includes(localName)) {
+      if (path.includes(localName) || content.includes(localName)) {
         naming.push(path);
       }
     }
     expect(naming).toEqual([
       join(".local", "agents", "deleted-initiatives.json"),
     ]);
-    expect(existsSync(join(dir, "initiatives", "a"))).toBe(false);
+    expect(isThere(join(dir, "initiatives", "a"))).toBe(false);
   });
 
   test("does not take folders that a deletion left behind for an initiative", async () => {
     const { dir } = await setup();
-    const { useCases } = open(dir, new WorkspaceFiles(commit));
+    const { useCases } = open(dir, files(commit));
     await useCases.manageInitiatives.deleteInitiative("a");
-    await mkdir(join(dir, "initiatives", "a", "pages"), { recursive: true });
+    await testDisk.makeFolder(join(dir, "initiatives", "a", "pages"));
 
     const left = await useCases.manageInitiatives.listInitiatives();
     expect(left.map((i) => i.id)).toEqual(["other"]);
@@ -358,11 +364,11 @@ describe("a collected change", () => {
 
 test("without a way to commit, every file is saved at once", async () => {
   const { dir } = await setup();
-  const { useCases, published } = open(dir, new WorkspaceFiles());
+  const { useCases, published } = open(dir, files());
   await useCases.store.runExclusive(async () => {
     await useCases.savePage.upsertPage(page("new", "New."));
     const saved = join(dir, "initiatives", "other", "pages", "new.md");
-    expect(existsSync(saved)).toBe(true);
+    expect(isThere(saved)).toBe(true);
     expect(published).toEqual(["page-updated"]);
   });
 });

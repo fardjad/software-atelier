@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { runRoleCommand } from "../src/infrastructure/web-server/role-command.ts";
 import type { UseCases } from "./support/atelier.ts";
@@ -260,6 +259,5 @@ test("the browser and the CLI change the same settings, for one initiative", asy
     });
   } finally {
     await close();
-    rmSync(dir, { recursive: true, force: true });
   }
 });

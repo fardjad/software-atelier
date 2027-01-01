@@ -3,6 +3,7 @@
  * web app is in the project, so the web app first has to prove that it is yours. A stolen key could
  * otherwise get the token of every role.
  */
+
 import { createHash } from "node:crypto";
 import {
   MissingSecretStoreError,
@@ -10,15 +11,11 @@ import {
 } from "../adapters/secret-store.ts";
 import { PUBLIC_KEY_VARIABLE } from "../shared/connection.ts";
 import { ownPublicKey } from "../shared/find-connection.ts";
+import { findWebApp } from "../shared/find-web-app.ts";
 import type { Machine } from "../shared/machine.ts";
 import { askForKey, keyInfo } from "../shared/program-key.ts";
 import type { Timers } from "../shared/timers.ts";
-import {
-  askWebApp,
-  findWebApp,
-  isOnThisMachine,
-  proven,
-} from "../shared/web-app.ts";
+import { askWebApp, isOnThisMachine, proven } from "../shared/web-app.ts";
 
 /** Only counts where there is no password store. */
 export const CONTROLLER_KEY_VARIABLE = "ATELIER_CONTROLLER_KEY";
@@ -64,7 +61,7 @@ export function controllerConnection(options: {
   return async () => {
     const webApp = options.url
       ? await askWebApp(options.url)
-      : await findWebApp(workspaceDir);
+      : await findWebApp(workspaceDir, options.machine?.disk);
     if (!webApp) return null;
     const found = proven(webApp);
     const { url, identity } = found;

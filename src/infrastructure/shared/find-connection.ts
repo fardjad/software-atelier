@@ -1,4 +1,5 @@
 /** Finds the web app that a command is for, and the key that it may send there. */
+
 import { accountConfigFolder } from "../adapters/access/config-folder.ts";
 import { Logins, type SavedLogin } from "../adapters/access/logins.ts";
 import { RegistryFile } from "../adapters/access/registry-file.ts";
@@ -11,19 +12,17 @@ import {
   type NoConnection,
   PUBLIC_KEY_VARIABLE,
 } from "./connection.ts";
-import type { Machine } from "./machine.ts";
+import { findWebApp } from "./find-web-app.ts";
+import type { Account } from "./machine.ts";
 import type { Program } from "./program.ts";
 import {
   askWebApp,
-  findWebApp,
   isOnThisMachine,
   proven,
   type WebApp,
   type WebAppIdentity,
   webAppHelp,
 } from "./web-app.ts";
-
-type Account = Pick<Machine, "configFolder" | "secrets">;
 
 /** Null if the user has no account, as in some containers. Then a key comes from a variable. */
 export function openLogins(machine?: Account): Logins | null {
@@ -33,6 +32,7 @@ export function openLogins(machine?: Account): Logins | null {
         folder,
         () =>
           machine?.secrets ?? systemSecretStore({ inTerminal: isInTerminal() }),
+        machine?.disk,
       )
     : null;
 }
@@ -41,7 +41,10 @@ export function openLogins(machine?: Account): Logins | null {
 export async function ownPublicKey(machine?: Account): Promise<string | null> {
   const folder = machine?.configFolder ?? accountConfigFolder();
   if (!folder) return null;
-  return (await new RegistryFile(folder).read()).signingKey?.publicKey ?? null;
+  return (
+    (await new RegistryFile(folder, machine?.disk).read()).signingKey
+      ?.publicKey ?? null
+  );
 }
 
 /** The address without a path. Only a web app on this machine can do without encryption. */
@@ -73,7 +76,7 @@ export function connectionFinder(
     if (fromVariable) {
       return withVariable(fromVariable, workspaceDir, machine, env);
     }
-    const local = await findWebApp(workspaceDir);
+    const local = await findWebApp(workspaceDir, machine?.disk);
     if (local) {
       if (local.proofProblem) throw new Error(local.proofProblem);
       const login = local.identity && (await logins?.find(local.identity));
@@ -118,7 +121,7 @@ async function withVariable(
   const address = named ? checkAddress(named) : null;
   const webApp = address
     ? await askWebApp(address)
-    : await findWebApp(workspaceDir);
+    : await findWebApp(workspaceDir, machine?.disk);
   if (!webApp) {
     return address
       ? noAnswer(address)

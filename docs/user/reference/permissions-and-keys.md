@@ -216,10 +216,13 @@ PUT /api/initiatives/:initiative/playbooks/hyperagentic/impact                  
 GET /api/initiatives/:initiative/playbooks/hyperagentic/operations                         read
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/:name                  read
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/continue-grilling      send-work
+POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/describe-tests         write
+POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/import-tests           write
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/incorporate-decision   write
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/list-chains            read
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/request-decision-task  send-work
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/save-grilling-round    write
+POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/show-tests             read
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/start-grilling         send-work
 POST /api/initiatives/:initiative/playbooks/hyperagentic/operations/stop-grilling          write
 GET /api/initiatives/:initiative/playbooks/hyperagentic/phases                             read
@@ -235,6 +238,7 @@ DELETE /api/initiatives/:initiative/playbooks/hyperagentic/records/:collection/:
 GET /api/initiatives/:initiative/playbooks/hyperagentic/records/:collection/:id            read
 PUT /api/initiatives/:initiative/playbooks/hyperagentic/records/:collection/:id            write
 GET /api/initiatives/:initiative/playbooks/hyperagentic/templates                          read
+GET /api/initiatives/:initiative/playbooks/hyperagentic/tests/code                         read
 POST /api/initiatives/:initiative/reconcile                                                write
 POST /api/initiatives/:initiative/roles/:id/allow                                          admin
 PUT /api/initiatives/:initiative/roles/:id/permissions                                     admin

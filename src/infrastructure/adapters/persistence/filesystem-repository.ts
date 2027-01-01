@@ -376,12 +376,10 @@ export class FilesystemRepository implements AtelierRepository {
 
   async #locked<T>(fn: () => Promise<T>): Promise<T> {
     await this.#ensureLocalGitignore();
-    this.#lock ??= new WorkspaceLock(
-      join(this.#localDir(), "write.lock"),
-      undefined,
-      () => finishUnfinishedChange(this.#dir, this.#disk),
-      this.#disk.tryLock,
-    );
+    this.#lock ??= new WorkspaceLock(join(this.#localDir(), "write.lock"), {
+      whenAcquired: () => finishUnfinishedChange(this.#dir, this.#disk),
+      tryLock: this.#disk.tryLock,
+    });
     return this.#lock.run(fn);
   }
 

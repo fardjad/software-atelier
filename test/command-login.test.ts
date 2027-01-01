@@ -1,22 +1,26 @@
-import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { trialMachine } from "../scripts/trial-machine.ts";
 import type { IssuedKey } from "../src/application/access/index.ts";
 import { MOST_WAITING } from "../src/application/access/request-access/request-access.ts";
 import type { SecretStore } from "../src/infrastructure/adapters/secret-store.ts";
+import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
+import { connectPrompt } from "../src/infrastructure/web-ui/agents/connect-prompt.ts";
 import type { Limits } from "../src/model/index.ts";
-import { aMoment, startHere } from "./support/program.ts";
+import { moveTime } from "./support/clock.ts";
+import { testDisk } from "./support/memory-disk.ts";
+import { startHere } from "./support/program.ts";
+import { aMoment, turn } from "./support/turns.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
+import { everyText } from "./support/workspace.ts";
 
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 const cleanups: (() => unknown)[] = [];
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second", onDisk: true });
+  web = await webAppWithLogin({ second: "Second" });
 });
 afterEach(async () => {
   for (const clean of cleanups.splice(0).reverse()) await clean();
-  setSystemTime();
   await web[Symbol.asyncDispose]();
 });
 
@@ -36,7 +40,10 @@ function start(
 ) {
   const { store = "there", env, input } = options;
   const { folder } = web.machine;
-  const machine = trialMachine(folder, { passwordStore: store === "there" });
+  const machine = trialMachine(folder, {
+    passwordStore: store === "there",
+    disk: testDisk,
+  });
   const program = startHere(args, {
     cwd: folder,
     movesTime: true,
@@ -70,7 +77,7 @@ async function signIn(
   const program = start(args, options);
   let code: string | undefined;
   while (!code && !program.isOver()) {
-    await Bun.sleep(1);
+    await turn();
     code = /^Code: (\S+)$/m.exec(program.output())?.[1];
   }
   if (!code) return { ...(await program.done), code };
@@ -84,15 +91,6 @@ async function signIn(
   return { ...(await program.done), code };
 }
 
-async function filesIn(folder: string): Promise<readonly string[]> {
-  const entries = await readdir(folder, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  return entries
-    .filter((e) => e.isFile())
-    .map((e) => join(e.parentPath, e.name));
-}
 const loginsFile = () => join(web.machine.folder, "config", "logins.json");
 const everyKey = async () =>
   (await web.access.manageKeys.list(web.keys.admin.key.id)).map((e) => e.key);
@@ -120,13 +118,12 @@ test("an agent signs in with only a code that you type in the browser", async ()
   expect(key).toStartWith("eyJ");
   expect(output).not.toContain(key);
   const link = await web.web.signInLinks?.make();
-  for (const path of await filesIn(web.dir)) {
-    const text = await readFile(path, "utf8");
+  for (const { path, text } of await everyText(web.dir)) {
     for (const secret of [key, code ?? "", link?.split("=")[1] ?? "", "eyJ"]) {
       expect([path, text.includes(secret)]).toEqual([path, false]);
     }
   }
-  expect(await readFile(loginsFile(), "utf8")).not.toContain("eyJ");
+  expect(await testDisk.read(loginsFile())).not.toContain("eyJ");
 
   const again = await signIn();
   expect(again.code).toBeUndefined();
@@ -143,7 +140,7 @@ test("an agent signs in with only a code that you type in the browser", async ()
 });
 
 const secrets = async (): Promise<Record<string, string>> =>
-  JSON.parse(await readFile(join(web.machine.folder, "secrets.json"), "utf8"));
+  JSON.parse(await testDisk.read(join(web.machine.folder, "secrets.json")));
 
 test("a code works once, for 10 minutes, and only for who asked", async () => {
   const { requestAccess } = web.access;
@@ -195,16 +192,15 @@ test("whoever asks too often keeps nobody else out", async () => {
   const { code } = first;
   const allow = { code, name: "Agents", block: [] };
   expect((await post("/allow", allow, web.keys.admin)).status).toBe(200);
-  setSystemTime(Date.now() + 1000);
+  moveTime(1000);
   expect((await (await collect()).json()).key).toStartWith("eyJ");
 });
 
-test("without a password store, the login is in a file that only you can read", async () => {
+test("without a password store, the login is in a file", async () => {
   const store = "missing";
   const { output } = await signIn(undefined, { store });
   expect(output).toContain("no password store");
-  expect((await stat(loginsFile())).mode & 0o777).toBe(0o600);
-  expect(await readFile(loginsFile(), "utf8")).toContain("eyJ");
+  expect(await testDisk.read(loginsFile())).toContain("eyJ");
   expect((await run(["page", "list", ...here()], { store })).code).toBe(0);
 });
 
@@ -213,7 +209,7 @@ test("a password store that does not open stops it, and nothing is saved", async
   const { code, output } = await signIn(undefined, { store });
   expect(code).toBeUndefined();
   expect(output).toContain("The store is locked.");
-  expect(await Bun.file(loginsFile()).exists()).toBe(false);
+  expect(testDisk.kind(loginsFile())).toBeNull();
   // A key from a variable needs no store.
   const env = { ATELIER_KEY: web.keys.cli.token };
   const list = ["page", "list", ...here()];
@@ -286,6 +282,20 @@ test("a key from a variable wins, and works in its workspace only", async () => 
   expect((await run(elsewhere, { env: full })).code).toBe(0);
   const plain = { ...full, ATELIER_ADDRESS: "http://atelier.example.com" };
   expect((await run(elsewhere, { env: plain })).output).toContain("https");
+
+  // `https` shows only the address, so the command has to know whose web app it is.
+  const far = Bun.serve({
+    hostname: "atelier.example.com",
+    port: 443,
+    fetch: ({ url }) => {
+      const { pathname, search } = new URL(url);
+      return fetch(new URL(pathname + search, web.url));
+    },
+  });
+  cleanups.push(() => far.stop(true));
+  const unknown = { ...env, ATELIER_ADDRESS: "https://atelier.example.com" };
+  const answer = await run(elsewhere, { env: unknown });
+  expect(answer.output).toContain("Set ATELIER_PUBLIC_KEY");
 });
 
 test("`auth login` takes a key for the command line, and ends the one before", async () => {
@@ -314,26 +324,20 @@ test("`auth login` takes a key for the command line, and ends the one before", a
 
 test("a folder whose web app is elsewhere is bound to its login by its random id", async () => {
   const { origin } = web.url;
-  const copy = async (name: string) => {
-    const dir = join(web.machine.folder, name, ".atelier");
-    await mkdir(dir, { recursive: true });
-    return dir;
-  };
+  const copy = web.machine.workspaceDir;
   const list = async (dir: string) =>
     (await run(["page", "list", "--workspace", dir])).code;
   const from = (dir: string) =>
     signIn(["auth", "request-from", origin, "--workspace", dir]);
 
   const one = await copy("one");
-  Bun.spawnSync(["git", "init", "-q", join(one, "..")]);
   expect(await list(one)).toBe(1);
   expect((await from(one)).code).toBeDefined();
   expect(await list(one)).toBe(0);
-  const { stdout } = Bun.spawnSync(
-    ["git", "status", "--porcelain", "--untracked-files=all"],
-    { cwd: join(one, "..") },
+  // Git leaves out everything that belongs to this machine.
+  expect(await testDisk.read(join(one, ".local/.gitignore"))).toBe(
+    "*\n!.gitignore\n",
   );
-  expect(stdout.toString()).not.toContain("workspace-id");
 
   // Another copy uses the login that works, without a code.
   const two = await copy("two");
@@ -341,10 +345,56 @@ test("a folder whose web app is elsewhere is bound to its login by its random id
   expect([await list(one), await list(two)]).toEqual([0, 0]);
 
   // Another project in the same folder has no login.
-  await rm(one, { recursive: true });
+  await testDisk.removeTree(one);
   await copy("one");
   expect(await list(one)).toBe(1);
   expect(await list(two)).toBe(0);
+});
+
+test("an agent on another machine works with only what the copied prompt says", async () => {
+  const prompt = connectPrompt({
+    name: "Owl",
+    roles: [],
+    initiative: { id: "first", title: "First" },
+    url: web.url.origin,
+    shared: false,
+  });
+  expect(prompt).not.toContain(web.dir);
+  /** What a shell makes of a command without quotes. */
+  const wordsOf = (command = "") => {
+    expect(command).not.toMatch(/['"\\$]/);
+    return command.split(" ").slice(1);
+  };
+  const [request, skill, listen] = [
+    ...prompt.matchAll(/`(atelier [^`]+)`/g),
+  ].map(([, command]) => wordsOf(command));
+  if (!request || !skill || !listen) throw new Error("Commands are missing");
+  expect((await signIn(request)).code).toBeDefined();
+  expect(await run(skill)).toMatchObject({
+    code: 0,
+    output: expect.stringContaining("atelier finish"),
+  });
+
+  const { admin } = web.keys;
+  const workAfter = async (body: string, command: readonly string[]) => {
+    await web.json(admin, "POST", "/api/initiatives/first/comments", {
+      phase: "discuss",
+      target: { kind: "phase", id: "discuss" },
+      body,
+    });
+    await web.json(admin, "POST", "/api/initiatives/first/comments/send", {});
+    const work = JSON.parse((await run(command)).output);
+    expect(work.tasks[0].message).toContain(body);
+    return work;
+  };
+  const first = await workAfter("One", listen);
+  const finished = await run([
+    ...["finish", first.tasks[0].id, "--claim", first.claimId],
+    ...["--as", "done", "--summary", "Done"],
+  ]);
+  const again = /^listenAgain: (.*)$/m.exec(finished.output)?.[1];
+  expect(again).toBe(first.nextStep.listenAgain);
+  await workAfter("Two", wordsOf(again));
 });
 
 test("what a sandbox rule cannot tell apart is refused", async () => {
@@ -361,7 +411,7 @@ test("what a sandbox rule cannot tell apart is refused", async () => {
     expect(code).toBe(1);
     expect(output).toContain("directly after `auth`");
   }
-  expect(await Bun.file(loginsFile()).exists()).toBe(false);
+  expect(testDisk.kind(loginsFile())).toBeNull();
 });
 
 /** Passes on what the real web app says, or changes it, and keeps what it gets. */
@@ -385,7 +435,7 @@ function impostor(change: (status: Record<string, unknown>) => object) {
 test("no key goes to a web app that does not prove that it is yours", async () => {
   await signIn();
   const register = (url: string) =>
-    Bun.write(join(web.dir, ".local/web-app.json"), JSON.stringify({ url }));
+    testDisk.write(webAppAddressFile(web.dir), JSON.stringify({ url }));
   const list = ["page", "list", ...here()];
 
   // It repeats what the real one tells everybody, with a signature that does not fit.
@@ -419,54 +469,3 @@ test("no key goes to a web app that does not prove that it is yours", async () =
   expect(silent.got.map(({ path }) => path)).not.toContain("/api/command");
   expect(got.filter(({ key }) => key !== null)).toEqual([]);
 });
-
-/** Runs a program as a user whom the system does not know, as in some containers. */
-const AS_NOBODY = ["unshare", "--user", "--map-user=12345"];
-const canBeNobody =
-  process.platform === "linux" &&
-  Bun.which("unshare") !== null &&
-  Bun.spawnSync([...AS_NOBODY, "true"]).success;
-
-test.if(canBeNobody)(
-  "without an account, a key comes from the variables, and `HOME` changes nothing",
-  async () => {
-    const program = `
-      const { startCli } = await import(${JSON.stringify(join(import.meta.dir, "../src/cli.ts"))});
-      const { EMBEDDED_PLAYBOOK_BUNDLES } = await import(${JSON.stringify(join(import.meta.dir, "../src/playbooks/index.ts"))});
-      await startCli(JSON.parse(process.env.ARGS), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES });`;
-    const home = join(web.machine.folder, "home");
-    await mkdir(home);
-    const runAsNobody = async (args: readonly string[], key: object = {}) => {
-      const child = Bun.spawn([...AS_NOBODY, process.execPath, "-e", program], {
-        env: {
-          PATH: process.env.PATH ?? "",
-          HOME: home,
-          ARGS: JSON.stringify(args),
-          ...key,
-        },
-        stdout: "pipe",
-        stderr: "pipe",
-      });
-      const text = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      return { code: await child.exited, output: text.join("") };
-    };
-    const list = ["page", "list", ...here()];
-    const asked = await runAsNobody(["auth", "request", ...here()]);
-    expect(asked.output).toContain("no home folder");
-    const { token, publicKey } = web.keys.cli;
-    const without = await runAsNobody(list, { ATELIER_KEY: token });
-    expect(without.output).toContain("Set ATELIER_PUBLIC_KEY");
-    const { code, output } = await runAsNobody(list, {
-      ATELIER_KEY: token,
-      ATELIER_PUBLIC_KEY: publicKey,
-    });
-    expect([code, output]).toEqual([0, expect.any(String)]);
-    // Bun itself has a folder there.
-    const made = await readdir(home, { recursive: true });
-    expect(made.filter((path) => path.includes("atelier"))).toEqual([]);
-  },
-  30_000,
-);

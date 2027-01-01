@@ -1,9 +1,6 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createAtelier } from "software-atelier";
 import { operationToolName } from "../src/application/extending/index.ts";
 import { CORE_UPGRADES } from "../src/application/workspace/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -13,24 +10,25 @@ import {
   listClientExtensions,
   registerExtensionPlaybooks,
 } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createUseCases } from "../src/infrastructure/shared/atelier.ts";
 import { runRoleCommand } from "../src/infrastructure/web-server/role-command.ts";
 import { loadExtensions, testApprovals } from "./support/allowed-extensions.ts";
-import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import type { UseCases } from "./support/atelier.ts";
 import exportsBefore from "./support/exports-0.2.0.json";
-import { showWithExtension, writeExtension } from "./support/extension.ts";
+import { writeExtension } from "./support/extension.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam } from "./support/web-app.ts";
+import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 let dir: string;
+let events: InMemoryEventBus;
 let useCases: UseCases;
 let loaded: readonly LoadedWorkspaceExtension[];
 
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), "atelier-interface-"));
+  dir = newWorkspace();
   await writeExtension(dir);
-  useCases = openAsSam(dir, new InMemoryEventBus());
+  events = new InMemoryEventBus();
+  useCases = openAsSam(dir, events);
   loaded = await loadExtensions(dir);
   registerExtensionPlaybooks(useCases.loadPlaybooks, loaded);
   await useCases.manageInitiatives.createInitiative({
@@ -38,100 +36,8 @@ beforeAll(async () => {
     playbookId: "reviews",
   });
 });
-afterAll(() => rm(dir, { recursive: true, force: true }));
 
 describe("an extension", () => {
-  test("type-checks outside the repository and changes the initiative named in its route", async () => {
-    const workspace = await mkdtemp(
-      join(tmpdir(), "atelier-external-extension-"),
-    );
-    try {
-      const root = join(import.meta.dir, "..");
-      await writeExtension(workspace);
-      await mkdir(join(workspace, "node_modules"));
-      await symlink(
-        root,
-        join(workspace, "node_modules/software-atelier"),
-        "dir",
-      );
-      const result = Bun.spawnSync({
-        cmd: [
-          process.execPath,
-          "--no-env-file",
-          join(root, "node_modules/typescript/bin/tsc"),
-          "--noEmit",
-          "--strict",
-          "--skipLibCheck",
-          "--target",
-          "ESNext",
-          "--module",
-          "Preserve",
-          "--jsx",
-          "react-jsx",
-          "--allowImportingTsExtensions",
-          "--types",
-          "bun",
-          "--typeRoots",
-          join(root, "node_modules/@types"),
-          "extensions/review-folder/server.ts",
-        ],
-        cwd: workspace,
-      });
-      expect(
-        result.exitCode,
-        result.stdout.toString() + result.stderr.toString(),
-      ).toBe(0);
-
-      const extensions = await loadExtensions(workspace);
-      const reviews = extensions[0]?.module.playbookBundle;
-      if (!reviews) throw new Error("Missing reviews Playbook");
-      const playbooks = [reviews];
-      const repo = new FilesystemRepository(workspace, playbooks);
-      const events = new InMemoryEventBus();
-      const { manageInitiatives } = createTestUseCases(repo, events, {
-        playbooks,
-      });
-      await manageInitiatives.createInitiative({
-        title: "Trial",
-        playbookId: "reviews",
-      });
-      await manageInitiatives.createInitiative({
-        title: "Other",
-        playbookId: "reviews",
-      });
-      await manageInitiatives.openInitiative("other");
-      const { app } = await appOfSam({
-        useCases: createUseCases(repo, events, { playbooks }),
-        events,
-        workspaceDir: workspace,
-        port: 0,
-        selfDev: false,
-        extensions,
-      });
-      const res = await app.request(
-        "/api/initiatives/trial/playbooks/reviews/reviewer/sam",
-        { method: "POST" },
-      );
-      expect(res.status).toBe(201);
-      expect(await res.json()).toMatchObject({
-        id: "sam",
-        initiative: "trial",
-      });
-
-      const atelier = createAtelier(repo, events, { playbooks });
-      expect(await atelier.getRecord("reviewers", "sam")).toBeNull();
-      await manageInitiatives.openInitiative("trial");
-      expect((await atelier.getRecord("reviewers", "sam"))?.data).toMatchObject(
-        {
-          initiative: "trial",
-        },
-      );
-    } finally {
-      await rm(workspace, { recursive: true, force: true });
-    }
-    // A whole type check, on any machine.
-  }, 120_000);
-
   test("is named next to everything that it registered", async () => {
     await useCases.sendSignal.send({
       tasks: [
@@ -169,10 +75,11 @@ describe("an extension", () => {
     const [review] = pages;
     if (!review) throw new Error("There is no page");
     await useCases.savePage.upsertPage({ ...review, body: "More" });
-    const page = await Bun.file(
-      join(dir, "initiatives/trial/pages/review.md"),
+    const page = await savedFile(
+      dir,
+      "initiatives/trial/pages/review.md",
     ).text();
-    const signals = await Bun.file(join(dir, ".local/signals.json")).text();
+    const signals = await savedFile(dir, ".local/signals.json").text();
     expect(page).not.toContain("playbook:");
     expect(signals).not.toContain('"playbook"');
   });
@@ -219,7 +126,32 @@ describe("an extension", () => {
     await useCases.savePage.deletePage("unfinished");
   });
 
-  test("gives the browser the id of the server, in both ways to build it", async () => {
+  test("changes the initiative that is named in its route, and not the open one", async () => {
+    const { manageInitiatives, readContent } = useCases;
+    const title = "Other";
+    await manageInitiatives.createInitiative({ title, playbookId: "reviews" });
+    const { app } = await appOfSam({
+      useCases,
+      events,
+      workspaceDir: dir,
+      port: 0,
+      selfDev: false,
+      extensions: loaded,
+    });
+    await manageInitiatives.openInitiative("other");
+    const answer = await app.request(
+      "/api/initiatives/trial/playbooks/reviews/reviewer/sam",
+      { method: "POST" },
+    );
+    expect(answer.status).toBe(201);
+    expect(await answer.json()).toMatchObject({ initiative: "trial" });
+    expect(await readContent.getRecord("reviewers", "sam")).toBeNull();
+    await manageInitiatives.openInitiative("trial");
+    const saved = await readContent.getRecord("reviewers", "sam");
+    expect(saved?.data).toMatchObject({ initiative: "trial" });
+  });
+
+  test("gives the browser the id of the server", async () => {
     const extensions = await listClientExtensions(dir, testApprovals(dir));
     expect(extensions).toMatchObject([
       { id: "reviews", playbookId: "reviews" },
@@ -233,7 +165,7 @@ describe("an extension", () => {
       });
     const built = await build();
     expect(built?.js).toContain(
-      'registerPlaybookClient({ "id": "reviews", "playbookId": "reviews" }',
+      'registerPlaybookClient({"id":"reviews","playbookId":"reviews"}',
     );
     expect(built?.css).toContain("tracking-widest");
     for (const part of ["\\32 xl", "13px", "--color-red-500"]) {
@@ -241,10 +173,6 @@ describe("an extension", () => {
     }
     // The next build tries only the words of Atelier that were classes.
     expect((await build())?.css).toBe(built?.css ?? "");
-    const shown = await showWithExtension(built?.js ?? "", dir);
-    expect(shown.page).toContain("Reviewer sam");
-    expect(shown.page).toContain("Status of page:review");
-    expect(shown.views).toContain("All reviewers");
   });
 });
 

@@ -13,6 +13,7 @@ import {
   type TestMachine,
   testMachine,
 } from "./support/access.ts";
+import { moveTime } from "./support/clock.ts";
 
 const EDITOR = "demo.editor";
 const SHOP = "shop-1000";
@@ -99,7 +100,7 @@ describe("the token of a role", () => {
     await using machine = await testMachine();
     const { access, you, controller, token } = await withRole(machine);
     const old = await token();
-    machine.wait(16 * 60_000);
+    moveTime(16 * 60_000);
     expect(await access.authorize.identify(old)).toBeNull();
     const next = await token();
     expect(await access.authorize.identify(next)).not.toBeNull();

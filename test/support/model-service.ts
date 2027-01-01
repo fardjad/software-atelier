@@ -47,6 +47,9 @@ const withoutOthers = (prompt: string): string =>
 export const idsIn = (text: string): string[] =>
   [...text.matchAll(/^## Task (\S+):/gm)].map((m) => m[1] ?? "");
 
+/** OpenRouter says for each request what it cost. Other services do not. */
+const SAY_COST: ReadonlySet<string> = new Set(["a/model", "large/model"]);
+
 export function startModelService(
   answer: (request: ModelRequest) => Answer | Promise<Answer>,
   options: { readonly keys?: readonly string[] } = {},
@@ -131,7 +134,8 @@ export function startModelService(
         completion_tokens: 100,
         total_tokens: input + 100,
         prompt_tokens_details: { cached_tokens: 800 },
-        cost: 0.002,
+        // Pi believes the cost only if the service says who pays the provider.
+        ...(SAY_COST.has(body.model) ? { cost: 0.002, is_byok: false } : {}),
       };
       return new Response(
         [

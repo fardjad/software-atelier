@@ -1,7 +1,5 @@
 /** What people with some rights tried in the security review, and must not reach. */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import type { IssuedKey } from "../src/application/access/index.ts";
 import type {
   AccessOverview,
@@ -15,10 +13,11 @@ import {
 } from "../src/model/index.ts";
 import { swap } from "./support/access.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
+import { savedFile, savedFiles } from "./support/workspace.ts";
 
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second", onDisk: true });
+  web = await webAppWithLogin({ second: "Second" });
 });
 afterEach(() => web[Symbol.asyncDispose]());
 
@@ -53,8 +52,9 @@ describe("the slug of a page", () => {
       },
       initiatives: [await nameOf("first")],
     });
+  /** Of the project, with the workspace in it. */
   const allFiles = async () =>
-    (await readdir(dirname(web.dir), { recursive: true }))
+    (await savedFiles(web.dir, ".."))
       .filter((name) => name.endsWith(".md"))
       .sort();
 
@@ -66,7 +66,8 @@ describe("the slug of a page", () => {
       "/api/initiatives/second/pages",
       page("secret"),
     );
-    await Bun.write(join(dirname(web.dir), "AGENTS.md"), "Of the project");
+    const agents = savedFile(web.dir, "..", "AGENTS.md");
+    await agents.write("Of the project");
     const before = await allFiles();
     expect(before.length).toBeGreaterThan(2);
     for (const slug of [
@@ -88,9 +89,7 @@ describe("the slug of a page", () => {
       expect([slug, deleted.ok]).toEqual([slug, false]);
     }
     expect(await allFiles()).toEqual(before);
-    expect(await readFile(join(dirname(web.dir), "AGENTS.md"), "utf8")).toBe(
-      "Of the project",
-    );
+    expect(await agents.text()).toBe("Of the project");
   });
 
   test("names a page that is there, or nothing is deleted", async () => {

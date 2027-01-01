@@ -4,12 +4,10 @@ import {
   discoverWorkspaceExtensions,
 } from "../adapters/extensions/discover.ts";
 import { importsIn, resolveImport } from "../adapters/extensions/imports.ts";
+import { DISK, type Disk } from "../adapters/persistence/disk.ts";
 import type { WebAppCode } from "../protocol/web-app.ts";
-import {
-  type AtelierCode,
-  hashOnDisk,
-  sourceFolder,
-} from "../shared/code-version.ts";
+import { type AtelierCode, sourceFolder } from "../shared/code-version.ts";
+import { TIMERS, type Timers } from "../shared/timers.ts";
 
 const isEnvFile = (path: string) =>
   /(^|[\\/])\.env[^\\/]*(?:[\\/]|$)/.test(path);
@@ -24,18 +22,21 @@ const CAPTURE_MS = 250;
 /** What this process loaded from packages stays as it was, so the first hash counts. */
 const loadedPackages = new Map<string, string | undefined>();
 
-function hashOfPackageFile(path: string): string | undefined {
-  if (!loadedPackages.has(path)) loadedPackages.set(path, hashOnDisk(path));
-  return loadedPackages.get(path);
-}
-
 /** Bun's cache exposes interpreted modules, including dynamic imports from a compiled executable. */
-export function trackWebAppCode(workspace: string, core: AtelierCode) {
+export function trackWebAppCode(
+  workspace: string,
+  core: AtelierCode,
+  /** Where the extensions are, and the timers, if they are not those of this machine. */
+  {
+    disk = DISK,
+    timers = TIMERS,
+  }: { readonly disk?: Disk; readonly timers?: Timers | undefined } = {},
+) {
   /** The server modules that the web app imported, or tried to. */
   const imported: DiscoveredWorkspaceExtension[] = [];
   /** Whether an extension has gone, or has another file as its server module now. */
   const isGone = () => {
-    const { entries } = discoverWorkspaceExtensions(workspace);
+    const { entries } = discoverWorkspaceExtensions(workspace, disk);
     return imported.some(
       ({ folder, serverModule }) =>
         entries.find((e) => e.folder === folder)?.serverModule !== serverModule,
@@ -48,11 +49,30 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
   const loadedCore: Record<string, string> = {};
   const compiled = !sourceFolder();
 
+  const hashes = new Map<string, { version: string; hash: string }>();
+  /** Undefined for a file that is not there, or that cannot be read. */
+  const hashOf = (path: string): string | undefined => {
+    try {
+      const version = disk.versionNow(path);
+      if (version === null) return undefined;
+      const known = hashes.get(path);
+      if (known?.version === version) return known.hash;
+      const bytes = disk.readBytesNow(path);
+      const hash = Bun.CryptoHasher.hash("sha256", bytes, "hex");
+      hashes.set(path, { version, hash });
+      return hash;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code) return undefined;
+      throw error;
+    }
+  };
+
   function record(path: string) {
     if (!isAbsolute(path) || seen.has(path) || isEnvFile(path)) return;
     seen.add(path);
     if (isInPackage(path) && !path.startsWith(workspace)) {
-      const hash = hashOfPackageFile(path);
+      if (!loadedPackages.has(path)) loadedPackages.set(path, hashOf(path));
+      const hash = loadedPackages.get(path);
       if (hash !== undefined) packages.set(path, hash);
       return;
     }
@@ -61,7 +81,7 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
     if (coreHash !== undefined) {
       loadedCore[key] = coreHash;
     } else {
-      const hash = hashOnDisk(path);
+      const hash = hashOf(path);
       if (hash !== undefined) external.set(path, hash);
     }
   }
@@ -80,11 +100,13 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
     record(path);
     if (core.files[core.keyOf(path)] !== undefined) return;
     // A file with a mistake has no imports here. Its own hash shows the fix.
-    for (const { kind, path: specifier } of importsIn(path)) {
+    for (const { kind, path: specifier } of importsIn(path, () =>
+      disk.readNow(path),
+    )) {
       // What a module imports while it runs is in the cache once it did.
       if (kind === "dynamic-import") continue;
       const folder = dirname(path);
-      const found = resolveImport(specifier, folder);
+      const found = resolveImport(disk, specifier, folder);
       if (found === undefined) missing.push({ specifier, folder });
       else trace(found);
     }
@@ -92,20 +114,20 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
 
   // In an interpreted process, Bun lists imports but omits the entry script (also for runCli).
   if (!compiled) record(Bun.main);
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopTimer: (() => void) | undefined;
   /** Records what was imported until now. Going through all modules takes some milliseconds. */
   const captureImports = () => {
-    clearTimeout(timer);
-    timer = undefined;
+    stopTimer?.();
+    stopTimer = undefined;
     for (const path of Object.keys(require.cache)) record(path);
   };
   /** For what may have imported a module for the first time, such as a route. */
   const captureSoon = () => {
-    timer ??= setTimeout(captureImports, CAPTURE_MS);
+    stopTimer ??= timers.after(CAPTURE_MS, captureImports);
   };
 
   const isChanged = (files: ReadonlyMap<string, string>) =>
-    [...files].some(([path, hash]) => hashOnDisk(path) !== hash);
+    [...files].some(([path, hash]) => hashOf(path) !== hash);
   let packagesChanged = false;
   let lookedAt = Number.NEGATIVE_INFINITY;
   const havePackagesChanged = () => {
@@ -119,11 +141,13 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
 
   function status(): WebAppCode {
     // An extension can have imported something just now. Atelier can wait for the timer.
-    if (timer && imported.length > 0) captureImports();
+    if (stopTimer && imported.length > 0) captureImports();
     const files = compiled ? core.files : loadedCore;
     const changed =
       isGone() ||
-      missing.some((m) => resolveImport(m.specifier, m.folder) !== undefined) ||
+      missing.some(
+        (m) => resolveImport(disk, m.specifier, m.folder) !== undefined,
+      ) ||
       (!compiled && core.changed(Object.keys(files))) ||
       isChanged(external) ||
       havePackagesChanged();
@@ -136,7 +160,7 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
     if (extension.serverModule) trace(extension.serverModule);
   }
 
-  const close = () => clearTimeout(timer);
+  const close = () => stopTimer?.();
 
   return { addExtension, captureImports, captureSoon, status, close };
 }

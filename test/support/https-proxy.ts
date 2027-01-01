@@ -12,7 +12,9 @@ export async function httpsProxy() {
   const folder = await mkdtemp(join(tmpdir(), "atelier-proxy-"));
   const [key, cert] = [join(folder, "key.pem"), join(folder, "cert.pem")];
   const made = Bun.spawnSync([
-    ...["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes"],
+    ...["openssl", "req", "-x509", "-newkey", "ec", "-nodes"],
+    // Made in a few milliseconds, and RSA keys are not.
+    ...["-pkeyopt", "ec_paramgen_curve:prime256v1"],
     ...["-keyout", key, "-out", cert, "-days", "2", "-subj", "/CN=localhost"],
     ...["-addext", "subjectAltName=DNS:localhost"],
   ]);

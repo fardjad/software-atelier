@@ -1,23 +1,25 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
-import { networkInterfaces, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { trialMachine } from "../scripts/trial-machine.ts";
 import type { IssuedKey } from "../src/application/access/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { openerEnvironment } from "../src/infrastructure/adapters/open-browser.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import type { Disk } from "../src/infrastructure/adapters/persistence/disk.ts";
 import { giveLink } from "../src/infrastructure/composition/serve.ts";
 import { listenOnOwn } from "../src/infrastructure/web-server/own-addresses.ts";
 import type { SignInLinks } from "../src/infrastructure/web-server/sign-in-links.ts";
 import { browserFrom } from "../src/infrastructure/web-server/sign-in-routes.ts";
 import { buildStaticSite } from "../src/infrastructure/web-server/static-export.ts";
 import { type Limits, localNameOf } from "../src/model/index.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { testMachine } from "./support/access.ts";
+import { MACHINE, testApprovals } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { moveTime } from "./support/clock.ts";
+import { memoryDisk, testDisk } from "./support/memory-disk.ts";
+import { testTimers } from "./support/timers.ts";
+import { turn } from "./support/turns.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
-import { savedFile } from "./support/workspace.ts";
+import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 const only = (...names: string[]): Limits => ({
@@ -207,7 +209,7 @@ describe("signing in a browser", () => {
       });
       expect(refused.status).toBe(403);
     }
-    const hosts = ["localhost", "127.0.0.1", ...(hasV6 ? ["[::1]"] : [])];
+    const hosts = ["localhost", "127.0.0.1"];
     for (const host of hosts) {
       const answer = await fetch(`http://${host}:${port}/api/web-app`);
       expect([host, answer.status]).toEqual([host, 200]);
@@ -228,33 +230,26 @@ async function connect(path: string, { token }: IssuedKey) {
     opened.resolve();
     closed.resolve(code);
   };
-  await Promise.race([opened.promise, Bun.sleep(300)]);
+  await opened.promise;
   return { closed: closed.promise };
 }
 
-const hasV6 = Object.values(networkInterfaces())
-  .flat()
-  .some((i) => i?.address === "::1");
-
-test.if(hasV6)(
-  "a port that another program has on `[::1]` is not used",
-  async () => {
-    const answer = () => new Response("other");
-    const other = Bun.serve({ hostname: "::1", port: 0, fetch: answer });
-    const port = other.port ?? 0;
-    const listen = (hostname: string, at: number) =>
-      Bun.serve({ hostname, port: at, fetch: answer });
-    try {
-      expect(() => listenOnOwn(port, listen)).toThrow();
-      // It gave the first address back.
-      const { main, stop } = listenOnOwn(port, listen, { hasV6: false });
-      expect(main.port).toBe(port);
-      await stop();
-    } finally {
-      await other.stop(true);
-    }
-  },
-);
+test("a port that another program has on `[::1]` is not used", async () => {
+  const answer = () => new Response("other");
+  const other = Bun.serve({ hostname: "::1", port: 0, fetch: answer });
+  const port = other.port ?? 0;
+  const listen = (hostname: string, at: number) =>
+    Bun.serve({ hostname, port: at, fetch: answer });
+  try {
+    expect(() => listenOnOwn(port, listen, { hasV6: true })).toThrow();
+    // It gave the first address back.
+    const { main, stop } = listenOnOwn(port, listen, { hasV6: false });
+    expect(main.port).toBe(port);
+    await stop();
+  } finally {
+    await other.stop(true);
+  }
+});
 
 test("a web app stops and says why if its variable has an old signing key", async () => {
   const before = process.env.ATELIER_SIGNING_KEY;
@@ -262,7 +257,10 @@ test("a web app stops and says why if its variable has an old signing key", asyn
   const key = () =>
     Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
   process.env.ATELIER_SIGNING_KEY = key();
-  const login = trialMachine(machine.folder, { passwordStore: false });
+  const login = trialMachine(machine.folder, {
+    passwordStore: false,
+    disk: testDisk,
+  });
   web = await webAppWithLogin({ login });
   try {
     const access = await machine.connect({
@@ -285,12 +283,29 @@ test("a web app stops and says why if its variable has an old signing key", asyn
 describe("the link of `serve`", () => {
   const link = 'http://localhost:4173/#token=abc&"<x>';
   let used = false;
-  let home: string;
+  let disk: Disk;
+  /** What only the user may read, by path. */
+  let secret: Map<string, number | undefined>;
+  let timers: ReturnType<typeof testTimers>;
+  const home = "/home/sam";
   beforeEach(async () => {
     used = false;
-    home = await mkdtemp(join(tmpdir(), "atelier-home-"));
+    timers = testTimers();
+    secret = new Map();
+    const inMemory = memoryDisk();
+    await inMemory.makeFolder(home);
+    disk = {
+      ...inMemory,
+      write: async (path, content, mode) => {
+        secret.set(path, mode);
+        await inMemory.write(path, content, mode);
+      },
+      makeFolder: async (path, mode) => {
+        secret.set(path, mode);
+        await inMemory.makeFolder(path, mode);
+      },
+    };
   });
-  afterEach(() => rm(home, { recursive: true, force: true }));
   const give = async (options: {
     readonly inTerminal: boolean;
     readonly always?: boolean;
@@ -309,6 +324,8 @@ describe("the link of `serve`", () => {
         inTerminal: options.inTerminal,
         say: (text) => said.push(text),
         browser: { home, open: options.open ?? (async () => true) },
+        disk,
+        timers,
       },
     );
     return { said: said.join("\n"), forget };
@@ -329,26 +346,44 @@ describe("the link of `serve`", () => {
 
   test("is in a file that only you can read, until it is used", async () => {
     let text = "";
-    const { forget } = await give({
+    await give({
       inTerminal: false,
       open: async (path) => {
-        expect((await stat(path)).mode & 0o777).toBe(0o600);
-        expect((await stat(join(path, ".."))).mode & 0o777).toBe(0o700);
-        text = await readFile(path, "utf8");
+        expect([secret.get(path), secret.get(dirname(path))]).toEqual([
+          0o600, 0o700,
+        ]);
+        text = await disk.read(path);
         return true;
       },
     });
     expect(text).toContain("#token=abc&amp;&quot;&lt;x&gt;");
-    expect(await readdir(home)).toHaveLength(1);
-    await forget();
-    expect(await readdir(home)).toEqual([]);
+    await timers.moveOn(6000);
+    expect(await disk.list(home)).toHaveLength(1);
+    used = true;
+    await timers.moveOn(6000);
+    await turn();
+    expect(await disk.list(home)).toEqual([]);
+  });
+
+  test("that another web app left behind is deleted once it is too old", async () => {
+    await give({ inTerminal: false });
+    const [folder = ""] = await disk.list(home);
+    const files = () => disk.list(join(home, folder));
+    const [old = ""] = await files();
+    moveTime(9 * 60_000);
+    await give({ inTerminal: false });
+    expect(await files()).toHaveLength(2);
+    moveTime(2 * 60_000);
+    await give({ inTerminal: false });
+    expect(await files()).toHaveLength(2);
+    expect(await files()).not.toContain(old);
   });
 
   test("leaves no file if no browser opens", async () => {
     const { said } = await give({ inTerminal: false, open: async () => false });
     expect(said).toContain("in a terminal to get a link");
     expect(said).not.toContain("token");
-    expect(await readdir(home)).toEqual([]);
+    expect(await disk.list(home)).toEqual([]);
   });
 
   test("goes to a program that the caller cannot choose", () => {
@@ -370,18 +405,22 @@ describe("the link of `serve`", () => {
 });
 
 test("an exported website has no login", async () => {
-  await using machine = await testMachine();
-  const dir = await machine.workspaceDir();
+  const dir = newWorkspace();
   const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    repositoryOf(dir),
     new InMemoryEventBus(),
   );
   await useCases.manageInitiatives.createInitiative({ title: "First" });
-  const site = await buildStaticSite({ useCases, workspaceDir: dir });
+  const site = await buildStaticSite({
+    useCases,
+    workspaceDir: dir,
+    approvals: testApprovals(dir),
+    machine: MACHINE,
+  });
   const page = String(site["index.html"]);
   expect(page).toContain("__ATELIER_STATIC__");
   expect(page).not.toContain("data-sign-in");
-}, 60_000);
+});
 
 test("a key gets the name of its browser", () => {
   const chrome =

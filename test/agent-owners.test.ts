@@ -8,7 +8,8 @@ import {
   type Signal,
   type Task,
 } from "../src/model/index.ts";
-import { until } from "./support/agent-harness.ts";
+import { aMoment, until } from "./support/turns.ts";
+
 import { type ListenerWork, webAppWithLogin } from "./support/web-app.ts";
 import { savedFile } from "./support/workspace.ts";
 
@@ -84,7 +85,7 @@ test("work is offered again at once when the key of its agent ends", async () =>
 
   // The key of somebody else makes no difference.
   await web.access.manageKeys.end(sam.browser.key.id, sam.cli.key.id);
-  await Bun.sleep(50);
+  await aMoment();
   expect(await status()).toBe("running");
 
   await web.access.managePeople.remove(

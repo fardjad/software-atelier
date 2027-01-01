@@ -4,20 +4,22 @@ import { join } from "node:path";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,
-  aMoment,
   cleanUpAgents,
+  cleanups,
   modelService,
   piInstances,
   SLOWER,
   setUpAgents,
-  until,
 } from "./support/agent-harness.ts";
+import { moveTime } from "./support/clock.ts";
+import { testDisk } from "./support/memory-disk.ts";
 import {
   type Answer,
   finishCall,
   type ModelRequest,
 } from "./support/model-service.ts";
 import { LIMIT_MS } from "./support/patience.ts";
+import { aMoment, until } from "./support/turns.ts";
 
 afterEach(cleanUpAgents);
 
@@ -45,6 +47,8 @@ async function openEditor(
   const ready = await web.comment("Get ready");
   await until("ready", async () => (await web.taskOf(ready))?.finishedAt);
   await until("idle", () => controller.state().instances[0]?.status === "idle");
+  // What comes next is not from the same moment.
+  moveTime(1);
   const console = await web.openConsole("editor-1");
   await until("drawn", () => console.drawn().includes("a/model"));
   const type = async (text: string, key = ENTER) => {
@@ -151,59 +155,6 @@ describe("typing to an agent", () => {
   );
 
   test(
-    "a decision links to the message that approved it",
-    async () => {
-      const decide = (verdict: string) => ({
-        tool: "atelier_apply_change_set",
-        input: {
-          records: [
-            {
-              collection: "decisions",
-              id: "d1",
-              data: {
-                title: "Storage",
-                verdict,
-                rationale: "It is simple.",
-                status: "accepted",
-                affectsNoPage: true,
-                approval: { kind: "message" },
-              },
-            },
-          ],
-        },
-      });
-      const { service, comment, type, message, taskOf, user } =
-        await openEditor(({ messages, last, taskIds }) => {
-          if (messages.at(-1)?.role !== "user") {
-            return taskIds.length > 0 && !last.includes("saved")
-              ? finishCall(taskIds, "skipped", last.slice(0, 200))
-              : "Saved.";
-          }
-          return decide("Use files");
-        });
-      // Nobody typed anything about this, whatever the agent says.
-      const sent = await comment("Decide about the storage");
-      await until("refused", async () => (await taskOf(sent))?.finishedAt);
-      expect((await taskOf(sent))?.summary).toContain("did not type");
-      expect(await user.readContent.getRecord("decisions", "d1")).toBeNull();
-
-      await type("Yes, use files");
-      await message("Yes, use files");
-      expect(service.requests.at(-1)?.last).not.toContain("rror");
-      const decision = await user.readContent.getRecord("decisions", "d1");
-      expect(decision?.data).toMatchObject({
-        status: "accepted",
-        approval: {
-          kind: "message",
-          id: expect.stringMatching(/^run-\w+\.1$/),
-          quote: "Yes, use files",
-        },
-      });
-    },
-    LIMIT_MS,
-  );
-
-  test(
     "a message that changes files waits for the task that has them",
     async () => {
       const { project, user, initiativeId, type, message, controller } =
@@ -230,8 +181,8 @@ describe("typing to an agent", () => {
           .state()
           .instances[0]?.action?.includes('in use by "Rebuild everything"'),
       );
-      const file = Bun.file(join(project, "notes.txt"));
-      expect(await file.exists()).toBe(false);
+      const file = join(project, "notes.txt");
+      expect(testDisk.kind(file)).toBeNull();
       await user.finishTasks.finish({
         claimId: other.claimId,
         taskIds: other.tasks.map((t) => t.id),
@@ -239,7 +190,7 @@ describe("typing to an agent", () => {
         summary: "Rebuilt",
       });
       await message("Write it down");
-      expect(await file.text()).toBe("from the editor");
+      expect(await testDisk.read(file)).toBe("from the editor");
     },
     LIMIT_MS,
   );
@@ -247,6 +198,8 @@ describe("typing to an agent", () => {
   test(
     "Esc stops the answer, and unsent text stays when a task arrives",
     async () => {
+      const answers = Promise.withResolvers<void>();
+      cleanups.push(async () => answers.resolve());
       const {
         comment,
         type,
@@ -256,7 +209,7 @@ describe("typing to an agent", () => {
         controller,
         openConsole,
       } = await openEditor(async ({ last, taskIds }) => {
-        if (last.includes("slow")) await Bun.sleep(3_000);
+        if (last.includes("slow")) await answers.promise;
         return taskIds.length > 0 ? finishCall(taskIds) : "Done.";
       });
       await type("Do something slow");
@@ -277,30 +230,6 @@ describe("typing to an agent", () => {
       await until("still there", () =>
         reloaded.drawn().includes("half a thought"),
       );
-    },
-    LIMIT_MS,
-  );
-
-  test(
-    "a message ends with its instance",
-    async () => {
-      const { service, type, controller, user } = await openEditor(
-        async ({ last }) => {
-          if (last.includes("wait")) await Bun.sleep(3_000);
-          return "Tidy.";
-        },
-      );
-      await type("Please wait");
-      await until("asked", () => service.requests.length === 2);
-      await controller.stop();
-      const { signals } = await user.readSnapshot.getSnapshot();
-      const signal = signals.find((s) => s.tasks[0]?.message === "Please wait");
-      // Your own listener must not get what was meant for this instance.
-      expect(await user.claimTasks.claimNext()).toBeNull();
-      const now = (await user.readSnapshot.getSnapshot()).signals.find(
-        (s) => s.id === signal?.id,
-      );
-      expect(now?.tasks?.[0]?.status).toBe("closed");
     },
     LIMIT_MS,
   );
@@ -471,38 +400,6 @@ describe("typing to an agent", () => {
   );
 
   test(
-    "without its instance, a task waits on and continues with the answer",
-    async () => {
-      const web = await asking();
-      await web.controller.stop();
-      web.crash();
-      expect((await web.taskOf(web.sent))?.status).toBe("waiting");
-      // As long as the web app knows the first controller, it refuses another one.
-      await until(
-        "gone",
-        async () =>
-          Object.keys(await web.user.manageInstances.getActiveAgents())
-            .length === 0,
-      );
-      const second = web.connect(
-        SLOWER,
-        accessTo(web.service.address),
-        await piInstances(),
-      );
-      const next = await web.comment("Shorten the costs", "costs");
-      await until("place", async () => (await web.taskOf(next))?.finishedAt);
-      await web.answerOnPage();
-      await until("done", async () => (await web.taskOf(web.sent))?.finishedAt);
-      expect((await web.taskOf(web.sent))?.status).toBe("done");
-      expect(second.controller.state().instances).toHaveLength(1);
-      const prompt = web.service.requests.at(-1)?.last ?? "";
-      expect(prompt).toContain("The answer you waited for");
-      expect(prompt).toContain("option-2");
-    },
-    LIMIT_MS,
-  );
-
-  test(
     "Esc on a question stops the task",
     async () => {
       const { console, taskOf, sent, user, id } = await asking();
@@ -519,6 +416,129 @@ describe("typing to an agent", () => {
     },
     LIMIT_MS,
   );
+});
+
+/** The instance is played, because Pi only passes on what somebody typed or chose. */
+describe("what the controller makes of it", () => {
+  const openPlayed = async () => {
+    const web = await setUpAgents();
+    await web.user.manageRoles.changeSharedSettings(
+      ["hyperagentic.editor"],
+      () => ({ min: 1 }),
+    );
+    const first = web.connect();
+    const editor = await first.instance();
+    await until(
+      "idle",
+      () => first.controller.state().instances[0]?.status === "idle",
+    );
+    const taskAbout = async (text: string) =>
+      (await web.user.readSnapshot.getSnapshot()).signals.find(
+        (s) => s.tasks[0]?.message === text,
+      )?.tasks[0];
+    /** What Pi passes on, after the web app saw who pressed the keys. */
+    const say = async (message: { text: string; idle?: true }) => {
+      const console = await web.openConsole("editor-1");
+      console.type(message.text);
+      await until("the keys", () => editor.has("console"));
+      await editor.call("message", message);
+    };
+    return { ...web, ...first, editor, taskAbout, say };
+  };
+
+  test("a decision links to the message that approved it", async () => {
+    const { editor, comment, user, say } = await openPlayed();
+    const decide = async () => {
+      const { data } = (await editor.call("tool", {
+        name: "atelier_apply_change_set",
+        input: {
+          records: [
+            {
+              collection: "decisions",
+              id: "d1",
+              data: {
+                title: "Storage",
+                verdict: "Use files",
+                rationale: "It is simple.",
+                status: "accepted",
+                affectsNoPage: true,
+                approval: { kind: "message" },
+              },
+            },
+          ],
+        },
+      })) as { readonly data: unknown };
+      return JSON.stringify(data);
+    };
+    // Nobody typed anything about this, whatever the agent says.
+    await comment("Decide about the storage");
+    await until("task", () => editor.taskIds().length === 1);
+    expect(await decide()).toContain("did not type");
+    expect(await user.readContent.getRecord("decisions", "d1")).toBeNull();
+
+    await say({ text: "Yes, use files" });
+    await decide();
+    const decision = await user.readContent.getRecord("decisions", "d1");
+    expect(decision?.data).toMatchObject({
+      status: "accepted",
+      approval: {
+        kind: "message",
+        id: expect.stringMatching(/^run-\w+\.1$/),
+        quote: "Yes, use files",
+      },
+    });
+  });
+
+  test("a message ends with its instance", async () => {
+    const { controller, user, taskAbout, say } = await openPlayed();
+    await say({ text: "Please wait", idle: true });
+    expect((await taskAbout("Please wait"))?.status).toBe("running");
+    await controller.stop();
+    // Your own listener must not get what was meant for this instance.
+    expect(await user.claimTasks.claimNext()).toBeNull();
+    expect((await taskAbout("Please wait"))?.status).toBe("closed");
+  });
+
+  test("without its instance, a task waits on and continues with the answer", async () => {
+    const web = await openPlayed();
+    const sent = await web.comment("Add the price", "costs");
+    const { editor } = web;
+    await until("task", () => editor.taskIds().length === 1);
+    const { id } = (await editor.call("ask", {
+      taskIds: editor.taskIds(),
+      request: {
+        title: "Price",
+        text: "What does it cost?",
+        options: [{ label: "Nothing" }, { label: "Ten euros" }],
+      },
+    })) as { readonly id: string };
+    await web.controller.stop();
+    web.crash();
+    expect((await web.taskOf(sent))?.status).toBe("waiting");
+    // As long as the web app knows the first controller, it refuses another one.
+    await until(
+      "gone",
+      async () =>
+        Object.keys(await web.user.manageInstances.getActiveAgents()).length ===
+        0,
+    );
+    const second = web.connect();
+    const next = await second.instance();
+    const answered = await web.fetch(
+      `${web.url()}/api/initiatives/${web.initiativeId}/playbooks/hyperagentic/questions/${id}/answer`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ selectedOptionIds: ["option-2"] }),
+      },
+    );
+    expect(answered.status).toBe(200);
+    const prompt = await until("the task again", () => next.prompt());
+    expect(prompt).toContain("The answer you waited for");
+    expect(prompt).toContain("option-2");
+    await next.finish("done", "Added");
+    expect((await web.taskOf(sent))?.status).toBe("done");
+  });
 });
 
 describe("what agents cost", () => {
@@ -573,7 +593,8 @@ describe("what agents cost", () => {
         cached: 2400,
         output: 300,
       });
-      expect(usage.total.cost).toBeGreaterThan(0);
+      // The service says 0.002 for each, and the list of prices would say something else.
+      expect(usage.total.cost).toBeCloseTo(0.006, 6);
       expect(usage.roles["hyperagentic.editor"]).toEqual(usage.total);
       expect(usage.today).toBeCloseTo(usage.total.cost);
       const group = await until("the task", () =>
@@ -667,18 +688,22 @@ describe("what agents cost", () => {
     LIMIT_MS,
   );
 
-  test(
-    "a model without a price has an unknown cost",
-    async () => {
-      const web = await start({ model: "no-price/model", costLimit: 0.001 });
+  test.each([
+    ["the list of prices says it", "b/model", 0],
+    ["a model without a price has an unknown one", "no-price/model", 3],
+  ])(
+    "if the service does not say the cost, %s",
+    async (_what, model, unknown) => {
+      const web = await start({ model });
       const sent = await web.comment("Shorten");
       await until("done", async () => (await web.taskOf(sent))?.finishedAt);
       const usage = await until("usage", () => {
         const now = web.tab.state().usage;
         return now.total.requests === 3 ? now : null;
       });
-      expect(usage.total).toMatchObject({ cost: 0, unknown: 3, input: 3000 });
-      expect(web.tab.state().groups[0]?.cost).toBeNull();
+      expect(usage.total).toMatchObject({ unknown, input: 3000 });
+      expect(usage.total.cost > 0).toBe(unknown === 0);
+      expect(web.tab.state().groups[0]?.cost === null).toBe(unknown > 0);
     },
     LIMIT_MS,
   );

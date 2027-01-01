@@ -25,22 +25,37 @@ export function tryFileLock(path: string): (() => void) | null {
   }
 }
 
+interface Waiting {
+  /** Lets it look again at once. */
+  wake: () => void;
+}
+
+/**
+ * Who waits in this process, by path, because several objects can be for the same lock. Whoever
+ * asked first is first, so that nobody waits forever while others come and go.
+ */
+const queues = new Map<string, Waiting[]>();
+
 /** Cross-process workspace write lock, reentrant for work in the same async context. */
 export class WorkspaceLock {
   readonly #path: string;
   readonly #timeoutMs: number;
   readonly #whenAcquired: () => Promise<void>;
   readonly #tryLock: typeof tryFileLock;
-  /** Whoever asked first is first, so that nobody waits forever while others come and go. */
-  readonly #waiting: symbol[] = [];
   readonly #held = new AsyncLocalStorage<{ active: boolean }>();
 
   constructor(
     path: string,
-    timeoutMs = DEFAULT_TIMEOUT_MS,
-    /** Runs right after the lock is taken, before anything else. */
-    whenAcquired: () => Promise<void> = async () => {},
-    tryLock = tryFileLock,
+    {
+      timeoutMs = DEFAULT_TIMEOUT_MS,
+      whenAcquired = async () => {},
+      tryLock = tryFileLock,
+    }: {
+      readonly timeoutMs?: number;
+      /** Runs right after the lock is taken, before anything else. */
+      readonly whenAcquired?: () => Promise<void>;
+      readonly tryLock?: typeof tryFileLock;
+    } = {},
   ) {
     this.#path = path;
     this.#timeoutMs = timeoutMs;
@@ -73,22 +88,35 @@ export class WorkspaceLock {
   async #acquire(): Promise<() => void> {
     // Not the time of day, which can be changed meanwhile.
     const deadline = performance.now() + this.#timeoutMs;
-    const own = Symbol();
-    this.#waiting.push(own);
+    const own: Waiting = { wake: () => {} };
+    const queue = queues.get(this.#path) ?? [];
+    queues.set(this.#path, queue);
+    queue.push(own);
     try {
       for (;;) {
-        const release =
-          this.#waiting[0] === own ? this.#tryLock(this.#path) : null;
-        if (release) return release;
+        const release = queue[0] === own ? this.#tryLock(this.#path) : null;
+        if (release) {
+          return () => {
+            release();
+            queues.get(this.#path)?.[0]?.wake();
+          };
+        }
         if (performance.now() >= deadline) {
           throw new Error(
             `Timed out after ${this.#timeoutMs} ms waiting for another Atelier process to finish writing.`,
           );
         }
-        await Bun.sleep(5 + Math.random() * 15);
+        // Nobody says when another process releases it, so look again now and then.
+        await Promise.race([
+          Bun.sleep(5 + Math.random() * 15),
+          new Promise<void>((resolve) => {
+            own.wake = resolve;
+          }),
+        ]);
       }
     } finally {
-      this.#waiting.splice(this.#waiting.indexOf(own), 1);
+      queue.splice(queue.indexOf(own), 1);
+      if (queue.length === 0) queues.delete(this.#path);
     }
   }
 }

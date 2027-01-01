@@ -5,7 +5,7 @@
 import { rmSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { trialMachine } from "../../scripts/trial-machine.ts";
 import { ensureWorkspaceKey } from "../../src/infrastructure/adapters/access/workspace-id.ts";
 import { discoverWorkspaceExtensions } from "../../src/infrastructure/adapters/extensions/discover.ts";
@@ -18,22 +18,44 @@ import {
   type ExtensionApprovals,
   extensionApprovals,
 } from "../../src/infrastructure/shared/extension-approvals.ts";
+import type { Machine } from "../../src/infrastructure/shared/machine.ts";
 import { ExtensionHost } from "../../src/infrastructure/web-server/extension-host.ts";
+import { testDisk } from "./memory-disk.ts";
+import { canStartPrograms } from "./no-programs.ts";
+import { playedBuild } from "./played-build.ts";
 
-/** Where that machine keeps everything. */
-export const machineFolder = await mkdtemp(
-  join(tmpdir(), "atelier-test-machine-"),
-);
-process.on("exit", () =>
-  rmSync(machineFolder, { recursive: true, force: true }),
-);
+/** Where that machine keeps everything, in `testDisk`. */
+export const machineFolder = canStartPrograms()
+  ? await folderOnDisk()
+  : resolve("/atelier-test-machine");
+await testDisk.makeFolder(machineFolder);
+
+async function folderOnDisk(): Promise<string> {
+  const folder = await mkdtemp(join(tmpdir(), "atelier-test-machine-"));
+  process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+/** The browser app as an installation has it, because building it takes a program. */
+async function playedClient(): Promise<string> {
+  const folder = join(machineFolder, "client");
+  await testDisk.makeFolder(folder);
+  for (const name of ["client.js", "client.js.map", "styles.css"]) {
+    await testDisk.write(join(folder, name), `/* ${name} */`);
+  }
+  return folder;
+}
 
 /** What all tests of this process use in place of your account. */
-export const MACHINE = trialMachine(machineFolder);
+export const MACHINE: Machine = {
+  ...trialMachine(machineFolder, { disk: testDisk }),
+  build: canStartPrograms() ? undefined : playedBuild,
+  clientDir: canStartPrograms() ? undefined : await playedClient(),
+};
 export const testConfigFolder = MACHINE.configFolder;
 
 export const testApprovals = (workspaceDir: string): ExtensionApprovals =>
-  extensionApprovals(workspaceDir, testConfigFolder);
+  extensionApprovals(workspaceDir, MACHINE);
 
 /** No key has this id, for what a test allows before anybody signed in. */
 const NOBODY = "key-of-nobody";
@@ -42,9 +64,10 @@ const NOBODY = "key-of-nobody";
 export async function allowExtensions(
   workspaceDir: string,
 ): Promise<ExtensionApprovals> {
-  await ensureWorkspaceKey(workspaceDir);
+  await ensureWorkspaceKey(workspaceDir, testDisk);
   const approvals = testApprovals(workspaceDir);
-  for (const entry of discoverWorkspaceExtensions(workspaceDir).entries) {
+  const { entries } = discoverWorkspaceExtensions(workspaceDir, testDisk);
+  for (const entry of entries) {
     const found = await approvals.of(entry);
     if (found) await approvals.allow(NOBODY, entry.folder, found.code.digest);
   }

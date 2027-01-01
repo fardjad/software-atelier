@@ -1,6 +1,4 @@
 /** Keeps the registry of people and keys in a file, which all web apps of a user share. */
-import { mkdirSync, watch } from "node:fs";
-import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   KeyRegistry,
@@ -14,6 +12,7 @@ import {
   type Registry,
 } from "../../../model/index.ts";
 import { type ActivityLog, accessActivity } from "../activity-log.ts";
+import { DISK, type Disk, replaceFile } from "../persistence/disk.ts";
 import { WorkspaceLock } from "../persistence/workspace-lock.ts";
 
 const FILE = "access.json";
@@ -67,21 +66,25 @@ export class RegistryFile implements KeyRegistry {
   readonly #path: string;
   readonly #lock: WorkspaceLock;
   readonly #log: ActivityLog;
+  readonly #disk: Disk;
 
-  constructor(folder: string) {
+  constructor(folder: string, disk: Disk = DISK) {
+    this.#disk = disk;
     this.#folder = folder;
     this.#path = join(folder, FILE);
-    this.#lock = new WorkspaceLock(join(folder, "access.lock"));
-    this.#log = accessActivity(folder);
+    this.#lock = new WorkspaceLock(join(folder, "access.lock"), {
+      tryLock: disk.tryLock,
+    });
+    this.#log = accessActivity(folder, disk);
   }
 
   /** Always what is saved now, because another web app can have ended a key. */
   async read(): Promise<Registry> {
-    const version = await this.#version();
+    const version = await this.#disk.version(this.#path);
     if (version === null) return EMPTY_REGISTRY;
     const last = lastRead.get(this.#path);
     if (last?.version === version) return last.registry;
-    const registry = parse(await readFile(this.#path, "utf8"), this.#path);
+    const registry = parse(await this.#disk.read(this.#path), this.#path);
     lastRead.set(this.#path, { version, registry });
     return registry;
   }
@@ -91,7 +94,7 @@ export class RegistryFile implements KeyRegistry {
       current: Registry,
     ) => RegistryResult<T> | Promise<RegistryResult<T>>,
   ): Promise<T> {
-    await mkdir(this.#folder, { recursive: true, mode: 0o700 });
+    await this.#disk.makeFolder(this.#folder, 0o700);
     return this.#lock.run(async () => {
       const current = await this.read();
       const [next, result, change] = await apply(current);
@@ -108,39 +111,18 @@ export class RegistryFile implements KeyRegistry {
 
   /** Calls back after each change, also of another web app. */
   watch(onChange: () => void): () => void {
-    mkdirSync(this.#folder, { recursive: true, mode: 0o700 });
-    const watcher = watch(this.#folder, (_event, name) => {
+    return this.#disk.watch(this.#folder, (name) => {
       if (name === null || name === FILE) onChange();
     });
-    return () => watcher.close();
-  }
-
-  /** The file is always replaced as a whole, so each version is another file. */
-  async #version(): Promise<string | null> {
-    try {
-      const { ino, size, mtimeNs } = await stat(this.#path, { bigint: true });
-      return `${ino}:${size}:${mtimeNs}`;
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw err;
-    }
   }
 
   async #write(registry: Registry): Promise<void> {
-    const temporary = `${this.#path}.${crypto.randomUUID()}.tmp`;
-    try {
-      const file = await open(temporary, "wx", 0o600);
-      try {
-        await file.writeFile(`${JSON.stringify(registry, null, 2)}\n`);
-        await file.sync();
-      } finally {
-        await file.close();
-      }
-      await rename(temporary, this.#path);
-      const version = await this.#version();
-      if (version) lastRead.set(this.#path, { version, registry });
-    } finally {
-      await rm(temporary, { force: true });
-    }
+    await replaceFile(
+      this.#disk,
+      this.#path,
+      `${JSON.stringify(registry, null, 2)}\n`,
+    );
+    const version = await this.#disk.version(this.#path);
+    if (version) lastRead.set(this.#path, { version, registry });
   }
 }

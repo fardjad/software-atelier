@@ -1,10 +1,8 @@
-import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { WorkspaceKey } from "../../model/index.ts";
 import {
   WEB_APP_PATH,
   type WebAppStatus,
-  webAppAddressSchema,
   webAppStatusSchema,
 } from "../protocol/web-app.ts";
 import { shellQuote } from "./shell-quote.ts";
@@ -77,22 +75,6 @@ export async function askWebApp(address: string): Promise<WebApp | null> {
     );
     return { url: address, ...status, ...checkProof(address, nonce, proof) };
   } catch {
-    return null;
-  }
-}
-
-/** An address is only a hint: the web app must confirm which workspace it serves. */
-export async function findWebApp(workspace: string): Promise<WebApp | null> {
-  try {
-    const folder = await realpath(workspace);
-    const { url } = webAppAddressSchema.parse(
-      await Bun.file(webAppAddressFile(folder)).json(),
-    );
-    if (!isOnThisMachine(url) || new URL(url).origin !== url) return null;
-    const webApp = await askWebApp(url);
-    return webApp?.workspace === folder ? webApp : null;
-  } catch {
-    // The address is absent, or cannot be read.
     return null;
   }
 }

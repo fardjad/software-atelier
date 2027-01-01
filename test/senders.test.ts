@@ -11,6 +11,7 @@ import {
   type Task,
 } from "../src/model/index.ts";
 import { signInAsYou, swap, testMachine } from "./support/access.ts";
+import { moveTime } from "./support/clock.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
 import { savedFile } from "./support/workspace.ts";
 
@@ -66,7 +67,7 @@ describe("what somebody did earlier counts", () => {
     await access.manageKeys.logout(again.key.id);
     expect(await access.authorize.identify(again.token)).toBeNull();
     expect(await counts(actorOf(again))).toBe(true);
-    machine.wait(400 * 24 * 60 * 60_000);
+    moveTime(400 * 24 * 60 * 60_000);
     expect(await access.authorize.identify(you.token)).toBeNull();
     expect(await counts(actorOf(you))).toBe(true);
   });

@@ -1,7 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { watch } from "node:fs";
-import { realpath } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
@@ -35,6 +33,8 @@ import {
 import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
 import type { EventBus } from "../adapters/events/event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../adapters/extensions/workspace-extensions.ts";
+import { DISK, type Disk } from "../adapters/persistence/disk.ts";
+import { readProjectFile } from "../adapters/project-files.ts";
 import { ACCESS_PAGE, roleListsChangeSchema } from "../protocol/access.ts";
 import { COMMAND_PATH } from "../protocol/commands.ts";
 import { EXPORT_PATH } from "../protocol/export.ts";
@@ -245,6 +245,8 @@ type ServerInput = ServerConfig &
 
 /** What only Atelier itself passes, and not a program that hosts the web app. */
 interface OwnInput {
+  /** Finds out whether the code of this web app changed since it started. */
+  readonly trackCode?: typeof trackWebAppCode;
   readonly extensionHost?: ExtensionHost;
   /** Where people and keys are, instead of in your account. */
   readonly login?: LoginPlace;
@@ -267,7 +269,7 @@ function extensionHostFor(
     new ExtensionHost({
       workspaceDir,
       useCases,
-      approvals: extensionApprovals(workspaceDir),
+      approvals: extensionApprovals(workspaceDir, options.login),
       modules,
     })
   );
@@ -284,20 +286,22 @@ interface AppParts {
 }
 
 const assetsFor = (
-  { workspaceDir, selfDev, assetsDir }: ServerInput,
+  { workspaceDir, selfDev, assetsDir, login }: ServerInput & OwnInput,
   host: ExtensionHost,
 ) => ({
   workspaceDir,
   selfDev,
+  clientDir: login?.clientDir,
   ...(assetsDir ? { assetsDir } : {}),
   approvals: host.approvals,
 });
 
 function createCoreApp(
-  options: ServerInput & Pick<OwnInput, "publicAddress">,
+  options: ServerInput & Pick<OwnInput, "publicAddress" | "login">,
   parts: AppParts,
 ): Hono {
-  const { workspaceDir, selfDev } = options;
+  const { workspaceDir, selfDev, login } = options;
+  const disk = login?.disk ?? DISK;
   const { useCases, host, assets, onAllowed, gate } = parts;
 
   const app = new Hono();
@@ -448,7 +452,7 @@ function createCoreApp(
   // --- The workspace ---
 
   app.get("/api/docs", needs("read"), (c) =>
-    c.json(scanDocsExplorer(workspaceDir)),
+    c.json(scanDocsExplorer(workspaceDir, { disk })),
   );
 
   const openAndOthers = async () => {
@@ -485,7 +489,7 @@ function createCoreApp(
   // The controllers keep the names of what they save in the password store here.
   app.get("/api/saved-keys", needs("controller"), async (c) =>
     c.json({
-      folder: await realpath(options.workspaceDir),
+      folder: await disk.realPath(options.workspaceDir),
       deleted: await useCases.manageModelKeys.listKeysOfDeleted(),
     } satisfies Omit<SavedKeys, "initiative">),
   );
@@ -520,7 +524,7 @@ function createCoreApp(
 
   own.get("/search", needs("read"), async (c) => {
     const q = c.req.query("q") ?? "";
-    const docs = scanDocsExplorer(workspaceDir);
+    const docs = scanDocsExplorer(workspaceDir, { disk });
     const kindsRaw = c.req.query("kinds");
     const limitRaw = c.req.query("limit");
     const scopeRaw = c.req.query("scope");
@@ -926,7 +930,11 @@ export async function createAppWithExtensions(
   const useCases = resolveUseCases(options);
   const host = extensionHostFor(options, useCases);
   await host.load();
-  const assets = createClientAssets(assetsFor(options, host));
+  const assets = createClientAssets(
+    assetsFor(options, host),
+    undefined,
+    options.login?.disk,
+  );
   const login = options.login ?? accountPlace();
   const gate = await Gate.open(useCases, workspaceDir, login, host);
   const { app, ...rest } = await createAppWithRoutes(options, {
@@ -951,7 +959,7 @@ export async function createAppWithExtensions(
 
 /** The app with the routes of all Playbooks and extensions, also of those allowed later. */
 async function createAppWithRoutes(
-  options: ServerInput & Pick<OwnInput, "publicAddress">,
+  options: ServerInput & Pick<OwnInput, "publicAddress" | "login">,
   parts: Omit<AppParts, "onAllowed">,
   /** Runs after an extension was allowed. */
   afterAllowed: () => Promise<void> = async () => {},
@@ -965,6 +973,12 @@ async function createAppWithRoutes(
       app: next,
       useCases,
       events: options.events,
+      readProjectFile: (path) =>
+        readProjectFile(
+          dirname(options.workspaceDir),
+          path,
+          options.login?.disk ?? DISK,
+        ),
       extensions: host.loaded,
       reportFailure: host.reportFailure,
       ownRouters,
@@ -988,6 +1002,7 @@ async function createAppWithRoutes(
  * in their own process, so the in-memory event bus alone would never tell the browser.
  */
 function watchWorkspace(
+  disk: Disk,
   workspaceDir: string,
   events: EventBus,
   onExtensionChange: (file: string) => void,
@@ -996,10 +1011,10 @@ function watchWorkspace(
 ): () => void {
   let stopWaiting = () => {};
   let initiatives = new Set<string>();
-  const watcher = watch(workspaceDir, { recursive: true }, (_event, file) => {
+  const onFile = (file: string | null) => {
     // Skip the write lock and the temporary halves of atomic saves.
-    if (file && /(\.tmp|write\.lock(-\w+)?)$/.test(String(file))) return;
-    const [top, second, third] = String(file ?? "").split(/[\\/]/);
+    if (file && /(\.tmp|write\.lock(-\w+)?)$/.test(file)) return;
+    const [top, second, third] = (file ?? "").split(/[\\/]/);
     if (top === ".local" && second?.startsWith("web-app.")) return;
     // The web app writes the other files there itself, and often.
     if (top === ".local" && second === "agents" && third !== "personal.json")
@@ -1021,13 +1036,15 @@ function watchWorkspace(
         ...(changed.length > 0 ? { initiatives: changed } : {}),
       });
     });
-  });
-  watcher.on("error", (err) => {
-    console.error("[atelier] live updates from the CLI stopped:", err);
+  };
+  const stop = disk.watch(workspaceDir, onFile, {
+    deep: true,
+    onError: (err) =>
+      console.error("[atelier] live updates from the CLI stopped:", err),
   });
   return () => {
     stopWaiting();
-    watcher.close();
+    stop();
   };
 }
 
@@ -1144,7 +1161,8 @@ export async function startAtelierServer(
 export async function startWebApp(
   options: ServerInput & OwnInput,
 ): Promise<RunningServer> {
-  const registration = await registerWebApp(options.workspaceDir);
+  const disk = options.login?.disk ?? DISK;
+  const registration = await registerWebApp(options.workspaceDir, disk);
   const cleanup: (() => void | Promise<void>)[] = [];
   let closing: Promise<void> | undefined;
   const { promise: closed, resolve: hasClosed } =
@@ -1168,7 +1186,11 @@ export async function startWebApp(
 
   async function start() {
     const core = captureAtelierCode();
-    const code = trackWebAppCode(registration.workspace, core);
+    const { trackCode = trackWebAppCode } = options;
+    const code = trackCode(registration.workspace, core, {
+      disk,
+      timers: options.timers,
+    });
     cleanup.push(code.close);
     const useCases = resolveUseCases(options);
     // An initiative can use the Playbook of an extension, so load them before opening it.
@@ -1180,6 +1202,7 @@ export async function startWebApp(
       assetsFor(options, host),
       options.events,
       options.timers,
+      disk,
     );
     cleanup.push(client.close);
     const gate = await Gate.open(
@@ -1215,6 +1238,7 @@ export async function startWebApp(
     const handleCommand = commandRoute({
       gate,
       workspaceDir: registration.workspace,
+      disk,
       useCases,
       session: commandSession,
       codeChanged: () => code.status().changed,
@@ -1224,6 +1248,7 @@ export async function startWebApp(
       gate,
       approvals: host.approvals,
       workspaceDir: options.workspaceDir,
+      machine: options.login,
       useCases,
       session: commandSession,
       codeChanged: () => code.status().changed,
@@ -1238,6 +1263,7 @@ export async function startWebApp(
     });
     const agents = createAgentHub({
       ...options,
+      disk,
       gate,
       useCases,
       extensions: host,
@@ -1383,6 +1409,7 @@ export async function startWebApp(
     await registration.publish(`http://127.0.0.1:${port}`);
     cleanup.push(
       watchWorkspace(
+        disk,
         options.workspaceDir,
         options.events,
         (file) => {

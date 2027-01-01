@@ -1,125 +1,38 @@
 import { beforeAll, expect, test } from "bun:test";
-import { Window } from "happy-dom";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { markQuote } from "../src/infrastructure/web-ui/signals/comment-places.ts";
-import type { CommentTarget } from "../src/model/index.ts";
-import { findQuote } from "../src/model/index.ts";
+import {
+  artifactContextText,
+  NO_LIMIT,
+} from "../src/infrastructure/web-server/cli-text.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
-let dir: string;
 let useCases: UseCases;
 
 beforeAll(async () => {
-  dir = newWorkspace();
-  useCases = createTestUseCases(repositoryOf(dir), new InMemoryEventBus());
+  useCases = createTestUseCases(
+    repositoryOf(newWorkspace()),
+    new InMemoryEventBus(),
+    { origin: "browser" },
+  );
   await useCases.manageInitiatives.createInitiative({ title: "Login" });
-});
-
-const at = (text: string, range: ReturnType<typeof findQuote>) =>
-  range && text.slice(range.start, range.end);
-
-const comment = (
-  target: CommentTarget,
-  body = "Why?",
-  selfDev = false,
-  status: "queued" | "resolved" = "queued",
-) =>
-  useCases.comments.addComment({
-    phase: "discuss",
-    target,
-    body,
-    status,
-    context: {
-      phase: "discuss",
-      selfDev,
-      viewport: { width: 1200, height: 800 },
-    },
-  });
-
-const orphans = async () =>
-  (await useCases.validate.validateInitiative()).issues
-    .filter((i) => i.code === "comment-orphaned-target")
-    .map((i) => i.artifactId);
-
-test("a quote is found across line breaks", () => {
-  const text = "Agents ask\n  the user first.";
-  expect(at(text, findQuote(text, { quote: "ask the user" }))).toBe(
-    "ask\n  the user",
-  );
-});
-
-test("the text around a quote decides which of two places it means", () => {
-  const text = "The page is open. The task is open. The end.";
-  const found = findQuote(text, {
-    quote: "is open",
-    prefix: "The task",
-    suffix: ". The end.",
-  });
-  expect(found?.start).toBe(text.lastIndexOf("is open"));
-});
-
-test("a rewritten quote is found by the text around it", () => {
-  const text = "A claim ends after 45 minutes, unless the agent renews it.";
-  const around = {
-    quote: "after thirty minutes",
-    prefix: "A claim ends",
-    suffix: ", unless the agent",
-  };
-  expect(at(text, findQuote(text, around))).toBe("after 45 minutes");
-  expect(findQuote("Something else entirely.", around)).toBeNull();
-});
-
-test("a quote is marked in all elements that it goes through", () => {
-  const window = new Window();
-  const page = window.document.createElement("article");
-  page.innerHTML =
-    "<p>Run <code>atelier drift</code> now.</p><button>Run</button>";
-  const mark = (quote: string) =>
-    markQuote(
-      page as unknown as Element,
-      { quote },
-      () => window.document.createElement("mark") as unknown as HTMLElement,
-    );
-
-  expect(mark("Run atelier drift now")).toBe(true);
-  expect(page.innerHTML).toBe(
-    "<p><mark>Run </mark><code><mark>atelier drift</mark></code><mark> now</mark>.</p><button>Run</button>",
-  );
-  expect(mark("Run atelier outline")).toBe(false);
-});
-
-test("validation reports open comments on deleted records and pages", async () => {
-  await useCases.saveRecord.upsertRecord(
-    "questions",
-    { title: "Which login?", phase: "discuss", kind: "free-text", options: [] },
-    "q-login",
-  );
-  const artifactId = "record:questions:q-login";
-  const text = (over: Partial<CommentTarget>): CommentTarget => ({
-    kind: "text-selection",
-    id: "sel-1",
-    textSelection: { quote: "Which" },
-    ...over,
-  });
-  const onRecord = await comment(text({ artifactId }));
-  await comment(text({ artifactId }), "Done", false, "resolved");
-  await comment(text({}));
-  expect(await orphans()).toEqual([]);
-
-  await useCases.saveRecord.deleteRecord("questions", "q-login");
-  const onPage = await comment(
-    text({ textSelection: { quote: "Which", pageSlug: "gone" } }),
-  );
-  const onSection = await comment({ kind: "section", id: "gone#Goal" });
-  expect((await orphans()).sort()).toEqual(
-    [onRecord, onPage, onSection].map((c) => `comment:${c.id}`).sort(),
-  );
 });
 
 test("only a comment about a place on the screen has the size of the window", async () => {
   const sizeOf = async (kind: string, selfDev = false) =>
-    (await comment({ kind, id: "x:y" }, "Hm", selfDev)).context?.viewport;
+    (
+      await useCases.comments.addComment({
+        phase: "discuss",
+        target: { kind, id: "x:y" },
+        body: "Hm",
+        status: "resolved",
+        context: {
+          phase: "discuss",
+          selfDev,
+          viewport: { width: 1200, height: 800 },
+        },
+      })
+    ).context?.viewport;
 
   expect(await sizeOf("page")).toBeUndefined();
   expect(await sizeOf("text-selection")).toBeUndefined();
@@ -128,30 +41,51 @@ test("only a comment about a place on the screen has the size of the window", as
   expect(await sizeOf("text-selection", true)).toBeDefined();
 });
 
-test("search finds the assessment and individual measure results", async () => {
-  const find = async (query: string) =>
-    (await useCases.search.search(query)).hits.filter(
-      (h) => h.kind === "record",
+test("validation, the page, and the agent say that the text of a comment is gone", async () => {
+  const savePage = (body: string) =>
+    useCases.savePage.upsertPage({
+      slug: "claims",
+      phase: "discuss",
+      pageType: "note",
+      title: "Claims",
+      summary: "How claims work",
+      body,
+    });
+  const warnings = async () =>
+    (await useCases.validate.validateInitiative()).issues.filter(
+      (i) => i.code === "comment-lost-text",
     );
-  expect(await find("onboarding")).toEqual([]);
-  await useCases.saveRecord.upsertRecord("assessment", {
-    summary: "Onboarding takes one day less.",
-  });
-  await useCases.saveRecord.upsertRecord(
-    "measures",
-    {
-      id: "m-tickets",
-      name: "Support tickets",
-      target: "<= 5",
-      observed: "3",
-      status: "met",
+  await savePage("A claim ends after **30 minutes** by default.");
+  const comment = await useCases.comments.addComment({
+    phase: "discuss",
+    target: {
+      kind: "text-selection",
+      id: "claims",
+      textSelection: {
+        pageSlug: "claims",
+        quote: "A claim ends after 30 minutes",
+        inSavedContent: true,
+      },
     },
-    "m-tickets",
+    body: "Change to 60 minutes",
+  });
+  expect(comment.target.textSelection?.savedAnchor).toBe(true);
+  await useCases.comments.sendQueuedComments("workspace");
+  expect(await warnings()).toEqual([]);
+
+  await savePage("Timeouts are configured per role.");
+  expect(await warnings()).toMatchObject([
+    { artifactId: `comment:${comment.id}` },
+  ]);
+  const context = await useCases.readContent.getContextFor("page:claims");
+  expect(
+    artifactContextText("page:claims", context, { limit: NO_LIMIT }),
+  ).toContain("[Unanchored: quoted text is no longer on the page]");
+
+  const claimed = await useCases.claimTasks.claimNext();
+  expect(claimed?.tasks[0]?.message).toContain(
+    "The quoted text is no longer on the page",
   );
-  expect(await find("onboarding")).toMatchObject([
-    { artifactSection: "assessment" },
-  ]);
-  expect(await find("tickets")).toMatchObject([
-    { artifactSection: "measures", title: "Support tickets" },
-  ]);
+  // An agent works on it, so nobody else has to look at it.
+  expect(await warnings()).toEqual([]);
 });

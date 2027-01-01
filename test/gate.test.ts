@@ -15,6 +15,7 @@ import { HYPERAGENTIC_PLAYBOOK_BUNDLE } from "../src/playbooks/index.ts";
 import { signInAsYou, testMachine } from "./support/access.ts";
 import { testExtensionHost } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { aMoment, until } from "./support/turns.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
 import { repositoryOf } from "./support/workspace.ts";
 
@@ -322,7 +323,7 @@ describe("a WebSocket", () => {
       expect(await connect(path, { type: "start" }).result).toBe(4401);
     }
     const silent = connect("/api/events");
-    await Bun.sleep(40);
+    await aMoment();
     expect(silent.heard).toEqual([]);
     silent.socket.close();
     // It does not say either whether something is there.
@@ -357,7 +358,7 @@ describe("a WebSocket", () => {
       own.socket.close();
       return JSON.parse(own.heard[0] ?? "").usage.allowedToday;
     };
-    await Bun.sleep(40);
+    await aMoment();
     expect(await allowed()).toBe(0);
     const closed = new Promise<number>((resolve) => {
       socket.onclose = ({ code }) => resolve(code);
@@ -368,7 +369,7 @@ describe("a WebSocket", () => {
 
     const own = connect(STATE, keyOf(web.keys.admin), allow);
     await own.result;
-    while ((await allowed()) !== 5) await Bun.sleep(2);
+    await until("allowed", async () => (await allowed()) === 5);
     own.socket.close();
   });
 
@@ -431,7 +432,7 @@ describe("a route of an extension", () => {
       router.post("/publish", needs("publish"), (c) => c.text("publish"));
       router.onError((err, c) => c.text(`caught ${err.message}`));
     });
-    const access = await machine.open(web.dir, { now: () => new Date() });
+    const access = await machine.open(web.dir);
     const admin = await signInAsYou(access);
     const cli = (...names: string[]) =>
       access.manageKeys.make(admin.key.id, {
