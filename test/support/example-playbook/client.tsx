@@ -1,9 +1,4 @@
-import {
-  ImpactTiles,
-  impactTilesOf,
-  mayDo,
-  type PlaybookClient,
-} from "software-atelier/client";
+import { mayDo, type PlaybookClient } from "software-atelier/client";
 
 const client: PlaybookClient = {
   views: {
@@ -30,6 +25,7 @@ const client: PlaybookClient = {
       <div className="mx-auto max-w-4xl space-y-3">
         <h1 className="text-xl font-bold">{phase.label}</h1>
         <p className="text-sm">{phase.cover.instructions}</p>
+        {pages.length === 0 && <p>There are no topics yet.</p>}
         {pages.map((page) => (
           <button
             key={page.slug}
@@ -50,14 +46,6 @@ const client: PlaybookClient = {
             New page
           </button>
         )}
-      </div>
-    ),
-
-    // Atelier Impact.
-    impactView: ({ report }) => (
-      <div className="at-surface mx-auto max-w-4xl border p-6">
-        <h1 className="mb-4 text-xl font-bold">Did the meetings help?</h1>
-        <ImpactTiles tiles={impactTilesOf(report)} />
       </div>
     ),
   },

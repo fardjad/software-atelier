@@ -273,7 +273,7 @@ This decides the state of a page:
 
 - A page in a chain is settled when its chain is finished. A page in several chains waits for all of them.
 - A page in no chain is settled when the steps that name it are done. If no step names it, it stays open. You can still archive it: it is under **Other pages** in the dialog **Close iteration**, and `atelier iteration close --add <slug>` does the same.
-- The page of the plan is settled when all steps are done and all measures have a result. Hyperagentic matches each plan measure to a record in `measures` by ID. It keeps the summary and optional outcome in `assessment/default`. The Atelier Impact screen combines those records with the numbers Core calculates from workspace activity.
+- The page of the plan is settled when all steps are done and all measures have a result. Hyperagentic matches each plan measure to a record in `measures` by ID. It keeps the summary and optional outcome in `assessment/default`.
 
 An iteration keeps the decisions and finished steps of its chains as they were, so you can still read them after somebody changed or deleted the records. The steps leave the plan with the last chain that needs them, also if the page of the plan stays. The iteration also keeps the assessment and the build report, unless they are older than all steps that go into it. They are then about an earlier plan.
 

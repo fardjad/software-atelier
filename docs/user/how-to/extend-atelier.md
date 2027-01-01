@@ -578,15 +578,14 @@ If your code sends signals with an `action` that Core does not have, list it in 
 
 ## The screens of a Playbook
 
-A Playbook has to bring three screens. Core has none of its own, because every Playbook works in its own way. Core provides what is around them, such as the header, the sidebar, and the addresses.
+A Playbook has to bring two screens. Core has none of its own, because every Playbook works in its own way. Core provides what is around them, such as the header, the sidebar, and the addresses.
 
 | Screen                        | Name in `views`  |
 | ----------------------------- | ---------------- |
 | The overview of an initiative | `initiativeHome` |
 | The cover of a phase          | `phaseCover`     |
-| Atelier Impact                | `impactView`     |
 
-If one is missing, Atelier says which one instead of showing it, and the rest of the browser still works. In TypeScript, the type `PlaybookClient` makes sure that you have all three. An extension that adds something to an existing Playbook does not need them.
+If one is missing, Atelier says which one instead of showing it, and the rest of the browser still works. In TypeScript, the type `PlaybookClient` makes sure that you have both. An extension that adds something to an existing Playbook does not need them.
 
 This is a whole Playbook, in the folder `.atelier/extensions/meeting-notes/`. The first file is `playbook.yaml`:
 
@@ -637,15 +636,10 @@ templates:
       sectionComments: true
 ```
 
-The second one is `client.tsx`, with the three screens:
+The second one is `client.tsx`, with the two screens:
 
 ```tsx
-import {
-  ImpactTiles,
-  impactTilesOf,
-  mayDo,
-  type PlaybookClient,
-} from "software-atelier/client";
+import { mayDo, type PlaybookClient } from "software-atelier/client";
 
 const client: PlaybookClient = {
   views: {
@@ -672,6 +666,7 @@ const client: PlaybookClient = {
       <div className="mx-auto max-w-4xl space-y-3">
         <h1 className="text-xl font-bold">{phase.label}</h1>
         <p className="text-sm">{phase.cover.instructions}</p>
+        {pages.length === 0 && <p>There are no topics yet.</p>}
         {pages.map((page) => (
           <button
             key={page.slug}
@@ -694,14 +689,6 @@ const client: PlaybookClient = {
         )}
       </div>
     ),
-
-    // Atelier Impact.
-    impactView: ({ report }) => (
-      <div className="at-surface mx-auto max-w-4xl border p-6">
-        <h1 className="mb-4 text-xl font-bold">Did the meetings help?</h1>
-        <ImpactTiles tiles={impactTilesOf(report)} />
-      </div>
-    ),
   },
 };
 
@@ -710,16 +697,7 @@ export default client;
 
 Restart `atelier serve`, and create an initiative with it: `atelier initiative create --title "Weekly meeting" --playbook meeting-notes`.
 
-Core calculates the numbers in `report.numbers`. Store any results specific to your Playbook in its own record collections and render them in `impactView`.
-
-To show a badge next to Atelier Impact in the sidebar, add `impactBadge(snapshot)` to `views` in `client.tsx`. Return the badge content, or `null` to leave it out. The snapshot has the initiative's records and the numbers in `snapshot.impact.numbers`.
-
-You can build your screens from the same parts as the embedded Playbook, which you import from `software-atelier/client`:
-
-| Part                                   | What it shows                                                                |
-| -------------------------------------- | ---------------------------------------------------------------------------- |
-| `ImpactTiles`, `impactTilesOf`         | A row of numbers, and those that Core knows about every initiative           |
-| `PhaseCommentsChart`, `ClaimTimeChart` | In which phases the user commented, and how long signals waited for an agent |
+To show what your Playbook stores in its record collections, use `snapshot.records` in a screen, or add a view to `sidebarViews`.
 
 ## Blocks, placeholders, views, and hooks (`client.tsx`)
 
@@ -728,7 +706,7 @@ Export a `PlaybookClient` if you bring a Playbook, and otherwise a `WorkspaceCli
 - `blocks`: parts of a page. A page template names them in `blocks`, and a page can show one with `[[<id>:block:<name>]]`
 - `placeholders`: other things that a page can show with `[[<id>:<kind>:<name>]]`, by their kind
 - `sidebarViews`: lists or other screens in the sidebar, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`. With `first: true`, the view is above the pages of its phase. A view gets `onCloseIteration`, which opens the dialog **Close iteration**. It is missing if nothing can go into an iteration
-- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `impactBadge` beside Atelier Impact in the sidebar, `iterationExtras` for something about a whole iteration, `iterationPhaseExtras` for one of its phases, `iterationRecords` for the records that a copy of a page shows as they were, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, `pagesWaitingForUser` for the pages that the sidebar marks, and custom `AgentActivityBar` `formatSignalLabel`
+- `views` (`PlaybookViewsSpec`): the two screens of a Playbook, `iterationExtras` for something about a whole iteration, `iterationPhaseExtras` for one of its phases, `iterationRecords` for the records that a copy of a page shows as they were, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, `pagesWaitingForUser` for the pages that the sidebar marks, and custom `AgentActivityBar` `formatSignalLabel`
 
 `InitiativeLink` is a link to something in the initiative that the tab shows. For example, `<InitiativeLink path="/views/decisions">Decisions</InitiativeLink>` opens `/initiatives/billing/views/decisions`. In the text of a page, write the complete address, or `page:<slug>` for another page.
 
@@ -823,15 +801,15 @@ await startCli(process.argv.slice(2), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES });
 
 You can import these:
 
-| Import path                    | What it has                                                                                                                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `software-atelier`             | `createAtelier`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, `FilesystemRepository`, and `PlaybookServerContext`                                       |
-| `software-atelier/application` | Types for application code: `Atelier` and `InitiativeSnapshot`                                                                                                                                   |
-| `software-atelier/client`      | What the code for the browser needs: `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `ImpactTiles`, `HoverTip`, `useDraft`, and functions that call the server |
-| `software-atelier/model`       | The types of Core, such as `PlaybookBundle`, `Operation`, and `Page`, and its rules for drift, search, validation, and changes of Markdown                                                       |
-| `software-atelier/playbooks`   | The embedded Playbook: `EMBEDDED_PLAYBOOK_BUNDLES`, `HYPERAGENTIC_PLAYBOOK_BUNDLE`, and its page templates                                                                                       |
-| `software-atelier/cli`         | `startCli(argv, { playbooks })` and `runCli`, the program without any Playbook                                                                                                                   |
-| `software-atelier/skill`       | The file `SKILL.md`                                                                                                                                                                              |
+| Import path                    | What it has                                                                                                                                                                       |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `software-atelier`             | `createAtelier`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, `FilesystemRepository`, and `PlaybookServerContext`                        |
+| `software-atelier/application` | Types for application code: `Atelier` and `InitiativeSnapshot`                                                                                                                    |
+| `software-atelier/client`      | What the code for the browser needs: `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `HoverTip`, `useDraft`, and functions that call the server |
+| `software-atelier/model`       | The types of Core, such as `PlaybookBundle`, `Operation`, and `Page`, and its rules for drift, search, validation, and changes of Markdown                                        |
+| `software-atelier/playbooks`   | The embedded Playbook: `EMBEDDED_PLAYBOOK_BUNDLES`, `HYPERAGENTIC_PLAYBOOK_BUNDLE`, and its page templates                                                                        |
+| `software-atelier/cli`         | `startCli(argv, { playbooks })` and `runCli`, the program without any Playbook                                                                                                    |
+| `software-atelier/skill`       | The file `SKILL.md`                                                                                                                                                               |
 
 Use `createAtelier(repo, events, { playbooks })` if a library caller needs the same interface as a route. It works on the files directly and needs no login, so use it only in programs that may do everything you may. Pass your adapters, such as a `FilesystemRepository` and an `InMemoryEventBus`. To host the server, pass `repo` and `events` to `startAtelierServer` or `createAtelierAppWithExtensions`, and pass your bundles in `atelierOptions.playbooks`.
 

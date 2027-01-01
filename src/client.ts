@@ -63,11 +63,4 @@ export {
 export { scrollToAnchor } from "./infrastructure/web-ui/scroll-to.ts";
 export { AwaitedRecordLink } from "./infrastructure/web-ui/signals/AwaitedRecordLink.tsx";
 export { TaskWaitNotice } from "./infrastructure/web-ui/signals/TaskWaitNotice.tsx";
-export {
-  ClaimTimeChart,
-  type ImpactTile,
-  ImpactTiles,
-  impactTilesOf,
-  PhaseCommentsChart,
-} from "./infrastructure/web-ui/workspace/ImpactParts.tsx";
 export { sectionElementId } from "./infrastructure/web-ui/workspace/page-sections.ts";

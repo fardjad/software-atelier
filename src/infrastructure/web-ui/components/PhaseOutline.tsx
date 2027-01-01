@@ -1,6 +1,5 @@
 import {
   Archive,
-  BarChart3,
   BookOpen,
   Briefcase,
   Check,
@@ -1731,39 +1730,6 @@ export function PhaseOutline({
                         onToggle={toggleNode}
                       />
                     )}
-
-                    {/* Atelier Impact */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSelectView({ kind: "impact" }, activePhase)
-                      }
-                      style={
-                        activeView.kind === "impact"
-                          ? {
-                              backgroundColor: "var(--accent-subtle)",
-                              color: "var(--text-default)",
-                              boxShadow: "inset 2px 0 0 var(--accent-bg)",
-                            }
-                          : undefined
-                      }
-                      className={`flex w-full cursor-pointer items-center justify-between gap-1.5 py-1.5 pr-2 pl-2 text-left text-xs transition ${
-                        activeView.kind === "impact"
-                          ? "font-semibold"
-                          : "at-text-support font-medium hover:opacity-80"
-                      }`}
-                      data-atelier-component="impact-nav"
-                    >
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="inline-block h-4 w-4 shrink-0" />
-                        <BarChart3
-                          className="h-3.5 w-3.5 shrink-0"
-                          style={{ color: "var(--accent-text)" }}
-                        />
-                        <span className="truncate">Atelier Impact</span>
-                      </span>
-                      {playbookViews?.impactBadge?.(snapshot)}
-                    </button>
 
                     {/* Archive / Iterations expandable hierarchy */}
                     <div>

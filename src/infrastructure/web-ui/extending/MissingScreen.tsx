@@ -4,7 +4,6 @@ import type { PlaybookScreens } from "./block-registry.ts";
 const WHAT: Readonly<Record<keyof PlaybookScreens, string>> = {
   initiativeHome: "overview of an initiative",
   phaseCover: "cover of a phase",
-  impactView: "Atelier Impact",
 };
 
 /** Core has no screens for a Playbook that leaves one out, so the user learns which one it is. */

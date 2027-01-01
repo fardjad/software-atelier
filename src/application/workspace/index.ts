@@ -42,7 +42,6 @@ export {
   type CompactOutline,
   ReadContent,
 } from "./read-content/read-content.ts";
-export { readImpact } from "./read-impact/read-impact.ts";
 export { Reconcile } from "./reconcile/reconcile.ts";
 export { SavePage } from "./save-page/save-page.ts";
 export { SaveRecord } from "./save-record/save-record.ts";

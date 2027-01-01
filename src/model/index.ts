@@ -88,14 +88,6 @@ export * from "./workspace/collections.ts";
 export * from "./workspace/completion.ts";
 export * from "./workspace/docs.ts";
 export * from "./workspace/drift.ts";
-export type {
-  EvaluatedImpact,
-  ImpactEvaluationInput,
-  ImpactNumbers,
-  PhaseReviewBucket,
-  SignalLatencyPoint,
-} from "./workspace/impact.ts";
-export { evaluateImpact } from "./workspace/impact.ts";
 export * from "./workspace/initiative.ts";
 export * from "./workspace/initiative-names.ts";
 export * from "./workspace/iteration-choice.ts";

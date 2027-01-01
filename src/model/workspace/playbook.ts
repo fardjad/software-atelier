@@ -46,8 +46,6 @@ export interface WorkspacePlaybook {
   readonly earlierIds?: readonly string[];
   /** Phases that remain enabled on every initiative instantiated from this Playbook. */
   readonly requiredPhases?: readonly PhaseId[];
-  /** Phases counted as upstream/high-leverage critique in Atelier Impact. */
-  readonly highLeveragePhases?: readonly PhaseId[];
   /** Intra-phase or cross-template dependency edges declared by this Playbook. */
   readonly templateDependencies?: readonly PlaybookTemplateDependency[];
   readonly phases: readonly PlaybookPhase[];

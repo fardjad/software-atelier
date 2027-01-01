@@ -72,7 +72,6 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
   dataVersion: HYPERAGENTIC_DATA_VERSION,
   upgrades: HYPERAGENTIC_UPGRADES,
   requiredPhases: ["discover", "plan"],
-  highLeveragePhases: ["discuss", "model", "plan"],
   templateDependencies: [
     {
       fromPageType: "solution-measures",

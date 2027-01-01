@@ -1,7 +1,6 @@
 import type {
   CollectionRecordsMap,
   Comment,
-  EvaluatedImpact,
   ExternalAgentState,
   InboxEntry,
   Initiative,
@@ -21,11 +20,8 @@ import type {
 } from "../../../model/index.ts";
 import type { RefusedInitiative } from "../../workspace/index.ts";
 
-/** What the store reads. The use case adds impact, and what is open for whoever asks. */
-export type StoredSnapshot = Omit<
-  InitiativeSnapshot,
-  "impact" | "openInitiativeId"
->;
+/** What the store reads. The use case adds what is open for whoever asks. */
+export type StoredSnapshot = Omit<InitiativeSnapshot, "openInitiativeId">;
 
 export interface InitiativeSnapshot {
   /** The initiative that this shows. */
@@ -61,7 +57,6 @@ export interface InitiativeSnapshot {
   readonly iterationSearchEntries?: Readonly<
     Record<string, readonly IterationSearchEntry[]>
   >;
-  readonly impact: EvaluatedImpact;
   readonly validation: ValidationReport;
   /** The built-in agents of this initiative, and which of them run now. */
   readonly agents?: {

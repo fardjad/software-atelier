@@ -199,12 +199,10 @@ test("an initiative neither shows nor counts the signals of another one", async 
   const [inA, inB] = [await of(a), await of(b)];
   // The setup sends a comment too.
   expect(inA.signals).toHaveLength(2);
-  expect(inA.impact.numbers.workspaceSignalsTotal).toBe(2);
   expect(inB.signals.map((s) => s.tasks[0]?.message)).toEqual([
     `${b} 0`,
     `${b} 1`,
   ]);
-  expect(inB.impact.numbers.workspaceSignalsTotal).toBe(2);
 });
 
 test("a saved signal has one list, and its status follows from it", async () => {

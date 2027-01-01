@@ -24,10 +24,7 @@ export {
   relatedOrigins,
   resultText,
 } from "./origin-overview.ts";
-export {
-  activityForImpact,
-  ReadSignals,
-} from "./read-signals/read-signals.ts";
+export { ReadSignals } from "./read-signals/read-signals.ts";
 export { readRecords } from "./records.ts";
 export { SendSignal } from "./send-signal/send-signal.ts";
 export { Senders } from "./senders.ts";

@@ -11,7 +11,6 @@ import {
   commentAnchorStatus,
   computePageRevision,
   computeRecordRevision,
-  type EvaluatedImpact,
   type InitiativeDriftReport,
   type InitiativeSummary,
   type Iteration,
@@ -376,19 +375,6 @@ export function closedIterationText(
   complete: boolean,
 ): string {
   return `Closed iteration ${iterationText(iteration, complete)}`;
-}
-
-export function impactText(
-  { numbers }: EvaluatedImpact,
-  view: ListView,
-): string {
-  return cliList(view, {
-    entries: Object.entries(numbers)
-      .filter(([, value]) => !Array.isArray(value))
-      .map(([name, value]) => `${name}: ${value ?? "—"}`),
-    what: "Atelier Impact",
-    empty: "There are no numbers.",
-  });
 }
 
 // --- Saved ---

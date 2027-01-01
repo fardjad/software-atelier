@@ -586,7 +586,7 @@ export async function deleteRecord(
   await requestJson(recordsUrl(of, collection, id), { method: "DELETE" });
 }
 
-// --- Core Comments, Signals, Inbox, Drift, Archive, Impact ---
+// --- Core Comments, Signals, Inbox, Drift, Iterations ---
 
 export async function addComment(input: {
   readonly phase: PhaseId;

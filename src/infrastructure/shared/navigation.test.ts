@@ -11,7 +11,6 @@ const VIEWS: Readonly<Record<string, PhaseViewTarget>> = {
   "": { kind: "initiative-home" },
   "/pages/goals": { kind: "page", slug: "goals" },
   "/views/glossary": { kind: "sidebar-view", viewId: "glossary" },
-  "/impact": { kind: "impact" },
   "/agents": { kind: "agents" },
   "/agents/costs": { kind: "agents", section: "costs" },
   "/agents/by-id/a%2Fb": { kind: "agents", roleId: "a/b" },

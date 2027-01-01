@@ -25,7 +25,6 @@ export const CORE_COMMANDS = {
   page: ["list", "get", "upsert", "patch", "delete", "scaffold"],
   artifact: ["get"],
   iteration: ["list", "close"],
-  impact: ["get"],
   signal: ["finish", "renew", "release"],
   result: ["list", "get"],
   role: ["list", "tools", "set-tools"],

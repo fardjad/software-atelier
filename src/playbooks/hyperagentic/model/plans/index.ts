@@ -8,7 +8,6 @@ export {
 export {
   assessmentOf,
   CHECK_MEASURES_ACTION,
-  deriveOutcome,
   type ImpactOutcome,
   type MeasureStatus,
   measureSchema,
@@ -18,8 +17,6 @@ export {
   type PlanMeasure,
   RECORD_MEASURES_INSTRUCTIONS,
   type RecordedMeasure,
-  scoreOf,
-  workMeasures,
 } from "./measures.ts";
 export {
   checkPlan,

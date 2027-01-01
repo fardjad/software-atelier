@@ -7,7 +7,7 @@ export interface SnapshotStore {
    * run more than once.
    */
   readTogether<T>(fn: () => Promise<T>): Promise<T>;
-  /** What the stored files say, before the use case adds impact and running program data. */
+  /** What the stored files say, before the use case adds what the running programs know. */
   getSnapshot(): Promise<StoredSnapshot>;
   /** The built-in agents that run, by initiative. An entry can be expired. */
   getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>>;

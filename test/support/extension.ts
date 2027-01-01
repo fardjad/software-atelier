@@ -32,7 +32,7 @@ export const writeExamplePlaybook = (workspaceDir: string): Promise<void> =>
     ["playbook.yaml", "client.tsx"],
   );
 
-/** The three screens of a Playbook that is registered in this process. A missing one is null. */
+/** The screens of a Playbook that is registered in this process. A missing one is null. */
 export async function showScreens(
   snapshot: ClientSnapshot,
   playbookId = snapshot.playbook.id,
@@ -40,7 +40,7 @@ export async function showScreens(
   const { resolvePlaybookViews } = await import("../../src/client.ts");
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
-  const { playbook, pages, impact } = snapshot;
+  const { playbook, pages } = snapshot;
   const phase = playbook.phases[0];
   const views = resolvePlaybookViews(playbookId) ?? {};
   const show = <P extends object>(
@@ -55,7 +55,6 @@ export async function showScreens(
   return {
     initiativeHome: show(views.initiativeHome, {}),
     phaseCover: show(views.phaseCover, { phase, pages }),
-    impactView: show(views.impactView, { report: impact }),
   };
 }
 

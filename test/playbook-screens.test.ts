@@ -52,7 +52,7 @@ test("the guide has the files of the example as they are tested here", async () 
   }
 });
 
-test("the example shows its three screens", async () => {
+test("the example shows its two screens", async () => {
   const id = "meeting-notes";
   registerPlaybookClient({ id, playbookId: id }, example);
   const snapshot =
@@ -62,11 +62,10 @@ test("the example shows its three screens", async () => {
   expect(screens.initiativeHome).toContain("Follow up");
   expect(screens.phaseCover).toContain("Write one page for each topic.");
   expect(screens.phaseCover).toContain("What we want to decide.");
-  expect(screens.impactView).toContain("Up to date");
 });
 
 /** Texts of the example, which have to be in the code for the browser. */
-const TEXTS = ["Did the meetings help?", "New page"];
+const TEXTS = ["There are no topics yet.", "New page"];
 
 test("the server and an export have the code of the example", async () => {
   const live = await createLiveClientAssets(
@@ -115,14 +114,14 @@ test("an export stops if the code of an extension cannot be built", async () => 
   await testDisk.removeTree(join(dir, "extensions/broken"));
 });
 
-test("a Playbook does not compile without all three screens", () => {
+test("a Playbook does not compile without both screens", () => {
   const screen = () => null;
   const complete: PlaybookClient = {
-    views: { initiativeHome: screen, phaseCover: screen, impactView: screen },
+    views: { initiativeHome: screen, phaseCover: screen },
   };
   const incomplete: PlaybookClient = {
     // @ts-expect-error The cover of a phase is missing.
-    views: { initiativeHome: screen, impactView: screen },
+    views: { initiativeHome: screen },
   };
   expect(complete).not.toEqual(incomplete);
 });

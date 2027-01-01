@@ -127,7 +127,6 @@ page scaffold       write
 artifact get        read
 iteration list      read
 iteration close     write
-impact get          read
 signal finish       take-work
 signal renew        take-work
 signal release      take-work

@@ -863,7 +863,7 @@ function createCoreApp(
     return c.json({ ok: true });
   });
 
-  // Drift, Archive & Impact (Core)
+  // Drift and iterations (Core)
   own.post("/reconcile", needs("write"), async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as {
       ids?: readonly string[];

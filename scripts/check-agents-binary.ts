@@ -370,8 +370,7 @@ try {
   if (
     !index.includes('data-extensions-url="./assets/extensions.js"') ||
     !screens.initiativeHome?.includes("Overview of ") ||
-    !screens.phaseCover?.includes("Cover of ") ||
-    !screens.impactView
+    !screens.phaseCover?.includes("Cover of ")
   ) {
     throw new Error(`The export is not complete: ${JSON.stringify(screens)}`);
   }

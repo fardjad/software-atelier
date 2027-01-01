@@ -1076,9 +1076,6 @@ export class FilesystemRepository implements AtelierRepository {
         ...(parsed.requiredPhases
           ? { requiredPhases: parsed.requiredPhases }
           : {}),
-        ...(parsed.highLeveragePhases
-          ? { highLeveragePhases: parsed.highLeveragePhases }
-          : {}),
         ...(parsed.templateDependencies
           ? { templateDependencies: parsed.templateDependencies }
           : {}),

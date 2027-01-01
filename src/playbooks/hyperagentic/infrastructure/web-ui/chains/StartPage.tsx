@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, FileText, Folder } from "lucide-react";
+import { ArrowRight, FileText, Folder } from "lucide-react";
 import {
   InitiativeLink,
   type PlaybookViewsSpec,
@@ -14,11 +14,6 @@ import {
   whatWaits,
 } from "../../../application/chains/index.ts";
 import { chainsOf } from "../../../model/chains/index.ts";
-import {
-  measuresOf,
-  scoreOf,
-  workMeasures,
-} from "../../../model/plans/index.ts";
 
 const HEADING =
   "at-text-muted mb-2.5 font-mono text-[10px] font-bold tracking-wider uppercase";
@@ -29,12 +24,7 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
   snapshot,
   onOpenPhase,
   onOpenPage,
-  onOpenImpact,
 }) => {
-  const impact = scoreOf([
-    ...measuresOf(snapshot.records),
-    ...workMeasures(snapshot.impact.numbers),
-  ]);
   const waiting = whatWaits(snapshot);
   const toReconcile = driftToReconcile(snapshot.drift).length;
   const plan = planInProgress(snapshot);
@@ -72,14 +62,6 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
               </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onOpenImpact}
-            className="at-btn-secondary inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
-          >
-            <BarChart3 className="h-3.5 w-3.5" />
-            Atelier Impact ({impact.met}/{impact.evaluated})
-          </button>
         </div>
         <p
           data-atelier-component="start-plan"

@@ -36,7 +36,7 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 | `resultFields` of a task origin: what else a result says, what the agent is told, and what is refused | Checks, and that a task with a failed check is not done    |
 | `series` and `afterSeries`: tasks that belong together, and the call when all are finished            | Executions                                                 |
 
-- Core counts the activity for Atelier Impact. Hyperagentic adds measures and one-way doors, with their records, rules, and components. Other Playbooks choose their own records and views.
+- Core does not know whether work achieved something. Hyperagentic has measures for that, and other Playbooks choose their own records and views.
 - Playbooks, extensions, and library callers get the narrow `Atelier` interface, never the use cases or adapters. `PlaybookServerContext` hands it to `registerRoutes` as `atelier`. A use case of a Playbook declares a port with the few methods that it needs, and `Atelier` fits it.
 
 ## Layers and imports
@@ -136,7 +136,7 @@ An area may import only the areas above it in this table: `extending/` may impor
 
 - Each area declares its own part of the Playbook contract, and `extending/` puts the parts together into `Playbook` and `PlaybookBundle`.
 - What hands a Playbook something of a higher area is in `extending/`, such as an operation with its context, the check before a record is saved, and a validator with its input.
-- Where an area needs something of a higher one, it declares the part that it reads or takes it as input. Search and impact in `workspace/` do this for comments and signals.
+- Where an area needs something of a higher one, it declares the part that it reads or takes it as input. Search in `workspace/` does this for comments and signals.
 
 ## Areas of the application
 
@@ -145,7 +145,7 @@ An area may import only the areas above it in this table: `extending/` may impor
 | Area         | Use cases                                                                                                                                                                                                                           |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `access/`    | `sign-in`, `manage-keys`, `manage-people`, `authorize`, `prove-server`, `change-signing-key`, `approve-extensions`, `confirm-additions`, `request-access`, `speak-for-roles`, `trust-project`, `check-actors`, `ask-sso`, `use-sso` |
-| `workspace/` | `manage-initiatives`, `read-content`, `search`, `save-page`, `save-record`, `apply-change-set`, `reconcile`, `close-iteration`, `check-versions`, `read-impact`                                                                     |
+| `workspace/` | `manage-initiatives`, `read-content`, `search`, `save-page`, `save-record`, `apply-change-set`, `reconcile`, `close-iteration`, `check-versions`                                                                                    |
 | `signals/`   | `send-signal`, `comment`, `claim-tasks`, `finish-tasks`, `ask-user`, `manage-inbox`, `read-signals`                                                                                                                                 |
 | `agents/`    | `manage-roles`, `route-tasks`, `manage-instances`, `manage-external-agents`, `hold-project-files`, `manage-model-keys`                                                                                                              |
 | `extending/` | `load-playbooks`, `list-contributions`, `read-snapshot`, `run-operation`, `validate`                                                                                                                                                |
@@ -239,10 +239,10 @@ The server keeps keys and people in the account, and nothing in a released progr
 
 The embedded Playbook has two infrastructure programs. Neither imports the other. The top of the Playbook holds only its layers and any entry files.
 
-| Program                      | Entry and area code                                                                                                                                                                                            |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `infrastructure/web-ui/`     | The client build loads `client.tsx`, which registers blocks, placeholders, and views from their areas. For example, questions are in `decisions/`, and the executable plan and Atelier Impact are in `plans/`. |
-| `infrastructure/web-server/` | `playbook.ts` attaches `server.ts` to the server bundle. Each area's Hono routes call the Playbook's use cases. `server.ts` wires the ports that connect those use cases across areas.                         |
+| Program                      | Entry and area code                                                                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `infrastructure/web-ui/`     | The client build loads `client.tsx`, which registers blocks, placeholders, and views from their areas. For example, questions are in `decisions/`, and the executable plan is in `plans/`. |
+| `infrastructure/web-server/` | `playbook.ts` attaches `server.ts` to the server bundle. Each area's Hono routes call the Playbook's use cases. `server.ts` wires the ports that connect those use cases across areas.     |
 
 A program has its entry file at its top, and everything else in a folder of an area, in `playbook/` for what composes areas, or in `shared/` for code of several areas that belongs to none of them.
 

@@ -31,10 +31,7 @@ function missingTarget(
     (target.kind === "section" ? id.split("#")[0] : undefined);
   if (slug) return known.pageSlugs.has(slug) ? null : `page "${slug}"`;
   const isPlace =
-    known.validPhases.has(id) ||
-    id === "impact" ||
-    id.includes(":") ||
-    id.startsWith("ws-");
+    known.validPhases.has(id) || id.includes(":") || id.startsWith("ws-");
   return target.kind === "page" && !isPlace && !known.pageSlugs.has(id)
     ? `page "${id}"`
     : null;

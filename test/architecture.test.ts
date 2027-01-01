@@ -134,6 +134,11 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     ).toEqual(Object.keys(glossaryTerms).sort());
 
     const additionalTerms = {
+      // The glossary still has Atelier Impact as a term of Core.
+      Impact: /\bimpact\b|\b(?:\w+Impact|[iI]mpact[A-Z]\w*)\b/i,
+      // Measuring the size of an element is not meant.
+      "Something to measure":
+        /\b(?:an?|the|each|every|no|of|its) measures?\b|\bmeasures\b(?! (?:the|how|its|an?)\b)/i,
       "Playbook module": /(?:\.{1,2}\/|src\/)playbooks\//,
       "Hyperagentic phase": /["'`](?:discover|discuss)["'`]|\bALL_PHASES\b/,
       "Hyperagentic role":

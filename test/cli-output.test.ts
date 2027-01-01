@@ -206,7 +206,6 @@ test("every command that printed JSON prints all of it with --format json", asyn
     ...["--summary", "First", "--add", "refunds"],
   );
   expect((await json("iteration list"))[0].number).toBe(1);
-  await keys("numbers", "impact get");
   await keys("ok outDir", "export", "--out", join(dir, "site"));
   await keys("ok message", "recovery activate");
   covered.add("init");

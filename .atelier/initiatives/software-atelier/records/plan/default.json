@@ -20,7 +20,9 @@
         "id": "impact-leave-core",
         "title": "Take Atelier Impact out of Core",
         "description": "First run Atelier from a known-good worktree, as `docs/maintainers/how-to/run-atelier-while-working-on-it.md` says. The state of the workspace has to be in Git before that. Then remove the common screen everywhere: in Core the sidebar entry, `impact get`, its route, the address `/impact`, `impact` in the snapshot, `impactView`, `impactBadge`, `onOpenImpact`, and what `src/client.ts` exports for it, and in the Playbook `AtelierImpactView.tsx`. The list is in the last part of [Impact pages, measures, and the archive](page:model-impact-pages). Also remove what only it used: `activityForImpact`, the place `impact` of comments, and its part of the exported site. Recorded measures stay readable as records, and the build report works as before. Also change `scripts/check-agents-binary.ts`, which looks for the old screen. While the glossary still has the old terms, the check of terms in `test/architecture.test.ts` names the new ones itself. An agent that runs inside Atelier cannot do this step, because it stops with Atelier. It needs an external agent, with the controller stopped, that renews its claim before and after the restart. Correct the example in `docs/user/how-to/extend-atelier.md`, which uses the old screen.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T15:13:12.051Z",
+        "note": "Removed the common screen everywhere, with its command, address, numbers, and parts for Playbooks. A Playbook now needs two screens. The instructions for extensions are in version 11 of the data of Core. All checks pass, and so does check:binary. Atelier runs from ~/atelier-known-good.",
         "role": "hyperagentic.engineer",
         "dependsOn": [],
         "carriesOut": [
@@ -32,7 +34,75 @@
           "A Playbook with only the overview and the phase cover has no missing screen.",
           "`bun run check:binary` passes.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ]
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "scripts/check-agents-binary.ts",
+              "src/application/extending/core-commands.ts",
+              "src/application/extending/read-snapshot/ports/store.ts",
+              "src/application/extending/read-snapshot/read-snapshot.ts",
+              "src/application/extending/read-snapshot/snapshot.ts",
+              "src/application/signals/index.ts",
+              "src/application/signals/read-signals/read-signals.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/read-impact/ports/content.ts",
+              "src/application/workspace/read-impact/read-impact.ts",
+              "src/client.ts",
+              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/shared/navigation.test.ts",
+              "src/infrastructure/shared/navigation.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/needs.ts",
+              "src/infrastructure/web-server/run-command.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/api.ts",
+              "src/infrastructure/web-ui/components/PhaseOutline.tsx",
+              "src/infrastructure/web-ui/extending/MissingScreen.tsx"
+            ],
+            "fileCount": 54,
+            "artifacts": [],
+            "size": 113835
+          },
+          "checks": [
+            {
+              "check": "Atelier and its listener run from the worktree, and the workspace opens in the browser.",
+              "result": "not-run"
+            },
+            {
+              "check": "The check of terms in `test/architecture.test.ts` finds neither Impact nor a measure as a term in Core, apart from upgrade instructions. Measuring the size of an element is not meant.",
+              "result": "not-run"
+            },
+            {
+              "check": "A Playbook with only the overview and the phase cover has no missing screen.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check:binary` passes.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.1"
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       },
       {
         "id": "impact-measures",
@@ -2483,13 +2553,13 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T15:09:33.285Z"
+    "updatedAt": "2027-01-01T15:13:12.051Z"
   },
-  "updatedAt": "2027-01-01T15:09:33.389Z",
+  "updatedAt": "2027-01-01T15:13:12.160Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
-    "kind": "user",
-    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
   }
 }

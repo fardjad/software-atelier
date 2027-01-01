@@ -5,7 +5,7 @@
 import type { DataUpgrade } from "../../../model/index.ts";
 
 /** The version of the data that Core stores. It does not change with every release. */
-export const CORE_DATA_VERSION = 10;
+export const CORE_DATA_VERSION = 11;
 
 /**
  * `git` is about the files in Git, and `local` about the files in `.local/` that all initiatives
@@ -207,5 +207,10 @@ export const CORE_UPGRADES: readonly CoreUpgrade[] = [
 - The server always asks who somebody is, so the permissions of routes and operations count from now on. In the code for the browser, show a button only if \`mayDo("<permission>")\` from \`software-atelier\` allows it.
 - A role that names no \`sets\` starts with the permission set "Edit". It can then change pages and records, and cannot send work, accept a decision, or close a problem. If a role needs more or less, name its sets in \`sets\`, and tell the user.
 - A program that starts the server with \`startAtelierServer\` or \`createAtelierAppWithExtensions\` gets \`signInLinks\` from it. Show the user a link that it makes, because nobody gets in without one.`,
+  },
+  {
+    to: 11,
+    extensions: `- Atelier Impact is no screen of Core any more. Remove \`impactView\` and \`impactBadge\` from \`views\` in \`client.tsx\`, and \`highLeveragePhases\` from the Playbook. \`initiativeHome\` gets no \`onOpenImpact\`. A Playbook that showed something of its own there can add a view to \`sidebarViews\`.
+- \`ImpactTiles\`, \`ImpactTile\`, \`impactTilesOf\`, \`PhaseCommentsChart\`, \`ClaimTimeChart\`, \`evaluateImpact\`, \`EvaluatedImpact\`, \`ImpactEvaluationInput\`, \`ImpactNumbers\`, \`PhaseReviewBucket\`, and \`SignalLatencyPoint\` are gone. So are the command \`impact get\`, the address \`/impact\`, and \`impact\` in the data of an initiative. Calculate what you need from its \`comments\`, \`signals\`, and \`drift\`.`,
   },
 ];

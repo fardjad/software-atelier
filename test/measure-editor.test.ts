@@ -1,77 +1,10 @@
 import { expect, test } from "bun:test";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { PhaseOutline } from "../src/infrastructure/web-ui/components/PhaseOutline.tsx";
-import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
-import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import { appOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
-test("the sidebar Impact badge combines recorded results and calculated activity", async () => {
-  const dir = newWorkspace();
-  try {
-    const useCases = openAsSam(dir, new InMemoryEventBus(), {
-      origin: "browser",
-    });
-    await useCases.manageInitiatives.createInitiative({ title: "Payments" });
-    await useCases.saveRecord.upsertRecord(
-      "measures",
-      { name: "Errors", status: "met" },
-      "errors",
-    );
-    await useCases.saveRecord.upsertRecord(
-      "measures",
-      { name: "Time", status: "pending" },
-      "time",
-    );
-    await useCases.saveRecord.upsertRecord("assessment", {
-      outcome: "validated",
-    });
-    const snapshot = await useCases.readSnapshot.getSnapshot();
-    registerPlaybookClient(
-      { id: snapshot.playbook.id, playbookId: snapshot.playbook.id },
-      HYPERAGENTIC_CLIENT,
-    );
-
-    const noop = () => {};
-    const html = renderToStaticMarkup(
-      createElement(PhaseOutline, {
-        snapshot: {
-          ...snapshot,
-          selfDev: false,
-          impact: {
-            numbers: {
-              ...snapshot.impact.numbers,
-              driftTotal: 0,
-              highLeverageSharePercent: null,
-              medianTimeToClaimMs: 12000,
-            },
-          },
-        },
-        activePhase: "discover",
-        activeView: { kind: "initiative-home" },
-        onSelectView: noop,
-        onNewPage: noop,
-        onEnablePhase: noop,
-        onRemovePhase: noop,
-        onDeletePage: noop,
-        onSwitchInitiative: noop,
-        onCreateInitiative: noop,
-        onDeleteInitiative: noop,
-      }),
-    );
-    const row = html
-      .split('data-atelier-component="impact-nav"')[1]
-      ?.split("</button>")[0];
-    expect(row).toContain(">1/2</span>");
-    expect(row).toContain("background-color:var(--positive-subtle)");
-  } finally {
-  }
-});
-
-test("the Impact editor replaces measures and refuses to overwrite a newer result", async () => {
+test("saving the measures replaces them, and refuses to overwrite a newer result", async () => {
   const dir = newWorkspace();
   try {
     const events = new InMemoryEventBus();

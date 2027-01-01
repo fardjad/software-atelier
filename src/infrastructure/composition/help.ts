@@ -105,14 +105,13 @@ Pages and records:
   operation describe <name>
   operation run <name> --json <path-or-json>
 
-Iterations and Atelier Impact:
+Iterations and export:
   iteration list [--verbose]
   iteration close [--summary <text>] [--keep <slug>]... [--add <slug>]... [--verbose]
     Moves everything that is settled into a new iteration. Pages that the Playbook groups go
     together, and a page that something else still needs stays, with a copy in the iteration.
     --keep: a page that stays, together with the pages that belong to it.
     --add: a page that is not settled, if nothing needs it any more.
-  impact get
   export --out <dir>
     Writes a website that shows the initiative and cannot change it. The server has to run.
 

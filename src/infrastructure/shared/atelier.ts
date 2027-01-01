@@ -22,7 +22,6 @@ import {
 import type { Atelier } from "../../application/index.ts";
 import {
   AskUser,
-  activityForImpact,
   ClaimTasks,
   Comments,
   FinishTasks,
@@ -42,7 +41,6 @@ import {
   parseChangeSet,
   ReadContent,
   Reconcile,
-  readImpact,
   SavePage,
   SaveRecord,
   Search,
@@ -345,7 +343,6 @@ export function createUseCases(
     store: repo,
     initiatives: manageInitiatives,
     person: () => contentChanges.person(),
-    impact: (snapshot) => readImpact(snapshot, activityForImpact),
     agents: {
       holdups: () => routeTasks.holdups(),
       listExternalAgents: () => manageExternalAgents.listExternalAgents(),

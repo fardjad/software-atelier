@@ -11,7 +11,6 @@ export type PhaseViewTarget =
   | { readonly kind: "page"; readonly slug: string }
   | { readonly kind: "sidebar-view"; readonly viewId: string }
   | { readonly kind: "docs"; readonly docPath?: string }
-  | { readonly kind: "impact" }
   | {
       readonly kind: "agents";
       readonly section?: "instances" | "costs" | "connections" | "settings";
@@ -71,8 +70,6 @@ function pathInInitiative(view: PhaseViewTarget): string {
       return path("views", view.viewId);
     case "docs":
       return path("docs", ...(view.docPath?.split("/") ?? []));
-    case "impact":
-      return "/impact";
     case "agents": {
       const { instanceId, taskId, section, roleId } = view;
       if (instanceId) return path("agents", "instances", instanceId);
@@ -122,8 +119,6 @@ function parseInInitiative(
       return first
         ? { phase: "", view: { kind: "sidebar-view", viewId: first } }
         : null;
-    case "impact":
-      return { phase: "", view: { kind: "impact" } };
     case "agents": {
       const section =
         first === "costs" || first === "connections" || first === "settings"

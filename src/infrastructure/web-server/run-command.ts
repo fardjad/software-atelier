@@ -53,7 +53,6 @@ import {
   closedIterationText,
   driftText,
   finishText,
-  impactText,
   initiativesText,
   initiativeText,
   iterationsText,
@@ -820,15 +819,6 @@ export async function runCommand(
             2,
           ),
         () => iterationsText(list, verbose, view),
-      );
-      break;
-    }
-
-    case "impact get": {
-      const { impact } = await useCases.readSnapshot.getSnapshot();
-      await print(
-        () => JSON.stringify(impact, null, 2),
-        () => impactText(impact, view),
       );
       break;
     }

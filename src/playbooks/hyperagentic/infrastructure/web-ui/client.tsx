@@ -26,9 +26,7 @@ import {
   GrillingStatus,
   grillingSectionMarks,
 } from "./grilling/grilling-status.tsx";
-import { AtelierImpactView, impactBadge } from "./plans/AtelierImpactView.tsx";
 import { ExecutablePlanBlock } from "./plans/executable-plan.tsx";
-import { impactRecordViews } from "./plans/impact-records.tsx";
 import { PhaseCover } from "./playbook/phase-cover.tsx";
 import { formatSignalLabel } from "./playbook/signal-label.ts";
 import { TestPyramidBlock, testsView } from "./tests/tests-view.tsx";
@@ -47,7 +45,6 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
   },
   placeholders: { question: QuestionPlaceholder, diagram: DiagramPlaceholder },
   sidebarViews: [
-    ...impactRecordViews,
     chainsView,
     questionsView,
     decisionsView,
@@ -59,8 +56,6 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
   views: {
     initiativeHome: StartPage,
     phaseCover: PhaseCover,
-    impactView: AtelierImpactView,
-    impactBadge,
     iterationExtras: IterationChains,
     iterationRecords: savedRecordsOf,
     iterationPhaseExtras,

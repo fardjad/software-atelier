@@ -193,7 +193,6 @@ test("the list, the start page, and the command agree with each other", async ()
       onOpenPhase: () => {},
       onOpenPage: () => {},
       onOpenView: () => {},
-      onOpenImpact: () => {},
       onOpenIterations: () => {},
       onReload: () => {},
     }),

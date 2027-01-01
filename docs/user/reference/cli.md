@@ -218,7 +218,7 @@ Reading and saving a page or a record prints its `revision`. Pass it with `--if-
 | `drift`             | List drifted pages and records                                                                                                                               | `--all`, `--without-server`                                                                                  |
 | `reconcile`         | Confirm that drifted pages and records were checked and fit                                                                                                  | `--id id1,id2`                                                                                               |
 | `validate`          | Find broken links and placeholders, cycles, wrong Mermaid syntax, comments about something that was deleted, and what the rules of the Playbook do not allow | `--strict`                                                                                                   |
-| `search <query>`    | Search pages, records, comments, iterations, Atelier Impact, and the documentation in `docs/` of the project                                                 | `--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit` |
+| `search <query>`    | Search pages, records, comments, iterations, and the documentation in `docs/` of the project                                                                 | `--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit` |
 
 The id of an artifact is `page:<slug>` or `record:<collection>:<id>`.
 
@@ -244,13 +244,12 @@ An operation does a complete piece of work in one call. Everything is checked be
 
 Core has one, `apply-change-set`, which edits several pages and records together. If the result contains `conflicts`, nothing was saved and the command fails. Each conflict names the page or the record and, if it changed, its current revision.
 
-### Iterations, Atelier Impact, and export
+### Iterations and export
 
 | Command           | What it does                                                                                      | Options                        |
 | ----------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
 | `iteration close` | Move everything that is settled into a new iteration                                              | `--summary`, `--keep`, `--add` |
 | `iteration list`  | List the iterations                                                                               |                                |
-| `impact get`      | Print the numbers Core calculates for Atelier Impact                                              |                                |
 | `export`          | Write a [website](../how-to/export-static-site.md) that shows the initiative and cannot change it | `--out`                        |
 
 `iteration close` moves pages that the Playbook groups together, such as a [chain](../explanation/architecture.md#the-chain-of-a-problem). A page that something else still needs stays, and the iteration gets a copy of it. You can use both options several times:

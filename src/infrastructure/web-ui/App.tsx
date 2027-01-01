@@ -1609,9 +1609,6 @@ export function App() {
                     nav.view.viewId}
                 </span>
               )}
-              {nav.view.kind === "impact" && (
-                <span className="font-semibold">Atelier Impact</span>
-              )}
               {nav.view.kind === "agents" &&
                 (nav.view.instanceId ||
                 nav.view.taskId ||
@@ -1663,7 +1660,6 @@ export function App() {
                     onOpenView={(viewId) =>
                       navigate({ kind: "sidebar-view", viewId }, activePhase)
                     }
-                    onOpenImpact={() => navigate({ kind: "impact" })}
                     onOpenIterations={() => navigate({ kind: "iterations" })}
                     onReload={() => void load()}
                   />
@@ -1803,27 +1799,6 @@ export function App() {
               }}
             />
           )}
-
-          {nav.view.kind === "impact" &&
-            (() => {
-              const ImpactView = playbookViews?.impactView;
-              if (ImpactView) {
-                return (
-                  <ImpactView
-                    key={`impact:${snapshot.playbook.id}:${snapshot.initiative.id}`}
-                    report={snapshot.impact}
-                    snapshot={snapshot}
-                    onReload={() => void load()}
-                  />
-                );
-              }
-              return (
-                <MissingScreen
-                  playbook={snapshot.playbook}
-                  screen="impactView"
-                />
-              );
-            })()}
 
           {nav.view.kind === "agents" && !readOnly && (
             <AgentsView

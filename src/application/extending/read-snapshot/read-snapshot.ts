@@ -1,9 +1,5 @@
 /** Everything about one initiative at once: its files, and what the running programs add. */
-import type {
-  ActorId,
-  EvaluatedImpact,
-  IterationSearchEntry,
-} from "../../../model/index.ts";
+import type { ActorId, IterationSearchEntry } from "../../../model/index.ts";
 import { openInbox } from "../../signals/index.ts";
 import type { SnapshotAgents } from "./ports/agents.ts";
 import type { SnapshotContributions } from "./ports/contributions.ts";
@@ -13,8 +9,6 @@ import type { SnapshotSenders } from "./ports/senders.ts";
 import type { SnapshotStore } from "./ports/store.ts";
 import type { InitiativeSnapshot, StoredSnapshot, Unsent } from "./snapshot.ts";
 
-type SnapshotImpact = (snapshot: StoredSnapshot) => EvaluatedImpact;
-
 export class ReadSnapshot {
   readonly #store: SnapshotStore;
   readonly #initiatives: SnapshotInitiatives;
@@ -22,7 +16,6 @@ export class ReadSnapshot {
   readonly #contributions: SnapshotContributions;
   readonly #playbooks: SnapshotPlaybooks;
   readonly #senders: SnapshotSenders;
-  readonly #impact: SnapshotImpact;
   /** Who asks, if somebody signed in. */
   readonly #person: () => ActorId | undefined;
 
@@ -33,7 +26,6 @@ export class ReadSnapshot {
     readonly contributions: SnapshotContributions;
     readonly playbooks: SnapshotPlaybooks;
     readonly senders: SnapshotSenders;
-    readonly impact: SnapshotImpact;
     readonly person: () => ActorId | undefined;
   }) {
     this.#store = ports.store;
@@ -42,7 +34,6 @@ export class ReadSnapshot {
     this.#contributions = ports.contributions;
     this.#playbooks = ports.playbooks;
     this.#senders = ports.senders;
-    this.#impact = ports.impact;
     this.#person = ports.person;
   }
 
@@ -88,7 +79,6 @@ export class ReadSnapshot {
       refusedInitiatives: this.#initiatives.reachesAll()
         ? refusedInitiatives
         : [],
-      impact: this.#impact(snapshot),
       ...(iterationSearchEntries ? { iterationSearchEntries } : {}),
       inbox: openInbox(
         snapshot.inbox,

@@ -437,7 +437,6 @@ test("results have no old names in their fields and fixed values", async () => {
       ["page", "get", "login"],
       ["artifact", "get", "page:login"],
       ["iteration", "list"],
-      ["impact", "get"],
       ["result", "list", "--format", "json"],
       ["role", "list", "--format", "json"],
       ["role", "tools", "--format", "json"],

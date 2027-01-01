@@ -4,7 +4,6 @@ import type {
   CollectionRecordsMap,
   Comment,
   CommentTarget,
-  EvaluatedImpact,
   Iteration,
   IterationPage,
   Page,
@@ -91,7 +90,6 @@ export interface PlaybookScreens {
     readonly onOpenPhase: (phase: PhaseId) => void;
     readonly onOpenPage: (slug: string) => void;
     readonly onOpenView: (viewId: string) => void;
-    readonly onOpenImpact: () => void;
     readonly onOpenIterations: () => void;
     readonly onReload: () => void;
   }) => ReactNode;
@@ -105,18 +103,10 @@ export interface PlaybookScreens {
     readonly onOpenView: (viewId: string) => void;
     readonly onReload: () => void;
   }) => ReactNode;
-  /** Atelier Impact. */
-  readonly impactView: (props: {
-    readonly report: EvaluatedImpact;
-    readonly snapshot: ClientSnapshot;
-    readonly onReload: () => void;
-  }) => ReactNode;
 }
 
 /** The other parts of the browser that a Playbook can add to. */
 export interface PlaybookViewsSpec extends PlaybookScreens {
-  /** A badge next to Atelier Impact in the sidebar. */
-  readonly impactBadge?: (snapshot: ClientSnapshot) => ReactNode;
   /** Something about a whole iteration. It appears above its phases. */
   readonly iterationExtras?: (props: {
     readonly iteration: Iteration;

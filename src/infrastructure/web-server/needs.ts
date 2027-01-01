@@ -122,7 +122,6 @@ export const CORE_COMMAND_NEEDS: Readonly<
   "artifact get": "read",
   "iteration list": "read",
   "iteration close": "write",
-  "impact get": "read",
   "signal finish": "take-work",
   "signal renew": "take-work",
   "signal release": "take-work",
