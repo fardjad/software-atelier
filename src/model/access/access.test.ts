@@ -30,7 +30,6 @@ import {
   rolePermissions,
   strongerKeys,
   waitingAdditions,
-  withRenames,
 } from "./index.ts";
 
 const CORE = CORE_PERMISSIONS;
@@ -326,12 +325,6 @@ describe("permissions from outside Core", () => {
     for (const allow of ["everything", [{ set: "rfc.author" }]] as const) {
       const lists: Lists = { allow, block: ["rfc.publish"] };
       expect(names(after, lists).filter((n) => both.includes(n))).toEqual([]);
-      // The saved list keeps the old name for a server that was not updated.
-      expect(withRenames(after, lists).block).toEqual([
-        "rfc.publish",
-        "rfc.release",
-        "rfc.announce",
-      ]);
     }
     // Also for a role, whose file and allowance both have the old name.
     const file: RoleLists = { ...only("read", "rfc.publish"), block: [] };

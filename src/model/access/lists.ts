@@ -73,31 +73,6 @@ export const covers = (
   permission: PermissionName,
 ): boolean => permissionsOf(catalog, lists).has(permission);
 
-/**
- * The lists as they should be saved after an update that renames or splits a permission. The old
- * names stay for a server that still has the old version.
- */
-export const withRenames = <L extends Partial<Lists>>(
-  catalog: PermissionCatalog,
-  lists: L,
-): L => ({
-  ...lists,
-  ...(lists.allow && lists.allow !== "everything"
-    ? {
-        allow: uniqueGrants(
-          lists.allow.flatMap((grant): readonly Grant[] =>
-            "set" in grant
-              ? [grant]
-              : withNewNames(catalog, [grant.permission]).map((permission) => ({
-                  permission,
-                })),
-          ),
-        ),
-      }
-    : {}),
-  ...(lists.block ? { block: withNewNames(catalog, lists.block) } : {}),
-});
-
 const nameOf = (grant: Grant): string =>
   "set" in grant ? `set ${grant.set}` : grant.permission;
 

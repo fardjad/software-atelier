@@ -64,7 +64,6 @@ export {
   permissionsOf,
   READING_AND_COMMENTING,
   uniqueGrants,
-  withRenames,
 } from "./lists.ts";
 export {
   type Asker,
