@@ -5,7 +5,7 @@
     "id": "term-plan",
     "area": "Plans",
     "term": "Plan",
-    "definition": "The steps, constraints, checks, and measures for building something. Agents only start with it when you execute it.",
+    "definition": "The steps, constraints, and checks for building something. Agents only start with it when you execute it.",
     "aliases": [],
     "invariants": [
       "An initiative has at most one plan at a time.",
@@ -13,5 +13,11 @@
     ],
     "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-29T18:14:44.908Z"
+  "updatedAt": "2027-01-01T17:02:13.625Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

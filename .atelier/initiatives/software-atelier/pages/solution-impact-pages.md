@@ -14,7 +14,7 @@ title: Impact as a page of each chain
 summary: Each chain gets a page with its goals, which an agent measures with
   your prompts. You archive the chain when they are met, or with a reason, and
   you can bring it back.
-updatedAt: 2027-01-01T16:59:34.232Z
+updatedAt: 2027-01-01T17:02:41.243Z
 createdBy:
   actorId: b8329a93-700f-469e-9f50-03184f081c4f
   name: Fardjad Davari
@@ -153,7 +153,7 @@ Also accepted are [Impact is a page of a chain](/initiatives/software-atelier/vi
 
 ## Decisions that change
 
-These do not hold as they were. The first four are changed already. You approved the changes of the others on 1 January 2027, in the question [May these eleven accepted decisions change as listed?](/initiatives/software-atelier/views/questions#record-q-impact-change-decisions), and they are made when this is built:
+These do not hold as they were. You approved the changes of the others on 1 January 2027, in the question [May these eleven accepted decisions change as listed?](/initiatives/software-atelier/views/questions#record-q-impact-change-decisions), and the others with the decisions of this page. All are changed now:
 
 | Decision | What changes |
 | --- | --- |
@@ -164,13 +164,13 @@ These do not hold as they were. The first four are changed already. You approved
 | [You choose the pages of an iteration](/initiatives/software-atelier/views/decisions#record-you-choose-the-pages-of-an-iteration), and [you can archive a page without a chain](/initiatives/software-atelier/views/decisions#record-you-can-archive-a-page-without-a-chain) | The same choice, in the dialog of Archive, and also with unfinished chains. `--add` goes, because you name pages directly |
 | [Playbooks define what the archive keeps](/initiatives/software-atelier/views/decisions#record-playbooks-define-what-the-archive-keeps) | `onArchive` and `onUnarchive` instead of `onCloseIteration` |
 | [Commands start with the thing](/initiatives/software-atelier/views/decisions#record-commands-start-with-the-thing) | Only its example `iteration close` |
-| [The embedded Playbook has four areas](/initiatives/software-atelier/views/decisions#record-the-playbook-has-four-areas) | It has an area for each thing that it works with, now also `impact` and `tests`. You approved this in [May the decision about the four areas of the embedded Playbook change?](/initiatives/software-atelier/views/questions#record-q-impact-playbook-areas) |
+| [The embedded Playbook has an area for each thing](/initiatives/software-atelier/views/decisions#record-the-playbook-has-four-areas) | It has an area for each thing that it works with, now also `impact` and `tests`. You approved this in [May the decision about the four areas of the embedded Playbook change?](/initiatives/software-atelier/views/questions#record-q-impact-playbook-areas) |
 | [Models record actor identity](/initiatives/software-atelier/views/decisions#record-models-record-actor-identity) | Its list names measures and their results, and not the assessment. You approved this in [May I correct one outdated word in an older decision?](/initiatives/software-atelier/views/questions#record-q-impact-actor-decision) |
 | [Validation finds broken links](/initiatives/software-atelier/views/decisions#record-validation-finds-broken-links), and [Replaced decisions have their own status](/initiatives/software-atelier/views/decisions#record-replaced-decisions-have-their-own-status) | A decision can also be removed |
 | [A finished plan settles only the pages it names](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names), and [The chain of a problem is visible in three places](/initiatives/software-atelier/views/decisions#record-the-chain-of-a-problem-is-visible-in-three-places) | Finished steps are not enough for a finished chain |
 | [Current work comes first](/initiatives/software-atelier/views/decisions#record-current-work-comes-first), [Playbooks define their own phases](/initiatives/software-atelier/views/decisions#record-playbooks-define-their-own-phases), and [Search includes archived iterations](/initiatives/software-atelier/views/decisions#record-search-includes-archived-iterations) | They mention the screen Atelier Impact |
 
-[Delivery cost and outcome measures](page:solution-delivery-cost-and-outcomes) builds on the screen of today. Its idea of connecting a service once still fits: its readings would become results of measures on impact pages. That page has to be adapted afterwards.
+[Delivery cost and outcome measures](page:solution-delivery-cost-and-outcomes) built on the old screen. Its idea of connecting a service once still fits: its readings would become results of measures on impact pages. That page says so now.
 
 ## What happens to the data of today
 

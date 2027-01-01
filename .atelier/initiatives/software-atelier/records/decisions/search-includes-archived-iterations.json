@@ -4,8 +4,8 @@
   "data": {
     "id": "search-includes-archived-iterations",
     "title": "Search includes archived iterations",
-    "verdict": "`atelier search` also finds archived pages, the build report, and Atelier Impact. `atelier drift` only lists what is drifted. With `--all`, it shows every page and record with its dependencies.",
-    "rationale": "Closing an iteration moves its pages to the archive. If the search left them out, an agent could not find why something was decided last month, and might decide it again.\n\nThe second part saves tokens. If nothing is drifted, the short answer has about 200 bytes. The full graph had 17.7 KB, and an agent runs this command often.",
+    "verdict": "`atelier search` also finds archived pages, the build report, and measures with their results. `atelier drift` only lists what is drifted. With `--all`, it shows every page and record with its dependencies.",
+    "rationale": "Archiving moves pages into an iteration. If the search left them out, an agent could not find why something was decided last month, and might decide it again.\n\nThe second part saves tokens. If nothing is drifted, the short answer has about 200 bytes. The full graph had 17.7 KB, and an agent runs this command often.",
     "reversalCost": "cheap",
     "status": "accepted",
     "topic": "Drift and iterations",
@@ -15,11 +15,24 @@
     ],
     "updatedAt": "2026-12-25T20:30:23.872Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:46:04.512Z",
-      "kind": "quote",
-      "quote": "Yes, all of them",
-      "at": "2026-12-27T18:42:39.530Z"
+      "kind": "question",
+      "id": "q-impact-change-decisions",
+      "quote": "Change them as listed",
+      "at": "2027-01-01T14:16:55.394Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      }
     }
   },
-  "updatedAt": "2026-12-28T05:30:15.556Z"
+  "updatedAt": "2027-01-01T17:02:03.524Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

@@ -3,14 +3,20 @@
   "collection": "glossary",
   "data": {
     "id": "term-measure",
-    "area": "Plans",
+    "area": "Impact",
     "term": "Measure",
-    "definition": "Something that shows whether a plan achieved what you wanted, with a target and a time. The target is free text, so it does not have to be a number. Atelier Impact shows the results.",
+    "definition": "One thing on an impact page that somebody can find out, with a goal. It can have a prompt that tells an agent how to find it.",
     "aliases": [],
     "invariants": [
       "It is not a check. A check shows whether the work is right."
     ],
     "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-29T18:14:44.908Z"
+  "updatedAt": "2027-01-01T17:02:06.330Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

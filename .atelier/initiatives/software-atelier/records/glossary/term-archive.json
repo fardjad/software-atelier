@@ -1,0 +1,28 @@
+{
+  "id": "term-archive",
+  "collection": "glossary",
+  "data": {
+    "id": "term-archive",
+    "area": "Workspace",
+    "term": "Archive",
+    "definition": "To move pages out of their phases into a new iteration. You can unarchive them later.",
+    "aliases": [],
+    "invariants": [
+      "Something that is not ready needs a reason."
+    ],
+    "updatedAt": "2027-01-01T17:02:09.671Z"
+  },
+  "updatedAt": "2027-01-01T17:02:09.671Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

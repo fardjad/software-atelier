@@ -282,10 +282,10 @@ export const OLD_NAMES: readonly OldName[] = [
     ],
   },
   {
-    use: "Atelier Impact, with an outcome",
-    term: "Atelier Impact",
+    use: "impact page, with measures and results",
+    term: "Impact page",
     words:
-      /\bimpact (reports?|verdicts?)\b|\b(workflow )?telemetry\b|\b(overall|report) verdict\b|\bverdict override\b/g,
+      /\batelier impact\b|\bimpact (reports?|verdicts?)\b|\b(workflow )?telemetry\b|\b(overall|report) verdict\b|\bverdict override\b/g,
   },
   {
     use: "decision",

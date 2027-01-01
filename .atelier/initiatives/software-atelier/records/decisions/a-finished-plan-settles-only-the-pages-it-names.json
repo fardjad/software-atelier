@@ -4,8 +4,8 @@
   "data": {
     "id": "a-finished-plan-settles-only-the-pages-it-names",
     "title": "A finished plan settles only the pages it names",
-    "verdict": "Each plan step names the pages it carries out, usually a problem. The pages of a chain can become settled as soon as the steps of this chain are done, also if the plan has other steps left. Pages that no step names stay open.",
-    "rationale": "Closing an iteration should not offer to archive unrelated work. Answering a question about a problem still leaves the work to do.\n\n**Example:** a plan solves two problems. The steps of the first one are done, so you can archive it, while the second one is still in work.\n\nAt first, the pages had to wait for the whole plan. You changed that when you asked for chains.",
+    "verdict": "Each plan step names the pages it carries out, usually a problem. The pages of a chain can become settled as soon as the steps of this chain are done, also if the plan has other steps left. Finished steps are not enough: the goals on the impact page of the chain also have to be met, or nobody needs an impact page. Pages that no step names stay open.",
+    "rationale": "The archive should not offer to archive unrelated work. Answering a question about a problem still leaves the work to do.\n\n**Example:** a plan solves two problems. The steps of the first one are done, and its goals are met, so you can archive it, while the second one is still in work.\n\nAt first, the pages had to wait for the whole plan. You changed that when you asked for chains.",
     "reversalCost": "cheap",
     "status": "accepted",
     "problems": [
@@ -21,11 +21,24 @@
     ],
     "updatedAt": "2026-12-28T05:39:28.946Z",
     "approval": {
-      "confirmedAt": "2026-12-28T06:11:24.287Z",
-      "kind": "quote",
-      "quote": "Then if we finish executing those tasks, we have done it all and that chain (along with other settled chains) can be archived",
-      "at": "2026-12-28T06:08:08.704Z"
+      "kind": "question",
+      "id": "q-impact-change-decisions",
+      "quote": "Change them as listed",
+      "at": "2027-01-01T14:16:55.394Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      }
     }
   },
-  "updatedAt": "2026-12-28T10:17:46.277Z"
+  "updatedAt": "2027-01-01T17:01:58.991Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

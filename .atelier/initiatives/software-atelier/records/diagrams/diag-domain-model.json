@@ -115,8 +115,8 @@
         },
         {
           "id": "dom-archive",
-          "label": "Iteration & Atelier Impact",
-          "subtitle": "pagesByPhase, collections, measures",
+          "label": "Iteration",
+          "subtitle": "pagesByPhase, reasons, artifacts",
           "x": 715,
           "y": 352,
           "width": 220,
@@ -165,11 +165,17 @@
           "id": "de-7",
           "from": "dom-records",
           "to": "dom-archive",
-          "label": "snapshotted via ArchivePolicy"
+          "label": "archived & unarchived"
         }
       ]
     },
     "updatedAt": "2026-12-26T00:12:11.340Z"
   },
-  "updatedAt": "2026-12-28T04:26:47.046Z"
+  "updatedAt": "2027-01-01T17:02:14.140Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

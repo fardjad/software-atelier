@@ -14,7 +14,12 @@ guidance: "Strictly problem-only: describe the pain, who is affected, current
   problem. Save questions for the user with `atelier hyperagentic record upsert
   questions`, and show each one on this page with
   `[[hyperagentic:question:<id>]]`. Do not write them into the text."
-updatedAt: 2026-12-29T16:47:05.616Z
+updatedAt: 2027-01-01T17:02:15.309Z
+updatedBy:
+  actorId: b8329a93-700f-469e-9f50-03184f081c4f
+  name: Fardjad Davari
+  kind: cli
+  keyId: 71625824-6e67-4727-8c80-36fc1c7dc8d0
 ---
 
 ## Problem Statement
@@ -34,13 +39,13 @@ flowchart LR
   W[Pages and chains capture work] --> G[No link from model usage or chain timing to pages, chains, or iterations]
   U[Usage log: per-role and per-task-group model cost] --> G
   G --> ROI[Return on investment cannot be judged]
-  I[Atelier Impact: comments, signal latency, drift] --> D[Delivery outcomes not measured]
+  I[Impact pages: goals and results that people or agents enter] --> D[Delivery outcomes not measured]
   P[Production deployment and failure history stays outside Atelier] --> D
   D --> ROI
 ```
 
 - Atelier records the tokens and cost of every model request and shows them for each role, each task, and the initiative under **Costs** (`docs/user/reference/built-in-agents.md:81`). Usage stays on the local machine in `.local/agents/usage/`; when a service does not report a price, cost can be unknown (`docs/user/reference/built-in-agents.md:81`).
 - Each usage entry stores the time, role, instance, optional task-group id, model, token counts, and cost (`src/infrastructure/agents/usage-log.ts:10-28`). It has no page, chain, or iteration reference. The log and the **Costs** view aggregate by role and task group, plus today's total (`src/infrastructure/agents/usage-log.ts:59-92`, `src/infrastructure/web/client/agents/AgentCosts.tsx:16-124`); the UI notes that external agents do not report cost (`src/infrastructure/web/client/agents/AgentCosts.tsx:124`).
-- Atelier Impact calculates Core measures from workspace data: human review comments by phase, signal claim latency and turnaround, drift, and page count (`src/model/impact.ts:56-214`), plus recorded measures stored in workspace data (`src/model/impact.ts:11-38,298-301`). Plans can carry measures with a target, but Atelier does not calculate model cost per page, chain, iteration, or time range, nor delivery measures from production events.
+- Impact pages have measures with a goal, and agents or people add the results (`src/playbooks/hyperagentic/model/impact/`). Atelier itself counts nothing for them. It does not calculate model cost per page, chain, iteration, or time range, nor delivery measures from production events.
 - Pages store only `updatedAt`; iterations store `closedAt` and snapshots of archived pages (`src/model/initiative.ts:62-94`). Atelier does not record when a page or chain was created, when each page was archived, or the transitions between problem, discussion, model, and implementation, so the elapsed time from chain creation to implementation cannot be computed from saved workspace data.
 - Atelier currently has no record of production deployments, release failures, or service-level delivery readings.

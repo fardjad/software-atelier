@@ -5,10 +5,16 @@
     "id": "term-7565d69c",
     "area": "Extending Atelier",
     "term": "Archive policy",
-    "definition": "The rules of a Playbook for closing an iteration, such as which pages and records the archive keeps.",
+    "definition": "The rules of a Playbook for the archive, such as which pages belong together, what is missing, and what an iteration keeps.",
     "aliases": [],
     "invariants": [],
     "updatedAt": "2026-12-27T17:15:25.689Z"
   },
-  "updatedAt": "2026-12-27T17:15:25.689Z"
+  "updatedAt": "2027-01-01T17:02:11.865Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

@@ -117,6 +117,13 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         /["'`]executions?(?=[:'`"])|\b(?:plan executions?|\w*(?:afterExecution|Execution(?:Record|Result))\w*)\b/i,
       Measure:
         /["'`](?:measures?|assessment|measures-recorded|check-measures|solution-measures)(?=[:'`"])|\b(?:impact save|checking measures|\w*(?:RecordedMeasure|EvaluatedMeasure|Measure(?:Status|List|Editor|Score|Hint)|StoredImpact|CheckMeasures)\w*|saveImpact)\b/i,
+      "Impact page": /\bimpact\b|\b(?:\w+Impact|[iI]mpact[A-Z]\w*)\b/i,
+      Goal: /\b(?:goals? of (?:a|the|its|each) measures?|measure goals?|\w*MeasureGoal\w*|goalSchema)\b/i,
+      "Measure result":
+        /["'`]record-result["'`]|\b(?:measure results?|results? of (?:a|the|its|each) measures?|\w*MeasureResult\w*)\b/i,
+      Update: /["'`]update-impact["'`]|\bupdateImpact\w*\b/i,
+      Ready: /\bready chains?\b|\bchains? (?:is|are) ready\b/i,
+      "Earlier plan": /\bearlier[- ]plans?\b|\b\w*EarlierPlan\w*\b/i,
       Plan: /["'`](?:plans?|execute-plan)(?=[:'`"])|>\s*Plan\s*<|\b(?:plan records?|(?:Executable|Active|Archive|execute)[Pp]lan\w*|the steps of (?:a|the) plan)\b/i,
       "Plan step":
         /\bplan[- ]steps?\b|\bsteps? of (?:a|the) plan\b|\b\w*PlanStep\w*\b/i,
@@ -134,8 +141,6 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     ).toEqual(Object.keys(glossaryTerms).sort());
 
     const additionalTerms = {
-      // The glossary still has Atelier Impact as a term of Core.
-      Impact: /\bimpact\b|\b(?:\w+Impact|[iI]mpact[A-Z]\w*)\b/i,
       // Measuring the size of an element is not meant.
       "Something to measure":
         /\b(?:an?|the|each|every|no|of|its) measures?\b|\bmeasures\b(?! (?:the|how|its|an?)\b)/i,

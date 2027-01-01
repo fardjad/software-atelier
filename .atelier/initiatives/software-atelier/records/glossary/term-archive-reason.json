@@ -1,0 +1,28 @@
+{
+  "id": "term-archive-reason",
+  "collection": "glossary",
+  "data": {
+    "id": "term-archive-reason",
+    "area": "Workspace",
+    "term": "Reason",
+    "definition": "Why something was archived although it was not ready. The iteration shows it with what was missing.",
+    "aliases": [],
+    "invariants": [
+      "Only something that is archived has one. It goes away when the page comes back."
+    ],
+    "updatedAt": "2027-01-01T17:02:10.770Z"
+  },
+  "updatedAt": "2027-01-01T17:02:10.770Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

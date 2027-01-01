@@ -10,15 +10,17 @@ These words apply to every Playbook.
 
 ### Workspace
 
+#### Archive
+
+To move pages out of their phases into a new iteration. You can unarchive them later.
+
+- Something that is not ready needs a reason.
+
 #### Artifact
 
 A page or a record. Commands and extensions use this word for things that work the same for both, such as reconcile.
 
 - The browser says page or record instead.
-
-#### Atelier Impact
-
-An overview of how the work in an initiative goes. Core counts how fast agents pick up signals and how much is drifted. The Hyperagentic Playbook adds plan measures, whether plans reached them, and one-way doors.
 
 #### Change set
 
@@ -59,12 +61,11 @@ One larger effort in a workspace, such as building a product. It has its own pag
 
 #### Iteration
 
-A finished round of work in the archive of an initiative. Closing an iteration moves the settled pages that you choose into it.
+What was archived together, in the archive of an initiative. It keeps the pages as they were, and you can unarchive them.
 
-- Pages that are open or aligned stay where they are, unless nothing needs them and you add them yourself.
+- You choose what goes into it. Everything that is ready is selected at first.
 - Pages that the Playbook groups go together. If something that stays needs a page too, the page stays, and the iteration gets a copy.
-- A settled page also stays if you do not choose it.
-- Decisions and other records stay in the initiative. In Hyperagentic, the records of a moved chain and of the grilling of a moved page are deleted.
+- Decisions stay in the initiative. In Hyperagentic, the records of an archived chain, its measures, and its grillings go into the iteration.
 
 #### Operation
 
@@ -84,7 +85,7 @@ Also called: open, aligned, settled.
 
 - A page is open, aligned, or settled.
 - Atelier works out the state. Nobody sets it. The Playbook has the rules.
-- In Hyperagentic, the page of the plan is only settled when all steps are done and all measures are recorded. Until then it stays aligned, also after the last step.
+- In Hyperagentic, the pages of a chain are only settled when nothing is missing in the chain, also no result of a measure.
 
 #### Page type
 
@@ -103,6 +104,12 @@ A stage of an initiative, such as Discover or Plan in Hyperagentic. The Playbook
 A way of working that Atelier can follow. It defines the phases, page templates, record collections, rules, operations, and roles of an initiative.
 
 - Every initiative uses one Playbook.
+
+#### Reason
+
+Why something was archived although it was not ready. The iteration shows it with what was missing.
+
+- Only something that is archived has one. It goes away when the page comes back.
 
 #### Reconcile
 
@@ -134,6 +141,10 @@ Also called: Atelier server.
 #### UI
 
 What you see and use in the browser. The server sends it, and it asks the server for everything that it shows or changes.
+
+#### Unarchive
+
+To bring pages back from their iteration. In Hyperagentic, a chain comes back with its discussion, its model, and its impact pages, but without its plan.
 
 #### Upgrade
 
@@ -324,7 +335,7 @@ The rules of a Playbook for page states, and for which changes in one phase make
 
 #### Archive policy
 
-The rules of a Playbook for closing an iteration, such as which pages and records the archive keeps.
+The rules of a Playbook for the archive, such as which pages belong together, what is missing, and what an iteration keeps.
 
 #### Completion criterion
 
@@ -414,16 +425,20 @@ Also called: Hyperagentic Software Playbook.
 
 #### Chain
 
-The way from a problem to its solution: the problem brief, its discussion, a model if it needs one, the decisions and questions about the problem, and the steps of the plan. A gap is what is missing in it, such as an open question, a decision that waits for you to accept it, or no accepted decision. Atelier shows the first gap.
+The way from a problem to its solution: the problem brief, its discussion, a model if it needs one, the decisions and questions about the problem, the steps of the plan, and an impact page if it needs one. A gap is what is missing in it, such as an open question, a decision that waits for you to accept it, no accepted decision, or a goal that is not met. Atelier shows the first gap.
 
 - Each problem has one chain. A page or a step can be in several.
-- A chain is finished when it has no gap.
+- A chain is finished, and ready for the archive, when it has no gap.
 - If you decided that the problem needs no work, it needs neither a model nor new steps. A step that is already in the plan keeps the chain open until it is done.
-- A finished chain goes into an iteration as a whole.
+- A chain is archived as a whole. If it has a gap, that needs a reason.
 
 #### Problem
 
 A page of the type problem brief. Chains, decisions, and steps refer to it.
+
+#### Ready
+
+A chain is ready if nothing is missing in it. It can be archived without a reason.
 
 #### Source
 
@@ -475,19 +490,17 @@ Something that shows whether the work of a plan is right, such as a test. Right 
 
 - It is not a measure. A measure shows whether the work helped.
 
+#### Earlier plan
+
+The plan in an iteration that carried out a page which came back. The page links to it, so that a new plan can take it into account.
+
 #### Execution
 
 The steps of a plan that you sent together. Trying a step again continues its execution. If built-in agents did any of the steps, or several agents of your own did them, one more task at the end runs the checks of the plan and submits the build report.
 
-#### Measure
-
-Something that shows whether a plan achieved what you wanted, with a target and a time. The target is free text, so it does not have to be a number. Atelier Impact shows the results.
-
-- It is not a check. A check shows whether the work is right.
-
 #### Plan
 
-The steps, constraints, checks, and measures for building something. Agents only start with it when you execute it.
+The steps, constraints, and checks for building something. Agents only start with it when you execute it.
 
 - An initiative has at most one plan at a time.
 - A plan names no models or agents.
@@ -501,6 +514,36 @@ One part of a plan that can be checked on its own. It can name a role, the pages
 #### Review
 
 A step that checks other steps and can send them back, in rounds.
+
+### Impact
+
+#### Goal
+
+The result that you want from a measure: a number with a direction and a unit, such as at most 5 seconds, or a text.
+
+#### Impact page
+
+A page in the phase Impact. It says what should get better for one or more problems, and has the measures that show whether it did.
+
+- It belongs to the chain of each problem that it names.
+- A chain only needs one if somebody says so, or if it has one already.
+
+#### Measure
+
+One thing on an impact page that somebody can find out, with a goal. It can have a prompt that tells an agent how to find it.
+
+- It is not a check. A check shows whether the work is right.
+
+#### Measure result
+
+What a measure came to at one moment, with its evidence and who found it. In the browser, it is called result for short.
+
+- Earlier results stay, with the goal that they were for.
+- Only a result from after the work counts.
+
+#### Update
+
+Runs the prompts of the measures of an impact page. Agents add a result to each, or say why they found none.
 
 ### Grilling
 

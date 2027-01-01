@@ -4,7 +4,7 @@
   "data": {
     "id": "commands-start-with-the-thing",
     "title": "Commands start with the thing",
-    "verdict": "Commands have the form thing and action, such as page get, initiative list, iteration close, and signal release. Short commands without a thing stay, such as listen, finish, search, and validate.",
+    "verdict": "Commands have the form thing and action, such as page get, initiative list, page archive, and signal release. Short commands without a thing stay, such as listen, finish, search, and validate.",
     "rationale": "One form is easier to guess and to remember, for you and for agents.",
     "reversalCost": "one-way",
     "status": "accepted",
@@ -18,11 +18,23 @@
     "updatedAt": "2026-12-27T17:22:37.890Z",
     "approval": {
       "kind": "question",
-      "id": "q-names-5-cli",
-      "quote": "Always the thing first",
-      "at": "2026-12-27T17:22:20.807Z",
-      "answeredIn": "browser"
+      "id": "q-impact-change-decisions",
+      "quote": "Change them as listed",
+      "at": "2027-01-01T14:16:55.394Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      }
     }
   },
-  "updatedAt": "2026-12-28T05:29:50.450Z"
+  "updatedAt": "2027-01-01T17:02:01.747Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

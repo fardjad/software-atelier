@@ -3,9 +3,9 @@
   "collection": "decisions",
   "data": {
     "id": "the-playbook-has-four-areas",
-    "title": "The embedded Playbook has four areas",
-    "verdict": "`model/` and `application/` of the embedded Playbook have the areas `chains`, `decisions`, `plans`, and `grilling`. What puts the areas together goes into `playbook/`, as into `extending/` in Core. The glossary's Embedded Playbook section gets the same four areas.",
-    "rationale": "The areas follow what you work with. `chains/` has Problem, Chain, and Source. `decisions/` has Decision, Approval, Topic, One-way door, and Question. `plans/` has Plan, Plan step, Check, Execution, Review, Measure, and Build report. `grilling/` has Grilling, Grilling round, and Fresh check.\n\nAreas for the phases would not fit, because chains, questions, and grilling go across phases.\n\n`client.tsx` and `server.ts` also put things together, but they use React and Hono, so they belong to `infrastructure`.\n\n**Example:** the rules of a plan are in `model/plans/`.",
+    "title": "The embedded Playbook has an area for each thing",
+    "verdict": "`model/` and `application/` of the embedded Playbook have an area for each thing that it works with, now `chains`, `decisions`, `grilling`, `impact`, `plans`, and `tests`. What puts the areas together goes into `playbook/`, as into `extending/` in Core. The glossary's Embedded Playbook section has the same areas.",
+    "rationale": "The areas follow what you work with. `chains/` has Problem, Chain, and Source. `decisions/` has Decision, Approval, Topic, One-way door, and Question. `plans/` has Plan, Plan step, Check, Execution, Review, and Build report. `impact/` has Measure and Goal. `tests/` has Test layer and Test pyramid. `grilling/` has Grilling, Grilling round, and Fresh check.\n\nAreas for the phases would not fit, because chains, questions, and grilling go across phases.\n\n`client.tsx` and `server.ts` also put things together, but they use React and Hono, so they belong to `infrastructure`.\n\n**Example:** the rules of a plan are in `model/plans/`.",
     "reversalCost": "cheap",
     "status": "accepted",
     "problems": [
@@ -22,11 +22,23 @@
     "updatedAt": "2026-12-29T18:50:31.037Z",
     "approval": {
       "kind": "question",
-      "id": "q-layout-playbook-area-list",
-      "quote": "chains, decisions, plans, grilling",
-      "at": "2026-12-29T07:25:13.651Z",
-      "answeredIn": "browser"
+      "id": "q-impact-playbook-areas",
+      "quote": "The decision names no fixed number",
+      "at": "2027-01-01T14:29:38.246Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      }
     }
   },
-  "updatedAt": "2026-12-29T18:50:31.037Z"
+  "updatedAt": "2027-01-01T17:02:04.094Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

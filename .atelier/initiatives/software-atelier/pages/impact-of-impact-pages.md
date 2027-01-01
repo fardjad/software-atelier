@@ -7,15 +7,22 @@ dependsOn:
   - problem-impact-without-a-problem
 title: "Impact: results next to their problem"
 summary: What should get better with impact pages and the new archive.
-updatedAt: 2027-01-01T16:59:58.672Z
+updatedAt: 2027-01-01T17:02:17.096Z
+updatedBy:
+  actorId: b8329a93-700f-469e-9f50-03184f081c4f
+  name: Fardjad Davari
+  kind: cli
+  keyId: 71625824-6e67-4727-8c80-36fc1c7dc8d0
 ---
+
 ## What should get better
 
 The result of work is next to the problem that it is about, and you can archive and unarchive without losing anything.
 
-## Where this is from
+## How it was before
 
-The measures were in the plan before impact pages existed. They had these instructions:
+The plan had the measures, and one screen for the whole initiative showed the results. No result belonged to a problem, and nothing came back from an iteration.
 
-- **Recorded results without an impact page** (after the last step): Compare the iterations of this workspace with the list on the page `solution-impact-pages`. Count the iterations in the list that have no impact page, or whose page lacks a recorded result. Name them.
-- **Differences after archiving and unarchiving** (after the last step): Run `bun scripts/try-archive.ts`, and give the number of differences that it prints.
+## Where the goals are from
+
+You chose both goals and prompts on 1 January 2027, in [Are these the right goals and prompts for the impact page of this work?](/initiatives/software-atelier/views/questions#record-q-impact-first-prompts) and [May the second prompt of the impact page change?](/initiatives/software-atelier/views/questions#record-q-impact-round-trip-prompt). Agents measure them after the last step of the plan.

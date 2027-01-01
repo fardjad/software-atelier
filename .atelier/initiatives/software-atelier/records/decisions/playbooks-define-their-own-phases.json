@@ -4,7 +4,7 @@
   "data": {
     "id": "playbooks-define-their-own-phases",
     "title": "Playbooks define their own phases",
-    "verdict": "A Playbook defines its phases, with any ids and in any number. Their order comes from `order` in its list of phases. Core takes the phases from the Playbook for drift, the archive, and Atelier Impact, and has no fixed list.",
+    "verdict": "A Playbook defines its phases, with any ids and in any number. Their order comes from `order` in its list of phases. Core takes the phases from the Playbook for drift and the archive, and has no fixed list.",
     "rationale": "Core used to have the type `PhaseId = \"discover\" | \"discuss\" | \"model\" | \"plan\"`, so every Playbook had to have these four phases. Now `PhaseId` is a string.\n\n**Example:** A Playbook for incident reviews can have `timeline`, `causes`, and `actions`. By default, each phase feeds the next one. So a page in `causes` drifts if a page in `timeline` changes. The archive groups the pages by these three phases.",
     "reversalCost": "one-way",
     "status": "accepted",
@@ -15,11 +15,24 @@
     ],
     "updatedAt": "2026-12-25T23:15:36.977Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:44:30.781Z",
-      "kind": "quote",
-      "quote": "Yes, all of them",
-      "at": "2026-12-27T18:42:39.052Z"
+      "kind": "question",
+      "id": "q-impact-change-decisions",
+      "quote": "Change them as listed",
+      "at": "2027-01-01T14:16:55.394Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      }
     }
   },
-  "updatedAt": "2026-12-28T05:29:59.714Z"
+  "updatedAt": "2027-01-01T17:02:02.937Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

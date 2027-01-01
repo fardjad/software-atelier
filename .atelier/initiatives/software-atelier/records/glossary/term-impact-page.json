@@ -1,0 +1,29 @@
+{
+  "id": "term-impact-page",
+  "collection": "glossary",
+  "data": {
+    "id": "term-impact-page",
+    "area": "Impact",
+    "term": "Impact page",
+    "definition": "A page in the phase Impact. It says what should get better for one or more problems, and has the measures that show whether it did.",
+    "aliases": [],
+    "invariants": [
+      "It belongs to the chain of each problem that it names.",
+      "A chain only needs one if somebody says so, or if it has one already."
+    ],
+    "updatedAt": "2027-01-01T17:02:05.716Z"
+  },
+  "updatedAt": "2027-01-01T17:02:05.716Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

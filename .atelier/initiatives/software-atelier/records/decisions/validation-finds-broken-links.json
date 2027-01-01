@@ -4,7 +4,7 @@
   "data": {
     "id": "validation-finds-broken-links",
     "title": "Validation finds broken links",
-    "verdict": "When you delete a page or record, Atelier deletes its file and leaves no marker (tombstone) behind. Instead, `atelier validate` finds what still points to it: links in pages (`page:<slug>`), dependencies (`dependsOn`), and open comments on deleted pages, diagrams, or questions.",
+    "verdict": "When you delete a page or record, Atelier deletes its file and leaves no marker (tombstone) behind. There is one exception. If a page is deleted, and only something else than a page still points to a decision of it, such as another decision or a finished step, the decision is marked as removed. If another page uses it, such as a second discussion, it stays accepted. `atelier validate` finds what still points to it: links in pages (`page:<slug>`), dependencies (`dependsOn`), and open comments on deleted pages, diagrams, or questions.",
     "rationale": "Git cannot find this problem. **Example:** On one branch, somebody deletes the page `login`. On another one, you comment on it. The changes are in different files, so Git merges them without a conflict, and your comment is now about a page that does not exist. `atelier validate` reports `comment-orphaned-target`, and the browser shows it too.\n\nTombstones are the usual alternative: a deleted record stays as a file that says deleted. Every part of Atelier would then have to skip these files, and nobody would know when they can go.\n\n**In the code:** A comment on a diagram, a question, or another record has its id in `artifactId`, such as `record:questions:q-login`. This works for the records of every Playbook, because Core only looks at the id. Comments from before December 28, 2026 do not have it, so Atelier cannot check those.",
     "reversalCost": "cheap",
     "status": "accepted",
@@ -17,11 +17,24 @@
     ],
     "updatedAt": "2026-12-25T17:51:04.599Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:46:34.374Z",
-      "kind": "quote",
-      "quote": "Yes, all of them",
-      "at": "2026-12-27T18:42:39.833Z"
+      "kind": "question",
+      "id": "q-impact-change-decisions",
+      "quote": "Change them as listed",
+      "at": "2027-01-01T14:16:55.394Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      }
     }
   },
-  "updatedAt": "2026-12-28T05:30:16.885Z"
+  "updatedAt": "2027-01-01T17:01:57.804Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

@@ -5,15 +5,20 @@
     "id": "term-iteration",
     "area": "Workspace",
     "term": "Iteration",
-    "definition": "A finished round of work in the archive of an initiative. Closing an iteration moves the settled pages that you choose into it.",
+    "definition": "What was archived together, in the archive of an initiative. It keeps the pages as they were, and you can unarchive them.",
     "aliases": [],
     "invariants": [
-      "Pages that are open or aligned stay where they are, unless nothing needs them and you add them yourself.",
+      "You choose what goes into it. Everything that is ready is selected at first.",
       "Pages that the Playbook groups go together. If something that stays needs a page too, the page stays, and the iteration gets a copy.",
-      "A settled page also stays if you do not choose it.",
-      "Decisions and other records stay in the initiative. In Hyperagentic, the records of a moved chain and of the grilling of a moved page are deleted."
+      "Decisions stay in the initiative. In Hyperagentic, the records of an archived chain, its measures, and its grillings go into the iteration."
     ],
     "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-29T07:04:17.345Z"
+  "updatedAt": "2027-01-01T17:02:11.300Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

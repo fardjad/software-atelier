@@ -14,9 +14,15 @@
     "invariants": [
       "A page is open, aligned, or settled.",
       "Atelier works out the state. Nobody sets it. The Playbook has the rules.",
-      "In Hyperagentic, the page of the plan is only settled when all steps are done and all measures are recorded. Until then it stays aligned, also after the last step."
+      "In Hyperagentic, the pages of a chain are only settled when nothing is missing in the chain, also no result of a measure."
     ],
     "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-29T07:04:17.345Z"
+  "updatedAt": "2027-01-01T17:02:13.058Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }
