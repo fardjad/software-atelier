@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+Version 0.5.0 adds a login. Everybody who uses a workspace signs in, commands and agents get keys of their own, and you can invite other people and reach Atelier from other machines. Every workspace has to be upgraded once.
 
 ### Upgrade your workspace
 
@@ -28,7 +30,6 @@ The data of Core (version 10) and of the embedded Playbook (version 7) changed. 
 ### Security
 
 - **A command sends nothing to a web app that cannot prove that it is yours.** Before, it trusted whatever answered at the saved address.
-
 - **An extension runs only after you allowed it.** After the upgrade, open the browser and choose **Allow** for each extension of your workspace. Atelier asks again when the code of an extension, a file that it imports, or one of its packages changes. This also replaces the question for an extension that supplies a model key. See [Allow an extension](docs/user/how-to/extend-atelier.md#allow-an-extension).
 - **Commands no longer run the code of extensions.** Only the web app does, and the controller for an extension that supplies a model key. Before, a command that found no web app, `init`, and `recovery activate` ran the extensions of the workspace that they were called for.
 - **You trust a project in the browser only.** The controller no longer asks in its terminal, where an agent could answer. Atelier asks once more for each project after the upgrade, because it now saves your answer for the workspace and not for the folder. You can delete `~/.config/atelier/trusted-projects.json`.
