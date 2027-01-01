@@ -1,11 +1,7 @@
 /** Which pages go into an iteration. The server, the CLI, and the browser all ask here. */
 import type { PageGroup, PageGrouping } from "./alignment.ts";
 import type { Page, PageState } from "./initiative.ts";
-import {
-  listArchivablePages,
-  type PageTemplate,
-  staysInPhase,
-} from "./templates.ts";
+import { type PageTemplate, staysInPhase } from "./templates.ts";
 
 export interface IterationCandidates {
   readonly pages: readonly Page[];
@@ -31,34 +27,69 @@ export interface IterationChoice {
   readonly groups: readonly PageGroup[];
 }
 
-/** The groups that can be archived as a whole. */
-export function listArchivableGroups({
+/** A group, or a page that is in none. */
+export interface Archivable {
+  /** The main page of the group, or the page. */
+  readonly page: Page;
+  readonly pages: readonly string[];
+  readonly isGroup: boolean;
+  /** Then it goes, unless somebody wants it to stay. */
+  readonly isSettled: boolean;
+  /** Only there if it needs a reason. */
+  readonly missing?: readonly string[];
+}
+
+/** Everything that somebody can archive, also with a reason. Some page types always stay. */
+export function listArchivables({
   pages,
+  pageStates,
   templates,
   pageGrouping,
-}: Pick<
-  IterationCandidates,
-  "pages" | "templates" | "pageGrouping"
->): readonly PageGroup[] {
-  const main = new Map(pages.map((p) => [p.slug, p]));
-  return (pageGrouping?.groups ?? []).filter(({ id, state }) => {
-    const page = main.get(id);
-    return page && state === "settled" && !staysInPhase(page, templates);
+  addablePages,
+}: IterationCandidates): readonly Archivable[] {
+  const groups = pageGrouping?.groups ?? [];
+  const grouped = new Set(groups.flatMap((g) => g.pages));
+  return pages.flatMap((page): readonly Archivable[] => {
+    const { slug } = page;
+    const group = groups.find((g) => g.id === slug);
+    if (staysInPhase(page, templates) || (!group && grouped.has(slug))) {
+      return [];
+    }
+    const isSettled = (group?.state ?? pageStates[slug]) === "settled";
+    const isReady = isSettled || (!group && addablePages.includes(slug));
+    return [
+      {
+        ...{ page, pages: group?.pages ?? [slug] },
+        ...{ isGroup: group !== undefined, isSettled },
+        ...(isReady
+          ? {}
+          : {
+              missing: group
+                ? (group.missing ?? [])
+                : ["The work for this page is not done"],
+            }),
+      },
+    ];
   });
 }
 
-/** The settled pages that are in no group. */
-export function listArchivableSingles(
+/** The ids of the groups, and the slugs of the pages that are in none. */
+const idsOf = (chosen: readonly Archivable[]) => ({
+  groups: new Set(chosen.filter((a) => a.isGroup).map((a) => a.page.slug)),
+  singles: new Set(chosen.filter((a) => !a.isGroup).map((a) => a.page.slug)),
+});
+
+/** What happens to the pages if somebody archives these. */
+export function previewArchive(
   candidates: IterationCandidates,
-): readonly Page[] {
-  const grouped = new Set(
-    candidates.pageGrouping?.groups.flatMap((g) => g.pages),
-  );
-  return listArchivablePages(candidates).filter((p) => !grouped.has(p.slug));
+  chosen: readonly Archivable[],
+): IterationChoice {
+  const { groups, singles } = idsOf(chosen);
+  return choiceOf(candidates, groups, singles);
 }
 
 /** What happens to the pages of these groups, and to these pages without a group. */
-export function choiceOf(
+function choiceOf(
   { pages, templates, pageGrouping }: IterationCandidates,
   groupIds: ReadonlySet<string>,
   singles: ReadonlySet<string>,
@@ -90,28 +121,17 @@ export function suggestIteration(
   candidates: IterationCandidates,
   keep: readonly string[] = [],
 ): readonly string[] {
-  const groups = listArchivableGroups(candidates);
-  const singles = slugsOf(listArchivableSingles(candidates));
-  const all = choiceOf(
-    candidates,
-    new Set(groups.map((g) => g.id)),
-    new Set(singles),
-  );
-  const settled = slugsOf([...all.pages, ...all.copies]);
+  const all = listArchivables(candidates).filter((a) => a.isSettled);
+  const { pages, copies } = previewArchive(candidates, all);
+  const settled = slugsOf([...pages, ...copies]);
   const unknown = keep.find((slug) => !settled.includes(slug));
   if (unknown !== undefined) {
     throw new Error(
       `"${unknown}" is not one of the settled pages, so it stays anyway or does not exist. ${NOTHING} These are settled: ${settled.join(", ") || "none"}.`,
     );
   }
-  const kept = groups.filter((g) => !g.pages.some((p) => keep.includes(p)));
-  return slugsOf(
-    choiceOf(
-      candidates,
-      new Set(kept.map((g) => g.id)),
-      new Set(singles.filter((slug) => !keep.includes(slug))),
-    ).pages,
-  );
+  const left = all.filter((a) => !a.pages.some((p) => keep.includes(p)));
+  return slugsOf(previewArchive(candidates, left).pages);
 }
 
 /**
@@ -123,8 +143,7 @@ export function checkIterationChoice(
   candidates: IterationCandidates,
   slugs: readonly string[],
 ): IterationChoice & { readonly unready: readonly Unready[] } {
-  const { pages, pageStates, templates, pageGrouping, addablePages } =
-    candidates;
+  const { pages, templates, pageGrouping } = candidates;
   if (slugs.length === 0) {
     throw new Error(`Choose at least one page. ${NOTHING}`);
   }
@@ -150,20 +169,12 @@ export function checkIterationChoice(
       `The page "${living.slug}" always stays in its phase. ${NOTHING}`,
     );
   }
-  const missingIn = ({ slug }: Page): readonly string[] | null => {
-    const group = all.find((g) => g.id === slug);
-    if (group) {
-      return group.state === "settled" ? null : (group.missing ?? []);
-    }
-    const isReady =
-      pageStates[slug] === "settled" || addablePages.includes(slug);
-    return isReady ? null : ["The work for this page is not done"];
-  };
+  const archivables = listArchivables(candidates);
   return {
     ...choiceOf(candidates, groupIds, singles),
-    unready: main.flatMap((page) => {
-      const missing = missingIn(page);
-      return missing ? [{ page: page.slug, title: page.title, missing }] : [];
+    unready: main.flatMap(({ slug, title }) => {
+      const missing = archivables.find((a) => a.page.slug === slug)?.missing;
+      return missing ? [{ page: slug, title, missing }] : [];
     }),
   };
 }

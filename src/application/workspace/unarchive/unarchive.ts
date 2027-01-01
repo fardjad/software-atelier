@@ -6,8 +6,10 @@ import {
   type Iteration,
   listIterationPages,
   normalizeEnabledPhases,
+  type Page,
   type PhaseId,
   pageArtifactId,
+  type ReturningGroup,
   recordUnarchived,
   type UnarchiveChoice,
   type UnarchiveResult,
@@ -41,6 +43,14 @@ export interface Unarchived {
   readonly removed: readonly number[];
 }
 
+/** What would come back, to ask somebody first. */
+export interface UnarchivePreview {
+  readonly groups: readonly ReturningGroup[];
+  readonly pages: readonly Pick<Page, "slug" | "title" | "phase">[];
+  /** The reasons that would be taken back. */
+  readonly reasons: readonly ArchiveReason[];
+}
+
 const NOTHING = "Nothing was changed.";
 
 export class Unarchive {
@@ -61,13 +71,25 @@ export class Unarchive {
     this.#playbooks = ports.playbooks;
   }
 
+  /** Changes nothing. It fails if the pages cannot come back, and says why. */
+  async preview(input: UnarchiveInput): Promise<UnarchivePreview> {
+    const snap = await this.#content.snapshot();
+    const choice = checkUnarchiveChoice(snap, input, this.#groupsOf(snap));
+    return {
+      groups: choice.groups,
+      pages: choice.pages.map(({ page: { slug, title, phase } }) => ({
+        ...{ slug, title, phase },
+      })),
+      reasons: reasonsIn(choice, snap.iterations),
+    };
+  }
+
   /** Brings pages back into their phases. Pages that belong together only come back together. */
   unarchive(input: UnarchiveInput): Promise<Unarchived> {
     return this.#host.changeSource(async () => {
       const snap = await this.#content.snapshot();
       const bundle = this.#playbooks.activeBundle(snap.playbook.id);
-      const groupsOf: GroupsOf = (it) => bundle?.archive?.groups?.(it) ?? [];
-      const choice = checkUnarchiveChoice(snap, input, groupsOf);
+      const choice = checkUnarchiveChoice(snap, input, this.#groupsOf(snap));
       const author = await this.#host.author();
       const reasons = reasonsIn(choice, snap.iterations);
       if (reasons.length > 0 && !author.mayDecide) {
@@ -119,6 +141,11 @@ export class Unarchive {
       );
       return { pages: back.map((p) => p.slug), iterations, removed };
     });
+  }
+
+  #groupsOf({ playbook }: UnarchiveState): GroupsOf {
+    const bundle = this.#playbooks.activeBundle(playbook.id);
+    return (iteration) => bundle?.archive?.groups?.(iteration) ?? [];
   }
 
   /** The UI would not show a page in a phase that is turned off. */

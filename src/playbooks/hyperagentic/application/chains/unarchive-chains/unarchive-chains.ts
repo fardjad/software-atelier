@@ -1,7 +1,6 @@
 import {
   type Iteration,
   listIterationPages,
-  type ReturningGroup,
   selectRelevantCollectionRecords,
   type UnarchiveResult,
 } from "../../../../../model/index.ts";
@@ -10,7 +9,9 @@ import {
   type CameBack,
   chainIdOf,
   earlierPlanIn,
+  earlierStepsFor,
   type IterationArtifacts,
+  measuredSince,
   openQuestionsPlacedOn,
   saidNow,
 } from "../../../model/chains/index.ts";
@@ -21,7 +22,6 @@ import {
   measuresOf,
   withResultsOf,
 } from "../../../model/impact/index.ts";
-import { type PlanStep, stepsOf } from "../../../model/plans/index.ts";
 import { archiveApproval } from "../archive-approval.ts";
 import { shownRecords } from "../shown-records.ts";
 import type { UnarchiveChainsContext } from "./ports/context.ts";
@@ -184,7 +184,7 @@ function planLinks(
         cameBack: [...old.cameBack, link],
       }));
     }
-    const steps = stepsFor(group, from);
+    const steps = earlierStepsFor(group, from);
     const isPlanPage = pages.some(
       (p) => p.slug === group.id && p.pageType === "executable-plan",
     );
@@ -194,46 +194,11 @@ function planLinks(
       ...{ page: group.id, at: now },
       said: saidNow(pages.filter((p) => group.pages.includes(p.slug))),
       steps: steps.map((s) => s.id),
-      measuredSince: measuredSince(group.id, from, steps),
+      measuredSince: measuredSince(group, from),
     };
     change(from.id, (old) => ({ ...old, cameBack: [...old.cameBack, link] }));
   }
   return links;
-}
-
-/** The steps of the plan in the iteration that were for a chain or a page. */
-function stepsFor(
-  { id, pages }: ReturningGroup,
-  iteration: Iteration,
-): readonly PlanStep[] {
-  const { chains = [], pageSteps = {} } = artifactsOf(iteration);
-  const listed = new Set([
-    ...(chains.find((c) => c.problem === id)?.steps.map((s) => s.id) ?? []),
-    ...(pageSteps[id] ?? []),
-  ]);
-  const all = earlierPlanIn(iteration)?.steps ?? [];
-  const own = new Set(
-    stepsOf(all, (s) => pages.some((slug) => s.carriesOut?.includes(slug))),
-  );
-  return all.filter((s) => listed.has(s.id) || own.has(s));
-}
-
-/**
- * A chain that was ready had results that count, whatever their time says. In another one, a
- * result from before the work still shows how it was before.
- */
-function measuredSince(
-  page: string,
-  { reasons = [] }: Iteration,
-  steps: readonly PlanStep[],
-): string {
-  if (!reasons.some((r) => r.page === page)) return "";
-  return (
-    steps
-      .map((s) => s.completedAt ?? "")
-      .sort()
-      .at(-1) ?? ""
-  );
 }
 
 /** What an iteration still has to keep of its chains, for the pages that are left. */

@@ -305,6 +305,14 @@ export function PageCard({
   const editing = draft !== null;
   const PageStatus =
     snapshot && resolvePlaybookViews(snapshot.playbook.id)?.pageStatus;
+  const offersActions =
+    (snapshot &&
+      resolvePlaybookViews(snapshot.playbook.id)?.offersActions?.(
+        page,
+        snapshot,
+      )) ??
+    true;
+  const actions = offersActions ? template.actions : [];
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -445,7 +453,7 @@ export function PageCard({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {template.actions.map((act) => {
+              {actions.map((act) => {
                 const activeForAction = activeSignals.find((s) =>
                   s.tasks.some(
                     (t) =>
@@ -481,13 +489,13 @@ export function PageCard({
                   </button>
                 );
               })}
-              {snapshot && template.actions[0] && (
+              {snapshot && actions[0] && (
                 <AgentChoice
                   compact
                   snapshot={snapshot}
                   value={actionAgent}
                   onChange={setActionAgent}
-                  auto={{ action: template.actions[0].signalAction }}
+                  auto={{ action: actions[0].signalAction }}
                 />
               )}
               {template.capabilities.editableMarkdown && !editing && (
@@ -909,7 +917,7 @@ export function PageCard({
       <ConfirmDialog
         open={confirmDeleteOpen}
         title={`Delete "${page.title}"?`}
-        description="This deletes the page for good. To keep finished work, close the iteration instead."
+        description="This deletes the page for good. To keep finished work, archive it instead."
         confirmLabel="Delete page"
         onCancel={() => setConfirmDeleteOpen(false)}
         onConfirm={() => {

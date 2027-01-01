@@ -4,6 +4,7 @@ import {
   chainGapTasks,
   planStepBackground,
   updateAfterStep,
+  whyPlanIsOver,
 } from "../../model/chains/index.ts";
 import {
   AWAITED_RECORDS,
@@ -437,7 +438,7 @@ export const hyperagenticBundle: PlaybookBundle = {
     incorporateDecision,
     listChains,
     requestDecisionTask,
-    startGrilling,
+    startGrilling(whyPlanIsOver),
     saveGrillingRound,
     continueGrilling,
     stopGrilling,

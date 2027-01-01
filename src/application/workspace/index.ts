@@ -50,4 +50,5 @@ export {
   Unarchive,
   type Unarchived,
   type UnarchiveInput,
+  type UnarchivePreview,
 } from "./unarchive/unarchive.ts";

@@ -37,6 +37,7 @@ import {
   commentAnchorStatus,
   type DocsExplorerReport,
   driftToReconcile,
+  listArchivables,
   localNameOf,
   type PhaseId,
   resolvePageTemplate,
@@ -81,6 +82,7 @@ import {
   postComment,
   savePage,
   sendQueuedComments,
+  type ToUnarchive,
   takePreloaded,
   VersionsDiffer,
 } from "./api.ts";
@@ -125,7 +127,7 @@ import { TextSelectionCommenter } from "./signals/TextSelectionCommenter.tsx";
 import { onlyWaitsForSender, WaitingWork } from "./signals/WaitingWork.tsx";
 import { openSocket } from "./socket.ts";
 import { usePersistedState } from "./ui-storage.ts";
-import { CloseIterationDialog } from "./workspace/CloseIterationDialog.tsx";
+import { ArchiveDialog } from "./workspace/ArchiveDialog.tsx";
 import { DocsView } from "./workspace/DocsView.tsx";
 import {
   type FoundInitiatives,
@@ -138,6 +140,7 @@ import {
 } from "./workspace/NewInitiative.tsx";
 import { PageCard } from "./workspace/PageCard.tsx";
 import { ReconcileDialog } from "./workspace/ReconcileDialog.tsx";
+import { UnarchiveDialog } from "./workspace/UnarchiveDialog.tsx";
 import { UpgradeScreen } from "./workspace/UpgradeScreen.tsx";
 
 function phaseLabelOf(snapshot: ClientSnapshot, phaseId: PhaseId): string {
@@ -324,7 +327,10 @@ export function App() {
     readonly targetId: string;
     readonly driftedPages: readonly ArtifactDriftNode[];
   } | null>(null);
-  const [closingIteration, setClosingIteration] = useState(false);
+  const [archiving, setArchiving] = useState<{
+    readonly page?: string | undefined;
+  } | null>(null);
+  const [unarchiving, setUnarchiving] = useState<ToUnarchive | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<{
     readonly title: string;
     readonly description: string;
@@ -803,10 +809,12 @@ export function App() {
 
   const settledCount = suggestIteration(snapshot).length;
   const toReconcile = driftToReconcile(snapshot.drift);
-  const closeProps =
-    canWrite && settledCount + snapshot.addablePages.length > 0
-      ? { onCloseIteration: () => setClosingIteration(true) }
-      : {};
+  const archivables = listArchivables(snapshot);
+  const canArchive =
+    canWrite && archivables.some((a) => !a.missing || mayDo("decide"));
+  const archiveProps = canArchive
+    ? { onArchive: (page?: string) => setArchiving({ page }) }
+    : {};
 
   /** Also finds a page that is in an iteration now. */
   const openPage = (slug: string) => {
@@ -1204,14 +1212,14 @@ export function App() {
               </button>
             )}
 
-            {closeProps.onCloseIteration && (
+            {canWrite && archivables.some((a) => !a.missing) && (
               <button
                 type="button"
-                data-atelier-component="header-close-iteration"
-                onClick={closeProps.onCloseIteration}
+                data-atelier-component="header-archive"
+                onClick={() => setArchiving({})}
                 className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
               >
-                Close iteration{settledCount > 0 && ` (${settledCount})`}
+                Archive{settledCount > 0 && ` (${settledCount})`}
               </button>
             )}
 
@@ -1343,7 +1351,7 @@ export function App() {
               setPendingConfirm({
                 title: `Delete "${target?.title ?? slug}"?`,
                 description:
-                  "This deletes the page for good. To keep finished work, close the iteration instead.",
+                  "This deletes the page for good. To keep finished work, archive it instead.",
                 confirmLabel: "Delete page",
                 onConfirm: async () => {
                   await deletePage(slug);
@@ -1436,7 +1444,7 @@ export function App() {
                 title: `Delete ${parts.join(" and ")}?`,
                 description:
                   pages.length > 0
-                    ? "This deletes the selected pages for good. To keep finished work, close the iteration instead."
+                    ? "This deletes the selected pages for good. To keep finished work, archive it instead."
                     : "This hides the selected phases in this initiative. Their pages are kept, and you can show the phases again at any time.",
                 confirmLabel: `Delete (${pages.length + phases.length})`,
                 onConfirm: async () => {
@@ -1781,7 +1789,7 @@ export function App() {
                   onFocusComment={focusCommentInSidebar}
                   onNavigatePage={openPage}
                   onReload={() => void load()}
-                  {...closeProps}
+                  {...archiveProps}
                 />
               );
             })()}
@@ -1833,7 +1841,8 @@ export function App() {
               }
               settledCount={settledCount}
               onOpenPage={openPage}
-              {...closeProps}
+              {...archiveProps}
+              {...(canWrite ? { onUnarchive: setUnarchiving } : {})}
             />
           )}
         </main>
@@ -2425,15 +2434,33 @@ export function App() {
         onSelectHit={handleSelectSearchHit}
       />
 
-      {closingIteration && (
-        <CloseIterationDialog
+      {archiving && (
+        <ArchiveDialog
           candidates={snapshot}
           playbook={snapshot.playbook}
-          onCancel={() => setClosingIteration(false)}
-          onConfirm={async ({ slugs, summary }) => {
-            await archivePages({ pages: slugs, summary });
-            setClosingIteration(false);
+          page={archiving.page}
+          mayGiveReason={mayDo("decide")}
+          onCancel={() => setArchiving(null)}
+          onConfirm={async (request) => {
+            await archivePages(request);
+            setArchiving(null);
             await load();
+          }}
+        />
+      )}
+
+      {unarchiving && (
+        <UnarchiveDialog
+          wanted={unarchiving}
+          iterations={snapshot.iterations}
+          Note={playbookViews?.unarchiveNote}
+          mayTakeReasonBack={mayDo("decide")}
+          onCancel={() => setUnarchiving(null)}
+          onDone={() => {
+            setUnarchiving(null);
+            // The address can name an iteration that is gone.
+            navigate({ kind: "iterations" });
+            void load();
           }}
         />
       )}

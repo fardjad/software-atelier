@@ -195,7 +195,7 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
                 {iteration.summary || `Iteration ${iteration.number}`}
               </span>
               <span className="at-text-muted text-xs">
-                Iteration {iteration.number}, closed on{" "}
+                Iteration {iteration.number}, archived on{" "}
                 {iteration.closedAt.slice(0, 10)}, {iterationPages}{" "}
                 {iterationPages === 1 ? "page" : "pages"}
               </span>
@@ -255,8 +255,8 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
           </li>
           <li>Each invariant has a check that fails if somebody breaks it.</li>
           <li>
-            When chains are finished, close the iteration. It archives them, so
-            that the phases only show open work.
+            When chains are finished, archive them, so that the phases only show
+            open work.
           </li>
         </ul>
       </details>

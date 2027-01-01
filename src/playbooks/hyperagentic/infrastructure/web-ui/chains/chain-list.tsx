@@ -7,6 +7,7 @@ import {
   InitiativeLink,
   mayDo,
   type SidebarViewRenderProps,
+  subjectOf,
   upsertRecord,
   WithAgentChoice,
 } from "../../../../../client.ts";
@@ -32,6 +33,7 @@ import {
   planPageIn,
   stepAnchor,
 } from "../../../model/chains/index.ts";
+import { EarlierPlanLinks } from "../plans/archived-plan.tsx";
 import { PLAYBOOK } from "../shared/contributor.ts";
 import { ActionError, useAction } from "../shared/use-action.tsx";
 
@@ -171,12 +173,12 @@ function ChainRow({
   chain,
   snapshot,
   onReload,
-  onCloseIteration,
+  onArchive,
 }: {
   readonly chain: ProblemChain;
   readonly snapshot: ClientSnapshot;
   readonly onReload: () => void;
-  readonly onCloseIteration?: (() => void) | undefined;
+  readonly onArchive?: SidebarViewRenderProps["onArchive"] | undefined;
 }) {
   const modelId = useId();
   const impactId = useId();
@@ -184,13 +186,18 @@ function ChainRow({
   const { problem, discussions, models, impacts, noWork, gap } = chain;
   const { needsModel, needsImpact } = chain;
 
-  const choose = (answer: Pick<ProblemChain, "needsModel" | "needsImpact">) =>
+  const choose = (answer: {
+    readonly needsModel?: boolean;
+    readonly needsImpact?: boolean;
+    readonly noNewSteps?: true;
+  }) =>
     run(() => {
       const id = chainIdOf(problem.slug);
       const data = {
         problem: problem.slug,
         needsModel,
         needsImpact,
+        noNewSteps: chain.noNewSteps,
         ...answer,
       };
       return upsertRecord(PLAYBOOK, "chains", data, id);
@@ -221,11 +228,11 @@ function ChainRow({
   const path = gapPath(chain, snapshot);
 
   const next = (): ReactNode => {
-    if (!gap && onCloseIteration) {
+    if (!gap && onArchive) {
       return (
         <button
           type="button"
-          onClick={onCloseIteration}
+          onClick={() => onArchive(problem.slug)}
           className="at-btn-primary px-2.5 py-1 text-xs font-semibold"
         >
           Archive it
@@ -305,24 +312,52 @@ function ChainRow({
         )}
       </>
     ),
-    plan: chain.steps.length > 0 && planPage && (
-      <PageLinks pages={[planPage]} />
+    plan: (
+      <>
+        {chain.steps.length > 0 && planPage && <PageLinks pages={[planPage]} />}
+        <EarlierPlanLinks earlier={chain.earlier} />
+        {gap?.kind === "changed-since-plan" && mayDo("write") && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={`No new steps for ${problem.title}`}
+            title="Say that what changed needs no new steps"
+            onClick={() => void choose({ noNewSteps: true })}
+            className="at-btn-secondary mt-1 px-2 py-0.5 font-semibold disabled:opacity-40"
+          >
+            No new steps
+          </button>
+        )}
+        {chain.noNewSteps && chain.parts.plan === "done" && (
+          <span className="at-text-muted block">
+            {subjectOf(chain.noNewSteps.by)} said that it needs no new steps
+          </span>
+        )}
+      </>
     ),
     // A page answers the question itself.
     impact:
       impacts.length > 0 ? (
         <PageLinks pages={impacts} />
       ) : (
-        !noWork &&
-        mayDo("write") && (
-          <NeedChoice
-            id={impactId}
-            label={`Impact page for ${problem.title}`}
-            yes="Needs an impact page"
-            value={needsImpact}
-            disabled={busy}
-            onChoose={(answer) => void choose({ needsImpact: answer })}
-          />
+        !noWork && (
+          <>
+            {mayDo("write") && (
+              <NeedChoice
+                id={impactId}
+                label={`Impact page for ${problem.title}`}
+                yes="Needs an impact page"
+                value={needsImpact}
+                disabled={busy}
+                onChoose={(answer) => void choose({ needsImpact: answer })}
+              />
+            )}
+            {needsImpact !== undefined && chain.needsImpactBy && (
+              <span className="at-text-muted block">
+                {subjectOf(chain.needsImpactBy)} said so
+              </span>
+            )}
+          </>
         )
       ),
   };
@@ -350,6 +385,16 @@ function ChainRow({
       ))}
       <td className="space-y-1 p-2.5">
         {next()}
+        {gap && onArchive && mayDo("decide") && (
+          <button
+            type="button"
+            aria-label={`Archive ${problem.title}`}
+            onClick={() => onArchive(problem.slug)}
+            className="at-text-support block underline underline-offset-2"
+          >
+            Archive anyway
+          </button>
+        )}
         <ActionError error={error} />
       </td>
     </tr>
@@ -359,7 +404,7 @@ function ChainRow({
 export function ChainList({
   snapshot,
   onReload,
-  onCloseIteration,
+  onArchive,
 }: SidebarViewRenderProps) {
   const chains = chainsOf(snapshot);
   const open = chains.filter((c) => c.gap).length;
@@ -412,7 +457,7 @@ export function ChainList({
                     chain={chain}
                     snapshot={snapshot}
                     onReload={onReload}
-                    onCloseIteration={onCloseIteration}
+                    onArchive={onArchive}
                   />
                 ))}
               </tbody>

@@ -27,6 +27,7 @@ export {
   savePage,
   searchInitiative,
   sendQueuedComments,
+  unarchivePages,
   upsertRecord,
 } from "./infrastructure/web-ui/api.ts";
 export { InitiativeLink } from "./infrastructure/web-ui/components/AtelierLink.tsx";
@@ -64,4 +65,5 @@ export {
 export { scrollToAnchor } from "./infrastructure/web-ui/scroll-to.ts";
 export { AwaitedRecordLink } from "./infrastructure/web-ui/signals/AwaitedRecordLink.tsx";
 export { TaskWaitNotice } from "./infrastructure/web-ui/signals/TaskWaitNotice.tsx";
+export { ArchivedBecause } from "./infrastructure/web-ui/workspace/ArchivedPage.tsx";
 export { sectionElementId } from "./infrastructure/web-ui/workspace/page-sections.ts";

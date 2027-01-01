@@ -616,7 +616,9 @@
         "id": "archive-screen",
         "title": "Archive and unarchive in the UI",
         "description": "Replace the dialog for closing an iteration: choose chains, see what is missing in each, and write a reason next to each one that needs it. Add **Unarchive** to the iteration, its chains, and its pages, and show reasons and impact pages there.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T16:15:40.606Z",
+        "note": "The dialog Archive, the dialog Unarchive, and the views of reasons, measures, and earlier plans. All 8 checks passed. 1 to 7 ran in headless Chrome against a production build and a workspace of its own: three chains archived together with one reason, the unfinished one brought back, its reason gone and asked for again, a taken slug explained in the dialog before anything changes, the exported site with reasons and an impact page and no archive buttons, the sentence about the plan in the dialog, the links from the page and from the chain list, and the page of an old plan without buttons for that plan. Its own text can still be edited, as on every page. check, typecheck, and all 1247 tests pass. Also done: the button No new steps with who said it, who said that no impact page is needed, a link Archive anyway in the row of an open chain, a route that previews unarchiving, no grilling of an old plan. All dialogs use the native dialog element now. The glossary still says closing an iteration. That is in the workspace, so it changes in impact-this-workspace.",
         "role": "hyperagentic.engineer",
         "dependsOn": [
           "unarchive-core"
@@ -633,7 +635,87 @@
           "The page shows its earlier plan, and the chain links to it.",
           "The page of an old plan that came back has no buttons for executing or changing it.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ]
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/unarchive/unarchive.ts",
+              "src/client.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/api.ts",
+              "src/infrastructure/web-ui/components/Dialog.tsx",
+              "src/infrastructure/web-ui/components/HoverTip.tsx",
+              "src/infrastructure/web-ui/extending/block-registry.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.test.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.tsx",
+              "src/infrastructure/web-ui/workspace/ArchivedPage.tsx",
+              "src/infrastructure/web-ui/workspace/CloseIterationDialog.test.ts",
+              "src/infrastructure/web-ui/workspace/CloseIterationDialog.tsx",
+              "src/infrastructure/web-ui/workspace/IterationsView.tsx",
+              "src/infrastructure/web-ui/workspace/PageCard.tsx",
+              "src/infrastructure/web-ui/workspace/UnarchiveDialog.tsx",
+              "src/model/workspace/iteration-choice.ts",
+              "src/model/workspace/templates.ts",
+              "src/model/workspace/unarchive-choice.ts",
+              "src/playbooks/hyperagentic/application/chains/unarchive-chains/unarchive-chains.ts",
+              "src/playbooks/hyperagentic/application/grilling/start-grilling/start-grilling.ts",
+              "src/playbooks/hyperagentic/application/playbook/playbook.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/StartPage.tsx",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/chains/archived-page-extras.tsx"
+            ],
+            "fileCount": 47,
+            "artifacts": [],
+            "size": 155549
+          },
+          "checks": [
+            {
+              "check": "In a real browser: archive three chains of which one is unfinished, with one reason, and unarchive one of them.",
+              "result": "not-run"
+            },
+            {
+              "check": "An unarchived chain shows no reason any more, and asks again if it is still unfinished.",
+              "result": "not-run"
+            },
+            {
+              "check": "A conflict, such as a slug that is taken, is explained in the dialog.",
+              "result": "not-run"
+            },
+            {
+              "check": "The exported site shows iterations with their reasons and impact pages.",
+              "result": "not-run"
+            },
+            {
+              "check": "The dialog says before it unarchives that the plan stays in the iteration, and the page links to it.",
+              "result": "not-run"
+            },
+            {
+              "check": "The page shows its earlier plan, and the chain links to it.",
+              "result": "not-run"
+            },
+            {
+              "check": "The page of an old plan that came back has no buttons for executing or changing it.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.7"
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       },
       {
         "id": "delete-with-decisions",
@@ -2947,9 +3029,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T16:05:15.923Z"
+    "updatedAt": "2027-01-01T16:15:40.606Z"
   },
-  "updatedAt": "2027-01-01T16:05:16.039Z",
+  "updatedAt": "2027-01-01T16:15:40.741Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

@@ -34,7 +34,10 @@ import {
   recordAnchor,
   recordArtifactId,
 } from "../../../../../model/index.ts";
-import { stepAnchor } from "../../../model/chains/index.ts";
+import {
+  iterationOfPlanPage,
+  stepAnchor,
+} from "../../../model/chains/index.ts";
 import {
   allOpenQuestions,
   changesOf,
@@ -693,11 +696,13 @@ export function GrillingStatus({
   const [error, setError] = useState<string | null>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const grilling = grillingOf(snapshot.records, page.slug);
-  const canSend = mayDo("send-work");
+  // A plan that is over cannot change any more, and the current one is another plan.
+  const isOver = iterationOfPlanPage(page, snapshot.iterations) !== undefined;
+  const canSend = mayDo("send-work") && !isOver;
   if (!grilling && !canSend) return null;
 
   const running = grilling?.status === "running";
-  const isPlan = grilling?.dependsOn.includes(PLAN) ?? false;
+  const isPlan = !isOver && (grilling?.dependsOn.includes(PLAN) ?? false);
   const what = isPlan ? "plan" : "page";
   const open = grilling ? openQuestions(grilling, snapshot.records) : [];
   const unanswered = grilling

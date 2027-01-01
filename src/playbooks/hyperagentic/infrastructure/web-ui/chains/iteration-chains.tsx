@@ -1,6 +1,10 @@
 /** What an iteration shows of its chains. It saved them, so later changes do not matter. */
 import { type ReactNode, useId } from "react";
 import {
+  ArchivedBecause,
+  type PlaybookViewsSpec,
+} from "../../../../../client.ts";
+import {
   type CollectionRecord,
   type CollectionRecordsMap,
   type Iteration,
@@ -8,9 +12,15 @@ import {
 } from "../../../../../model/index.ts";
 import {
   type ArchivedChain,
+  archivedGoals,
   artifactsOf,
 } from "../../../model/chains/index.ts";
 import type { Decision } from "../../../model/decisions/index.ts";
+import { resultText } from "../../../model/impact/index.ts";
+
+type IterationProps = Parameters<
+  NonNullable<PlaybookViewsSpec["iterationExtras"]>
+>[0];
 
 /** The diagrams and questions that the copies of an iteration show. */
 export function savedRecordsOf(iteration: Iteration): CollectionRecordsMap {
@@ -66,22 +76,41 @@ function ChainCard({
   iteration,
   records,
   onOpenPage,
-}: {
-  readonly chain: ArchivedChain;
-  readonly iteration: Iteration;
-  readonly records: CollectionRecordsMap;
-  readonly onOpenPage: (slug: string) => void;
-}) {
+  unarchive,
+}: IterationProps & { readonly chain: ArchivedChain }) {
   const pages = listIterationPages(iteration).filter((p) =>
     chain.pages.includes(p.slug),
   );
   const problem = pages.find((p) => p.slug === chain.problem);
+  const title = problem?.title ?? chain.problem;
+  const onUnarchive = unarchive(chain.problem);
+  const reason = iteration.reasons?.find((r) => r.page === chain.problem);
+  const goals = archivedGoals(iteration).filter((g) =>
+    chain.pages.includes(g.measure.page),
+  );
   return (
     <li
       className="at-subtle space-y-2 border p-3 text-xs"
       data-atelier-component="iteration-chain"
     >
-      <h4 className="font-semibold">{problem?.title ?? chain.problem}</h4>
+      <div className="flex items-start justify-between gap-2">
+        <h4 className="font-semibold">{title}</h4>
+        {onUnarchive && (
+          <button
+            type="button"
+            aria-label={`Unarchive ${title}`}
+            onClick={onUnarchive}
+            className="at-btn-secondary shrink-0 px-2 py-0.5 font-semibold"
+          >
+            Unarchive
+          </button>
+        )}
+      </div>
+      {reason && (
+        <div style={{ color: "var(--warn-text)" }}>
+          <ArchivedBecause reason={reason} />
+        </div>
+      )}
       <dl className="space-y-2">
         <Part label="Pages">
           {pages.map((page) => (
@@ -118,6 +147,18 @@ function ChainCard({
             })}
           </Part>
         )}
+        {goals.length > 0 && (
+          <Part label="Measures">
+            {goals.map(({ measure, state, result }) => (
+              <li key={measure.id}>
+                {measure.name}:{" "}
+                {result
+                  ? `${resultText(result)} (${state === "met" ? "met" : "not met"})`
+                  : "not measured"}
+              </li>
+            ))}
+          </Part>
+        )}
         {chain.steps.length > 0 && (
           <Part label="Finished steps">
             {chain.steps.map(({ id, title }) => (
@@ -130,15 +171,8 @@ function ChainCard({
   );
 }
 
-export function IterationChains({
-  iteration,
-  records,
-  onOpenPage,
-}: {
-  readonly iteration: Iteration;
-  readonly records: CollectionRecordsMap;
-  readonly onOpenPage: (slug: string) => void;
-}) {
+export function IterationChains(props: IterationProps) {
+  const { iteration } = props;
   const headingId = useId();
   const { assessment, chains = [] } = artifactsOf(iteration);
   return (
@@ -161,13 +195,7 @@ export function IterationChains({
           </h3>
           <ul className="grid gap-2 sm:grid-cols-2">
             {chains.map((chain) => (
-              <ChainCard
-                key={chain.problem}
-                chain={chain}
-                iteration={iteration}
-                records={records}
-                onOpenPage={onOpenPage}
-              />
+              <ChainCard key={chain.problem} chain={chain} {...props} />
             ))}
           </ul>
         </section>

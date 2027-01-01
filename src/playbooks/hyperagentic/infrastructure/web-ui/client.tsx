@@ -1,5 +1,10 @@
 import type { PlaybookClient } from "../../../../client.ts";
+import { iterationOfPlanPage } from "../../model/chains/index.ts";
 import { pagesWithOpenQuestions } from "../../model/grilling/index.ts";
+import {
+  iterationPageExtras,
+  unarchiveNote,
+} from "./chains/archived-page-extras.tsx";
 import { ChainStrip } from "./chains/chain-strip.tsx";
 import { CodebaseExplorerBlock, chainsView } from "./chains/chain-views.tsx";
 import {
@@ -61,6 +66,11 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
     iterationExtras: IterationChains,
     iterationRecords: savedRecordsOf,
     iterationPhaseExtras,
+    iterationPageExtras,
+    unarchiveNote,
+    // The plan of a page that came back is over.
+    offersActions: (page, { iterations }) =>
+      !iterationOfPlanPage(page, iterations),
     pagesWaitingForUser: (snapshot) => pagesWithOpenQuestions(snapshot.records),
     sectionMarks: grillingSectionMarks,
     pageStatus: (props) => (

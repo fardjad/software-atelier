@@ -12,6 +12,7 @@ import type {
   Placeholder,
   Playbook,
   PlaybookPhase,
+  ReturningGroup,
   Signal,
 } from "../../../model/index.ts";
 import type { ClientSnapshot } from "../api.ts";
@@ -53,8 +54,11 @@ export interface SidebarViewRenderProps {
   readonly onFocusComment?: (commentId: string) => void;
   readonly onNavigatePage: (slug: string) => void;
   readonly onReload: () => void;
-  /** Opens the dialog that closes the iteration. Missing if nothing can go into one now. */
-  readonly onCloseIteration?: () => void;
+  /**
+   * Opens the dialog for archiving, with this page and its group selected, or everything settled.
+   * Missing if this person can archive nothing now.
+   */
+  readonly onArchive?: (page?: string) => void;
 }
 
 export interface SidebarViewSpec {
@@ -113,6 +117,21 @@ export interface PlaybookViewsSpec extends PlaybookScreens {
     readonly records: CollectionRecordsMap;
     /** Opens a page as this iteration has it. */
     readonly onOpenPage: (slug: string) => void;
+    /**
+     * What a button does that brings a page and its group back. Null if this person may not, or if
+     * the page would come from another iteration.
+     */
+    readonly unarchive: (slug: string) => (() => void) | null;
+  }) => ReactNode;
+  /** What an iteration saved for one of its pages. It appears below the text of the page. */
+  readonly iterationPageExtras?: (props: {
+    readonly iteration: Iteration;
+    readonly page: IterationPage;
+  }) => ReactNode;
+  /** What somebody should know before these groups and pages come back from their iterations. */
+  readonly unarchiveNote?: (props: {
+    readonly groups: readonly ReturningGroup[];
+    readonly iterations: readonly Iteration[];
   }) => ReactNode;
   /** The records that an iteration saved. The copies of pages in it show them as they were. */
   readonly iterationRecords?: (iteration: Iteration) => CollectionRecordsMap;
@@ -147,6 +166,11 @@ export interface PlaybookViewsSpec extends PlaybookScreens {
   readonly pagesWaitingForUser?: (
     snapshot: ClientSnapshot,
   ) => readonly string[];
+  /** Whether the actions of its page type make sense for a page. Without it, they always do. */
+  readonly offersActions?: (
+    page: Page,
+    snapshot: Pick<ClientSnapshot, "iterations">,
+  ) => boolean;
   /** What the Playbook has to say about a page. It appears above the text of each page. */
   readonly pageStatus?: (props: PlaybookPageStatusProps) => ReactNode;
   /**

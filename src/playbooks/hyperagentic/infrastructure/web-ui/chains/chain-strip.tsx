@@ -7,6 +7,7 @@ import {
   type ChainPart,
   chainPages,
   chainsOf,
+  earlierWorkOf,
   gapText,
   PART_LABELS,
   type ProblemChain,
@@ -15,6 +16,7 @@ import {
   stepAnchor,
 } from "../../../model/chains/index.ts";
 import type { PlanStep } from "../../../model/plans/index.ts";
+import { EarlierPlanLinks } from "../plans/archived-plan.tsx";
 import { gapPath, PartIcon } from "./chain-list.tsx";
 
 const LIST_PATH = "/views/chains";
@@ -148,7 +150,7 @@ function ChainLine({
   );
 }
 
-/** One line for each chain that the page belongs to. */
+/** One line for each chain that the page belongs to, and what earlier plans did for it. */
 export function ChainStrip({
   page,
   snapshot,
@@ -159,7 +161,13 @@ export function ChainStrip({
   const chains = chainsOf(snapshot).filter((c) =>
     chainPages(c).some((p) => p.slug === page.slug),
   );
-  if (chains.length === 0) return null;
+  const earlier = new Map(
+    [
+      ...chains.flatMap((c) => c.earlier),
+      ...earlierWorkOf(page.slug, snapshot),
+    ].map((e) => [e.iteration.id, e]),
+  );
+  if (chains.length === 0 && earlier.size === 0) return null;
   return (
     <div className="mb-2 space-y-1.5">
       {chains.map((chain) => (
@@ -170,6 +178,12 @@ export function ChainStrip({
           snapshot={snapshot}
         />
       ))}
+      <div
+        data-atelier-component="earlier-plans"
+        className="at-text-support text-xs empty:hidden"
+      >
+        <EarlierPlanLinks earlier={[...earlier.values()]} />
+      </div>
     </div>
   );
 }

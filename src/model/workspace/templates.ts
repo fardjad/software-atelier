@@ -1,5 +1,5 @@
 import { type ActorRef, authoredBy } from "../access/index.ts";
-import type { Page, PageState, PhaseId } from "./initiative.ts";
+import type { Page, PhaseId } from "./initiative.ts";
 import type { SignalAction } from "./signal-actions.ts";
 
 /**
@@ -156,25 +156,10 @@ export function isUnwritten(
   return text === resolvePageTemplate(pageType, templates).initialBody.trim();
 }
 
-/** Whether pages of this type always stay in their phase when an iteration is closed. */
+/** Whether pages of this type always stay in their phase when chains are archived. */
 export const staysInPhase = (
   { pageType }: Pick<Page, "pageType">,
   templates: readonly PageTemplate[],
 ): boolean =>
   (resolvePageTemplate(pageType, templates).archivePolicy ??
     "archive-on-close") !== "archive-on-close";
-
-/** The settled pages that can go into an iteration. Some page types always stay. */
-export function listArchivablePages({
-  pages,
-  pageStates,
-  templates,
-}: {
-  readonly pages: readonly Page[];
-  readonly pageStates: Readonly<Record<string, PageState>>;
-  readonly templates: readonly PageTemplate[];
-}): readonly Page[] {
-  return pages.filter(
-    (p) => pageStates[p.slug] === "settled" && !staysInPhase(p, templates),
-  );
-}

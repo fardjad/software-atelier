@@ -4,6 +4,7 @@ import {
   mayDo,
   type PlaybookViewsSpec,
 } from "../../../../../client.ts";
+import { iterationOfPlanPage } from "../../../model/chains/index.ts";
 import { QuestionCardList } from "../decisions/questions.tsx";
 import { GrillDialog, GrillPhaseDialog } from "./grilling-status.tsx";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
@@ -49,6 +50,7 @@ export const grillingActions: NonNullable<
     ];
   }
   const { page } = scope;
+  if (iterationOfPlanPage(page, snapshot.iterations)) return [];
   return [
     {
       id: "grill-page",

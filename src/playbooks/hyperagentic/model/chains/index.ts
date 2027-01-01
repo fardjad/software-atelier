@@ -37,11 +37,16 @@ export {
   SOURCES_COLLECTION,
 } from "./collections.ts";
 export {
+  archivedGoals,
   type EarlierWork,
   earlierPlanIn,
+  earlierStepsFor,
+  earlierWorkOf,
   iterationOfPlanPage,
+  measuredSince,
   planPageIn,
   saidNow,
+  whyPlanIsOver,
 } from "./earlier-plans.ts";
 export { updateAfterStep } from "./impact-updates.ts";
 export {

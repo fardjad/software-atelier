@@ -883,15 +883,18 @@ function createCoreApp(
     return c.json(await useCases.archive.archive(input));
   });
 
+  const basis = z.unknown().optional();
+  const toUnarchive = z.union([
+    z.object({ pages: z.array(z.string()), basis }),
+    z.object({ iteration: z.string(), basis }),
+  ]);
   own.post("/unarchive", needs("write"), async (c) => {
-    const basis = z.unknown().optional();
-    const input = z
-      .union([
-        z.object({ pages: z.array(z.string()), basis }),
-        z.object({ iteration: z.string(), basis }),
-      ])
-      .parse(await c.req.json().catch(() => ({})));
+    const input = toUnarchive.parse(await c.req.json().catch(() => ({})));
     return c.json(await useCases.unarchive.unarchive(input));
+  });
+  own.post("/unarchive/preview", needs("write"), async (c) => {
+    const input = toUnarchive.parse(await c.req.json().catch(() => ({})));
+    return c.json(await useCases.unarchive.preview(input));
   });
 
   app.route(INITIATIVE_ROUTE, own);

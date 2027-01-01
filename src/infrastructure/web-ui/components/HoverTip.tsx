@@ -49,6 +49,6 @@ export const PAGE_STATE_HELP: Record<
   },
   settled: {
     heading: "Settled",
-    body: "The work that this page belongs to is done. When you close the iteration, it moves into the archive.",
+    body: "The work that this page belongs to is done. When you archive it, it moves into an iteration.",
   },
 };

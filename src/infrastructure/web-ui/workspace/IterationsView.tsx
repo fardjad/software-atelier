@@ -13,15 +13,15 @@ import {
   type CollectionRecordsMap,
   type Iteration,
   type IterationPage,
+  iterationToLeave,
   listIterationPages,
   type PhaseId,
   type Playbook,
 } from "../../../model/index.ts";
-import { findPage } from "../../shared/navigation.ts";
 import { SavedBy } from "../access/SavedBy.tsx";
-import type { ClientSnapshot } from "../api.ts";
-import { MarkdownViewer } from "../components/MarkdownViewer.tsx";
+import type { ClientSnapshot, ToUnarchive } from "../api.ts";
 import { resolvePlaybookViews } from "../extending/block-registry.ts";
+import { ArchivedPage, reasonIn, UnarchiveButton } from "./ArchivedPage.tsx";
 
 interface IterationsViewProps {
   readonly iterations: readonly Iteration[];
@@ -39,7 +39,9 @@ interface IterationsViewProps {
   /** Opens a page that is not in the iteration that is shown. */
   readonly onOpenPage?: (slug: string) => void;
   readonly settledCount?: number;
-  readonly onCloseIteration?: () => void;
+  readonly onArchive?: () => void;
+  /** Missing if this person may not. */
+  readonly onUnarchive?: (wanted: ToUnarchive) => void;
 }
 
 const PAGE_LINK_RE = /page:([a-zA-Z0-9._-]+)/g;
@@ -77,23 +79,6 @@ function buildIterationConnections(
   return map;
 }
 
-/** Whether a link in this iteration opens the page in it. A copy leads to where the page is now. */
-export const isOwnPage = (iteration: Iteration, slug: string): boolean =>
-  listIterationPages(iteration).some((p) => p.slug === slug && !p.copy);
-
-/** The records of today, with the ones that an iteration saved in their place. */
-export function withSaved(
-  records: CollectionRecordsMap,
-  saved: CollectionRecordsMap,
-): CollectionRecordsMap {
-  const merged = Object.entries(saved).map(([collection, own]) => {
-    const ids = new Set(own.map((r) => r.id));
-    const others = (records[collection] ?? []).filter((r) => !ids.has(r.id));
-    return [collection, [...own, ...others]] as const;
-  });
-  return { ...records, ...Object.fromEntries(merged) };
-}
-
 function StageConnector({ label }: { readonly label: string }) {
   return (
     <div className="flex items-center justify-center gap-2 py-1">
@@ -112,6 +97,7 @@ function StageCard({
   selected = false,
   connected = false,
   linkedCount = 0,
+  isUnfinished = false,
   onHover,
   onSelect,
 }: {
@@ -119,6 +105,8 @@ function StageCard({
   readonly selected?: boolean;
   readonly connected?: boolean;
   readonly linkedCount?: number;
+  /** Something was missing when it was archived. */
+  readonly isUnfinished?: boolean;
   readonly onHover?: (slug: string | null) => void;
   readonly onSelect: () => void;
 }) {
@@ -156,6 +144,11 @@ function StageCard({
             {page.summary}
           </p>
         )}
+        {isUnfinished && (
+          <p className="mt-1 text-[11px]" style={{ color: "var(--warn-text)" }}>
+            Archived unfinished
+          </p>
+        )}
       </div>
       <div className="at-text-muted mt-2 flex items-center justify-between font-mono text-[10px]">
         <span className="truncate">
@@ -184,7 +177,8 @@ export function IterationsView({
   onNavigate,
   onOpenPage,
   settledCount = 0,
-  onCloseIteration,
+  onArchive,
+  onUnarchive,
 }: IterationsViewProps) {
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
     () =>
@@ -208,79 +202,28 @@ export function IterationsView({
   const playbookViews = resolvePlaybookViews(playbook.id);
   const IterationExtras = playbookViews?.iterationExtras;
 
-  // Selected single archived page reader
+  const wayBack = (iteration: Iteration) => (slug: string) =>
+    onUnarchive && iterationToLeave(slug, iterations)?.id === iteration.id
+      ? () => onUnarchive({ pages: [slug] })
+      : null;
+
   if (selectedIterationId && selectedPageSlug) {
-    const iter = iterations.find((i) => i.id === selectedIterationId);
-    const allPages = iter ? listIterationPages(iter) : [];
-    const page = allPages.find((p) => p.slug === selectedPageSlug);
-    if (iter && page) {
-      const saved = playbookViews?.iterationRecords?.(iter);
-      const shownSnapshot =
-        page.copy && snapshot && saved
-          ? { ...snapshot, records: withSaved(snapshot.records, saved) }
-          : snapshot;
-      const current =
-        snapshot && page.copy ? findPage(page.slug, snapshot) : null;
-      const newer =
-        current?.view.kind === "iterations" &&
-        current.view.iterationId !== iter.id;
+    const iteration = iterations.find((i) => i.id === selectedIterationId);
+    const page =
+      iteration &&
+      listIterationPages(iteration).find((p) => p.slug === selectedPageSlug);
+    if (page) {
       return (
-        <div
-          className="mx-auto max-w-4xl space-y-4 pb-8"
-          data-atelier-component="archived-page-reader"
-        >
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => onNavigate?.(iter.id)}
-              className="at-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to iteration #{iter.number}
-            </button>
-            <span className="at-subtle border px-1.5 py-0.5 font-mono text-[10px] uppercase">
-              {page.phase}
-            </span>
-          </div>
-          <article className="at-surface border p-6">
-            <h2 className="text-lg font-bold tracking-tight">{page.title}</h2>
-            {page.copy && (
-              <p
-                className="at-subtle mt-2 border px-3 py-2 text-xs"
-                data-atelier-component="iteration-copy-note"
-              >
-                This is a copy from when the iteration was closed. The page
-                stayed in its phase, because other work still needed it.{" "}
-                {onOpenPage && (current?.view.kind === "page" || newer) && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenPage(page.slug)}
-                    className="font-semibold underline underline-offset-2"
-                  >
-                    {newer
-                      ? "Open it in the newest iteration that has it"
-                      : "Open the current page"}
-                  </button>
-                )}
-              </p>
-            )}
-            {page.summary && (
-              <p className="at-text-support mt-1 text-sm">{page.summary}</p>
-            )}
-            <div className="at-border-subtle mt-4 border-t pt-4">
-              <MarkdownViewer
-                content={page.body}
-                {...(shownSnapshot ? { snapshot: shownSnapshot } : {})}
-                {...(page.copy ? { readOnly: true } : {})}
-                onNavigatePage={(slug) => {
-                  if (isOwnPage(iter, slug)) {
-                    onNavigate?.(iter.id, slug);
-                  } else onOpenPage?.(slug);
-                }}
-              />
-            </div>
-          </article>
-        </div>
+        <ArchivedPage
+          iteration={iteration}
+          page={page}
+          playbook={playbook}
+          snapshot={snapshot}
+          onUnarchive={wayBack(iteration)(page.slug)}
+          onOpenIteration={() => onNavigate?.(iteration.id)}
+          onOpenInIteration={(slug) => onNavigate?.(iteration.id, slug)}
+          onOpenPage={onOpenPage}
+        />
       );
     }
   }
@@ -364,6 +307,7 @@ export function IterationsView({
                   selected={hoveredPageSlug === p.slug}
                   connected={connectedSlugs.has(p.slug)}
                   linkedCount={connections.get(p.slug)?.size ?? 0}
+                  isUnfinished={reasonIn(iter, p.slug) !== undefined}
                   onHover={(slug) => handleHover(slug ? `page:${slug}` : null)}
                   onSelect={() => onNavigate?.(iter.id, p.slug)}
                 />
@@ -421,9 +365,9 @@ export function IterationsView({
             </span>
           </div>
           <p className="at-text-support mt-1 text-xs">
-            Finished rounds of work, with the pages of each phase. A page that
-            other work still needed is there as a copy. Point at a page to see
-            which others are linked to it.
+            What was archived, with the pages of each phase. You can bring it
+            back. A page that other work still needed is there as a copy. Point
+            at a page to see which others are linked to it.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -437,14 +381,14 @@ export function IterationsView({
               All iterations
             </button>
           )}
-          {onCloseIteration && (
+          {onArchive && (
             <button
               type="button"
-              onClick={onCloseIteration}
+              onClick={() => onArchive()}
               className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
             >
               <Archive className="h-3.5 w-3.5" />
-              Close iteration
+              Archive
               {settledCount > 0 && ` (${settledCount} settled)`}
             </button>
           )}
@@ -454,8 +398,8 @@ export function IterationsView({
       {sorted.length === 0 ? (
         <div className="at-subtle border p-8 text-center text-xs">
           <p className="at-text-muted">
-            No iterations yet. When work is finished, close the iteration to
-            move its pages here.
+            No iterations yet. When work is finished, archive it to move its
+            pages here.
           </p>
         </div>
       ) : (
@@ -543,7 +487,7 @@ export function IterationsView({
                           {allPages.length} page
                           {allPages.length === 1 ? "" : "s"}
                         </span>
-                        <SavedBy names={{ Closed: iter.closedBy }} />
+                        <SavedBy names={{ Archived: iter.closedBy }} />
                       </div>
                       <p className="at-text-support mt-0.5 text-xs">
                         {iter.summary}
@@ -554,12 +498,25 @@ export function IterationsView({
 
                 {isOpen && (
                   <div className="at-border-subtle space-y-4 border-t p-5">
+                    {allPages.length === 0 && (
+                      <p className="at-text-support text-xs">
+                        All of its pages came back. It stays because they link
+                        to it.
+                      </p>
+                    )}
+                    {onUnarchive && allPages.length > 0 && (
+                      <UnarchiveButton
+                        label="Unarchive everything"
+                        onClick={() => onUnarchive({ iteration: iter.id })}
+                      />
+                    )}
                     {IterationExtras && (
                       <div className="empty:hidden">
                         <IterationExtras
                           iteration={iter}
                           records={records}
                           onOpenPage={(slug) => onNavigate?.(iter.id, slug)}
+                          unarchive={wayBack(iter)}
                         />
                       </div>
                     )}
@@ -611,6 +568,9 @@ export function IterationsView({
                                   connected={connectedSlugs.has(p.slug)}
                                   linkedCount={
                                     connections.get(p.slug)?.size ?? 0
+                                  }
+                                  isUnfinished={
+                                    reasonIn(iter, p.slug) !== undefined
                                   }
                                   onHover={(slug) =>
                                     handleHover(slug ? `page:${slug}` : null)

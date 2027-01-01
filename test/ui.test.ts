@@ -16,6 +16,7 @@ afterEach(async () => {
 
 const PROBLEM = "01-problem-brief";
 const browse = async (path: string) => {
+  for (const earlier of open.splice(0)) await earlier.close();
   const address = `/initiatives/first${path}`;
   const browser = await openBrowser(web.url, address, web.keys.admin.token);
   open.push(browser);
@@ -224,27 +225,40 @@ test("a rectangle on the screen makes the comment about what is under it", async
   });
 });
 
-test("closing an iteration moves the chosen pages, and leaves the others", async () => {
+test("archives pages with a reason, and brings them back unless a slug is taken", async () => {
   const before = (await snapshot()).pages;
   for (const { slug } of before) await web.useCases.savePage.deletePage(slug);
-  for (const title of ["Built", "Left"]) {
-    await web.useCases.savePage.upsertPage({
-      slug: title.toLowerCase(),
-      pageType: "note",
-      phase: "discuss",
-      title,
-      summary: "",
-      body: title,
+  const save = (title: string, more: object = {}) =>
+    web.useCases.savePage.upsertPage({
+      ...{ slug: title.toLowerCase(), pageType: "note", phase: "discuss" },
+      ...{ title, summary: "", body: title, ...more },
     });
-  }
-  const browser = await browse("/pages/built");
-  await browser.click(/^Close iteration/);
-  await browser.click("Other pages (2)");
-  await browser.click("Built");
+  await save("Slow", { phase: "discover", pageType: "problem-brief" });
+  await save("Left");
+  const pages = async () => (await snapshot()).pages.map((p) => p.slug).sort();
+
+  const browser = await browse("/views/chains");
+  await browser.click("Archive Slow");
+  await browser.fill("Why do you archive it anyway?", "Nobody needs it");
   await browser.fill("What this iteration was about (optional)", "The start");
-  await browser.click("Close with 1 page");
-  await until("closed", async () => (await snapshot()).pages.length === 1);
-  expect((await snapshot()).pages.map((p) => p.slug)).toEqual(["left"]);
+  await browser.click("Archive 1 page");
+  await until("archived", async () => (await pages()).length === 1);
   const [iteration] = await web.useCases.readContent.listIterations();
-  expect(iteration).toMatchObject({ summary: "The start" });
+  expect(iteration).toMatchObject({
+    ...{ summary: "The start" },
+    reasons: [{ page: "slow", reason: "Nobody needs it" }],
+  });
+
+  await save("Slow");
+  const later = await browse(`/iterations/${iteration?.id}`);
+  await later.sees("Archived unfinished: Nobody needs it");
+  await later.click("Unarchive Slow");
+  await later.sees("another page has the same slug now");
+  await later.click("Cancel");
+  await web.useCases.savePage.deletePage("slow");
+  await later.click("Unarchive Slow");
+  await later.sees("archived with a reason, which is removed");
+  await later.click("Unarchive 1 page");
+  await until("back", async () => (await pages()).length === 2);
+  expect(await web.useCases.readContent.listIterations()).toEqual([]);
 });

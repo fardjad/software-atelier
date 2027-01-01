@@ -28,7 +28,11 @@ import {
   TaskWaitNotice,
 } from "../../../../../client.ts";
 import { awaitedRecords } from "../../../../../model/index.ts";
-import { archivedPlanWork, stepAnchor } from "../../../model/chains/index.ts";
+import {
+  archivedPlanWork,
+  iterationOfPlanPage,
+  stepAnchor,
+} from "../../../model/chains/index.ts";
 import {
   GRILLING_MARK,
   grillingOf,
@@ -51,6 +55,7 @@ import { CarriesOut } from "../chains/chain-strip.tsx";
 import { planGrillingNotice } from "../grilling/grilling-status.tsx";
 import { PLAYBOOK } from "../shared/contributor.ts";
 import { RecordText } from "../shared/RecordText.tsx";
+import { FinishedPlan } from "./archived-plan.tsx";
 import {
   BuildReportBlock,
   RoundsOfReview,
@@ -112,7 +117,12 @@ const PLAN_STEP_BADGE: Record<
   },
 };
 
-export function ExecutablePlanBlock({
+export function ExecutablePlanBlock(props: BlockRenderProps) {
+  const over = iterationOfPlanPage(props.page, props.snapshot.iterations);
+  return over ? <FinishedPlan iteration={over} /> : <CurrentPlan {...props} />;
+}
+
+function CurrentPlan({
   page,
   snapshot,
   onReload,

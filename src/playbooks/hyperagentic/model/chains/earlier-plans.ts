@@ -1,10 +1,12 @@
 import {
+  type ArchivedGroup,
   type CollectionRecordsMap,
   type Iteration,
   type Page,
   pageFingerprint,
 } from "../../../../model/index.ts";
-import type { ExecutablePlan, PlanStep } from "../plans/index.ts";
+import { type MeasuredGoal, measuredGoal } from "../impact/index.ts";
+import { type ExecutablePlan, type PlanStep, stepsOf } from "../plans/index.ts";
 import {
   artifactsOf,
   type CameBack,
@@ -60,6 +62,55 @@ export function earlierPlanIn(iteration: Iteration): EarlierPlan | undefined {
   };
 }
 
+/** The steps of the plan in the iteration that were for a chain or a page. */
+export function earlierStepsFor(
+  { id, pages }: ArchivedGroup,
+  iteration: Iteration,
+): readonly PlanStep[] {
+  const { chains = [], pageSteps = {} } = artifactsOf(iteration);
+  const listed = new Set([
+    ...(chains.find((c) => c.problem === id)?.steps.map((s) => s.id) ?? []),
+    ...(pageSteps[id] ?? []),
+  ]);
+  const all = earlierPlanIn(iteration)?.steps ?? [];
+  const own = new Set(
+    stepsOf(all, (s) => pages.some((slug) => s.carriesOut?.includes(slug))),
+  );
+  return all.filter((s) => listed.has(s.id) || own.has(s));
+}
+
+/**
+ * A chain that was ready had results that count, whatever their time says. In another one, a
+ * result from before the work still shows how it was before.
+ */
+export function measuredSince(
+  group: ArchivedGroup,
+  iteration: Iteration,
+): string {
+  if (!iteration.reasons?.some((r) => r.page === group.id)) return "";
+  return (
+    earlierStepsFor(group, iteration)
+      .map((s) => s.completedAt ?? "")
+      .sort()
+      .at(-1) ?? ""
+  );
+}
+
+/** What the measures of an iteration came to, as its chains saw them. */
+export function archivedGoals(iteration: Iteration): readonly MeasuredGoal[] {
+  const { chains = [], measures = [] } = artifactsOf(iteration);
+  return measures.map((measure) => {
+    const since = chains
+      .filter((c) => c.pages.includes(measure.page))
+      .map(({ problem, pages }) =>
+        measuredSince({ id: problem, pages }, iteration),
+      )
+      .sort()
+      .at(-1);
+    return measuredGoal(measure, since ?? "", iteration.closedAt);
+  });
+}
+
 /** What earlier plans did for a chain or a page that came back, with the newest one at the end. */
 export function earlierWorkOf(
   page: string,
@@ -109,6 +160,16 @@ export const iterationOfPlanPage = (
         artifactsOf(it).cameBack?.some((c) => c.page === page.slug),
       )
     : undefined;
+
+export function whyPlanIsOver(
+  page: Pick<Page, "slug" | "pageType">,
+  iterations: readonly Iteration[],
+): string | null {
+  const over = iterationOfPlanPage(page, iterations);
+  return over
+    ? `The plan of this page is over. Iteration #${over.number} has it, and nothing can change it.`
+    : null;
+}
 
 /** The page of the current plan. One that came back is about the plan of its iteration. */
 export const planPageIn = <P extends Pick<Page, "slug" | "pageType">>(state: {

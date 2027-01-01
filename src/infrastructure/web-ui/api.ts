@@ -1,5 +1,9 @@
 import type { InitiativeSnapshot } from "../../application/index.ts";
-import type { RefusedInitiative } from "../../application/workspace/index.ts";
+import type {
+  RefusedInitiative,
+  Unarchived,
+  UnarchivePreview,
+} from "../../application/workspace/index.ts";
 import type {
   CollectionRecord,
   Comment,
@@ -136,7 +140,7 @@ function problemIn(detail: string): Error | null {
   }
 }
 
-/** Why the server refuses this person, in its own words. */
+/** Why the server refuses something, in its own words. */
 function refusalIn(detail: string): string | null {
   try {
     const { error } = JSON.parse(detail) as { readonly error?: unknown };
@@ -157,12 +161,9 @@ async function requestJson(url: string, init?: RequestInit): Promise<Response> {
     if (res.status === 409) throw new RevisionConflict(detail);
     const problem = problemIn(detail);
     if (problem) throw problem;
-    if ([401, 403, 503].includes(res.status)) {
-      const refusal = refusalIn(detail);
-      if (refusal) throw new Error(refusal);
-    }
     throw new Error(
-      `Request failed (${res.status}): ${detail || res.statusText}`,
+      refusalIn(detail) ??
+        `Request failed (${res.status}): ${detail || res.statusText}`,
     );
   }
   return res;
@@ -863,4 +864,30 @@ export async function archivePages(input: {
     body: JSON.stringify(input),
   });
   return (await res.json()) as Iteration;
+}
+
+/** Archived pages, or everything in an iteration. Pages that belong together come back together. */
+export type ToUnarchive =
+  { readonly pages: readonly string[] } | { readonly iteration: string };
+
+/** Brings pages back into their phases. */
+export async function unarchivePages(input: ToUnarchive): Promise<Unarchived> {
+  const res = await requestJson(initiativeUrl("/unarchive"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return (await res.json()) as Unarchived;
+}
+
+/** What would come back. Fails if something is in the way, and says what. */
+export async function previewUnarchive(
+  input: ToUnarchive,
+): Promise<UnarchivePreview> {
+  const res = await requestJson(initiativeUrl("/unarchive/preview"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return (await res.json()) as UnarchivePreview;
 }

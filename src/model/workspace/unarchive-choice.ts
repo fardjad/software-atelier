@@ -52,6 +52,13 @@ const hasLeftWith = (iteration: Iteration, slug: string): boolean => {
   return page !== undefined && !page.copy;
 };
 
+/** The iteration that a page comes back from: the newest one that it left with. */
+export const iterationToLeave = (
+  slug: string,
+  iterations: readonly Iteration[],
+): Iteration | undefined =>
+  [...iterations].sort(byTime).findLast((it) => hasLeftWith(it, slug));
+
 const slugOf = (dependency: string): string => dependency.replace(/^page:/, "");
 
 /** The groups and single pages of an iteration to bring back for these slugs, or all of them. */
@@ -109,7 +116,7 @@ function chosenGroups(
   }
   const slugsOf = new Map<Iteration, Set<string>>();
   for (const slug of wanted.pages) {
-    const from = iterations.findLast((it) => hasLeftWith(it, slug));
+    const from = iterationToLeave(slug, iterations);
     if (!from) {
       throw new Error(
         live.has(slug)

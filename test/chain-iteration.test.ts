@@ -5,10 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSnapshot } from "../src/client.ts";
 import { findPage } from "../src/infrastructure/shared/navigation.ts";
 import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
-import {
-  IterationsView,
-  isOwnPage,
-} from "../src/infrastructure/web-ui/workspace/IterationsView.tsx";
+import { isOwnPage } from "../src/infrastructure/web-ui/workspace/ArchivedPage.tsx";
+import { IterationsView } from "../src/infrastructure/web-ui/workspace/IterationsView.tsx";
 import {
   AtelierSearchIndex,
   buildSearchRecords,

@@ -28,7 +28,7 @@ const snapshot = {
   ...{ drift: { nodes: [] }, iterations: [], templates: [], signals: [] },
 };
 
-test("only a finished chain can be archived, and only where somebody can close iterations", () => {
+test("only a finished chain can be archived, and only where somebody may archive", () => {
   const show = (more: object) =>
     renderToStaticMarkup(
       createElement(ChainList, {
@@ -36,7 +36,7 @@ test("only a finished chain can be archived, and only where somebody can close i
         ...more,
       } as unknown as SidebarViewRenderProps),
     );
-  const html = show({ onCloseIteration: () => {} });
+  const html = show({ onArchive: () => {} });
   expect(html.split("Archive it")).toHaveLength(2);
   // A website that nobody can change has no dialog.
   expect(show({})).not.toContain("Archive it");

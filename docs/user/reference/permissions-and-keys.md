@@ -257,6 +257,7 @@ POST /api/initiatives/:initiative/signals/:id/release                           
 POST /api/initiatives/:initiative/signals/:id/send-again                                   send-work
 POST /api/initiatives/:initiative/signals/:id/send-waiting                                 send-work
 POST /api/initiatives/:initiative/unarchive                                                write
+POST /api/initiatives/:initiative/unarchive/preview                                        write
 GET /api/initiatives/:initiative/validation                                                read
 DELETE /api/key                                                                            public
 GET /api/key                                                                               public
