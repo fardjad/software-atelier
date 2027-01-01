@@ -66,7 +66,6 @@ import {
   clearInbox,
   deleteInboxItem,
   deleteInitiative,
-  deletePage,
   emitSignal,
   fetchDocsExplorer,
   fetchInitiatives,
@@ -128,6 +127,7 @@ import { onlyWaitsForSender, WaitingWork } from "./signals/WaitingWork.tsx";
 import { openSocket } from "./socket.ts";
 import { usePersistedState } from "./ui-storage.ts";
 import { ArchiveDialog } from "./workspace/ArchiveDialog.tsx";
+import { DeletePagesDialog } from "./workspace/DeletePagesDialog.tsx";
 import { DocsView } from "./workspace/DocsView.tsx";
 import {
   type FoundInitiatives,
@@ -331,6 +331,11 @@ export function App() {
     readonly page?: string | undefined;
   } | null>(null);
   const [unarchiving, setUnarchiving] = useState<ToUnarchive | null>(null);
+  const [deleting, setDeleting] = useState<{
+    readonly pages: readonly string[];
+    /** Phases that are hidden afterwards. */
+    readonly phases?: readonly string[];
+  } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<{
     readonly title: string;
     readonly description: string;
@@ -821,6 +826,11 @@ export function App() {
     const found = findPage(slug, snapshot);
     if (found) navigate(found.view, found.phase || activePhase);
   };
+
+  const hidePhases = (phases: readonly PhaseId[]) =>
+    patchInitiative({
+      enabledPhases: enabledPhases.filter((p) => !phases.includes(p)),
+    });
 
   const togglePhase = async (phase: PhaseId) => {
     const has = enabledPhases.includes(phase);
@@ -1346,22 +1356,7 @@ export function App() {
                 },
               });
             }}
-            onDeletePage={(slug) => {
-              const target = snapshot.pages.find((p) => p.slug === slug);
-              setPendingConfirm({
-                title: `Delete "${target?.title ?? slug}"?`,
-                description:
-                  "This deletes the page for good. To keep finished work, archive it instead.",
-                confirmLabel: "Delete page",
-                onConfirm: async () => {
-                  await deletePage(slug);
-                  if (nav.view.kind === "page" && nav.view.slug === slug) {
-                    navigate({ kind: "initiative-home" });
-                  }
-                  await load();
-                },
-              });
-            }}
+            onDeletePage={(slug) => setDeleting({ pages: [slug] })}
             onMovePage={handleMovePage}
             {...(playbookViews?.contextActions
               ? {
@@ -1429,36 +1424,17 @@ export function App() {
               });
             }}
             onBatchDelete={({ pages, phases }) => {
-              const parts: string[] = [];
               if (pages.length > 0) {
-                parts.push(
-                  `${pages.length} page${pages.length === 1 ? "" : "s"}`,
-                );
-              }
-              if (phases.length > 0) {
-                parts.push(
-                  `${phases.length} optional phase${phases.length === 1 ? "" : "s"}`,
-                );
+                setDeleting({ pages, phases });
+                return;
               }
               setPendingConfirm({
-                title: `Delete ${parts.join(" and ")}?`,
+                title: `Delete ${phases.length} optional phase${phases.length === 1 ? "" : "s"}?`,
                 description:
-                  pages.length > 0
-                    ? "This deletes the selected pages for good. To keep finished work, archive it instead."
-                    : "This hides the selected phases in this initiative. Their pages are kept, and you can show the phases again at any time.",
-                confirmLabel: `Delete (${pages.length + phases.length})`,
+                  "This hides the selected phases in this initiative. Their pages are kept, and you can show the phases again at any time.",
+                confirmLabel: `Delete (${phases.length})`,
                 onConfirm: async () => {
-                  for (const slug of pages) {
-                    await deletePage(slug);
-                  }
-                  if (phases.length > 0) {
-                    const phaseSet = new Set(phases);
-                    await patchInitiative({
-                      enabledPhases: enabledPhases.filter(
-                        (p) => !phaseSet.has(p),
-                      ),
-                    });
-                  }
+                  await hidePhases(phases);
                   await load();
                 },
               });
@@ -1752,10 +1728,7 @@ export function App() {
                     onSelectTarget={selectTargetForComment}
                     onFocusComment={focusCommentInSidebar}
                     onNavigatePage={openPage}
-                    onDeleted={() => {
-                      navigate({ kind: "initiative-home" });
-                      void load();
-                    }}
+                    onDelete={() => setDeleting({ pages: [activePage.slug] })}
                     renderBlock={renderBlock}
                   />
                 </div>
@@ -2402,7 +2375,8 @@ export function App() {
           uiFrozen ||
           newInitiativeOpen ||
           Boolean(newPagePhase) ||
-          Boolean(pendingConfirm)
+          Boolean(pendingConfirm) ||
+          Boolean(deleting)
         }
         activePhase={activePhase}
         snapshot={snapshot}
@@ -2444,6 +2418,37 @@ export function App() {
           onConfirm={async (request) => {
             await archivePages(request);
             setArchiving(null);
+            await load();
+          }}
+        />
+      )}
+
+      {deleting && (
+        <DeletePagesDialog
+          pages={deleting.pages}
+          phases={deleting.phases?.map((p) => phaseLabelOf(snapshot, p)) ?? []}
+          candidates={snapshot}
+          mayTakeDecisionBack={mayDo("decide")}
+          onArchive={
+            canArchive
+              ? (page) => {
+                  setDeleting(null);
+                  setArchiving({ page });
+                }
+              : undefined
+          }
+          onCancel={() => setDeleting(null)}
+          onDone={async ({ pages }) => {
+            const { phases = [] } = deleting;
+            setDeleting(null);
+            const { view } = nav;
+            if (
+              view.kind === "page" &&
+              pages.some((p) => p.slug === view.slug)
+            ) {
+              navigate({ kind: "initiative-home" });
+            }
+            if (phases.length > 0) await hidePhases(phases);
             await load();
           }}
         />

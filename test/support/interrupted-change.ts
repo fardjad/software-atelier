@@ -16,7 +16,7 @@ export const savePages = (useCases: UseCases) =>
           body: "New.",
         });
       }
-      await useCases.savePage.deletePage("gone");
+      await useCases.deletePages.deletePages({ pages: ["gone"] });
     }),
   );
 

@@ -27,7 +27,6 @@ import { SavedBy } from "../access/SavedBy.tsx";
 import { AgentChoice, WithAgentChoice } from "../agents/AgentChoice.tsx";
 import {
   type ClientSnapshot,
-  deletePage,
   emitSignal,
   RevisionConflict,
   reconcileArtifacts,
@@ -35,7 +34,6 @@ import {
 } from "../api.ts";
 import { addressHere } from "../browser-address.ts";
 import { AtelierLink } from "../components/AtelierLink.tsx";
-import { ConfirmDialog } from "../components/ConfirmDialog.tsx";
 import { HeadingLink } from "../components/HeadingLink.tsx";
 import { HoverTip, PAGE_STATE_HELP } from "../components/HoverTip.tsx";
 import { MarkdownViewer } from "../components/MarkdownViewer.tsx";
@@ -68,7 +66,8 @@ interface PageCardProps {
   readonly onSelectTarget: (target: CommentTarget) => void;
   readonly onFocusComment?: (commentId: string) => void;
   readonly onNavigatePage?: (slug: string) => void;
-  readonly onDeleted?: () => void;
+  /** Asks first. */
+  readonly onDelete?: (() => void) | undefined;
   readonly onReload?: () => void;
   readonly renderBlock?: (name: string, playbook?: string) => ReactNode;
   readonly onOpenView: (viewId: string, anchor: string) => void;
@@ -294,7 +293,7 @@ export function PageCard({
   onFocusComment,
   onNavigatePage,
   onOpenView,
-  onDeleted,
+  onDelete,
   onReload,
   renderBlock,
 }: PageCardProps) {
@@ -313,7 +312,6 @@ export function PageCard({
       )) ??
     true;
   const actions = offersActions ? template.actions : [];
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [conflictRevision, setConflictRevision] = useState<string | null>(null);
@@ -534,7 +532,7 @@ export function PageCard({
               <button
                 type="button"
                 title={`Delete "${page.title}"`}
-                onClick={() => setConfirmDeleteOpen(true)}
+                onClick={onDelete}
                 className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold"
                 aria-label={`Delete ${page.title}`}
               >
@@ -913,18 +911,6 @@ export function PageCard({
             return node ? <div key={block}>{node}</div> : null;
           });
         })()}
-
-      <ConfirmDialog
-        open={confirmDeleteOpen}
-        title={`Delete "${page.title}"?`}
-        description="This deletes the page for good. To keep finished work, archive it instead."
-        confirmLabel="Delete page"
-        onCancel={() => setConfirmDeleteOpen(false)}
-        onConfirm={() => {
-          setConfirmDeleteOpen(false);
-          void deletePage(page.slug).then(() => onDeleted?.());
-        }}
-      />
     </div>
   );
 }

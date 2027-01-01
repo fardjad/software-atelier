@@ -32,7 +32,7 @@ export async function setup() {
   });
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const page of (await useCases.readSnapshot.getSnapshot()).pages) {
-    await useCases.savePage.deletePage(page.slug);
+    await useCases.deletePages.deletePages({ pages: [page.slug] });
   }
   const page = (
     slug: string,
@@ -109,8 +109,8 @@ export async function setup() {
 export async function shared() {
   const all = await setup();
   const { useCases, page, settle } = all;
-  await useCases.savePage.deletePage("about-a");
-  await useCases.savePage.deletePage("about-b");
+  await useCases.deletePages.deletePages({ pages: ["about-a"] });
+  await useCases.deletePages.deletePages({ pages: ["about-b"] });
   await useCases.saveRecord.upsertRecord(
     "diagrams",
     { title: "Old", kind: "mermaid", mermaidSource: "graph TD; A-->B" },

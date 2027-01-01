@@ -123,7 +123,7 @@ describe("an extension", () => {
     const { issues } = await useCases.validate.validateInitiative();
     const found = new Set(issues.map((i) => i.foundBy));
     expect([...found].sort()).toEqual(["core", "reviews"]);
-    await useCases.savePage.deletePage("unfinished");
+    await useCases.deletePages.deletePages({ pages: ["unfinished"] });
   });
 
   test("changes the initiative that is named in its route, and not the open one", async () => {

@@ -50,6 +50,7 @@ import {
   archivedText,
   artifactContextText,
   cliList,
+  deletedText,
   driftText,
   finishText,
   initiativesText,
@@ -717,12 +718,21 @@ export async function runCommand(
     }
 
     case "page delete": {
-      const slug = values.slug ?? args[0];
-      if (!slug) throw new Error("Required: --slug <slug>");
-      await useCases.savePage.deletePage(slug);
+      const pages = [...args, ...(values.slug ? [values.slug] : [])];
+      if (pages.length === 0) throw new Error("Required: <slug>");
+      const { basis, chain: withGroups, preview } = values;
+      const input = {
+        pages,
+        withGroups,
+        ...(basis === undefined ? {} : { basis: JSON.parse(basis) }),
+      };
+      const { deletePages } = useCases;
+      const result = await (preview
+        ? deletePages.preview(input)
+        : deletePages.deletePages(input));
       await print(
-        () => JSON.stringify({ ok: true, slug }),
-        () => `Deleted page:${slug}.`,
+        () => JSON.stringify({ ok: true, preview, ...result }),
+        () => deletedText(result, preview),
       );
       break;
     }

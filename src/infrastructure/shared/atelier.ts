@@ -36,6 +36,7 @@ import {
   Archive,
   CheckVersions,
   ContentChanges,
+  DeletePages,
   ManageInitiatives,
   PHASES,
   parseChangeSet,
@@ -77,6 +78,7 @@ export interface UseCases {
   readonly reconcile: Reconcile;
   readonly archive: Archive;
   readonly unarchive: Unarchive;
+  readonly deletePages: DeletePages;
   readonly search: Search;
   readonly runOperation: RunOperation;
   readonly validate: Validate;
@@ -194,6 +196,12 @@ export function createUseCases(
     host: { changeSource, notify, author },
     playbooks: loadPlaybooks,
     records: saveRecord,
+  });
+  const deletePages = new DeletePages({
+    store: repo,
+    content,
+    host: { changeSource, notify, author },
+    playbooks: loadPlaybooks,
   });
   const unarchive = new Unarchive({
     store: repo,
@@ -401,6 +409,7 @@ export function createUseCases(
     reconcile,
     archive,
     unarchive,
+    deletePages,
     search,
     runOperation,
     validate,

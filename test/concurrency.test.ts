@@ -314,7 +314,7 @@ describe("concurrent writes", () => {
       ),
     ).rejects.toThrow("changed since revision");
 
-    await useCases.savePage.deletePage("p");
+    await useCases.deletePages.deletePages({ pages: ["p"] });
     await expect(
       useCases.savePage.upsertPage({
         ...pageInput,

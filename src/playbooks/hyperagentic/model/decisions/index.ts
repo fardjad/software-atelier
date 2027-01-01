@@ -25,6 +25,12 @@ export {
 export { groupByTopic, topicOf } from "./decision-topics.ts";
 export { PLAYBOOK_ID, roleIdOf } from "./id.ts";
 export { AWAITED_RECORDS, answerText, withAnswer } from "./questions.ts";
+export {
+  isOver,
+  isRemoved,
+  withoutProblems,
+  withoutReplacements,
+} from "./removal.ts";
 export { ASK_RESEARCHER } from "./research-guidance.ts";
 export { DECISION_RULE, QUESTION_RULE } from "./rules.ts";
 export {
@@ -37,6 +43,7 @@ export {
   type QuestionKind,
   type QuestionOption,
   questionSchema,
+  type Removal,
   type Replacement,
   type ReversalCost,
 } from "./schemas.ts";

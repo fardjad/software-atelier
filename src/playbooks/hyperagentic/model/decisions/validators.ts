@@ -6,6 +6,7 @@ import {
   recordArtifactId,
   type ValidationIssue,
 } from "../../../../model/index.ts";
+import { isOver } from "./removal.ts";
 import type { Decision } from "./schemas.ts";
 
 export const validateDecisionDependencies: PlaybookValidator = (input) => {
@@ -93,7 +94,7 @@ export const validateReplacedDecisionLinks: PlaybookValidator = (input) => {
     ({ from, to, kind }): ValidationIssue[] => {
       const old = dataOf(from);
       const isPage = to.startsWith("page:");
-      if (kind !== "explicit" || old?.status !== "replaced") return [];
+      if (kind !== "explicit" || !old || !isOver(old)) return [];
       if (!isPage && dataOf(to)?.status !== "accepted") return [];
       const by = old.replacement?.by;
       return [

@@ -6,7 +6,7 @@ import {
   type Page,
   pageArtifactId,
 } from "../../../../model/index.ts";
-import type { Decision, Question } from "../decisions/index.ts";
+import { type Decision, isOver, type Question } from "../decisions/index.ts";
 import {
   isImpactPage,
   type MeasuredGoal,
@@ -90,6 +90,18 @@ export const pagesOfChain = <P extends LinkedPage>(
   ...modelsOf(problem, pages),
   ...impactPagesOf(problem, pages),
 ];
+
+/** The slugs of the problems that a page belongs to. */
+export const chainsWithPage = (
+  slug: string,
+  pages: readonly LinkedPage[],
+): readonly string[] =>
+  pages
+    .filter(isProblem)
+    .map((p) => p.slug)
+    .filter((problem) =>
+      pagesOfChain(problem, pages).some((p) => p.slug === slug),
+    );
 
 /** The ids of the sources that at least one page names in `dependsOn`. */
 export const namedSourcesOf = (
@@ -247,9 +259,7 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
       .map((r) => r.data as unknown as Decision)
       .filter(
         (d) =>
-          d.status !== "replaced" &&
-          d.problems?.includes(slug) &&
-          !oldDecisions.has(d.id),
+          !isOver(d) && d.problems?.includes(slug) && !oldDecisions.has(d.id),
       );
     const { needsModel, needsImpact, needsImpactBy, noNewSteps } = ((
       records.chains ?? []

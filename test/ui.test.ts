@@ -227,7 +227,8 @@ test("a rectangle on the screen makes the comment about what is under it", async
 
 test("archives pages with a reason, and brings them back unless a slug is taken", async () => {
   const before = (await snapshot()).pages;
-  for (const { slug } of before) await web.useCases.savePage.deletePage(slug);
+  for (const { slug } of before)
+    await web.useCases.deletePages.deletePages({ pages: [slug] });
   const save = (title: string, more: object = {}) =>
     web.useCases.savePage.upsertPage({
       ...{ slug: title.toLowerCase(), pageType: "note", phase: "discuss" },
@@ -255,10 +256,37 @@ test("archives pages with a reason, and brings them back unless a slug is taken"
   await later.click("Unarchive Slow");
   await later.sees("another page has the same slug now");
   await later.click("Cancel");
-  await web.useCases.savePage.deletePage("slow");
+  await web.useCases.deletePages.deletePages({ pages: ["slow"] });
   await later.click("Unarchive Slow");
   await later.sees("archived with a reason, which is removed");
   await later.click("Unarchive 1 page");
   await until("back", async () => (await pages()).length === 2);
   expect(await web.useCases.readContent.listIterations()).toEqual([]);
+});
+
+test("a page is only deleted after a list of what goes with it", async () => {
+  for (const { slug } of (await snapshot()).pages) {
+    await web.useCases.deletePages.deletePages({ pages: [slug] });
+  }
+  const page = { summary: "", body: "Text" };
+  await web.useCases.savePage.upsertPage({
+    ...{ slug: "slow", pageType: "problem-brief", phase: "discover" },
+    ...{ ...page, title: "Slow" },
+  });
+  await web.useCases.saveRecord.upsertRecord(
+    "decisions",
+    { title: "Use a cache", verdict: "Yes", problems: ["slow"] },
+    "use-a-cache",
+  );
+  const browser = await browse("/views/chains");
+  await browser.click("Delete Slow");
+  await browser.sees("Decision Use a cache");
+  await browser.click("Archive instead");
+  await browser.sees("Why do you archive it anyway?");
+  await browser.click("Cancel");
+
+  await browser.click("Delete Slow");
+  await browser.click("Delete 1 page");
+  await until("deleted", async () => (await snapshot()).pages.length === 0);
+  expect((await snapshot()).records.decisions ?? []).toEqual([]);
 });

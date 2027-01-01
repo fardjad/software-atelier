@@ -55,7 +55,7 @@ async function setup(
   });
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const { slug } of (await useCases.readSnapshot.getSnapshot()).pages) {
-    await useCases.savePage.deletePage(slug);
+    await useCases.deletePages.deletePages({ pages: [slug] });
   }
   const page = (
     slug: string,
@@ -222,7 +222,7 @@ test("a finished chain says so, and an empty list says how to start", async () =
   expect(html).toContain("1 of 1 step done");
   expect(html).toContain("All chains are finished.");
 
-  await useCases.savePage.deletePage("slow");
+  await useCases.deletePages.deletePages({ pages: ["slow"] });
   expect(await show()).toContain("There is no problem yet.");
 });
 
@@ -286,7 +286,7 @@ describe("what a task says", () => {
     await page("the-plan", "executable-plan", "plan");
     await useCases.reconcile.markArtifactsReconciled();
     expect(await task()).toContain("leave its other steps");
-    await useCases.savePage.deletePage("the-plan");
+    await useCases.deletePages.deletePages({ pages: ["the-plan"] });
     const anew = await task();
     expect(anew).toContain("write the plan anew");
   });

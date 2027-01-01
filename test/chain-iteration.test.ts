@@ -184,7 +184,7 @@ describe("a discussion of two chains", () => {
     expect(await view("both")).toEqual({ kind: "page", slug: "both" });
     await problem("a");
     expect((await chain("a")).pages).toEqual(["a"]);
-    await useCases.savePage.deletePage("a");
+    await useCases.deletePages.deletePages({ pages: ["a"] });
     await useCases.saveRecord.deleteRecord("chains", "chain-a");
 
     await plan([step("t", ["b"])]);
@@ -208,7 +208,7 @@ describe("a discussion of two chains", () => {
       "drawing",
     );
     await useCases.saveRecord.deleteRecord("questions", "which");
-    await useCases.savePage.deletePage("both");
+    await useCases.deletePages.deletePages({ pages: ["both"] });
     const [it] = await useCases.readContent.listIterations();
     if (!it) throw new Error("No iteration");
     const copy = listIterationPages(it).find((p) => p.copy);

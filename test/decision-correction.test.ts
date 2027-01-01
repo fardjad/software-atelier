@@ -352,7 +352,7 @@ test("a page that is deleted, archived, or reconciled since then is left alone",
   await incorporate(["one", "two", "three"]);
   await useCases.archive.archive({ pages: ["three"] });
   await change("60 minutes");
-  await useCases.savePage.deletePage("two");
+  await useCases.deletePages.deletePages({ pages: ["two"] });
   await useCases.reconcile.markArtifactsReconciled(["page:one"]);
   await press(false);
   expect(await open()).toEqual([]);
@@ -445,7 +445,7 @@ test("Accept rejects an outdated correction preview when the affected pages chan
 
   const rec = await useCases.readContent.getRecord("decisions", "claims");
   // Page one is deleted after the browser rendered the preview listing ["one"]
-  await useCases.savePage.deletePage("one");
+  await useCases.deletePages.deletePages({ pages: ["one"] });
   const res = await app.request(
     "/api/initiatives/a/playbooks/hyperagentic/decisions/claims/accept",
     {

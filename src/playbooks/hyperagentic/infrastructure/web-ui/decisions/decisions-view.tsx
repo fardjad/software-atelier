@@ -32,12 +32,14 @@ import {
   doubtAbout,
   groupByTopic,
   hasOpenTask,
+  isOver,
   pagesWithEarlierVersion,
   topicOf,
 } from "../../../model/decisions/index.ts";
 import { CollectionLinkStrip } from "../shared/collection-link-strip.tsx";
 import { PLAYBOOK } from "../shared/contributor.ts";
 import { DecisionProblems } from "./decision-problems.tsx";
+import { RemovedWith } from "./removed-with.tsx";
 
 /** Says how a decision was approved, and whether Atelier could check that. */
 function DecisionApproval({
@@ -355,7 +357,7 @@ async function postDecision(
   throw new Error(failure.error ?? "This could not be saved.");
 }
 
-type DecisionFilter = DecisionCheck | "replaced" | "drifted";
+type DecisionFilter = DecisionCheck | "replaced" | "removed" | "drifted";
 
 const DECISION_CHECKS: readonly {
   readonly id: DecisionFilter;
@@ -381,6 +383,11 @@ const DECISION_CHECKS: readonly {
     id: "replaced",
     label: "Replaced",
     help: "These no longer apply, because a newer decision replaces them or because their work is finished. Agents do not follow them.",
+  },
+  {
+    id: "removed",
+    label: "Removed",
+    help: "Their pages were deleted, so these no longer apply. They are only here because something still points to them.",
   },
   {
     id: "drifted",
@@ -454,16 +461,17 @@ function DecisionsView({
   );
   const changedFor = (id: string) =>
     changedSources.get(recordArtifactId("decisions", id));
-  // A link to a replaced decision still opens it.
+  // A link to a decision that no longer applies still opens it.
   const linkedTo = window.location.hash.slice(1);
   const needs = (dec: Decision, wanted: typeof check) => {
-    const isReplaced = dec.status === "replaced";
     if (wanted === null) {
-      return !isReplaced || recordAnchor(dec.id) === linkedTo;
+      return !isOver(dec) || recordAnchor(dec.id) === linkedTo;
     }
-    if (wanted === "replaced") return isReplaced;
+    if (wanted === "replaced" || wanted === "removed") {
+      return dec.status === wanted;
+    }
     return wanted === "drifted"
-      ? !isReplaced && changedFor(dec.id) !== undefined
+      ? !isOver(dec) && changedFor(dec.id) !== undefined
       : checkNeededFor(dec) === wanted;
   };
   const tasks = snapshot.signals
@@ -527,8 +535,7 @@ function DecisionsView({
     <div className="mx-auto max-w-4xl space-y-3 pb-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold">
-          Decisions ({filtered.length}/
-          {all.filter((d) => d.status !== "replaced").length})
+          Decisions ({filtered.length}/{all.filter((d) => !isOver(d)).length})
         </h2>
         <div className="flex flex-wrap items-center gap-1">
           {DECISION_CHECKS.map((c) => (
@@ -648,6 +655,11 @@ function DecisionsView({
                             Replaced
                           </span>
                         )}
+                        {dec.status === "removed" && (
+                          <span className="at-text-muted border px-2 py-0.5 text-[11px] font-semibold">
+                            Removed
+                          </span>
+                        )}
                         {changedFor(dec.id) && (
                           <span
                             className="inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold"
@@ -714,6 +726,7 @@ function DecisionsView({
                         onNavigatePage={onNavigatePage}
                       />
                     )}
+                    {dec.removal && <RemovedWith removal={dec.removal} />}
                     {dec.replacement && (
                       <div className="at-border-subtle mt-2 border p-2 text-xs">
                         {dec.replacement.by && (

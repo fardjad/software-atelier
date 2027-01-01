@@ -20,6 +20,7 @@ export const DECISIONS_COLLECTION: CollectionSpec = {
   whatHappened: (after, before) => {
     const { status, approval, replacement } = after as unknown as Decision;
     const was = before as unknown as Decision | null;
+    if (status === "removed" && was?.status !== "removed") return "Removed";
     if (status === "replaced" && was?.status !== "replaced") return "Replaced";
     if (status === "accepted" && was?.status !== "accepted") return "Accepted";
     const confirmed = [approval, replacement?.approval].some(
@@ -38,7 +39,7 @@ export const DECISIONS_COLLECTION: CollectionSpec = {
   summarize: (raw) => {
     const d = raw as unknown as Decision;
     return {
-      title: `${d.title ?? d.id}${d.status === "replaced" ? " (replaced)" : ""}`,
+      title: `${d.title ?? d.id}${d.status === "replaced" || d.status === "removed" ? ` (${d.status})` : ""}`,
       searchText: [
         d.title,
         d.topic,
@@ -56,6 +57,8 @@ export const DECISIONS_COLLECTION: CollectionSpec = {
   },
 };
 
+const SECTIONS = { open: "Open", answered: "Answered", removed: "Removed" };
+
 export const QUESTIONS_COLLECTION: CollectionSpec = {
   id: "questions",
   label: "Questions",
@@ -65,8 +68,9 @@ export const QUESTIONS_COLLECTION: CollectionSpec = {
   validate: (data) =>
     questionSchema.parse(data) as unknown as Record<string, unknown>,
   whatHappened: (after, before) => {
-    const { answer } = after as unknown as Question;
+    const { answer, status } = after as unknown as Question;
     const was = before as unknown as Question | null;
+    if (status === "removed" && was?.status !== "removed") return "Removed";
     if (answer && answer.answeredAt !== was?.answer?.answeredAt) {
       return "Answered";
     }
@@ -85,7 +89,7 @@ export const QUESTIONS_COLLECTION: CollectionSpec = {
         .filter(Boolean)
         .join("\n"),
       phase: q.phase ?? "discuss",
-      sectionTitle: q.status === "open" ? "Open" : "Answered",
+      sectionTitle: SECTIONS[q.status] ?? SECTIONS.open,
     };
   },
 };

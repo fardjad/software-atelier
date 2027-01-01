@@ -1,6 +1,7 @@
 export { GRILLINGS_COLLECTION } from "./collections.ts";
 export {
   allOpenQuestions,
+  askedIn,
   changesOf,
   count,
   DEFAULT_ROUNDS,

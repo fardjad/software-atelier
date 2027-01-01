@@ -42,3 +42,14 @@ export interface RecordSaveContext extends DecisionContext {
   readonly iterations: readonly Iteration[];
   readonly records: CollectionRecordsMap;
 }
+
+export interface RecordDeleteContext {
+  readonly collection: string;
+  readonly record: CollectionRecord;
+  readonly pages: readonly Page[];
+  readonly iterations: readonly Iteration[];
+  readonly records: CollectionRecordsMap;
+  readonly comments: readonly Comment[];
+  /** Whether whoever deletes this may accept what is proposed and answer what agents ask. */
+  readonly mayDecide: boolean;
+}

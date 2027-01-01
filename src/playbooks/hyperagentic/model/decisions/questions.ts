@@ -44,7 +44,7 @@ export const answerText = ({ answer, options }: Question): string =>
 export const AWAITED_RECORDS: readonly AwaitedRecordSupport[] = [
   {
     collection: "questions",
-    isSettled: (record) => questionOf(record).status === "answered",
+    isSettled: (record) => questionOf(record).status !== "open",
     settledBy: (record) => questionOf(record).answer?.by,
     create: ({ title, text, options }: UserRequest) => ({
       phase: "discuss",

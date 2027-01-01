@@ -102,7 +102,7 @@ export * from "./workspace/page-groups.ts";
 export * from "./workspace/page-states.ts";
 export * from "./workspace/page-text.ts";
 export * from "./workspace/placeholders.ts";
-export type { DataUpgrade, RecordDeleteContext } from "./workspace/playbook.ts";
+export type { DataUpgrade } from "./workspace/playbook.ts";
 export * from "./workspace/revisions.ts";
 export type {
   CoreSearchRecordKind,

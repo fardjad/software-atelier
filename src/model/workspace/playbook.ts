@@ -3,24 +3,10 @@ import type {
   PlaybookTemplateDependency,
 } from "./alignment.ts";
 import type { ArchivePolicy } from "./archive.ts";
-import type {
-  CollectionRecord,
-  CollectionRecordsMap,
-  CollectionSpec,
-} from "./collections.ts";
+import type { CollectionSpec } from "./collections.ts";
 import type { PlaybookPhase } from "./completion.ts";
-import type { Iteration, Page, PhaseId } from "./initiative.ts";
+import type { PhaseId } from "./initiative.ts";
 import type { PageTemplate } from "./templates.ts";
-
-export interface RecordDeleteContext {
-  readonly collection: string;
-  readonly record: CollectionRecord;
-  readonly pages: readonly Page[];
-  readonly iterations: readonly Iteration[];
-  readonly records: CollectionRecordsMap;
-  /** Whether whoever deletes this may accept what is proposed and answer what agents ask. */
-  readonly mayDecide: boolean;
-}
 
 /** What a coding agent has to change in the stored data of the version before this one. */
 export interface DataUpgrade {
@@ -59,9 +45,4 @@ export interface WorkspaceBundle {
   readonly collections: readonly CollectionSpec[];
   readonly alignment?: AlignmentPolicy;
   readonly archive?: ArchivePolicy;
-  /**
-   * Runs before Core deletes a record, whichever way it is deleted. Throws an error that explains
-   * why the record cannot be deleted.
-   */
-  readonly checkRecordDelete?: (ctx: RecordDeleteContext) => void;
 }

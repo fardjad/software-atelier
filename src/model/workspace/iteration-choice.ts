@@ -143,25 +143,9 @@ export function checkIterationChoice(
   candidates: IterationCandidates,
   slugs: readonly string[],
 ): IterationChoice & { readonly unready: readonly Unready[] } {
-  const { pages, templates, pageGrouping } = candidates;
-  if (slugs.length === 0) {
-    throw new Error(`Choose at least one page. ${NOTHING}`);
-  }
+  const { pages, templates } = candidates;
   const pageOf = new Map(pages.map((p) => [p.slug, p]));
-  const unknown = slugs.find((slug) => !pageOf.has(slug));
-  if (unknown !== undefined) {
-    throw new Error(`The page "${unknown}" does not exist. ${NOTHING}`);
-  }
-  const all = pageGrouping?.groups ?? [];
-  const named = new Set(slugs);
-  const groupIds = new Set<string>();
-  const singles = new Set<string>();
-  for (const slug of slugs) {
-    const own = all.filter((g) => g.pages.includes(slug));
-    const chosen = own.filter((g) => named.has(g.id));
-    for (const { id } of chosen.length > 0 ? chosen : own) groupIds.add(id);
-    if (own.length === 0) singles.add(slug);
-  }
+  const { groupIds, singles } = groupsNamed(candidates, slugs);
   const main = [...groupIds, ...singles].flatMap((s) => pageOf.get(s) ?? []);
   const living = main.find((page) => staysInPhase(page, templates));
   if (living) {
@@ -177,6 +161,48 @@ export function checkIterationChoice(
       return missing ? [{ page: slug, title, missing }] : [];
     }),
   };
+}
+
+/** The pages that somebody deletes. A page that always stays in its phase only goes if it is named. */
+export function checkPagesToDelete(
+  candidates: IterationCandidates,
+  slugs: readonly string[],
+  withGroups: boolean,
+): { readonly pages: readonly Page[]; readonly kept: readonly Page[] } {
+  const { groupIds, singles } = groupsNamed(candidates, slugs);
+  if (!withGroups) {
+    return {
+      pages: candidates.pages.filter((p) => slugs.includes(p.slug)),
+      kept: [],
+    };
+  }
+  const { pages, copies } = choiceOf(candidates, groupIds, singles);
+  return { pages, kept: copies };
+}
+
+/** The groups of these pages, and the pages that are in none. */
+function groupsNamed(
+  { pages, pageGrouping }: IterationCandidates,
+  slugs: readonly string[],
+): { readonly groupIds: Set<string>; readonly singles: Set<string> } {
+  if (slugs.length === 0) {
+    throw new Error(`Choose at least one page. ${NOTHING}`);
+  }
+  const unknown = slugs.find((slug) => !pages.some((p) => p.slug === slug));
+  if (unknown !== undefined) {
+    throw new Error(`The page "${unknown}" does not exist. ${NOTHING}`);
+  }
+  const all = pageGrouping?.groups ?? [];
+  const names = new Set(slugs);
+  const groupIds = new Set<string>();
+  const singles = new Set<string>();
+  for (const slug of slugs) {
+    const own = all.filter((g) => g.pages.includes(slug));
+    const chosen = own.filter((g) => names.has(g.id));
+    for (const { id } of chosen.length > 0 ? chosen : own) groupIds.add(id);
+    if (own.length === 0) singles.add(slug);
+  }
+  return { groupIds, singles };
 }
 
 /** A page that stays, without its links to the pages that leave. */

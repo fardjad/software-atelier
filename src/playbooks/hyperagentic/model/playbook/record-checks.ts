@@ -2,11 +2,19 @@ import type {
   RecordDeleteContext,
   RecordSaveContext,
 } from "../../../../model/index.ts";
-import { archivedPlanWork, artifactsOf, checkChain } from "../chains/index.ts";
+import {
+  archivedPlanWork,
+  artifactsOf,
+  checkChain,
+  sourcesIn,
+  stillPointedTo,
+  textIn,
+} from "../chains/index.ts";
 import {
   checkDecisionDelete,
   checkDecisionSave,
   checkQuestionSave,
+  isRemoved,
 } from "../decisions/index.ts";
 import { withGrillingActors } from "../grilling/index.ts";
 import { checkMeasure } from "../impact/index.ts";
@@ -48,8 +56,28 @@ export function checkRecord(ctx: RecordSaveContext): RecordSaveContext["data"] {
   }
 }
 
+/** Something that was removed only stays for what still points to it. */
+function checkNothingPointsTo({
+  record,
+  records,
+  comments,
+  pages,
+}: RecordDeleteContext): void {
+  if (!isRemoved(record.data)) return;
+  const sources = [
+    ...sourcesIn(records, comments),
+    ...pages.map((p) => ({ name: `The page "${p.title}"`, text: textIn(p) })),
+  ];
+  const source = stillPointedTo([record], sources).get(record);
+  if (!source) return;
+  throw new Error(
+    `${source} still points to "${record.id}", so it stays as removed. Nothing was changed.`,
+  );
+}
+
 export const checkRecordDelete = (ctx: RecordDeleteContext): void => {
   checkDecisionDelete(ctx);
+  checkNothingPointsTo(ctx);
   if (ctx.collection === "plan")
     checkPlanDelete(ctx, archivedPlanWork(ctx.iterations));
 };

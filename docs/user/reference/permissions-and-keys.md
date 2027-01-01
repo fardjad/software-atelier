@@ -197,6 +197,8 @@ PATCH /api/initiatives/:initiative/comments/:id                                 
 POST /api/initiatives/:initiative/comments/:id/reply                                       comment
 POST /api/initiatives/:initiative/comments/:id/send-again                                  send-work
 POST /api/initiatives/:initiative/comments/send                                            send-work
+POST /api/initiatives/:initiative/delete-pages                                             write
+POST /api/initiatives/:initiative/delete-pages/preview                                     write
 DELETE /api/initiatives/:initiative/external-agents/:id                                    person
 PATCH /api/initiatives/:initiative/external-agents/:id                                     person
 DELETE /api/initiatives/:initiative/inbox                                                  write
@@ -205,7 +207,6 @@ POST /api/initiatives/:initiative/inbox/read                                    
 POST /api/initiatives/:initiative/open                                                     read
 GET /api/initiatives/:initiative/outline                                                   read
 POST /api/initiatives/:initiative/pages                                                    write
-DELETE /api/initiatives/:initiative/pages/:slug                                            write
 PATCH /api/initiatives/:initiative/pages/:slug/move                                        write
 POST /api/initiatives/:initiative/playbooks/hyperagentic/chains/:problem/close-gap         send-work
 POST /api/initiatives/:initiative/playbooks/hyperagentic/decisions/:id/accept              decide

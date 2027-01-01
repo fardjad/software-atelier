@@ -27,6 +27,11 @@ export {
   PHASES,
 } from "./content-changes.ts";
 export {
+  type DeletedPages,
+  DeletePages,
+  type DeletePagesInput,
+} from "./delete-pages/delete-pages.ts";
+export {
   InitiativeIdError,
   InitiativeNotFoundError,
   NoInitiativeError,

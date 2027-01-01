@@ -638,11 +638,6 @@ function createCoreApp(
     return c.json(moved);
   });
 
-  own.delete("/pages/:slug", needs("write"), async (c) => {
-    await useCases.savePage.deletePage(c.req.param("slug"));
-    return c.json({ ok: true });
-  });
-
   // Comments (Core)
   own.post("/comments", needs("comment"), async (c) => {
     const parsed = commentCreateSchema.parse(await c.req.json());
@@ -895,6 +890,20 @@ function createCoreApp(
   own.post("/unarchive/preview", needs("write"), async (c) => {
     const input = toUnarchive.parse(await c.req.json().catch(() => ({})));
     return c.json(await useCases.unarchive.preview(input));
+  });
+
+  const toDelete = z.object({
+    pages: z.array(z.string()),
+    withGroups: z.boolean().optional(),
+    basis,
+  });
+  own.post("/delete-pages", needs("write"), async (c) => {
+    const input = toDelete.parse(await c.req.json().catch(() => ({})));
+    return c.json(await useCases.deletePages.deletePages(input));
+  });
+  own.post("/delete-pages/preview", needs("write"), async (c) => {
+    const input = toDelete.parse(await c.req.json().catch(() => ({})));
+    return c.json(await useCases.deletePages.preview(input));
   });
 
   app.route(INITIATIVE_ROUTE, own);

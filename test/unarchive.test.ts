@@ -527,7 +527,7 @@ describe("the page of a plan that comes back", () => {
     expect(await current()).toBe("new-plan");
     // A new page can have the slug of an archived one.
     await all.useCases.archive.archive({ pages: ["the-plan"] });
-    await all.useCases.savePage.deletePage("new-plan");
+    await all.useCases.deletePages.deletePages({ pages: ["new-plan"] });
     await all.page("the-plan", "plan", "executable-plan");
     expect(await current()).toBe("the-plan");
   });

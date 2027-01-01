@@ -65,8 +65,8 @@ test("a phase that is turned on later has the same link", async () => {
   const page = await useCases.readContent.getPage("02-solution-direction");
   expect(page?.dependsOn).toEqual([PROBLEM]);
   // Without the problem, there is nothing to link to.
-  await useCases.savePage.deletePage("02-solution-direction");
-  await useCases.savePage.deletePage(PROBLEM);
+  await useCases.deletePages.deletePages({ pages: ["02-solution-direction"] });
+  await useCases.deletePages.deletePages({ pages: [PROBLEM] });
   await useCases.savePage.scaffoldMissingTemplates("discuss");
   const again = await useCases.readContent.getPage("02-solution-direction");
   expect(again?.dependsOn ?? []).toEqual([]);

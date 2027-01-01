@@ -1,7 +1,6 @@
 import {
   type ArchiveContext,
   type ArchiveResult,
-  type Page,
   selectRelevantCollectionRecords,
 } from "../../../../../model/index.ts";
 import {
@@ -20,35 +19,28 @@ import {
   planPageIn,
   stepFinder,
 } from "../../../model/chains/index.ts";
-import { decisionOfTask } from "../../../model/decisions/index.ts";
 import {
   type Grilling,
   grillingIdOf,
   grillingOf,
 } from "../../../model/grilling/index.ts";
-import {
-  MEASURE_ORIGIN,
-  MEASURES,
-  type Measure,
-  measuresOf,
-} from "../../../model/impact/index.ts";
+import { MEASURES, measuresOf } from "../../../model/impact/index.ts";
 import {
   type BuildReport,
   type ExecutablePlan,
   neededSteps,
   openStepsLeaving,
-  PLAN_STEP_ORIGIN,
   type PlanStep,
+  withoutPages,
 } from "../../../model/plans/index.ts";
 import { archiveApproval } from "../archive-approval.ts";
 import { shownRecords } from "../shown-records.ts";
+import { checkNobodyWorks, checkOrder } from "../work-in-progress.ts";
 import type { ArchiveChainsContext } from "./ports/context.ts";
 
 /** What an iteration keeps of the chains that are archived, and what leaves the plan with them. */
 
 type Data = Readonly<Record<string, unknown>>;
-
-const NOTHING = "Nothing was changed.";
 
 const archivedChainOf = (
   chain: ProblemChain,
@@ -100,60 +92,6 @@ function isAboutSteps(
   const closed = iterations.map((i) => i.closedAt).sort();
   const lastClosed = closed.at(-1) ?? "";
   return steps.some((s) => (s.completedAt ?? lastClosed) <= writtenAt);
-}
-
-/** Names whatever an agent works on in these chains, or is about to. */
-function checkNobodyWorks(
-  ctx: Pick<ArchiveChainsContext, "openTasks" | "records">,
-  archived: {
-    readonly pages: readonly Page[];
-    readonly steps: readonly PlanStep[];
-    readonly measures: readonly Measure[];
-    readonly chains: readonly ProblemChain[];
-  },
-): void {
-  const decisions = archived.chains.flatMap((c) => c.decisions);
-  for (const task of ctx.openTasks) {
-    const { kind, id } = task.origin ?? {};
-    const step =
-      kind === PLAN_STEP_ORIGIN && archived.steps.find((s) => s.id === id);
-    const measure =
-      kind === MEASURE_ORIGIN && archived.measures.find((m) => m.id === id);
-    const decision = decisions.find((d) => d.id === decisionOfTask(task));
-    const what =
-      (step && `step "${step.title}"`) ||
-      (measure && `measure "${measure.name}"`) ||
-      (decision && `decision "${decision.title}"`);
-    if (what) {
-      throw new Error(
-        `An agent works on the ${what}, or is about to. Wait until the task ${task.id} is done, or withdraw it. ${NOTHING}`,
-      );
-    }
-  }
-  const grilled = archived.pages.find(
-    (p) => grillingOf(ctx.records, p.slug)?.status === "running",
-  );
-  if (grilled) {
-    throw new Error(
-      `The page "${grilled.slug}" is being grilled. Stop the grilling, or wait until it ends. ${NOTHING}`,
-    );
-  }
-}
-
-/** A step that stays would wait for one that nobody does any more. */
-function checkOrder(
-  steps: readonly PlanStep[],
-  leaving: readonly PlanStep[],
-): void {
-  for (const step of steps) {
-    if (step.status === "done" || leaving.includes(step)) continue;
-    const before = leaving.find((s) => step.dependsOn?.includes(s.id));
-    if (before) {
-      throw new Error(
-        `The step "${step.title}" stays in the plan, and it depends on the step "${before.title}", which is not done and would leave the plan. Change the plan first, or archive both. ${NOTHING}`,
-      );
-    }
-  }
 }
 
 export async function archiveChains(
@@ -209,10 +147,15 @@ export async function archiveChains(
   const chainSteps = chains.flatMap((c) => c.steps);
 
   checkNobodyWorks(ctx, {
-    ...{ chains, measures, pages: archivedPages },
+    ...{ measures, pages: archivedPages },
     steps: [...chainSteps, ...openSteps],
+    decisions: chains.flatMap((c) => c.decisions),
   });
-  checkOrder(plan?.steps ?? [], openSteps);
+  checkOrder(
+    plan?.steps ?? [],
+    openSteps,
+    "would leave the plan. Change the plan first, or archive both.",
+  );
   const approval =
     ctx.unready.length > 0
       ? archiveApproval(ctx, "archive something that is not ready")
@@ -287,7 +230,11 @@ export async function archiveChains(
       ...plan,
       steps: plan.steps
         .filter((s) => !leavesPlan(s) && !openSteps.includes(s))
-        .map((s) => (s.status === "done" ? s : withoutPages(s, leaving))),
+        .map((s) =>
+          s.status === "done"
+            ? s
+            : withoutPages(s, (page) => leaving.has(page)),
+        ),
       archivedSteps: [
         ...(plan.archivedSteps ?? []),
         ...plan.steps.filter(leavesPlan),
@@ -347,12 +294,6 @@ export async function archiveChains(
 
 /** Atelier counts each archived step as done, whatever its status says. */
 const asDone = (step: PlanStep): PlanStep => ({ ...step, status: "done" });
-
-/** A step that stays no longer carries out pages that left. Another page can get their slugs. */
-const withoutPages = (step: PlanStep, gone: ReadonlySet<string>): PlanStep =>
-  step.carriesOut?.some((page) => gone.has(page))
-    ? { ...step, carriesOut: step.carriesOut.filter((page) => !gone.has(page)) }
-    : step;
 
 /** The plan with these steps only. Undefined if it did nothing for what is archived. */
 function earlierPlanOf(

@@ -41,20 +41,19 @@ export const openQuestions = (
 ): readonly string[] =>
   withoutAnswer(grilling.rounds.at(-1)?.questions ?? [], records);
 
+/** The ids of all questions that this grilling or an earlier one of the page asked. */
+export const askedIn = (grilling: Grilling): readonly string[] => [
+  ...new Set([
+    ...(grilling.earlierQuestions ?? []),
+    ...grilling.rounds.flatMap((r) => r.questions),
+  ]),
+];
+
 /** All questions without an answer that this grilling or an earlier one of the page asked. */
 export const allOpenQuestions = (
   grilling: Grilling,
   records: CollectionRecordsMap,
-): readonly string[] =>
-  withoutAnswer(
-    [
-      ...new Set([
-        ...(grilling.earlierQuestions ?? []),
-        ...grilling.rounds.flatMap((r) => r.questions),
-      ]),
-    ],
-    records,
-  );
+): readonly string[] => withoutAnswer(askedIn(grilling), records);
 
 /** Who does the next round. A fresh agent checks once the interview has nothing left to ask. */
 export function nextPart({ rounds }: Grilling): GrillingPart {

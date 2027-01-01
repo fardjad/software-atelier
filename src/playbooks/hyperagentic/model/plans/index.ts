@@ -40,7 +40,12 @@ export {
   WRITTEN_PLAN_FIELDS,
   WRITTEN_STEP_FIELDS,
 } from "./schemas.ts";
-export { type ArchivedPlanWork, carriesOut, stepsOf } from "./step-work.ts";
+export {
+  type ArchivedPlanWork,
+  carriesOut,
+  stepsOf,
+  withoutPages,
+} from "./step-work.ts";
 export { EXECUTABLE_PLAN_TEMPLATE } from "./templates.ts";
 export {
   archivedAssessmentUpgrade,

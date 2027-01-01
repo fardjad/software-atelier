@@ -14,6 +14,11 @@ export {
   validatorsOf,
 } from "./bundles.ts";
 export type {
+  DeleteEffect,
+  DeletePagesContext,
+  DeletePagesResult,
+} from "./delete-hook.ts";
+export type {
   JsonSchema,
   Operation,
   OperationContext,
@@ -26,7 +31,11 @@ export {
   type PlaybookSidebarViewManifest,
   resolvePlaybook,
 } from "./playbook.ts";
-export type { DecisionContext, RecordSaveContext } from "./record-save.ts";
+export type {
+  DecisionContext,
+  RecordDeleteContext,
+  RecordSaveContext,
+} from "./record-save.ts";
 export {
   evaluateValidation,
   missingPlaybook,

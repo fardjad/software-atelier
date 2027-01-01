@@ -4,6 +4,7 @@ import type {
   RecordSaveContext,
 } from "../../../../model/index.ts";
 import { answerText, labelsOf } from "./questions.ts";
+import { isRemoved } from "./removal.ts";
 import {
   type Approval,
   approvalSchema,
@@ -31,7 +32,16 @@ export function checkQuestionSave(
   isArchived: () => boolean,
 ): Data {
   checkArchivedId(ctx, isArchived, "question");
-  const checked = recordWhereAsked({ ...ctx, data: recordWhereAnswered(ctx) });
+  if (isRemoved(ctx.data) || isRemoved(ctx.previous?.data)) {
+    throw new Error(
+      "A question is only removed when its page is deleted, and nobody can change it then. Ask a new one.",
+    );
+  }
+  const { removal: _claimed, ...data } = ctx.data;
+  const checked = recordWhereAsked({
+    ...ctx,
+    data: recordWhereAnswered({ ...ctx, data }),
+  });
   if (!ctx.mayDecide) {
     checkDecidesNothing(ctx.previous?.data, checked, answeredIn);
   }
@@ -121,8 +131,10 @@ function checkDecision(ctx: RecordSaveContext): Data {
   const {
     approval: given,
     replacement,
+    removal: _claimed,
     ...data
-  } = ctx.data as Data & Partial<Pick<Decision, "approval" | "replacement">>;
+  } = ctx.data as Data &
+    Partial<Pick<Decision, "approval" | "replacement" | "removal">>;
   const previous = ctx.previous?.data as Partial<Decision> | undefined;
   // Decisions were accepted by default when they were saved without a status.
   const wasAccepted =
@@ -130,17 +142,18 @@ function checkDecision(ctx: RecordSaveContext): Data {
   const status =
     ctx.input.status ??
     (wasAccepted ? "accepted" : (previous?.status ?? "proposed"));
+  if (status === "removed") return keepRemoved(data, previous);
   if (status === "replaced") {
     return replaceDecision(ctx, data, previous, replacement);
   }
   if (status !== "accepted") return { ...data, status };
   if (
-    previous?.status === "replaced" &&
+    (previous?.status === "replaced" || previous?.status === "removed") &&
     given &&
     refersToSame(given, previous.approval)
   ) {
     throw new Error(
-      "This approval is from before the decision was replaced. Using it again needs a new one.",
+      `This approval is from before the decision was ${previous.status}. Using it again needs a new one.`,
     );
   }
 
@@ -205,7 +218,7 @@ function checkNoWork(ctx: RecordSaveContext, checked: Data): Data {
       ? { noWorkApproval: previous.noWorkApproval }
       : {}),
   };
-  if (data.status === "replaced") return kept;
+  if (data.status === "replaced" || data.status === "removed") return kept;
   const wasAccepted =
     previous !== undefined && (previous.status ?? "accepted") === "accepted";
   if (!wasAccepted || previous.verdict?.trim() !== data.verdict?.trim()) {
@@ -244,6 +257,28 @@ function checkNoWork(ctx: RecordSaveContext, checked: Data): Data {
   return { ...data, noWorkApproval };
 }
 
+/** Only deleting a page removes a decision. What it said stays as it was. */
+function keepRemoved(
+  data: Data,
+  previous: Partial<Decision> | undefined,
+): Data {
+  if (
+    previous?.status !== "removed" ||
+    previous.verdict?.trim() !== String(data.verdict).trim()
+  ) {
+    throw new Error(
+      "A decision is only removed when its page is deleted, and its verdict stays then. To say that it no longer applies, replace it.",
+    );
+  }
+  const { approval, replacement, removal } = previous;
+  return {
+    ...{ ...data, status: "removed" },
+    ...(approval ? { approval } : {}),
+    ...(replacement ? { replacement } : {}),
+    ...(removal ? { removal } : {}),
+  };
+}
+
 /** Marks an accepted decision as replaced. Only the user decides that, as with accepting one. */
 function replaceDecision(
   ctx: RecordSaveContext,
@@ -252,7 +287,11 @@ function replaceDecision(
   given: Partial<Replacement> | undefined,
 ): Data {
   const status = "replaced";
-  if (!previous || previous.status === "proposed") {
+  if (
+    !previous ||
+    previous.status === "proposed" ||
+    previous.status === "removed"
+  ) {
     throw new Error(
       "Only an accepted decision can be replaced. Delete a proposal that is not needed any more.",
     );

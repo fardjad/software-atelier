@@ -93,7 +93,7 @@ export class SaveRecord {
       const existing = await this.#store.getRecord(collection, id);
       if (!existing) return { deleted: false };
       const { mayDecide } = await this.#host.author();
-      const { playbook, pages, iterations, records } =
+      const { playbook, pages, iterations, records, comments } =
         await this.#content.snapshot();
       this.#playbooks.activeBundle(playbook.id)?.checkRecordDelete?.({
         collection,
@@ -101,6 +101,7 @@ export class SaveRecord {
         pages,
         iterations,
         records,
+        comments,
         mayDecide,
       });
       await this.#store.deleteRecord(collection, id);

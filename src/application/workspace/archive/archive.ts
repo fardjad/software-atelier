@@ -6,7 +6,6 @@ import {
   type Iteration,
   type IterationChoice,
   type IterationPage,
-  isTaskFinal,
   type PhaseId,
   pageArtifactId,
   type RemovedLinks,
@@ -19,6 +18,7 @@ import {
   withoutLinksTo,
 } from "../../../model/index.ts";
 import { dependencyInput } from "../dependencies.ts";
+import { checkNobodyWorksOn, openTasksOf } from "../work-on-pages.ts";
 import type { ArchiveContent, ArchiveState } from "./ports/content.ts";
 import type { ArchiveHost } from "./ports/host.ts";
 import type { ArchivePlaybooks } from "./ports/playbooks.ts";
@@ -72,20 +72,10 @@ export class Archive {
           `Only somebody with the permission \`decide\` can archive what is not ready. ${NOTHING}\n${listOf(choice.unready)}`,
         );
       }
-      const openTasks = snap.signals
-        .flatMap((s) => s.tasks)
-        .filter((t) => !isTaskFinal(t));
+      const openTasks = openTasksOf(snap.signals);
       const { pages: leaving, copies, groups, unready } = choice;
       const archived = [...leaving, ...copies];
-      const busy = openTasks.find(
-        ({ target }) =>
-          target?.kind === "page" && archived.some((p) => p.slug === target.id),
-      );
-      if (busy) {
-        throw new Error(
-          `An agent works on the page "${busy.target?.id}", or is about to. Wait until the task ${busy.id} is done, or withdraw it. ${NOTHING}`,
-        );
-      }
+      checkNobodyWorksOn(archived, openTasks);
       const leavingSlugs = new Set(leaving.map((p) => p.slug));
       const remainingPages = snap.pages.filter(
         (p) => !leavingSlugs.has(p.slug),

@@ -24,6 +24,7 @@ export function checkNeededFor({
   "status" | "approval" | "noWorkApproval" | "replacement"
 >): DecisionCheck | null {
   if (status === "proposed") return "proposed";
+  if (status === "removed") return null;
   if (status === "replaced") {
     return replacement && doubtAbout(replacement.approval) ? "reported" : null;
   }
@@ -56,8 +57,11 @@ export function decisionContent(
 export function whyNotAccepted(
   data: Readonly<Record<string, unknown>>,
 ): string | null {
-  const { status, replacement } = data as Partial<Decision>;
+  const { status, replacement, removal } = data as Partial<Decision>;
   if (status === "accepted") return null;
+  if (status === "removed") {
+    return `It was removed with the page "${removal?.page ?? ""}".`;
+  }
   if (status !== "replaced") {
     return "It is only proposed. The user has to accept it first.";
   }

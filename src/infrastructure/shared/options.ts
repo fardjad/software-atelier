@@ -59,6 +59,8 @@ export const OPTIONS = {
     keep: { type: "string", multiple: true },
     reason: { type: "string", multiple: true },
     basis: { type: "string" },
+    chain: { type: "boolean", default: false },
+    preview: { type: "boolean", default: false },
     body: { type: "string" },
     id: { type: "string" },
     collection: { type: "string" },

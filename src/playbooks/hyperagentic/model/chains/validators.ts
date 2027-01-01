@@ -5,7 +5,7 @@ import {
   recordArtifactId,
   type ValidationIssue,
 } from "../../../../model/index.ts";
-import type { Decision } from "../decisions/index.ts";
+import { type Decision, isOver } from "../decisions/index.ts";
 import type { ExecutablePlan } from "../plans/index.ts";
 import type { Chain, DeclarativeSvgSpec, Diagram } from "./schemas.ts";
 
@@ -272,8 +272,9 @@ export const validateChainLinks: PlaybookValidator = (input) => {
     ];
   });
   const decisions = (input.records?.decisions ?? []).flatMap((rec) => {
-    const { title, status, problems, noWork } = rec.data as unknown as Decision;
-    if (status === "replaced") return [];
+    const decision = rec.data as unknown as Decision;
+    const { title, problems, noWork } = decision;
+    if (isOver(decision)) return [];
     const artifactId = recordArtifactId("decisions", rec.id);
     return [
       ...missing(problems, artifactId, `Decision "${title}"`, "problems"),

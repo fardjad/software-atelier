@@ -18,7 +18,7 @@ async function setup() {
   const useCases = openAsSam(dir, events);
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const page of (await useCases.readSnapshot.getSnapshot()).pages) {
-    await useCases.savePage.deletePage(page.slug);
+    await useCases.deletePages.deletePages({ pages: [page.slug] });
   }
   const add = (
     slug: string,

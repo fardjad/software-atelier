@@ -22,6 +22,7 @@ export {
   type ChainState,
   chainPages,
   chainsOf,
+  chainsWithPage,
   impactPagesOf,
   modelsOf,
   namedSourcesOf,
@@ -99,3 +100,4 @@ export {
 } from "./templates.ts";
 export { sourceBlockUpgrade, sourceExtensionUpgrade } from "./upgrades.ts";
 export { validateChainLinks, validateDiagramsAndEmbeds } from "./validators.ts";
+export { sourcesIn, stillPointedTo, textIn } from "./what-points-to.ts";

@@ -1,8 +1,8 @@
 import { type Approval, resolveApproval } from "../../model/decisions/index.ts";
 
 /**
- * Where the user decided to archive what is not ready, or to take such a reason back. In the
- * browser, they do it themselves.
+ * Where the user decided to archive what is not ready, to take such a reason back, or to delete a
+ * decision with its page. In the browser, they do it themselves.
  */
 export function archiveApproval(
   ctx: Parameters<typeof resolveApproval>[1] & { readonly basis?: unknown },

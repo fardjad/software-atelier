@@ -6,7 +6,7 @@ import type {
 } from "../../../../model/index.ts";
 
 export type ReversalCost = "cheap" | "one-way";
-export type DecisionStatus = "proposed" | "accepted" | "replaced";
+export type DecisionStatus = "proposed" | "accepted" | "replaced" | "removed";
 
 /** What the user said when they accepted a decision. */
 export interface Approval {
@@ -53,6 +53,18 @@ const replacementSchema = z.object({
   approval: approvalSchema.optional(),
 });
 
+/** That the last page to which a decision or a question belonged was deleted. Atelier sets it. */
+export interface Removal {
+  readonly at: string;
+  readonly by?: ActorRef;
+  /** The title of the page. */
+  readonly page: string;
+  /** Where the user decided that. Only for a decision that was accepted. */
+  readonly approval?: Approval;
+}
+
+const removalSchema = z.custom<Removal>().optional();
+
 export interface Decision {
   readonly id: string;
   readonly title: string;
@@ -64,6 +76,8 @@ export interface Decision {
   readonly approval?: Approval;
   /** Only on replaced decisions. */
   readonly replacement?: Replacement;
+  /** Only on removed decisions, which stay because something still points to them. */
+  readonly removal?: Removal;
   /** The slugs of the problems that this decision is about. */
   readonly problems?: readonly string[];
   /** True if these problems need no work, so their chains end with this decision. */
@@ -87,9 +101,12 @@ export const decisionSchema = z.object({
   verdict: z.string().min(1),
   rationale: z.string().default(""),
   reversalCost: z.enum(["cheap", "one-way"]).default("cheap"),
-  status: z.enum(["proposed", "accepted", "replaced"]).default("proposed"),
+  status: z
+    .enum(["proposed", "accepted", "replaced", "removed"])
+    .default("proposed"),
   approval: approvalSchema.optional(),
   replacement: replacementSchema.optional(),
+  removal: removalSchema,
   problems: z.array(z.string().trim().min(1)).optional(),
   noWork: z.boolean().optional(),
   noWorkApproval: approvalSchema.optional(),
@@ -124,7 +141,9 @@ export interface Question {
   readonly kind: QuestionKind;
   readonly reversalCost: "cheap" | "one-way";
   readonly options: readonly QuestionOption[];
-  readonly status: "open" | "answered";
+  /** A removed one waits for no answer. It stays because something still points to it. */
+  readonly status: "open" | "answered" | "removed";
+  readonly removal?: Removal;
   readonly answer?: {
     readonly selectedOptionIds: readonly string[];
     readonly freeText: string;
@@ -169,7 +188,8 @@ export const questionSchema = z.object({
       }),
     )
     .default([]),
-  status: z.enum(["open", "answered"]).default("open"),
+  status: z.enum(["open", "answered", "removed"]).default("open"),
+  removal: removalSchema,
   answer: z
     .object({
       selectedOptionIds: z.array(z.string()),

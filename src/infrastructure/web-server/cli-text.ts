@@ -5,7 +5,10 @@
 
 import type { InitiativeSnapshot } from "../../application/extending/index.ts";
 import type { FinishOutcome } from "../../application/signals/index.ts";
-import type { Unarchived } from "../../application/workspace/index.ts";
+import type {
+  DeletedPages,
+  Unarchived,
+} from "../../application/workspace/index.ts";
 import {
   type CollectionRecord,
   type Comment,
@@ -388,6 +391,51 @@ export const unarchivedText = ({
         ]
       : []),
   ].join("\n");
+
+const OUTCOMES: readonly (readonly [
+  DeletedPages["effects"][number]["outcome"],
+  string,
+])[] = [
+  ["deleted", "Deleted"],
+  ["removed", "Marked as removed"],
+  ["kept", "Stays"],
+  ["restored", "Applies again"],
+];
+
+export const deletedText = (
+  { pages, keptPages, effects, needsBasis }: DeletedPages,
+  isPreview: boolean,
+): string => {
+  const all = [
+    ...pages.map(({ slug, title }) => ({
+      ...{ kind: "Page", title: `${title}" (${slug})`, because: undefined },
+      outcome: "deleted",
+    })),
+    ...keptPages.map(({ slug, title }) => ({
+      ...{ kind: "Page", title: `${title}" (${slug})`, outcome: "kept" },
+      because: "Something else needs it",
+    })),
+    ...effects.map((e) => ({ ...e, title: `${e.title}"` })),
+  ];
+  return [
+    ...(isPreview ? ["Nothing was changed. This would happen:"] : []),
+    ...OUTCOMES.flatMap(([outcome, label]) => {
+      const lines = all.filter((e) => e.outcome === outcome);
+      return lines.length === 0
+        ? []
+        : [
+            `${label}:`,
+            ...lines.map(
+              ({ kind, title, because }) =>
+                `- ${kind} "${title}${because ? `. ${because}.` : ""}`,
+            ),
+          ];
+    }),
+    ...(isPreview && needsBasis
+      ? ["The user accepted some of this, so it needs --basis."]
+      : []),
+  ].join("\n");
+};
 
 // --- Saved ---
 

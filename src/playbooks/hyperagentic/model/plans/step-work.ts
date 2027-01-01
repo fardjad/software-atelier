@@ -44,6 +44,15 @@ export function stepsOf(
   return all.filter((step) => counts(step, new Set()));
 }
 
+/** A step that stays no longer carries out pages that are gone. Another page can get their slugs. */
+export const withoutPages = (
+  step: PlanStep,
+  isGone: (page: string) => boolean,
+): PlanStep =>
+  step.carriesOut?.some(isGone)
+    ? { ...step, carriesOut: step.carriesOut.filter((p) => !isGone(p)) }
+    : step;
+
 /** Whether a step carries out this page, and not an archived one that had the same slug. */
 export const carriesOut = (
   step: PlanStep,

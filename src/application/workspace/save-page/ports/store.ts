@@ -8,7 +8,6 @@ export interface PageStore {
     }
   >;
   savePage(page: Page): Promise<void>;
-  deletePage(slug: string): Promise<void>;
   getDependencyBaseline(): Promise<DependencyBaseline>;
   saveDependencyBaseline(baseline: DependencyBaseline): Promise<void>;
 }

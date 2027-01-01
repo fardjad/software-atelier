@@ -114,6 +114,24 @@ test("a step and one that depends on it wait for an answer while another finishe
   expect(await claim()).toBeNull();
 });
 
+test("a step goes on if the page with its question is deleted", async () => {
+  const { useCases, steps, claim, start } = await setup();
+  await useCases.savePage.upsertPage({
+    ...{ slug: "asks", pageType: "note", phase: "discuss", title: "Asks" },
+    ...{ summary: "", body: "[[hyperagentic:question:q1]]" },
+  });
+  const { finish } = await start();
+  await finish(["a"], "waiting");
+  await finish(["b", "c"], "skipped", "Step a waits");
+  expect(await claim()).toBeNull();
+
+  await useCases.deletePages.deletePages({ pages: ["asks"] });
+  const q1 = await useCases.readContent.getRecord("questions", "q1");
+  expect(q1?.data.status).toBe("removed");
+  expect((await claim())?.tasks.map((i) => i.target?.id)).toEqual(["a"]);
+  expect((await steps()).a?.status).toBe("pending");
+});
+
 test("a failed step shows its reason and runs again, and a dependent step is skipped", async () => {
   const { useCases, steps, execute, start } = await setup();
   const { signal, finish } = await start();

@@ -408,7 +408,7 @@ describe("the disk", () => {
     await useCases.contentChanges.inInitiative("a", () =>
       useCases.store.runExclusive(async () => {
         await useCases.savePage.upsertPage(page("one", "New."));
-        await useCases.savePage.deletePage("gone");
+        await useCases.deletePages.deletePages({ pages: ["gone"] });
       }),
     );
     const at = (call: string) => {

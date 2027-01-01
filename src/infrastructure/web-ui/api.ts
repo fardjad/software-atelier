@@ -1,5 +1,6 @@
 import type { InitiativeSnapshot } from "../../application/index.ts";
 import type {
+  DeletedPages,
   RefusedInitiative,
   Unarchived,
   UnarchivePreview,
@@ -522,11 +523,31 @@ export async function movePage(input: {
   return (await res.json()) as Page;
 }
 
-export async function deletePage(slug: string): Promise<void> {
-  await requestJson(initiativeUrl(`/pages/${encodeURIComponent(slug)}`), {
-    method: "DELETE",
+const askToDelete = async (
+  path: string,
+  input: ToDelete,
+): Promise<DeletedPages> => {
+  const res = await requestJson(initiativeUrl(path), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
   });
+  return (await res.json()) as DeletedPages;
+};
+
+export interface ToDelete {
+  readonly pages: readonly string[];
+  /** Whether the pages that belong together with them go too. */
+  readonly withGroups?: boolean;
 }
+
+/** Deletes pages for good, with what only belongs to them. */
+export const deletePages = (input: ToDelete): Promise<DeletedPages> =>
+  askToDelete("/delete-pages", input);
+
+/** What that would do. Fails if something is in the way, and says what. */
+export const previewDeletePages = (input: ToDelete): Promise<DeletedPages> =>
+  askToDelete("/delete-pages/preview", input);
 
 // --- What a Playbook or an extension brings ---
 

@@ -10,7 +10,7 @@ import {
 } from "../../../model/index.ts";
 import { recordSaved } from "../dependencies.ts";
 import { type PageInput, preparePage } from "../prepare-page.ts";
-import { pageDeleted, pageHappened } from "../what-happened.ts";
+import { pageHappened } from "../what-happened.ts";
 import type { PageHost } from "./ports/host.ts";
 import type { PagePlaybooks } from "./ports/playbooks.ts";
 import type { PageStore } from "./ports/store.ts";
@@ -112,14 +112,6 @@ export class SavePage {
         ...(existing.guidance ? { guidance: existing.guidance } : {}),
         body: existing.body,
       });
-    });
-  }
-
-  async deletePage(slug: string): Promise<void> {
-    return this.#host.change(async () => {
-      const page = await this.#find(slug);
-      await this.#store.deletePage(slug);
-      this.#host.notify("page-updated", pageDeleted(page));
     });
   }
 

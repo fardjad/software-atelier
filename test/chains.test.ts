@@ -20,7 +20,7 @@ async function setup() {
   );
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const page of (await useCases.readSnapshot.getSnapshot()).pages) {
-    await useCases.savePage.deletePage(page.slug);
+    await useCases.deletePages.deletePages({ pages: [page.slug] });
   }
   const page = (
     slug: string,

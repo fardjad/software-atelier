@@ -67,6 +67,38 @@ test("page upsert keeps the text and the summary that it does not get, and clear
   expect(await saved()).toEqual({ title: "A2", summary: "", body: "" });
 });
 
+test("page delete lists what goes first, and needs the user for what they accepted", async () => {
+  const { dir, save, run } = await setup();
+  await save("slow", "Slow", "--type", "problem-brief");
+  const decision = {
+    ...{ title: "Use a cache", verdict: "Yes", problems: ["slow"] },
+    ...{ status: "accepted", approval: { kind: "quote", quote: "Yes" } },
+  };
+  await run(
+    ...["hyperagentic", "record", "upsert", "decisions"],
+    ...["--json", JSON.stringify(decision)],
+  );
+  const drop = (...args: readonly string[]) =>
+    runHere(["page", "delete", "slow", ...args, "--workspace", dir]);
+  expect((await drop("--preview")).out).toBe(
+    `Nothing was changed. This would happen:
+Deleted:
+- Page "Slow" (slow)
+- Decision "Use a cache"
+The user accepted some of this, so it needs --basis.
+`,
+  );
+  expect((await drop()).err).toContain("--basis");
+  const basis = JSON.stringify({ kind: "quote", quote: "Delete it" });
+  expect((await drop("--basis", basis)).out).toBe(
+    `Deleted:
+- Page "Slow" (slow)
+- Decision "Use a cache"
+`,
+  );
+  expect((await run("page", "get", "slow")).code).toBe(1);
+});
+
 test("an empty value for an option that takes a list is refused", async () => {
   const { cli, save, run } = await setup();
   await save("a", "A", "--body", "Body of A");

@@ -68,7 +68,9 @@ function laterOf(
   const current = decisions.find((r) => r.id === id);
   if (!current) return "deleted since";
   const { status } = current.data as unknown as Decision;
-  return status === "replaced" ? "replaced since" : null;
+  return status === "replaced" || status === "removed"
+    ? `${status} since`
+    : null;
 }
 
 function ChainCard({

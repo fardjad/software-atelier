@@ -22,6 +22,7 @@ import type { Question } from "../../../model/decisions/index.ts";
 import type { Grilling } from "../../../model/grilling/index.ts";
 import { PLAYBOOK } from "../shared/contributor.ts";
 import { RecordText } from "../shared/RecordText.tsx";
+import { RemovedWith } from "./removed-with.tsx";
 
 export function QuestionCardList({
   questions,
@@ -272,6 +273,17 @@ export function QuestionPlaceholder({
       />
     );
   }
+  if (question.removal) {
+    return (
+      <div
+        id={recordAnchor(question.id)}
+        className="at-subtle border p-4 text-xs"
+      >
+        <div className="font-semibold">{question.title}</div>
+        <RemovedWith removal={question.removal} />
+      </div>
+    );
+  }
   const { selectedOptionIds = [], freeText = "" } = question.answer ?? {};
   const chosen = question.options
     .filter((o) => selectedOptionIds.includes(o.id))
@@ -331,6 +343,7 @@ export const questionsView: SidebarViewSpec = {
     const unanswered = all.filter((q) => q.status === "open");
     const open = unanswered.filter((q) => !resting.has(q.id));
     const archived = unanswered.filter((q) => resting.has(q.id));
+    // A removed one is only here for what still points to it.
     const answered = all.filter((q) => q.status !== "open");
     return (
       <div className="mx-auto max-w-4xl space-y-3 pb-8">
@@ -357,7 +370,7 @@ export const questionsView: SidebarViewSpec = {
         )}
         {answered.length > 0 && (
           <h3 className="pt-4 text-sm font-bold">
-            Answered ({answered.length})
+            Answered or removed ({answered.length})
           </h3>
         )}
         {answered.map((q) => (
@@ -408,6 +421,7 @@ export const questionsView: SidebarViewSpec = {
                 <RecordText text={q.prompt} size="detail" />
               </div>
             )}
+            {q.removal && <RemovedWith removal={q.removal} />}
             {q.answer && (
               <p className="mt-2 font-medium">
                 Answer:{" "}

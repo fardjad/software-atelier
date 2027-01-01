@@ -112,7 +112,7 @@ async function setup() {
   const { repo, useCases } = open(dir);
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const { slug } of (await useCases.readSnapshot.getSnapshot()).pages) {
-    await useCases.savePage.deletePage(slug);
+    await useCases.deletePages.deletePages({ pages: [slug] });
   }
   await useCases.savePage.upsertPage(page("built", "It is built."));
   await useCases.savePage.upsertPage({
@@ -288,7 +288,7 @@ describe("a collected change", () => {
       useCases.store.runExclusive(async () => {
         await useCases.savePage.upsertPage(page("new", "New."));
         await useCases.savePage.upsertPage(page("left", "Changed."));
-        await useCases.savePage.deletePage("built");
+        await useCases.deletePages.deletePages({ pages: ["built"] });
         await repo.saveRecord("notes", record("old", "After"));
         await repo.saveRecord("others", record("first", "Added"));
         await repo.deleteRecord("notes", "gone");

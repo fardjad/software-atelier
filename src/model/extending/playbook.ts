@@ -14,8 +14,9 @@ import type {
   UnarchiveContext,
   UnarchiveResult,
 } from "./archive-hook.ts";
+import type { DeletePagesContext, DeletePagesResult } from "./delete-hook.ts";
 import type { Operation } from "./operations.ts";
-import type { RecordSaveContext } from "./record-save.ts";
+import type { RecordDeleteContext, RecordSaveContext } from "./record-save.ts";
 import type { PlaybookValidator } from "./validation.ts";
 
 export interface PlaybookSidebarViewManifest {
@@ -53,6 +54,11 @@ export interface PlaybookBundle
     ctx: RecordSaveContext,
   ) => Readonly<Record<string, unknown>>;
   /**
+   * Runs before Core deletes a record, whichever way it is deleted. Throws an error that explains
+   * why the record cannot be deleted.
+   */
+  readonly checkRecordDelete?: (ctx: RecordDeleteContext) => void;
+  /**
    * Runs before Core archives pages. Says what the iteration keeps, and takes the records out that
    * leave with the pages. If it throws an error, nothing is archived, so check everything before
    * the first change.
@@ -67,6 +73,11 @@ export interface PlaybookBundle
   readonly onUnarchive?: (
     ctx: UnarchiveContext,
   ) => Promise<UnarchiveResult> | UnarchiveResult;
+  /**
+   * Says what goes with pages that somebody deletes, or wants to. Core shows it first, and then
+   * does exactly that. If it throws an error, nothing is deleted.
+   */
+  readonly onDeletePages?: (ctx: DeletePagesContext) => DeletePagesResult;
   /**
    * Adds routes of its own. Core passes a router that it mounts below the initiative, at
    * `playbooks/<id>/`, and never the app itself or a path in the workspace.

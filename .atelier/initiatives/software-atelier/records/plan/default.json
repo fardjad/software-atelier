@@ -721,7 +721,9 @@
         "id": "delete-with-decisions",
         "title": "Delete a page with its decisions",
         "description": "Add the hook `onDeletePages`, the status `removed`, and `page delete` with `--chain` and `--preview`. The dialog lists what is deleted, marked as removed, or stays, and offers **Archive instead**. The rules are under *What is deleted with a page* in [Impact pages, measures, and the archive](page:model-impact-pages).",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T16:25:42.881Z",
+        "note": "Pages are deleted with what only belongs to them, through the new hook onDeletePages. All checks of the step passed: 16 tests in test/delete-pages.test.ts cover the rules, each with a check that the preview lists exactly what then happens, and further tests cover the command, the dialog, and a step that waited for a removed question. I also tried the dialog in headless Chrome against a production build: the whole chain, Archive instead, and a removed decision that can still be read. check, typecheck, all 1267 tests, and the check of the built program pass. One deviation from the model page: a second problem that a decision names keeps the decision, unless the deleted page that linked to it was about that problem too. The model said that such a problem never keeps it, but that could take a decision away from another chain. An answered question also needs the permission to decide, as today.",
         "role": "hyperagentic.engineer",
         "dependsOn": [
           "archive-screen"
@@ -741,7 +743,99 @@
           "A step that waits for a question goes on if the question is marked as removed.",
           "A decision that two others replaced applies again only when both are gone.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ]
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "src/application/workspace/archive/archive.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/delete-pages/delete-pages.ts",
+              "src/application/workspace/delete-pages/ports/content.ts",
+              "src/application/workspace/delete-pages/ports/host.ts",
+              "src/application/workspace/delete-pages/ports/playbooks.ts",
+              "src/application/workspace/delete-pages/ports/store.ts",
+              "src/application/workspace/index.ts",
+              "src/application/workspace/save-page/ports/store.ts",
+              "src/application/workspace/save-page/save-page.ts",
+              "src/application/workspace/save-record/save-record.ts",
+              "src/application/workspace/work-on-pages.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/shared/options.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/run-command.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/api.ts",
+              "src/infrastructure/web-ui/workspace/DeletePagesDialog.tsx",
+              "src/infrastructure/web-ui/workspace/PageCard.tsx",
+              "src/model/extending/delete-hook.ts",
+              "src/model/extending/index.ts",
+              "src/model/extending/playbook.ts",
+              "src/model/extending/record-save.ts"
+            ],
+            "fileCount": 80,
+            "artifacts": [],
+            "size": 162439
+          },
+          "checks": [
+            {
+              "check": "Each rule about deleting has a test.",
+              "result": "not-run"
+            },
+            {
+              "check": "A removed decision reaches no agent and closes no gap, its links still work, and `validate` warns about what builds on it.",
+              "result": "not-run"
+            },
+            {
+              "check": "The browser and `--preview` show the same list, and exactly that happens.",
+              "result": "not-run"
+            },
+            {
+              "check": "A decision that a second discussion uses stays accepted, and so does one that the page only mentions, and a new page with the slug of a deleted one gets neither its grilling nor its chain record.",
+              "result": "not-run"
+            },
+            {
+              "check": "An agent that deletes a page with an accepted decision is refused without `--basis`.",
+              "result": "not-run"
+            },
+            {
+              "check": "Open questions that the grilling of a deleted page asked leave no gap in another chain.",
+              "result": "not-run"
+            },
+            {
+              "check": "Deleting is refused if a step that stays depends on one that would go, and the message names both.",
+              "result": "not-run"
+            },
+            {
+              "check": "A new page with the slug of a deleted one has no finished steps and no decisions.",
+              "result": "not-run"
+            },
+            {
+              "check": "A step that waits for a question goes on if the question is marked as removed.",
+              "result": "not-run"
+            },
+            {
+              "check": "A decision that two others replaced applies again only when both are gone.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.8"
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       },
       {
         "id": "impact-review-code",
@@ -3029,9 +3123,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T16:15:40.606Z"
+    "updatedAt": "2027-01-01T16:25:42.881Z"
   },
-  "updatedAt": "2027-01-01T16:15:40.741Z",
+  "updatedAt": "2027-01-01T16:25:43.023Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
