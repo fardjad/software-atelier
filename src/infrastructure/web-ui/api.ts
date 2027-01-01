@@ -7,6 +7,7 @@ import type {
   CommentTarget,
   DocsExplorerReport,
   Iteration,
+  Lists,
   Page,
   PageType,
   PersonalSettings,
@@ -26,6 +27,11 @@ import {
   type Playbook,
 } from "../../model/index.ts";
 import type { Entry } from "../protocol/agents.ts";
+import {
+  EXTENSIONS_PATH,
+  type ExtensionsAnswer,
+  type WaitingExtension,
+} from "../protocol/extensions.ts";
 import { renameDrafts } from "./drafts.ts";
 import {
   getShownInitiative,
@@ -38,6 +44,8 @@ export interface ClientSnapshot extends InitiativeSnapshot {
   readonly selfDev: boolean;
   /** The folder of the workspace on this machine. */
   readonly workspaceDir?: string;
+  /** Where other machines reach the web app, if they do. */
+  readonly publicAddress?: string;
 }
 
 interface StaticAtelierPayload {
@@ -119,6 +127,16 @@ function problemIn(detail: string): Error | null {
   }
 }
 
+/** Why the web app refuses this person, in its own words. */
+function refusalIn(detail: string): string | null {
+  try {
+    const { error } = JSON.parse(detail) as { readonly error?: unknown };
+    return typeof error === "string" ? error : null;
+  } catch {
+    return null;
+  }
+}
+
 async function requestJson(url: string, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
   if (isStaticReadOnlyMode() && method !== "GET") {
@@ -130,6 +148,10 @@ async function requestJson(url: string, init?: RequestInit): Promise<Response> {
     if (res.status === 409) throw new RevisionConflict(detail);
     const problem = problemIn(detail);
     if (problem) throw problem;
+    if ([401, 403, 503].includes(res.status)) {
+      const refusal = refusalIn(detail);
+      if (refusal) throw new Error(refusal);
+    }
     throw new Error(
       `Request failed (${res.status}): ${detail || res.statusText}`,
     );
@@ -193,6 +215,23 @@ export async function fetchInitiatives(): Promise<{
 }> {
   const res = await requestJson("/api/initiatives", { cache: "no-store" });
   return res.json();
+}
+
+/** Which extensions somebody has to allow. */
+export async function fetchExtensions(): Promise<ExtensionsAnswer> {
+  const res = await requestJson(EXTENSIONS_PATH, { cache: "no-store" });
+  return res.json();
+}
+
+export async function allowExtension({
+  name,
+  digest,
+}: WaitingExtension): Promise<void> {
+  await requestJson(`${EXTENSIONS_PATH}/${encodeURIComponent(name)}/allow`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ digest }),
+  });
 }
 
 export async function fetchValidation(): Promise<ValidationReport> {
@@ -263,21 +302,72 @@ export async function patchInitiative(patch: {
   });
 }
 
-export async function saveRoleSettings(
+const roleUrl = (roleId: string, path: string) =>
+  initiativeUrl(`/roles/${encodeURIComponent(roleId)}/${path}`);
+
+const jsonBody = (method: string, body: object) => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+/** `seen` are the lists that you changed. Null goes back to what the Playbook names. */
+export async function changeRoleLists(
   roleId: string,
-  settings: {
-    readonly shared: RoleSettings;
-    readonly personal: PersonalSettings;
-  },
+  seen: Lists,
+  next: Lists | null,
 ): Promise<void> {
   await requestJson(
-    initiativeUrl(`/roles/${encodeURIComponent(roleId)}/settings`),
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settings),
-    },
+    roleUrl(roleId, "permissions"),
+    jsonBody("PUT", { seen, next }),
   );
+}
+
+/** `seen` is what you were shown, because the file can have changed since then. */
+export async function allowRole(
+  roleId: string,
+  seen: readonly string[],
+): Promise<void> {
+  await requestJson(roleUrl(roleId, "allow"), jsonBody("POST", { seen }));
+}
+
+/** Saves what changed. The tools of a role need `write`, and everything else needs an admin. */
+export async function saveRoleSettings(
+  roleId: string,
+  before: SavedRoleSettings,
+  after: SavedRoleSettings,
+): Promise<void> {
+  const put = async (
+    part: "tools" | "settings",
+    of: (settings: SavedRoleSettings) => unknown,
+  ) => {
+    const body = JSON.stringify(of(after));
+    if (body === JSON.stringify(of(before))) return;
+    await requestJson(
+      initiativeUrl(`/roles/${encodeURIComponent(roleId)}/${part}`),
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body,
+      },
+    );
+  };
+  // The settings are checked more, so nothing is saved if one of them is wrong.
+  await put("settings", ({ shared, personal }) => {
+    const { skillsOff: _skills, mcpTools: _mcp, ...others } = shared;
+    const { extensionsOn: _extensions, ...own } = personal;
+    return { shared: others, personal: own };
+  });
+  await put("tools", ({ shared, personal }) => ({
+    skillsOff: shared.skillsOff,
+    mcpTools: shared.mcpTools,
+    extensionsOn: personal.extensionsOn ?? [],
+  }));
+}
+
+export interface SavedRoleSettings {
+  readonly shared: RoleSettings;
+  readonly personal: PersonalSettings;
 }
 
 /** What an agent did for a group of tasks. Null if there is no record of it. */
@@ -479,11 +569,15 @@ export async function postComment(input: {
   return saved;
 }
 
-/** Sends a comment to the thread of another one. An empty `agent` means Auto. */
+/**
+ * Adds a comment to the thread of another one, and sends it if you may send work. An empty `agent`
+ * means Auto.
+ */
 export async function replyToComment(
   id: string,
   body: string,
   agent: string,
+  maySend: boolean,
 ): Promise<void> {
   const response = await requestJson(
     initiativeUrl(`/comments/${encodeURIComponent(id)}/reply`),
@@ -493,6 +587,7 @@ export async function replyToComment(
       body: JSON.stringify({ body, ...(agent ? { agent } : {}) }),
     },
   );
+  if (!maySend) return;
   const reply = (await response.json()) as Comment;
   await sendQueuedComments(reply.context?.selfDev ? "self-dev" : "workspace");
 }
@@ -535,6 +630,21 @@ export async function sendTasksAgain(
   );
 }
 
+/** Sends work whose sender may not send it any more. It is then from whoever sends it now. */
+export async function sendWaitingTasks(
+  signalId: string,
+  taskIds: readonly string[],
+): Promise<void> {
+  await requestJson(
+    initiativeUrl(`/signals/${encodeURIComponent(signalId)}/send-waiting`),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ taskIds }),
+    },
+  );
+}
+
 /** Gives a task that nobody started yet to another agent. An empty `agent` means Auto. */
 export async function chooseTaskAgent(
   signalId: string,
@@ -554,7 +664,11 @@ export async function chooseTaskAgent(
 /** An empty list of roles means all of them. */
 export async function changeExternalAgent(
   id: string,
-  profile: { readonly name: string; readonly roles: readonly string[] },
+  profile: {
+    readonly name: string;
+    readonly roles: readonly string[];
+    readonly shared: boolean;
+  },
 ): Promise<void> {
   await requestJson(
     initiativeUrl(`/external-agents/${encodeURIComponent(id)}`),
@@ -614,13 +728,15 @@ export async function deleteComment(id: string): Promise<void> {
   });
 }
 
+/** Sends the comments that you wrote, or those that you read, with the words that you saw. */
 export async function sendQueuedComments(
   signalTarget: "workspace" | "self-dev" = "workspace",
+  read?: readonly Pick<Comment, "id" | "body">[],
 ): Promise<void> {
   await requestJson(initiativeUrl("/comments/send"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ signalTarget }),
+    body: JSON.stringify({ signalTarget, read }),
   });
 }
 

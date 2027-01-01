@@ -23,6 +23,7 @@ import {
   type RecordRef,
   type Signal,
 } from "../../../model/index.ts";
+import { SavedBy } from "../access/SavedBy.tsx";
 import { AgentChoice, WithAgentChoice } from "../agents/AgentChoice.tsx";
 import {
   type ClientSnapshot,
@@ -554,6 +555,14 @@ export function PageCard({
                 <MarkdownViewer content={page.summary} inline />
               </p>
             )}
+            <SavedBy
+              className="mt-1.5"
+              names={{
+                Created: page.createdBy,
+                "Last changed": page.updatedBy,
+                Reconciled: driftNode?.reconciledBy,
+              }}
+            />
           </div>
         </div>
 

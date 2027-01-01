@@ -51,10 +51,16 @@ export class Reconcile {
           await this.#store.getDependencyBaseline(),
           targetIds,
           new Date().toISOString(),
+          this.#host.actor(),
         ),
       );
       const updated = await this.#store.getSnapshot();
-      this.#host.notify("workspace-updated");
+      const [first] = targetIds;
+      const what =
+        targetIds.length === 1
+          ? first
+          : `${targetIds.length} pages and records`;
+      this.#host.notify("workspace-updated", `Reconciled ${what}`);
       return {
         reconciled: targetIds,
         driftedCount: updated.drift.driftedCount,
@@ -77,6 +83,7 @@ export class Reconcile {
         await this.#store.getDependencyBaseline(),
         alignments,
         new Date().toISOString(),
+        this.#host.actor(),
       ),
     );
     this.#host.notify("workspace-updated");

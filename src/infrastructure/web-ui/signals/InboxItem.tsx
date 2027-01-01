@@ -5,6 +5,8 @@ import {
   type InboxEntry,
   inboxKindOf,
 } from "../../../model/index.ts";
+import { mayDo } from "../access/may-do.ts";
+import { SavedBy } from "../access/SavedBy.tsx";
 import { AgentChoice, agentNameOf } from "../agents/AgentChoice.tsx";
 import { type ClientSnapshot, sendTasksAgain } from "../api.ts";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
@@ -50,6 +52,7 @@ export function InboxItem({
   const agents = [
     ...new Set(tasks.flatMap((t) => agentNameOf(snapshot, t.agent) ?? [])),
   ];
+  const finished = tasks.find((t) => t.finishedBy)?.finishedBy;
   const [sent] = again;
   const [agent, setAgent] = useState<string | null>(null);
 
@@ -104,6 +107,7 @@ export function InboxItem({
           )}
           {item.summary}
         </p>
+        {finished && <SavedBy names={{ Finished: finished }} />}
         {asked.map((ref) => (
           <p key={ref.id}>
             <AwaitedRecordLink
@@ -125,7 +129,7 @@ export function InboxItem({
             </button>
           </p>
         )}
-        {!readOnly && again.length > 0 && (
+        {mayDo("send-work") && again.length > 0 && (
           <SendAgainButton
             onSend={async () => {
               await sendTasksAgain(

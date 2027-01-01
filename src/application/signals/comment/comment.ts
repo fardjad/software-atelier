@@ -1,14 +1,19 @@
 /** The comments of the user and of agents, and sending those that wait. */
 import {
+  type ActorRef,
   anchorInSavedPage,
   type Comment,
   type CommentContext,
   type CommentTarget,
   threadOf as commentThreadOf,
+  isPerson,
+  isSameActor,
   type PhaseId,
   type Signal,
   type SignalTarget,
 } from "../../../model/index.ts";
+import { AccessDeniedError } from "../../access/index.ts";
+import { type Senders, wordsOf } from "../senders.ts";
 import { makeId, nowIso } from "../signal-rules.ts";
 import { threadFor } from "../threads.ts";
 import type { CommentHost } from "./ports/host.ts";
@@ -46,19 +51,23 @@ const timeAfter = (comments: readonly Comment[]): string => {
 export class Comments {
   readonly #store: CommentStore;
   readonly #host: CommentHost;
+  readonly #senders: Senders;
 
   constructor(ports: {
     readonly store: CommentStore;
     readonly host: CommentHost;
+    readonly senders: Senders;
   }) {
     this.#store = ports.store;
     this.#host = ports.host;
+    this.#senders = ports.senders;
   }
 
   async addComment(input: {
     readonly phase: PhaseId;
     readonly target: CommentTarget;
     readonly body: string;
+    /** Only counts without a login. Then nothing else says who it is. */
     readonly author?: "human" | "agent";
     readonly status?: Comment["status"];
     readonly context?: CommentContext;
@@ -84,11 +93,18 @@ export class Comments {
           };
         }
       }
+      const actor = this.#host.actor();
       const comment: Comment = {
         id: makeId("cmt"),
         phase: input.phase,
         target,
-        author: input.author ?? "human",
+        // Everything but the key of a browser can be in the hands of an agent.
+        author: actor
+          ? isPerson(actor)
+            ? "human"
+            : "agent"
+          : (input.author ?? "human"),
+        ...(actor ? { actor } : {}),
         body: input.body,
         status: input.status ?? "queued",
         ...(input.context
@@ -99,7 +115,7 @@ export class Comments {
         createdAt: timeAfter(await this.#store.listComments()),
       };
       await this.#store.saveComment(comment);
-      this.#host.notify("comment-added");
+      this.#host.notify("comment-added", `Commented on ${aboutOf(comment)}`);
       return comment;
     });
   }
@@ -135,12 +151,19 @@ export class Comments {
     return this.#host.changeSource(async () => {
       const prev = (await this.#store.listComments()).find((c) => c.id === id);
       if (!prev) throw new Error(`Comment "${id}" not found`);
+      const isEdited = patch.body !== undefined && patch.body !== prev.body;
+      if (isEdited) this.#checkMayEdit(prev);
+      if (!isEdited || patch.status !== undefined) this.#checkMayClose(prev);
+      const actor = this.#host.actor();
       const now = nowIso();
-      const { unfinished, ...rest } = prev;
+      const { unfinished, signalId, ...rest } = prev;
       const updated: Comment = {
         ...rest,
         ...(unfinished && patch.status === undefined ? { unfinished } : {}),
         ...(patch.body !== undefined ? { body: patch.body } : {}),
+        ...(isEdited && actor ? { editedBy: actor } : {}),
+        // Nobody sent the new words yet.
+        ...(signalId && !(isEdited && actor) ? { signalId } : {}),
         ...(patch.status !== undefined ? { status: patch.status } : {}),
         ...(patch.resolutionNote !== undefined
           ? { resolutionNote: patch.resolutionNote }
@@ -149,28 +172,54 @@ export class Comments {
         ...(patch.status === "resolved" ? { resolvedAt: now } : {}),
       };
       await this.#store.saveComment(updated);
-      this.#host.notify("comment-updated");
+      const what = patch.status === "resolved" ? "Closed" : "Changed";
+      this.#host.notify(
+        "comment-updated",
+        `${what} a comment on ${aboutOf(updated)}`,
+      );
       return updated;
     });
   }
 
   async deleteComment(id: string): Promise<void> {
     return this.#host.changeSource(async () => {
+      const comment = (await this.#store.listComments()).find(
+        (c) => c.id === id,
+      );
+      if (comment) this.#checkMayClose(comment);
       await this.#store.deleteComment(id);
-      this.#host.notify("comment-updated");
+      this.#host.notify(
+        "comment-updated",
+        comment && `Deleted a comment on ${aboutOf(comment)}`,
+      );
     });
   }
 
+  /**
+   * Sends the comments that whoever asks wrote. Others are only sent if `read` has them with the
+   * words that they have now, so that nobody sends something that they have not read.
+   */
   async sendQueuedComments(
     target: SignalTarget = "workspace",
+    read?: readonly Pick<Comment, "id" | "body">[],
   ): Promise<Signal | null> {
     return this.#host.change(async () => {
       const comments = await this.#store.listComments();
-      const queued = comments.filter(
-        (c) =>
-          c.status === "queued" &&
-          Boolean(c.context?.selfDev) === (target === "self-dev"),
-      );
+      const queued: Comment[] = [];
+      for (const comment of comments.filter(isQueued)) {
+        if (Boolean(comment.context?.selfDev) !== (target === "self-dev")) {
+          continue;
+        }
+        const isWanted = read
+          ? read.some((r) => r.id === comment.id && r.body === comment.body)
+          : await this.#isOwn(comment);
+        if (isWanted) queued.push(comment);
+      }
+      if (read && queued.length < new Set(read.map((r) => r.id)).size) {
+        throw new Error(
+          "A comment was changed, or does not wait to be sent any more. Nothing was sent. Read it again.",
+        );
+      }
       if (queued.length === 0) return null;
 
       const signal = await this.#host.send({
@@ -198,4 +247,63 @@ export class Comments {
       return signal;
     });
   }
+
+  /** The comments that `sendQueuedComments` leaves out unless somebody names them. */
+  async queuedByOthers(
+    comments: readonly Comment[],
+  ): Promise<readonly string[]> {
+    const others: string[] = [];
+    for (const comment of comments) {
+      if (isQueued(comment) && !(await this.#isOwn(comment))) {
+        others.push(comment.id);
+      }
+    }
+    return others;
+  }
+
+  /**
+   * Whether whoever asks wrote every word of a comment themselves. One written with a key that
+   * somebody ended does not count, because it can be from whoever stole the key.
+   */
+  async #isOwn(comment: Comment): Promise<boolean> {
+    const actor = this.#host.actor();
+    if (!actor) return true;
+    const words = wordsOf(comment);
+    return (
+      isPerson(actor) &&
+      words.length > 0 &&
+      words.every((by) => isSameActor(by, actor)) &&
+      (await this.#senders.areTrusted(words))
+    );
+  }
+
+  /** The words of a person stay their own. An admin can change them, which the comment says. */
+  #checkMayEdit({ actor: author }: Comment): void {
+    const actor = this.#host.actor();
+    if (!actor || this.#host.may("admin")) return;
+    if (author && isAuthor(actor, author) && !speaksFor(author, actor)) return;
+    throw new AccessDeniedError(
+      "Only its author or an admin can change the words of a comment. Nothing was changed.",
+    );
+  }
+
+  /** Its author, or somebody who may decide, resolves and deletes a comment. So can their CLI. */
+  #checkMayClose({ actor: author }: Comment): void {
+    const actor = this.#host.actor();
+    if (!actor || this.#host.may("decide")) return;
+    if (author && isAuthor(actor, author)) return;
+    throw new AccessDeniedError(
+      "Only the author of a comment, or somebody who may decide, can do this. Nothing was changed.",
+    );
+  }
 }
+
+const isQueued = ({ status }: Comment) => status === "queued";
+const isAuthor = (actor: ActorRef, author: ActorRef) =>
+  actor.actorId === author.actorId;
+/** Whether an agent would change what a person said, with another key of that person. */
+const speaksFor = (author: ActorRef, actor: ActorRef) =>
+  isPerson(author) && !isPerson(actor);
+
+const aboutOf = ({ target }: Pick<Comment, "target">): string =>
+  `"${target.label ?? target.id}"`;

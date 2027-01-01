@@ -1,9 +1,16 @@
 /** What an instance gets from the project and the machine, and what it does not get. */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openProjectTrust } from "../src/infrastructure/adapters/project-trust.ts";
+import { needsTrust } from "../src/infrastructure/adapters/project-trust.ts";
 import {
   BUN_OPTIONS,
   bunOptionsProblem,
@@ -25,10 +32,17 @@ import {
   finishCall,
   type ModelRequest,
 } from "./support/model-service.ts";
+import { signInTo } from "./support/signed-in.ts";
 
 afterEach(cleanUpAgents);
 
 const LIMIT = 20_000;
+
+/** As Sam does in the browser. */
+async function trustProject(dir: string): Promise<void> {
+  const { access, admin } = await signInTo(dir);
+  await access.trustProject.answer(admin.key.id, true);
+}
 
 const skill = (name: string) =>
   `---\nname: ${name}\ndescription: About ${name}\n---\nDo ${name}.\n`;
@@ -77,11 +91,11 @@ async function start(
     ),
   ]);
   await symlink(join(project, ".env"), join(project, "harmless.txt"));
-  await web.user.manageRoles.changeSharedSettings(["editor"], () => settings);
-  const trustFile = join(home, "trusted.json");
-  if (trusted) {
-    await (await openProjectTrust(project, trustFile)).answer(true);
-  }
+  await web.user.manageRoles.changeSharedSettings(
+    ["hyperagentic.editor"],
+    () => settings,
+  );
+  if (trusted) await trustProject(web.dir);
   const asked: string[] = [];
   const connected = web.connect(
     SLOWER,
@@ -91,7 +105,7 @@ async function start(
       PI_CODING_AGENT_DIR: undefined as never,
     }),
     {
-      trust: ({ cwd }) => openProjectTrust(cwd, trustFile),
+      needsTrust: ({ cwd }) => needsTrust(cwd),
       askForTrust: (project) => asked.push(project),
     },
   );
@@ -107,7 +121,6 @@ async function start(
     service,
     home,
     asked,
-    trustFile,
     setServer,
     done,
   };
@@ -175,6 +188,46 @@ describe("what an instance gets", () => {
           return true;
         }
       });
+    },
+    LIMIT,
+  );
+
+  test(
+    "a blocked shell runs nothing, also not from a script",
+    async () => {
+      const web = await start(
+        calling(
+          { tool: "bash", input: { command: "touch ran-directly" } },
+          {
+            tool: "codemode",
+            input: {
+              code: 'text(await tools.bash({ command: "touch ran-in-script" }).then(() => "ran", (e) => "refused: " + e.message));',
+            },
+          },
+          { tool: "read", input: { path: "AGENTS.md" } },
+        ),
+      );
+      await web.setServer("codemode");
+      const { callWhenBack } = web.app;
+      const asked: unknown[] = [];
+      Object.assign(web.app, {
+        callWhenBack: async (name: string, input: unknown) => {
+          if (name !== "shell") return callWhenBack(name, input);
+          asked.push(input);
+          return "Atelier blocked this command.";
+        },
+      });
+      const { summary } = (await web.done("Try the shell")) ?? {};
+      const [direct, script, read] = summary?.split("\n---\n") ?? [];
+      expect(direct).toContain("Atelier blocked this command.");
+      expect(script).toContain("Atelier blocked this command.");
+      expect(read).toContain("Write short sentences.");
+      expect(asked).toEqual([
+        { roleId: "hyperagentic.editor" },
+        { roleId: "hyperagentic.editor" },
+      ]);
+      const files = await readdir(web.project);
+      expect(files.filter((name) => name.startsWith("ran-"))).toEqual([]);
     },
     LIMIT,
   );
@@ -266,9 +319,8 @@ describe("what an instance gets", () => {
 
       tab.act({ type: "trust-project", trusted: true });
       await until("trusted", () => tab.state().trust === "trusted");
-      expect(JSON.parse(await readFile(web.trustFile, "utf8"))).toEqual({
-        [web.project]: true,
-      });
+      const { access } = await signInTo(web.dir);
+      expect(await access.trustProject.isTrusted()).toBe(true);
       await web.done("Second");
       const second = web.service.requests[1];
       expect(second?.system).toContain("About ours");
@@ -313,23 +365,33 @@ describe("what an instance gets", () => {
 });
 
 describe("the project and the code", () => {
-  test("a project cannot say that it is trusted", async () => {
+  test("only a project with skills or MCP servers needs trust", async () => {
     const dir = await mkdtemp(join(tmpdir(), "atelier-trust-"));
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
-    const file = join(dir, "config", "trusted.json");
     const project = join(dir, "project");
     await mkdir(join(project, ".agents", "skills"), { recursive: true });
     await Bun.spawn(["git", "init", "-q"], { cwd: project }).exited;
-    expect((await openProjectTrust(project, file)).state()).toBeNull();
+    expect(await needsTrust(project)).toBe(false);
     await Bun.write(join(project, ".agents/skills/a/SKILL.md"), skill("a"));
-    const trust = await openProjectTrust(project, file);
-    expect(trust.state()).toBe("asks");
-    await trust.answer(false);
-    expect((await openProjectTrust(project, file)).state()).toBe("untrusted");
+    expect(await needsTrust(project)).toBe(true);
     // A folder in the project gets the skills of the project as well.
     await mkdir(join(project, "part"));
-    const part = await openProjectTrust(join(project, "part"), file);
-    expect(part.state()).toBe("asks");
+    expect(await needsTrust(join(project, "part"))).toBe(true);
+  });
+
+  test("another project in the same folder is not trusted", async () => {
+    const project = await mkdtemp(join(tmpdir(), "atelier-trust-"));
+    cleanups.push(() => rm(project, { recursive: true, force: true }));
+    const dir = join(project, ".atelier");
+    await mkdir(dir);
+    const isTrusted = async () =>
+      (await signInTo(dir)).access.trustProject.isTrusted();
+    expect(await isTrusted()).toBeNull();
+    await trustProject(dir);
+    expect(await isTrusted()).toBe(true);
+    await rm(dir, { recursive: true });
+    await mkdir(dir);
+    expect(await isTrusted()).toBeNull();
   });
 
   test("the controller only starts with options that keep Bun from loading project files", async () => {
@@ -385,7 +447,7 @@ describe("the project and the code", () => {
     await web.user.comments.sendQueuedComments("self-dev");
     const implementer = await instance();
     const prompt = await until("task", () => implementer.prompt());
-    expect(implementer.setup.role.id).toBe("implementer");
+    expect(implementer.setup.role.id).toBe("hyperagentic.implementer");
     expect(prompt).toContain(join(import.meta.dir, ".."));
     expect(prompt).toContain("http://localhost:4173");
     await web.stopWeb();

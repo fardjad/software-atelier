@@ -1,6 +1,8 @@
 /** The connection of a controller to the web app. It connects again after the web app restarts. */
-import { REFUSED } from "../protocol/hub-codes.ts";
+import { keyMessage, REFUSED } from "../protocol/hub-codes.ts";
+import { getErrorMessage } from "../shared/errors.ts";
 import { createPeer, DisconnectedError, type Peer } from "../shared/peer.ts";
+import type { ControllerConnection } from "./controller-key.ts";
 
 const FIRST_RETRY_MS = 250;
 const MAX_RETRY_MS = 3000;
@@ -9,20 +11,23 @@ export interface AppLink {
   readonly connected: () => boolean;
   /** Fails with a `DisconnectedError` if the web app is away. */
   readonly call: (name: string, input?: unknown) => Promise<unknown>;
+  /** Waits for the web app if it is away, so only for a question that can be asked twice. */
+  readonly callWhenBack: (name: string, input?: unknown) => Promise<unknown>;
   /** Does nothing if the web app is away. */
   readonly tell: (name: string, data?: unknown) => void;
   readonly close: () => void;
 }
 
 export function linkToApp(options: {
-  readonly url: string | (() => Promise<string | null>);
+  /** Asked before each connection. Null while the web app is away. */
+  readonly find: () => Promise<ControllerConnection | null>;
   readonly initiativeId: string;
   readonly controllerId: string;
   readonly code?: string;
   readonly hear: (name: string, data: unknown) => void;
   readonly onConnection: (connected: boolean, url: string) => void;
   /** The web app does not want this controller, and asking again does not help. */
-  readonly onRefused: (reason: string, url: string) => void;
+  readonly onRefused: (reason: string) => void;
 }): AppLink {
   let peer: Peer | undefined;
   let socket: WebSocket | undefined;
@@ -35,10 +40,18 @@ export function linkToApp(options: {
     delay = Math.min(delay * 2, MAX_RETRY_MS);
   };
   const connect = async () => {
-    const address =
-      typeof options.url === "string" ? options.url : await options.url();
+    let found: ControllerConnection | null;
+    try {
+      found = await options.find();
+    } catch (error) {
+      if (closed) return;
+      closed = true;
+      options.onRefused(getErrorMessage(error));
+      return;
+    }
     if (closed) return;
-    if (!address) return later();
+    if (!found) return later();
+    const { url: address, key } = found;
     const url = new URL(
       `/api/initiatives/${encodeURIComponent(options.initiativeId)}/controller`,
       address,
@@ -60,6 +73,9 @@ export function linkToApp(options: {
         options.hear(name, data);
       },
     });
+    ws.onopen = () => {
+      if (key) ws.send(keyMessage(key));
+    };
     ws.onmessage = (event) => own.receive(String(event.data));
     ws.onclose = (event) => {
       own.close();
@@ -68,7 +84,7 @@ export function linkToApp(options: {
       if (closed) return;
       if (event.code === REFUSED) {
         closed = true;
-        options.onRefused(event.reason, address);
+        options.onRefused(event.reason);
         return;
       }
       if (before) options.onConnection(false, address);
@@ -76,11 +92,22 @@ export function linkToApp(options: {
     };
   };
   void connect();
+  const call: AppLink["call"] = (name, input) =>
+    peer?.call(name, input) ?? Promise.reject(new DisconnectedError());
 
   return {
     connected: () => peer !== undefined,
-    call: (name, input) =>
-      peer?.call(name, input) ?? Promise.reject(new DisconnectedError()),
+    call,
+    callWhenBack: async (name, input) => {
+      for (;;) {
+        try {
+          return await call(name, input);
+        } catch (error) {
+          if (closed || !(error instanceof DisconnectedError)) throw error;
+        }
+        await Bun.sleep(FIRST_RETRY_MS);
+      }
+    },
     tell: (name, data) => peer?.tell(name, data),
     close: () => {
       closed = true;

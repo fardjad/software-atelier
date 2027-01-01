@@ -16,6 +16,7 @@ Each process has its own pane with this label:
 
 - Find the panes by tab name and label, because their IDs change. Create the ones that are missing.
 - Start the web app first. It restarts by itself when the code changes, but the controller and the listener do not. Restart those when code that they use has changed. The listener waits while the web app is away, and ends if it is older than the web app: then start it again.
+- Everything signs in. The first time, the web app prints a link in its pane, which is for the user: ask them to open it, and do not open or copy it yourself. The controller prints a code, and `bun run atelier auth request --workspace .atelier` prints one for the listener and all commands. Show the user each code. They type it at `/allow` in the browser. Afterwards, a restart asks for nothing.
 - Check that no agent is working before you stop the controller.
 - Give the listener your own name with `--agent`, such as `claude-code` for Claude Code.
 - Start the listener without `--target`, so that it gets both workspace and Self-Dev signals. While the controller runs, the built-in agents take the ones that they can handle, and the listener gets the rest and what the user chose it for.
@@ -45,15 +46,16 @@ As soon as the code in your working tree expects the data of the workspace in an
 
    Do not use `--self-dev` there, because it builds from the source of the worktree. A command from the working tree stops against this web app, because it runs other code.
 
-4. Try the new code only on disposable copies of the workspace. Copy `.atelier/`, without `.env` files and without the address of the running web app, into a temporary folder, and run the code of the working tree on the copy:
+4. Try the new code only on disposable copies of the workspace. Copy `.atelier/`, without `.env` files and without the address of the running web app, into a temporary folder. `scripts/try-atelier.ts` builds a program from the working tree that keeps its keys and people in a folder of its own, and not in your account. Use it for the copy, and delete the folder afterwards:
 
    ```bash
+   bun scripts/try-atelier.ts --folder /tmp/atelier-trial
    copy=$(mktemp -d)
    rsync -a --exclude='.env*' --exclude='*.env' --exclude=web-app.json .atelier "$copy/"
-   bun run atelier serve --workspace "$copy/.atelier" --port 0
+   /tmp/atelier-trial/atelier serve --workspace "$copy/.atelier" --port 0
    ```
 
-   The web app prints the upgrade instructions if the copy needs them. Follow them on the copy, as in [Upgrade a workspace](../../user/how-to/upgrade-a-workspace.md), start the web app again, and check it with `validate` and `drift`. Name the copy with `--workspace` in every command.
+   The web app prints the upgrade instructions if the copy needs them. Follow them on the copy, as in [Upgrade a workspace](../../user/how-to/upgrade-a-workspace.md), start the web app again, and open the link that it prints. Get a key with `/tmp/atelier-trial/atelier auth request --workspace "$copy/.atelier"`, and check the copy with `validate` and `drift`. Name the copy with `--workspace` in every command. A copy is another workspace, so the keys of the original do not work there.
 
 5. When the change is finished, stop what runs from the worktree, upgrade the workspace of the project in the same way, start Atelier from the working tree again, and remove the worktree with `git worktree remove ~/atelier-known-good`.
 

@@ -26,5 +26,5 @@
   "signalId": "sig-16fcfcbb",
   "resolutionNote": "Expanded the explanation in the option description of the open question \"How your browser signs in at another address\" (q-auth-19-browser-without-key): how serve checks the registry, why a new worktree gets a link, the terminal-reader risk and what happens when the link is taken, and why cleared browser data needs --bootstrap-token.",
   "resolvedAt": "2026-12-30T18:05:07.078Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

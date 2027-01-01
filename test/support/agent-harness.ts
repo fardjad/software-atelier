@@ -23,10 +23,12 @@ import type {
   ControllerSetup,
   InstanceSetup,
 } from "../../src/infrastructure/protocol/controller.ts";
-import { startAtelierServer } from "../../src/infrastructure/web-server/server.ts";
 import { localNameOf, type Signal } from "../../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
+import { testProgram } from "./allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./atelier.ts";
+import { asSam, fetchAsSam, signInTo, socketAsSam } from "./signed-in.ts";
+import { startWebAppOfSam } from "./web-app.ts";
 
 export { accessTo, SLOWER } from "./agent-setup.ts";
 
@@ -76,6 +78,7 @@ export async function until<T>(
 /** Access to every model, without a service. */
 const freeAccess = (): ModelAccesses => ({
   open: async () => {},
+  refresh: async () => {},
   save: async () => {},
   dropOwn: async () => {},
   check: async () => {},
@@ -148,13 +151,22 @@ export async function setUpAgents(
     });
     return { events, useCases };
   };
-  const { useCases: user } = open("cli");
+  const user = asSam(dir, open("cli").useCases);
+  const { access, admin, cli, controller: controllerKey } = await signInTo(dir);
+  // The shell of an agent is blocked while a command of Sam may do more than the role.
+  await access.manageKeys.end(admin.key.id, cli.key.id);
+  const fetchHere = (url: string | URL, init?: RequestInit) =>
+    fetchAsSam(dir, url, init);
   const initiative = await user.manageInitiatives.createInitiative({
     title: "Test project",
   });
   const { id: initiativeId } = initiative;
   const localName = localNameOf(initiative);
-  for (const agent of ["editor", "implementer", "assistant"]) {
+  for (const agent of [
+    "hyperagentic.editor",
+    "hyperagentic.implementer",
+    "assistant",
+  ]) {
     await user.manageRoles.changeSharedSettings([agent], () => ({
       model: "a/model",
       min: 0,
@@ -168,7 +180,7 @@ export async function setUpAgents(
   const startWeb = async (bindPort = port) => {
     const browser = open("browser");
     webUseCases = browser.useCases;
-    const web = await startAtelierServer({
+    const web = await startWebAppOfSam({
       ...browser,
       workspaceDir: dir,
       port: bindPort,
@@ -219,7 +231,7 @@ export async function setUpAgents(
     const logged: string[] = [];
     let refused: string | undefined;
     const app = linkToApp({
-      url: url(),
+      find: async () => ({ url: url(), key: controllerKey.token }),
       ...(code ? { code } : {}),
       initiativeId,
       controllerId: crypto.randomUUID(),
@@ -285,12 +297,16 @@ export async function setUpAgents(
     taskOf,
     stopWeb: () => close(),
     startWeb,
+    fetch: fetchHere,
     /** What `atelier serve` answers to a browser. */
     get: async (path: string) =>
-      (await fetch(`${url()}/api/initiatives/${initiativeId}/${path}`)).json(),
+      (
+        await fetchHere(`${url()}/api/initiatives/${initiativeId}/${path}`)
+      ).json(),
     /** What the browser draws for an instance. */
     openConsole: async (instanceId: string) => {
-      const ws = new WebSocket(
+      const ws = await socketAsSam(
+        dir,
         `ws://localhost:${port}/api/initiatives/${initiativeId}/agents/console/${instanceId}`,
       );
       cleanups.push(async () => ws.close());
@@ -310,7 +326,8 @@ export async function setUpAgents(
     },
     /** What a browser tab receives. */
     watch: async () => {
-      const ws = new WebSocket(
+      const ws = await socketAsSam(
+        dir,
         `ws://localhost:${port}/api/initiatives/${initiativeId}/agents/state`,
       );
       cleanups.push(async () => ws.close());
@@ -364,12 +381,7 @@ export function modelService(
 /** Runs the program itself, and collects what it prints. */
 export function runProgram(args: readonly string[]) {
   const child = Bun.spawn(
-    [
-      process.execPath,
-      ...BUN_OPTIONS,
-      join(import.meta.dir, "../../src/bin.ts"),
-      ...args,
-    ],
+    [process.execPath, ...BUN_OPTIONS, ...testProgram(...args)],
     { stdout: "pipe", stderr: "pipe" },
   );
   cleanups.push(async () => child.kill("SIGKILL"));

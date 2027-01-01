@@ -58,7 +58,7 @@ The folders in `src/infrastructure/` show which program loads what:
 | `commands/`            | What a command does in its own process: sending it to the web app, what works without one, and writing an export           | `adapters/`, `shared/`, `protocol/`                             |
 | `listener/`            | `atelier listen`, which asks the web app for work                                                                          | `shared/`, `protocol/`                                          |
 | `web-server/`          | The HTTP and WebSocket server, which also runs the commands and writes their output, and what only it uses                 | `adapters/`, `shared/`, `protocol/`                             |
-| `web-ui/`              | The React app. Code for one area is in `workspace/`, `signals/`, `agents/`, or `extending/`                                | `shared/`, `protocol/`, and in `main.tsx` `src/client.ts`       |
+| `web-ui/`              | The React app. Code for one area is in `access/`, `workspace/`, `signals/`, `agents/`, or `extending/`                     | `shared/`, `protocol/`, and in `main.tsx` `src/client.ts`       |
 | `controller/`          | `atelier controller`, which runs the agents                                                                                | `adapters/`, `shared/`, `protocol/`                             |
 | `controller/instance/` | The process of one agent instance, which runs Pi. The controller starts it without importing its code                      | `adapters/`, `shared/`, `protocol/`                             |
 | `protocol/`            | What the programs tell each other                                                                                          | nothing else                                                    |
@@ -79,9 +79,27 @@ A command that does one thing and exits is run by the web app. `commands/remote.
 
 The listener and `export` are clients of the web app too, with their own messages in `protocol/`. `listener/` asks `POST /api/listen` again and again, and `web-server/listen-route.ts` does one round of it. It keeps the id of a claim until it has the answer, so that a lost answer gets the same claim. `commands/export.ts` asks `POST /api/export` for the files of the website and writes them. That call names no folder: the web app must write to none that a caller names. Neither program reads or writes workspace files, which `test/architecture.test.ts` checks.
 
-The web app publishes a local address in `<workspace>/.local/web-app.json`, and removes it when it ends. Clients verify the workspace reported by `GET /api/web-app` before using it. The address can be left behind after an abrupt exit; the workspace lock, not the address file, prevents two web apps from serving the same workspace. `shared/web-app.ts` handles discovery, and `shared/code-version.ts` compares hashes and release versions without loading the web app's code. Paths of Atelier files in the response are relative to the installation so the same release can be compared across installations. The standalone build embeds those hashes. Browser assets have their own reload mechanism. The controller finds the web app in the same way, unless it gets `--port`.
+Two commands read a workspace themselves, for places where nobody can sign in: `composition/export-site.ts` is `serve --export`, and `composition/drift-of-copy.ts` is `drift --without-web-app`. They take no lock and save nothing. They run the code of an extension only if somebody allowed it, or if `--allow-extensions` allows it for one export.
 
-`web-server/web-app-code.ts` keeps a hash of each file that the web app loaded when it started: Atelier, Playbooks, extensions, and what these import. A command then needs none of this code itself. Code that the web app reads again while it runs, such as `client.tsx`, `playbook.yaml`, and templates, stops no command.
+The web app publishes a local address in `<workspace>/.local/web-app.json`, and removes it when it ends. Clients verify the workspace reported by `GET /api/web-app` before using it. The address can be left behind after an abrupt exit; the workspace lock, not the address file, prevents two web apps from serving the same workspace. `shared/web-app.ts` handles discovery, and `shared/code-version.ts` compares hashes and release versions without loading the web app's code. Paths of Atelier files in the response are relative to the installation so the same release can be compared across installations. The standalone build embeds those hashes. Browser assets have their own reload mechanism. The controller finds the web app in the same way, unless it gets `--port`. `controller/controller-key.ts` checks who the web app is before it sends a key. Every call for an agent carries a token of its role, and `web-server/hub.ts` runs it with `asRole`, which checks the permission. A new call from the controller needs this too.
+
+`web-server/web-app-code.ts` keeps a hash of each file that the web app loaded when it started: Atelier, Playbooks, extensions, and what these import. A command then needs none of this code itself. Code that the web app reads again while it runs, such as `client.tsx`, `playbook.yaml`, and templates, stops no command, and neither does an extension that nobody allowed yet.
+
+## Extensions in the programs
+
+No program runs code of an extension that nobody allowed. `readExtensionCode` in `adapters/extensions/extension-code.ts` finds all code of one and calculates its hash, and `shared/extension-approvals.ts` compares that with what the user allowed, which the use case `approve-extensions` saves. Only these places load such code, and each one asks there first:
+
+- `adapters/extensions/workspace-extensions.ts` loads `server.ts` for the web app.
+- `adapters/key-suppliers.ts` loads it for the controller, which asks the web app whether it is allowed.
+- `adapters/extensions/browser-bundle.ts` builds `client.tsx`.
+
+The hash alone is not enough, because the search for imports can miss one, and a file can change afterwards. So the first two import through `adapters/extensions/run-allowed-code.ts`, a plugin of Bun for the whole process, and the build has a plugin of its own. Both read each file themselves, compare its hash, and give Bun these bytes. They refuse a file that is not in the list. A gap in the search is then an error and never runs code.
+
+`test/architecture.test.ts` fails if another file imports a path that is not written out.
+
+`web-server/extension-host.ts` knows the extensions of the running web app. After somebody allowed one, it loads that one, and `web-server/server.ts` replaces its app with one that has the new routes. The code for the browser is in the memory of the web app and never in a file in the workspace. `client.js` contains no code of extensions.
+
+A test that needs an extension allows it with `test/support/allowed-extensions.ts`, which saves this in a temporary folder and not in your account.
 
 ## Areas of the model
 
@@ -89,12 +107,13 @@ The web app publishes a local address in `<workspace>/.local/web-app.json`, and 
 
 | Folder       | What belongs there                                                                        |
 | ------------ | ----------------------------------------------------------------------------------------- |
+| `access/`    | Who asks for something, keys, people, permissions, and the rule that says who may do what |
 | `workspace/` | Initiatives, pages, records, iterations, drift, page states, and the policies about them  |
 | `signals/`   | Signals, tasks and results, comments, threads, awaited records, and the inbox             |
 | `agents/`    | Roles and external agents                                                                 |
 | `extending/` | The Playbook and extension contract as a whole, and whatever needs several areas for that |
 
-An area may import only the areas above it in this table: `extending/` may import all of them, and `workspace/` imports none. It imports another area through the `index.ts` of that area, and its own files directly. Each model and application area names its exports in `index.ts`; it does not use `export *` there.
+An area may import only the areas above it in this table: `extending/` may import all of them, and `access/` imports none. It imports another area through the `index.ts` of that area, and its own files directly. Each model and application area names its exports in `index.ts`; it does not use `export *` there.
 
 - Each area declares its own part of the Playbook contract, and `extending/` puts the parts together into `Playbook` and `PlaybookBundle`.
 - What hands a Playbook something of a higher area is in `extending/`, such as an operation with its context, the check before a record is saved, and a validator with its input.
@@ -102,20 +121,84 @@ An area may import only the areas above it in this table: `extending/` may impor
 
 ## Areas of the application
 
-`src/application/` has the same four areas. Each has one folder for each use case, named after what it does:
+`src/application/` has the same areas. Each has one folder for each use case, named after what it does:
 
-| Area         | Use cases                                                                                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workspace/` | `manage-initiatives`, `read-content`, `search`, `save-page`, `save-record`, `apply-change-set`, `reconcile`, `close-iteration`, `check-versions`, `read-impact` |
-| `signals/`   | `send-signal`, `comment`, `claim-tasks`, `finish-tasks`, `ask-user`, `manage-inbox`, `read-signals`                                                             |
-| `agents/`    | `manage-roles`, `route-tasks`, `manage-instances`, `manage-external-agents`, `hold-project-files`, `manage-keys`                                                |
-| `extending/` | `load-playbooks`, `list-contributions`, `read-snapshot`, `run-operation`, `validate`                                                                            |
+| Area         | Use cases                                                                                                                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `access/`    | `sign-in`, `manage-keys`, `manage-people`, `authorize`, `prove-web-app`, `change-signing-key`, `approve-extensions`, `confirm-additions`, `request-access`, `speak-for-roles`, `trust-project`, `check-actors`, `ask-sso`, `use-sso` |
+| `workspace/` | `manage-initiatives`, `read-content`, `search`, `save-page`, `save-record`, `apply-change-set`, `reconcile`, `close-iteration`, `check-versions`, `read-impact`                                                                      |
+| `signals/`   | `send-signal`, `comment`, `claim-tasks`, `finish-tasks`, `ask-user`, `manage-inbox`, `read-signals`                                                                                                                                  |
+| `agents/`    | `manage-roles`, `route-tasks`, `manage-instances`, `manage-external-agents`, `hold-project-files`, `manage-model-keys`                                                                                                               |
+| `extending/` | `load-playbooks`, `list-contributions`, `read-snapshot`, `run-operation`, `validate`                                                                                                                                                 |
 
 - The folder of a use case has its code, a `ports/` folder that declares what it needs, and its tests. A port has only the methods that its use case calls. One adapter implements many small ports, so a signature can appear in more than one. A use case imports no port of another use case.
 - What spans all areas is in `extending/`, such as a snapshot, the context of an operation, and validation.
 - What several use cases of an area share is next to their folders. Other areas import the area through its `index.ts`.
 - The areas follow the order of the model. An area gets what it needs from a higher one through a port, which the higher area implements. For example, `save-record` and `apply-change-set` declare the check before a save, and `load-playbooks` implements it.
 - `src/infrastructure/shared/atelier.ts` connects the use cases to their adapters. Core programs call the use cases directly.
+
+## People and keys
+
+Who may do what on a machine is not saved in a workspace. `adapters/access/` keeps it in `access.json` in the configuration folder of the account, and nothing else reads or writes that file. The signing key is in the password store.
+
+- A workspace is its folder and a random id in `.atelier/.local/workspace-id`. Another project in the same folder has another id, so nothing of the first one counts for it.
+- Every change goes through `KeyRegistry.change`. It holds a lock for all web apps of the machine and reads the file again, so look up who asks inside of it, with `requirePerson` or `requireAdmin`.
+- A change copies the fields that it does not know, because a newer version of Atelier can have saved them.
+- A key says who asks and holds no permissions. `authorize` looks them up each time.
+- `shared/access.ts` connects the use cases. Tests give it a folder and a password store of their own.
+
+`bun scripts/try-atelier.ts` builds a program whose configuration folder, folder of Pi, and password store are in one temporary folder. Use it to try out a change by hand. `check-agents-binary.ts` and `compare-agent-models.ts` build one too, but without a password store. A released program has no option for this.
+
+### The gate
+
+Every way into the web app goes through `web-server/gate.ts`, which finds out who holds the key and checks what they may do before anything runs. `web-server/needs.ts` has what everything needs:
+
+- A route has it next to its handler, as in `own.post("/pages", needs("write"), ...)`. A route of a Playbook or an extension without it gets `read` or `send-work` when it is mounted.
+- An operation has it in `permission`. Each operation has a route of its own, because each one needs something else.
+- Commands, WebSockets, and the messages of the browser have it in tables. A new command does not compile without an entry.
+
+A key also counts for some initiatives only. So the gate always checks a need together with the initiative that it is about, and an initiative that somebody may not see is not found for them.
+
+`web-server/socket-gate.ts` does the same for WebSockets. A browser cannot send a header with them, so the first message is the key, and each later message looks it up again. When a key ends, or may do less than before, it closes the connections that need more. `web-server/key-watch.ts` notices such a change, also one that another web app of the account made.
+
+`web-server/own-addresses.ts` runs before the gate. It listens on `127.0.0.1` and `[::1]`, and on the address of `--listen-address`. It refuses hosts other than the names of this machine and the one of `--public-address`, and other websites. For a route, everything that comes to the public address has that address, with `https`.
+
+### Signing in
+
+- `composition/serve.ts` starts the web app and gives the first link. In a terminal it prints the link. Without one, somebody else may read the output, so `adapters/open-browser.ts` opens the link through a file that only the account can read.
+- `web-server/sign-in-links.ts` makes links, and `web-server/sign-in-routes.ts` swaps the code of a link for a key. Looking at a link does not use it up.
+- `web-ui/access/session.ts` keeps the key in the storage of the browser. It adds the key to each `fetch` that goes to the web app, so the browser code of Playbooks and extensions needs to do nothing. `connect` there sends it over a WebSocket.
+- `web-ui/access/AdminOnly.tsx` disables what only an admin can change, and `mayDo` in `web-ui/access/may-do.ts` says whether to show a control at all. This only helps people, and the gate is what refuses.
+- `model/access/holders.ts` is the only place that decides what a person may do now, whether an admin named them here or an extension signed them in. It never asks the extension itself. `application/access/ask-sso/` asks before, outside of the lock of the registry, and keeps the answers for a short time. Call `refresh` before a rule about somebody runs.
+- An extension that signs people in can say yes, no, or nothing. For "nothing", the gate answers with 503 and not with 401, so that a browser keeps its key, and a task stays ready without a mark.
+- `web-server/sso-routes.ts` has the addresses for signing in with an extension, and `web-server/sso-extensions.ts` finds the extensions that can do it.
+- `web-server/roles-of-initiatives.ts` tells the access area what the files of roles in all initiatives say.
+- What an extension adds to a permission catalog counts only for whom an admin confirmed it. `additions.ts` in the model decides this, so ask `gate.catalogFor` or `confirmAdditions.catalog` and not the registry of Playbooks.
+- `adapters/account.ts` has the home folder of the account. Do not call `userInfo` elsewhere, because Bun takes it from `HOME` if the user has no account.
+- `adapters/secret-store.ts` tells a missing password store from one that does not open. Without a terminal it finds the store through the account and not through variables, because an agent that starts `serve` could change those.
+
+A command, the listener, and `export` get a `Connection` from `shared/find-connection.ts`, which is the web app with the key that may go there, and ask through `askWith` in `shared/connection.ts`.
+
+- `shared/web-app.ts` asks every web app for a proof. The connection finds a login only by the signing key and workspace that the web app proved, so another program on the same port gets none. `askWith` sends nothing to a web app that proved nothing, also no command without a key.
+- `adapters/access/logins.ts` keeps the logins. No other file reads or saves them.
+- `commands/auth/` has the commands. `web-server/key-routes.ts` answers them, and `web-ui/access/AllowScreen.tsx` is where a person types the code.
+
+What got through the gate is still limited while it runs. The gate gives the rights of the caller to `ContentChanges`, which keeps them until the route or command ends:
+
+- `Atelier`, which routes of a Playbook or an extension use, and the context of an operation call `checkSave` before they save anything. This needs `write`, or a collection in the `saves` of the route or operation. What Core saves by itself, such as the status of a task, is not checked.
+- Rules for records get `mayDecide`. The embedded Playbook uses it to refuse an approval or an answer that somebody without `decide` puts into a record.
+- Lists of initiatives, the snapshot, and live events have only the initiatives that the caller can see. So give an event the initiatives that it is about. An event without one goes only to those who can see all of them.
+- The state of the agents has no commands and no finished tasks for somebody without `see-output`.
+
+Who did something is an `ActorRef`. It comes from the key and never from what a client sends.
+
+- `application/signals/senders.ts` decides who a new task is from, and whether everybody behind a task may still send work. Sending marks a task that may not run yet, and claiming checks it again. A task without a sender waits, unless it has `beforeLogin`.
+- `application/access/check-actors/` says whether what somebody did earlier still counts. A key that ran out or was logged out makes no difference there, and one that somebody ended does. The gate asks for a key that works now, so do not use one for the other.
+- `web-server/hub.ts` remembers who typed in each console. The controller cannot say who that was, so without a name it can neither answer nor send a message.
+
+Without a caller, as in a timer or a library, nothing of this is checked. `test/caller-rights.test.ts` tests it.
+
+The web app keeps keys and people in the account, and nothing in a released program changes that. `login` in `startWebApp` and `createAppWithExtensions` names another place, for tests and for `bun scripts/try-atelier.ts`. `webAppWithLogin` in `test/support/web-app.ts` gives a test a web app and a key of each kind. `test/gate.test.ts` fails on a route without a need.
 
 ## Areas of the embedded Playbook
 

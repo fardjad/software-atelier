@@ -1,6 +1,7 @@
 /** Sends work to agents, sends it again, chooses who gets it, and withdraws it. */
 import {
   asNewTask,
+  findRoleId,
   isTaskClaimable,
   type NewTask,
   type Signal,
@@ -10,6 +11,7 @@ import {
   withTasks,
 } from "../../../model/index.ts";
 import { readRecords } from "../records.ts";
+import type { Senders } from "../senders.ts";
 import {
   chooseAgent,
   findSignal,
@@ -18,6 +20,7 @@ import {
   newSignal,
   nowIso,
   withoutClaim,
+  workIn,
 } from "../signal-rules.ts";
 import { threadFor } from "../threads.ts";
 import type { SendAgents } from "./ports/agents.ts";
@@ -34,8 +37,10 @@ export class SendSignal {
   readonly #lifecycle: SendLifecycle;
   readonly #agents: SendAgents;
   readonly #queue: SendQueue;
+  readonly #senders: Senders;
 
   constructor(ports: {
+    readonly senders: Senders;
     readonly store: SendStore;
     readonly host: SendHost;
     readonly lifecycle: SendLifecycle;
@@ -47,6 +52,7 @@ export class SendSignal {
     this.#lifecycle = ports.lifecycle;
     this.#agents = ports.agents;
     this.#queue = ports.queue;
+    this.#senders = ports.senders;
   }
 
   /** Sends tasks to the agents. */
@@ -57,27 +63,87 @@ export class SendSignal {
     return this.#host.change(() => this.emit(input));
   }
 
-  /** The same within a change that is running. */
-  async emit(input: {
-    readonly signalTarget?: SignalTarget;
-    readonly tasks: readonly NewTask[];
-  }): Promise<Signal> {
-    const signal = newSignal(input, await this.#store.currentInitiativeId());
-    await this.#store.saveSignals([
-      ...(await this.#store.listSignals()),
-      signal,
-    ]);
-    this.#host.notify("signal-emitted");
+  /**
+   * The same within a change that is running. The work is from whoever asks. With `follows`, it is
+   * from whoever sent the task of that origin, if the caller has it.
+   */
+  async emit(
+    input: {
+      readonly signalTarget?: SignalTarget;
+      readonly tasks: readonly NewTask[];
+    },
+    follows?: TaskOrigin,
+  ): Promise<Signal> {
+    const { roles } = await this.#host.roles();
+    const signals = await this.#store.listSignals();
+    const initiativeId = await this.#store.currentInitiativeId();
+    const sending = await (follows
+      ? this.#senders.following(follows, signals, initiativeId)
+      : this.#senders.ofCall(signals, initiativeId));
+    const tasks: NewTask[] = [];
+    for (const task of input.tasks) {
+      const { chosenAgent: name } = task;
+      const chosenAgent =
+        name &&
+        // The code of an extension can use the short names of roles.
+        (findRoleId(roles, name) ??
+          (await this.#agents.findAgent(name, sending)));
+      tasks.push(chosenAgent ? { ...task, chosenAgent } : task);
+    }
+    const signal = newSignal({ ...input, tasks }, initiativeId, sending);
+    await this.#store.saveSignals([...signals, signal]);
+    this.#host.notify("signal-emitted", `Sent ${workIn(signal.tasks)}`);
     return signal;
   }
 
   /** Sends one task, unless its origin already has an unfinished task. */
-  async emitOnce(task: NewTask): Promise<boolean> {
+  async emitOnce(task: NewTask, follows?: TaskOrigin): Promise<boolean> {
     const input = { tasks: [task] };
     const signal = newSignal(input, await this.#store.currentInitiativeId());
     if (isRequested(await this.#store.listSignals(), signal)) return false;
-    await this.emit(input);
+    await this.emit(input, follows);
     return true;
+  }
+
+  /**
+   * Sends work that waits because its sender may not send any. It is from whoever does this then,
+   * and from nobody else.
+   */
+  async sendWaiting(
+    signalId: string,
+    taskIds: readonly string[],
+  ): Promise<Signal> {
+    return this.#store.runExclusive(async () => {
+      const signals = [...(await this.#store.listSignals())];
+      const initiativeId = await this.#store.currentInitiativeId();
+      const signal = findSignalOf(signals, signalId, initiativeId);
+      const waits = (t: Task) =>
+        taskIds.includes(t.id) &&
+        t.status === "ready" &&
+        t.waitsForSenderSince !== undefined;
+      if (!signal.tasks.some(waits)) {
+        throw new Error("This does not wait for somebody to send it any more.");
+      }
+      const sending = await this.#senders.ofCall(signals, initiativeId);
+      const sent = withTasks(
+        signal,
+        signal.tasks.map((task) => {
+          if (!waits(task)) return task;
+          const {
+            sender: _sender,
+            beforeLogin: _beforeLogin,
+            waitsForSenderSince: _since,
+            ...rest
+          } = task;
+          return { ...rest, ...sending };
+        }),
+      );
+      signals[signals.indexOf(signal)] = sent;
+      await this.#store.saveSignals(signals);
+      const own = signal.tasks.filter(waits);
+      this.#host.notify("signal-updated", `Sent ${workIn(own)} again`);
+      return sent;
+    });
   }
 
   /**
@@ -109,7 +175,7 @@ export class SendSignal {
       });
       await this.#lifecycle.afterChanges(signals);
       await this.#store.saveSignals(signals);
-      this.#host.notify("signal-updated");
+      this.#host.notify("signal-updated", `Withdrew ${workIn(ready)}`);
       return findSignal(signals, signalId);
     });
   }
@@ -145,6 +211,7 @@ export class SendSignal {
           "The agent that asked gets the answer, because it knows what it is for.",
         );
       }
+      if (agent) await this.#agents.checkChoice(agent, task);
       const changed = withTasks(
         signal,
         signal.tasks.map((t) =>
@@ -161,7 +228,10 @@ export class SendSignal {
       signals[signals.indexOf(signal)] = changed;
       await this.#store.saveSignals(signals);
       await this.#host.inInitiative(signal.initiativeId, async () => {
-        if (task.origin?.kind !== "comment") return;
+        if (task.origin?.kind !== "comment") {
+          await this.#lifecycle.saveChoice(task.origin, agent || undefined);
+          return;
+        }
         const comment = await this.#store.getComment(task.origin.id);
         if (!comment) return;
         const { agent: _before, ...rest } = comment;

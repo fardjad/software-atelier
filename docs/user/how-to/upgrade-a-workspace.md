@@ -11,16 +11,31 @@ The new version stores something in another form, for example a field with a new
 ## Do the upgrade
 
 1. Stop the web app, the controllers, and the listeners of this workspace. An older version that still runs can damage the new data.
-2. Commit or set aside open changes in `.atelier/`, so that you can see in Git what the upgrade changed.
-3. Copy the whole text between the two lines, and give it to your coding agent in the folder of the project. The web app prints it in its terminal, and also shows it in the browser if it was running already.
-4. Answer its questions. It asks which version of Atelier you used last if it cannot find out, and for a name if an initiative is called "Untitled Initiative".
-5. When it is finished, look at the changes in Git, start the web app, and commit them.
+2. If you [forbid your agent to write in `.atelier/`](run-agents.md#keep-an-agent-out-of-the-files-of-the-workspace), allow it until the upgrade is done.
+3. Commit or set aside open changes in `.atelier/`, so that you can see in Git what the upgrade changed.
+4. Copy the whole text between the two lines, and give it to your coding agent in the folder of the project. The web app prints it in its terminal, and also shows it in the browser if it was running already.
+5. Answer its questions. It asks which version of Atelier you used last if it cannot find out, and for a name if an initiative is called "Untitled Initiative".
+6. When it is finished, look at the changes in Git, start the web app, and commit them.
 
-At the end, the agent starts the web app to check the result, because commands need it, and stops it again. A command prints the message also while no web app runs.
+At the end, the agent asks whether it may start the web app to check the result, because commands need it, and stops it again. For this, it also needs a key: it shows you a code, which you type at `/allow` in the browser. A command prints the message also while no web app runs.
 
 The agent starts with a copy of the whole folder, and tells you where it is. Keep it until everything looks right. To go back, stop everything, replace `.atelier/` with the copy, and use the earlier version of Atelier.
 
 The text has the instructions for all versions in between, so you do not have to install the releases that you skipped. Only a workspace from before 0.2.0 has to be opened with 0.2.0 first. The text says how.
+
+## Sign in after an upgrade from 0.4.0
+
+Version 0.4.0 had no login. After the upgrade, each of these happens once:
+
+1. Start `atelier serve`, and open the link that it prints. It makes you the admin of this workspace on this machine.
+2. Allow the extensions of the workspace, if it has any. The browser asks you.
+3. Start each controller again, and type its code at `/allow`.
+4. Let each agent of your own run `atelier auth request`, and type its code there too. In another Git worktree, which is another workspace, this happens again.
+5. Under **Agents**, say again whether you trust the skills and MCP servers of the project. A program that started before you answered does not get them.
+
+What you sent and wrote before counts as yours. Work that waited goes on by itself.
+
+If you let `atelier` through a sandbox, replace your rules with the [new ones](run-agents.md#let-atelier-through-a-sandbox).
 
 ## Turn on crash recovery
 

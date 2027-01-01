@@ -1,7 +1,7 @@
 /** `atelier role` and `atelier agent`: what roles there are, and what each one may use. */
 
 import { changeTools, listTools } from "../../application/agents/index.ts";
-import type { RoleCatalog } from "../../model/index.ts";
+import { commandNameOf, type RoleCatalog } from "../../model/index.ts";
 import type { UseCases } from "../shared/atelier.ts";
 import { cliList, type ListView, listView } from "./cli-text.ts";
 
@@ -31,11 +31,11 @@ export async function listExternalAgentsText(
   return cliList(view, {
     entries: agents.map(
       (a) =>
-        `${a.id} (${a.name}): ${a.roles?.join(", ") ?? "all roles"}, ${a.status}`,
+        `${commandNameOf(a.id)} (${a.name}${a.owner ? `, ${a.shared ? "shared by" : "private to"} ${a.owner.name}` : ""}): ${a.roles?.join(", ") ?? "all roles"}, ${a.status}`,
     ),
-    what: "Your agents",
+    what: "External agents",
     empty:
-      "No agent of yours has listened for this initiative yet. The page Agents has the command for it.",
+      "No external agent has listened for this initiative yet. The page Agents has the command for it.",
   });
 }
 

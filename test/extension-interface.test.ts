@@ -3,27 +3,25 @@ import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import {
-  createAtelier,
-  createAtelierAppWithExtensions,
-} from "software-atelier";
+import { createAtelier } from "software-atelier";
 import { operationToolName } from "../src/application/extending/index.ts";
 import { CORE_UPGRADES } from "../src/application/workspace/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { buildStandaloneExtensions } from "../src/infrastructure/adapters/extensions/standalone-extension-builder.ts";
+import { buildExtensions } from "../src/infrastructure/adapters/extensions/browser-bundle.ts";
 import {
-  clientRegistrations,
   type LoadedWorkspaceExtension,
   listClientExtensions,
-  loadWorkspaceExtensions,
   registerExtensionPlaybooks,
 } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { createUseCases } from "../src/infrastructure/shared/atelier.ts";
 import { runRoleCommand } from "../src/infrastructure/web-server/role-command.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { loadExtensions, testApprovals } from "./support/allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 import exportsBefore from "./support/exports-0.2.0.json";
 import { showWithExtension, writeExtension } from "./support/extension.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { appOfSam } from "./support/web-app.ts";
 
 let dir: string;
 let useCases: UseCases;
@@ -32,11 +30,8 @@ let loaded: readonly LoadedWorkspaceExtension[];
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "atelier-interface-"));
   await writeExtension(dir);
-  useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-  );
-  loaded = await loadWorkspaceExtensions(dir);
+  useCases = openAsSam(dir, new InMemoryEventBus());
+  loaded = await loadExtensions(dir);
   registerExtensionPlaybooks(useCases.loadPlaybooks, loaded);
   await useCases.manageInitiatives.createInitiative({
     title: "Trial",
@@ -87,7 +82,7 @@ describe("an extension", () => {
         result.stdout.toString() + result.stderr.toString(),
       ).toBe(0);
 
-      const extensions = await loadWorkspaceExtensions(workspace);
+      const extensions = await loadExtensions(workspace);
       const reviews = extensions[0]?.module.playbookBundle;
       if (!reviews) throw new Error("Missing reviews Playbook");
       const playbooks = [reviews];
@@ -105,10 +100,9 @@ describe("an extension", () => {
         playbookId: "reviews",
       });
       await manageInitiatives.openInitiative("other");
-      const { app } = await createAtelierAppWithExtensions({
-        repo,
+      const { app } = await appOfSam({
+        useCases: createUseCases(repo, events, { playbooks }),
         events,
-        atelierOptions: { playbooks },
         workspaceDir: workspace,
         port: 0,
         selfDev: false,
@@ -153,7 +147,7 @@ describe("an extension", () => {
     ]);
     expect(
       agents?.catalog.roles.map((r) => `${r.playbook ?? "core"} ${r.id}`),
-    ).toEqual(["core assistant", "reviews moderator"]);
+    ).toEqual(["core assistant", "reviews reviews.moderator"]);
     expect(signals[0]?.tasks.map((t) => t.playbook)).toEqual([
       "reviews",
       undefined,
@@ -192,7 +186,9 @@ describe("an extension", () => {
       json: false,
     });
     expect(text).toContain("From Core:\n  assistant: ");
-    expect(text).toContain("From reviews:\n  moderator: Checks reviews.");
+    expect(text).toContain(
+      "From reviews:\n  reviews.moderator: Checks reviews.",
+    );
   });
 
   test("brings operations as tools, and keys", async () => {
@@ -223,23 +219,18 @@ describe("an extension", () => {
   });
 
   test("gives the browser the id of the server, in both ways to build it", async () => {
-    const extensions = await listClientExtensions(dir);
+    const extensions = await listClientExtensions(dir, testApprovals(dir));
     expect(extensions).toMatchObject([
       { id: "reviews", playbookId: "reviews" },
     ]);
-    expect(clientRegistrations(extensions, (path) => path)).toContain(
-      'registerPlaybookClient({"id":"reviews","playbookId":"reviews"}, ext0',
-    );
-
-    const css = (name: string) =>
-      Bun.file(
-        Bun.resolveSync(`tailwindcss/${name}.css`, import.meta.dir),
-      ).text();
-    const built = await buildStandaloneExtensions({
+    const built = await buildExtensions({
       workspaceDir: dir,
-      tailwindThemeCss: await css("theme"),
-      tailwindUtilitiesCss: await css("utilities"),
+      approvals: testApprovals(dir),
+      clientJs: "",
     });
+    expect(built?.js).toContain(
+      'registerPlaybookClient({ "id": "reviews", "playbookId": "reviews" }',
+    );
     expect(built?.css).toContain("tracking-widest");
     const shown = await showWithExtension(built?.js ?? "", dir);
     expect(shown.page).toContain("Reviewer sam");

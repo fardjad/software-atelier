@@ -87,7 +87,10 @@ const loginServer = () => {
 async function start(settings: Partial<RoleSettings> = {}) {
   const web = await setUpAgents();
   const change = (next: Partial<RoleSettings>) =>
-    web.user.manageRoles.changeSharedSettings(["editor"], () => next);
+    web.user.manageRoles.changeSharedSettings(
+      ["hyperagentic.editor"],
+      () => next,
+    );
   await change({ min: 1, max: 1, ...settings });
   const running = web.connect();
   const tab = await web.watch();
@@ -104,7 +107,7 @@ describe("reload", () => {
     await until("both", () => web.status("editor-2")?.status === "idle");
     const { signal } = await web.comment("Work");
     await until("task", () => one?.has("task"));
-    web.tab.act({ type: "reload", target: { roleId: "editor" } });
+    web.tab.act({ type: "reload", target: { roleId: "hyperagentic.editor" } });
     await until("reload", () => two?.has("reload"));
     expect(one?.has("reload")).toBe(false);
     expect(web.status("editor-1")?.next).toBe("reload");
@@ -118,9 +121,12 @@ describe("reload", () => {
 
   test("changed skills or tools only reload the instances of that agent", async () => {
     const web = await start();
-    await web.user.manageRoles.changeSharedSettings(["implementer"], () => ({
-      min: 1,
-    }));
+    await web.user.manageRoles.changeSharedSettings(
+      ["hyperagentic.implementer"],
+      () => ({
+        min: 1,
+      }),
+    );
     await until("both", () => web.status("implementer-1")?.status === "idle");
     await web.change({ skillsOff: ["mine"] });
     const told = await until("reload", () =>
@@ -219,7 +225,10 @@ describe("restart", () => {
     expect((await web.instance(1)).setup.settings.shell).toBe(false);
     await until("idle", () => web.status("editor-1")?.status === "idle");
     await web.change({ min: 0 });
-    await until("setting", () => web.tab.state().settings.editor?.min === 0);
+    await until(
+      "setting",
+      () => web.tab.state().settings["hyperagentic.editor"]?.min === 0,
+    );
     await Bun.sleep(50);
     web.tab.act({ type: "shut-down", instanceId: "editor-1" });
     await until("gone", () => !web.status("editor-1"));
@@ -362,9 +371,12 @@ test("the settings show what was found before and what could not be read", async
     extensions: [],
     mcpTools: { old: ["x"] },
   }));
-  await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
-    min: 1,
-  }));
+  await web.user.manageRoles.changeSharedSettings(
+    ["hyperagentic.editor"],
+    () => ({
+      min: 1,
+    }),
+  );
   const tab = await web.watch();
   await until("state", () => tab.state().skills.includes("old"));
   expect(tab.state().mcpServers).toMatchObject([

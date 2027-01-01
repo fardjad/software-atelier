@@ -16,7 +16,7 @@
   },
   "createdAt": "2026-12-28T20:08:49.045Z",
   "signalId": "sig-ecb2fb98",
-  "handledBy": "editor",
+  "handledBy": "hyperagentic.editor",
   "resolutionNote": "Replaced \"Commits are pushed and the release waits\" with the new decision \"Plan the release of 0.3.0\" (plan only: nothing is pushed or published until you give a go-ahead after the checks), updated the discussion page, wrote the six-step release plan with its plan record and plan page, and reconciled the workspace (0 drifted, validate --strict clean).",
   "resolvedAt": "2026-12-28T20:12:34.551Z"
 }

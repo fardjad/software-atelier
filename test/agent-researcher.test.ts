@@ -20,7 +20,7 @@ import {
 afterEach(cleanUpAgents);
 
 const LIMIT = 20_000;
-const ASK = "atelier_ask_researcher";
+const ASK = "atelier_ask_hyperagentic_researcher";
 const QUESTION = "Read test.log. Which test fails?";
 
 const isResearcher = ({ messages }: ModelRequest) =>
@@ -47,20 +47,27 @@ async function start(
     { keys: ["sk-test", ...(ownKey ? [ownKey] : [])] },
   );
   const web = await setUpAgents();
-  await web.user.manageRoles.changeSharedSettings(["researcher"], () => ({
-    model: "b/model",
-    ...settings,
-  }));
+  await web.user.manageRoles.changeSharedSettings(
+    ["hyperagentic.researcher"],
+    () => ({
+      model: "b/model",
+      ...settings,
+    }),
+  );
   const log = `${"ok\n".repeat(3000)}FAIL price.test: expected 20\n${"ok\n".repeat(3000)}`;
   await Bun.write(join(web.project, "test.log"), log);
   const running = web.connect(
     SLOWER,
-    accessTo(service.address, "sk-test", ownKey ? { researcher: ownKey } : {}),
+    accessTo(
+      service.address,
+      "sk-test",
+      ownKey ? { "hyperagentic.researcher": ownKey } : {},
+    ),
     await realInstances(),
   );
   const tab = await web.watch();
   // The only place for a researcher is taken by a task of its own.
-  await web.comment("Watch the log", "costs", "researcher");
+  await web.comment("Watch the log", "costs", "hyperagentic.researcher");
   const { active, model } = { active: true, model: "b/model", ...settings };
   if (active && model) {
     await until("a busy researcher", () =>

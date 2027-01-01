@@ -116,3 +116,10 @@ export function currentAction(instance: AgentInstance): string {
   if (instance.status === "idle") return "Waits for a task or a message";
   return instance.action ?? "Reads the task";
 }
+
+/** For what needs somebody to look at it. */
+export const WARNING = {
+  backgroundColor: "var(--warn-subtle)",
+  borderColor: "var(--warn-border)",
+  color: "var(--warn-text)",
+};

@@ -1,5 +1,8 @@
-import type { RecordSaveContext } from "../../../../model/index.ts";
-import { answerText } from "./questions.ts";
+import type {
+  RecordDeleteContext,
+  RecordSaveContext,
+} from "../../../../model/index.ts";
+import { answerText, labelsOf } from "./questions.ts";
 import {
   type Approval,
   approvalSchema,
@@ -15,7 +18,11 @@ export function checkDecisionSave(
   isArchived: () => boolean,
 ): Data {
   checkArchivedId(ctx, isArchived, "decision");
-  return checkNoWork(ctx, checkDecision(ctx));
+  const checked = recordWhoProposed(ctx, checkNoWork(ctx, checkDecision(ctx)));
+  if (!ctx.mayDecide) {
+    checkDecidesNothing(ctx.previous?.data, checked, decidedIn);
+  }
+  return checked;
 }
 
 export function checkQuestionSave(
@@ -23,7 +30,74 @@ export function checkQuestionSave(
   isArchived: () => boolean,
 ): Data {
   checkArchivedId(ctx, isArchived, "question");
-  return recordWhereAsked({ ...ctx, data: recordWhereAnswered(ctx) });
+  const checked = recordWhereAsked({ ...ctx, data: recordWhereAnswered(ctx) });
+  if (!ctx.mayDecide) {
+    checkDecidesNothing(ctx.previous?.data, checked, answeredIn);
+  }
+  return checked;
+}
+
+/** Whoever may not decide can delete a proposal and an open question, and nothing more. */
+export function checkDecisionDelete({
+  collection,
+  record,
+  mayDecide,
+}: RecordDeleteContext): void {
+  if (mayDecide) return;
+  if (collection === "decisions") {
+    checkDecidesNothing(record.data, {}, decidedIn);
+  } else if (collection === "questions") {
+    checkDecidesNothing(record.data, {}, answeredIn);
+  }
+}
+
+/** What a person decided in a decision. Decisions without a status count as accepted. */
+const decidedIn = (data: Data | undefined): unknown => {
+  const { status, approval, noWorkApproval, replacement } = (data ??
+    {}) as Partial<Decision>;
+  const isDecided =
+    data !== undefined && data.verdict !== undefined && status !== "proposed";
+  return isDecided
+    ? [status ?? "accepted", approval, noWorkApproval, replacement]
+    : [];
+};
+
+const answeredIn = (data: Data | undefined): unknown => {
+  const { status, answer } = (data ?? {}) as Partial<Question>;
+  return status === "answered" || answer ? [status, answer] : [];
+};
+
+/** Throws if saving `next` would add, change, or remove what a person decided. */
+function checkDecidesNothing(
+  previous: Data | undefined,
+  next: Data,
+  decided: (data: Data | undefined) => unknown,
+): void {
+  if (sorted(decided(previous)) === sorted(decided(next))) return;
+  throw new Error(
+    "This accepts, answers, or takes back something, and you need the permission `decide` for that. Nothing was changed.",
+  );
+}
+
+/** As text that does not depend on the order in which the fields were saved. */
+const sorted = (value: unknown): string =>
+  JSON.stringify(value, (_key, part) =>
+    part && typeof part === "object" && !Array.isArray(part)
+      ? Object.fromEntries(
+          Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : part,
+  );
+
+function recordWhoProposed(
+  { previous, actor }: RecordSaveContext,
+  data: Data,
+): Data {
+  const { proposedBy: _claimed, ...rest } = data as Partial<Decision>;
+  const proposedBy = previous
+    ? (previous.data as Partial<Decision>).proposedBy
+    : actor;
+  return { ...rest, ...(proposedBy ? { proposedBy } : {}) };
 }
 
 function checkArchivedId(
@@ -73,9 +147,13 @@ function checkDecision(ctx: RecordSaveContext): Data {
     wasAccepted && previous.verdict?.trim() === String(data.verdict).trim();
   // Only the user confirms an approval, so the field is ignored if anyone else sends it.
   if (sameVerdict && given?.confirmedAt && ctx.origin === "browser") {
-    const now = new Date().toISOString();
-    const approval = previous.approval ?? { kind: "button", at: now };
-    return { ...data, status, approval: { confirmedAt: now, ...approval } };
+    const confirmed = confirmationIn(ctx);
+    const approval = previous.approval ?? {
+      kind: "button",
+      at: confirmed.confirmedAt,
+      ...(ctx.actor ? { by: ctx.actor } : {}),
+    };
+    return { ...data, status, approval: confirm(approval, confirmed) };
   }
   if (sameVerdict && (!given || refersToSame(given, previous.approval))) {
     return {
@@ -140,7 +218,7 @@ function checkNoWork(ctx: RecordSaveContext, checked: Data): Data {
     return before && given?.confirmedAt && ctx.origin === "browser"
       ? {
           ...data,
-          noWorkApproval: { confirmedAt: new Date().toISOString(), ...before },
+          noWorkApproval: confirm(before, confirmationIn(ctx)),
         }
       : kept;
   }
@@ -197,11 +275,10 @@ function replaceDecision(
     before.reason === details.reason &&
     (!given?.approval || refersToSame(given.approval, before.approval))
   ) {
-    const confirmed =
+    const approval =
       given?.approval?.confirmedAt && ctx.origin === "browser"
-        ? { confirmedAt: new Date().toISOString() }
-        : {};
-    const approval = { ...confirmed, ...before.approval };
+        ? confirm(before.approval, confirmationIn(ctx))
+        : before.approval;
     return { ...data, status, ...kept, replacement: { ...before, approval } };
   }
   if (by.length === 0 && !reason) {
@@ -226,6 +303,18 @@ function replaceDecision(
   return { ...data, status, ...kept, replacement: { ...details, approval } };
 }
 
+type Confirmation = Required<Pick<Approval, "confirmedAt">> &
+  Pick<Approval, "confirmedBy">;
+
+const confirmationIn = ({ actor }: RecordSaveContext): Confirmation => ({
+  confirmedAt: new Date().toISOString(),
+  ...(actor ? { confirmedBy: actor } : {}),
+});
+
+/** The first confirmation stays. */
+const confirm = (approval: Approval, confirmation: Confirmation): Approval =>
+  approval.confirmedAt ? approval : { ...confirmation, ...approval };
+
 function refersToSame(a: Approval, b: Approval | undefined): boolean {
   return (
     b !== undefined &&
@@ -239,6 +328,8 @@ function refersToSame(a: Approval, b: Approval | undefined): boolean {
 function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
   const { kind, id, quote } = approvalSchema.parse(given);
   const now = new Date().toISOString();
+  /** For what they do now. Otherwise, it is from whoever said it. */
+  const byCaller = ctx.actor ? { by: ctx.actor } : {};
   switch (kind) {
     case "comment": {
       const comment = ctx.comments.find((c) => c.id === id);
@@ -246,7 +337,22 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
       if (comment.author !== "human") {
         throw new Error(`Comment "${id}" was not written by the user.`);
       }
-      return { kind, id: comment.id, quote: comment.body, at: now };
+      const { actor, editedBy } = comment;
+      if (
+        !ctx.saidByDecider(actor) ||
+        (editedBy && !ctx.saidByDecider(editedBy))
+      ) {
+        throw noDecider(`Comment "${id}"`);
+      }
+      // Whoever changed the words last said them.
+      const by = editedBy ?? actor;
+      return {
+        kind,
+        id: comment.id,
+        quote: comment.body,
+        at: now,
+        ...(by ? { by } : {}),
+      };
     }
     case "question": {
       const record = ctx.records.questions?.find((r) => r.id === id);
@@ -260,12 +366,16 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
       if (question.status !== "answered" || !answer || !words) {
         throw new Error(`Question "${id}" is not answered.`);
       }
+      if (!ctx.saidByDecider(answer.by)) {
+        throw noDecider(`The answer to question "${id}"`);
+      }
       return {
         kind,
         id: record.id,
         quote: words,
         at: answer.answeredAt,
         ...(answer.answeredIn ? { answeredIn: answer.answeredIn } : {}),
+        ...(answer.by ? { by: answer.by } : {}),
       };
     }
     case "message": {
@@ -276,7 +386,14 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
       if (!message) {
         throw new Error("The user did not type such a message to you.");
       }
-      return { kind, id: message.id, quote: message.text, at: message.at };
+      if (!ctx.saidByDecider(message.by)) throw noDecider("This message");
+      return {
+        kind,
+        id: message.id,
+        quote: message.text,
+        at: message.at,
+        ...(message.by ? { by: message.by } : {}),
+      };
     }
     case "quote":
       // Atelier knows everything that the user tells a built-in agent, so it can link to it.
@@ -288,32 +405,71 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
       if (!quote?.trim()) {
         throw new Error("Quote the message in which the user approved this.");
       }
-      return { kind, quote: quote.trim(), at: now };
+      return { kind, quote: quote.trim(), at: now, ...byCaller };
     case "button":
       if (ctx.origin !== "browser") {
         throw new Error(
           "Only the user can accept a decision with the button in the browser.",
         );
       }
-      return { kind, at: now };
+      return { kind, at: now, ...byCaller };
   }
 }
 
+const noDecider = (what: string) =>
+  new Error(
+    `${what} approves nothing, because it is not from somebody who may decide here now, or their key was ended. Save the decision with the status \`proposed\`, so that somebody can accept it in the browser.`,
+  );
+
 /** Remembers who asked a question, whatever the caller says about it. Older ones do not have it. */
-function recordWhereAsked({ data, previous, origin }: RecordSaveContext) {
-  const { askedIn: _claimed, ...rest } = data as Partial<Question>;
-  const askedIn = previous
-    ? (previous.data as Partial<Question>).askedIn
-    : origin;
-  return { ...rest, ...(askedIn ? { askedIn } : {}) };
+function recordWhereAsked({
+  data,
+  previous,
+  origin,
+  actor,
+}: RecordSaveContext) {
+  const {
+    askedIn: _claimed,
+    askedBy: _by,
+    ...rest
+  } = data as Partial<Question>;
+  const { askedIn, askedBy }: Pick<Question, "askedIn" | "askedBy"> = previous
+    ? (previous.data as Partial<Question>)
+    : { askedIn: origin, ...(actor ? { askedBy: actor } : {}) };
+  return {
+    ...rest,
+    ...(askedIn ? { askedIn } : {}),
+    ...(askedBy ? { askedBy } : {}),
+  };
 }
 
-/** Remembers whether an answer came from the browser, whatever the caller says about it. */
-function recordWhereAnswered({ data, previous, origin }: RecordSaveContext) {
-  const { answer } = data as Partial<Pick<Question, "answer">>;
-  if (!answer) return data;
-  const before = (previous?.data as Partial<Question> | undefined)?.answer;
-  const { answeredIn: _claimed, ...given } = answer;
+/**
+ * Remembers who answered, from where, and what the question said then, whatever the caller says
+ * about it.
+ */
+function recordWhereAnswered({
+  data,
+  previous,
+  origin,
+  actor,
+}: RecordSaveContext) {
+  const { answer, prompt, options, status } = data as unknown as Question;
+  const earlier = previous?.data as Partial<Question> | undefined;
+  if (!answer) {
+    // Otherwise a question would look settled, and nobody would see what was said.
+    if (status === "answered" && earlier?.status !== "answered") {
+      throw new Error("A question is only answered once it has an `answer`.");
+    }
+    return data;
+  }
+  const before = earlier?.answer;
+  const {
+    answeredIn: _claimed,
+    by: _by,
+    prompt: _prompt,
+    selectedLabels: _labels,
+    ...given
+  } = answer;
   const unchanged =
     before !== undefined &&
     before.answeredAt === answer.answeredAt &&
@@ -324,9 +480,15 @@ function recordWhereAnswered({ data, previous, origin }: RecordSaveContext) {
       "Only the user can answer a question. Save it without an answer, and wait for it.",
     );
   }
-  const answeredIn = unchanged ? before.answeredIn : origin;
+  if (unchanged) return { ...data, answer: before };
   return {
     ...data,
-    answer: { ...given, ...(answeredIn ? { answeredIn } : {}) },
+    answer: {
+      ...given,
+      answeredIn: origin,
+      ...(actor ? { by: actor } : {}),
+      prompt,
+      selectedLabels: labelsOf({ options }, answer.selectedOptionIds),
+    },
   };
 }

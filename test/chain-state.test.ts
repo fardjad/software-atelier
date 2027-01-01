@@ -108,7 +108,7 @@ const step = (id: string, carriesOut: readonly string[], more = {}) => ({
   id,
   title: id,
   status: "pending",
-  role: "engineer",
+  role: "hyperagentic.engineer",
   carriesOut,
   ...more,
 });
@@ -116,7 +116,7 @@ const review = (id: string, dependsOn: readonly string[], more = {}) => ({
   id,
   title: id,
   status: "pending",
-  role: "reviewer",
+  role: "hyperagentic.reviewer",
   dependsOn,
   ...more,
 });

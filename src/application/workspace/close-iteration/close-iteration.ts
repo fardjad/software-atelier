@@ -140,10 +140,12 @@ export class CloseIteration {
         snap.iterations.reduce((max, it) => Math.max(max, it.number), 0) + 1;
       const closedAt = new Date().toISOString();
       const count = leaving.length + copies.length;
+      const closedBy = this.#host.actor();
       const iteration: Iteration = {
         id: `iter-${crypto.randomUUID().slice(0, 8)}`,
         number: nextNumber,
         closedAt,
+        ...(closedBy ? { closedBy } : {}),
         summary:
           summary?.trim() ||
           `Iteration #${nextNumber} (${count} page${count === 1 ? "" : "s"})`,
@@ -172,7 +174,7 @@ export class CloseIteration {
         ),
       );
 
-      this.#host.notify("workspace-updated");
+      this.#host.notify("workspace-updated", `Closed iteration #${nextNumber}`);
       return iteration;
     });
   }

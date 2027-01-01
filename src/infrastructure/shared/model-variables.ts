@@ -22,11 +22,21 @@ const PATTERN =
 export const isModelVariable = (name: string): boolean =>
   NAMES.has(name) || PATTERN.test(name);
 
-export const withoutModelVariables = (
+/** With one of them, a program could act for you in Atelier. */
+const ATELIER_KEYS = new Set([
+  "ATELIER_SIGNING_KEY",
+  "ATELIER_KEY",
+  "ATELIER_CONTROLLER_KEY",
+]);
+
+/** What a program of an agent gets: no key for models, and none of Atelier. */
+export const withoutKeyVariables = (
   env: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> =>
   Object.fromEntries(
     Object.entries(env).flatMap(([name, value]) =>
-      value === undefined || isModelVariable(name) ? [] : [[name, value]],
+      value === undefined || isModelVariable(name) || ATELIER_KEYS.has(name)
+        ? []
+        : [[name, value]],
     ),
   );

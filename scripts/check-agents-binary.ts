@@ -1,5 +1,6 @@
 /**
- * Builds the standalone program for this system and runs an agent with it. The model is simulated.
+ * Builds the standalone program for this system, with a machine of its own as for a trial, and
+ * runs an agent with it. The model is simulated. It signs in with the link that the web app prints.
  * The agent calls a tool of an MCP server, reads a large image, and exports its session, which
  * need files that Pi brings. The program also loads an extension with everything it can bring, and
  * the agent loads an extension of Pi. On Linux, the program cannot see the folder that it was built
@@ -11,6 +12,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import type { ClientSnapshot } from "../src/client.ts";
+import { newSecret } from "../src/infrastructure/adapters/access/signing-key.ts";
+import type { ExtensionsAnswer } from "../src/infrastructure/protocol/extensions.ts";
+import { keyMessage } from "../src/infrastructure/protocol/hub-codes.ts";
 import {
   captureAtelierCode,
   compareWebAppCode,
@@ -31,6 +35,8 @@ import {
   startModelService,
 } from "../test/support/model-service.ts";
 import { rewritingExtension } from "../test/support/pi-extension.ts";
+import { serveAndSignIn } from "./signed-in-program.ts";
+import { buildTrialProgram } from "./trial-program.ts";
 
 interface Snapshot {
   readonly initiative: { readonly id: string };
@@ -43,7 +49,6 @@ interface Snapshot {
 }
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const system = process.platform === "win32" ? "windows" : process.platform;
 const LIMIT_MS = 30_000;
 
 async function until<T>(
@@ -135,18 +140,6 @@ try {
   const pi = join(work, "pi");
   const server = join(work, "server.js");
   await Promise.all([mkdir(project), mkdir(pi)]);
-  const build = Bun.spawn(
-    [
-      process.execPath,
-      join(repoRoot, "scripts/build-standalone.ts"),
-      "--target",
-      `${system}-${process.arch}`,
-      "--no-archive",
-      "--out",
-      programDir,
-    ],
-    { cwd: repoRoot, stdout: "ignore", stderr: "inherit" },
-  );
   const bundled = await Bun.build({
     entrypoints: [join(repoRoot, "test/support/mcp-server.ts")],
     target: "bun",
@@ -171,30 +164,29 @@ try {
       }),
     ),
   ]);
-  if ((await build.exited) !== 0) {
-    throw new Error("The program could not be built.");
-  }
-
-  const binary = join(
+  const binary = await buildTrialProgram({
+    repoRoot,
+    name: "check",
     programDir,
-    `atelier-${system}-${process.arch}${system === "windows" ? ".exe" : ""}`,
-  );
+    folder: work,
+    // The key of the model only stays in the memory of the controller.
+    passwordStore: false,
+  });
   const wrapper = await hiding();
+  const env = { ...process.env, HOME: work };
   const start = (
-    { stderr = "inherit" }: { readonly stderr?: "inherit" | "pipe" },
+    {
+      stderr = "inherit",
+      keys = {},
+    }: {
+      readonly stderr?: "inherit" | "pipe";
+      readonly keys?: Readonly<Record<string, string>>;
+    },
     ...args: readonly string[]
   ) => {
     const child = Bun.spawn([...wrapper, binary, ...args], {
       cwd: project,
-      env: {
-        ...process.env,
-        HOME: work,
-        XDG_CONFIG_HOME: join(work, "config"),
-        PI_CODING_AGENT_DIR: pi,
-        // Without a password store, the key only stays in the memory of the controller.
-        DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent",
-        ATELIER_MODEL_KEY: `${service.address} sk-test`,
-      },
+      env: { ...env, ...keys },
       stdin: "ignore",
       stdout: "pipe",
       stderr,
@@ -214,12 +206,12 @@ try {
     extension,
     "node_modules",
     "probe-package",
-    "index.js",
+    "main.js",
   );
   const probe = 'export const value = "original";';
   await Bun.write(
     join(dependency, "../package.json"),
-    '{"name":"probe-package","main":"index.js"}',
+    '{"name":"probe-package","main":"main.js"}',
   );
   await Bun.write(dependency, probe);
   await Bun.write(
@@ -251,11 +243,44 @@ try {
   const port = String(free.port);
   await free.stop(true);
   const url = `http://localhost:${port}`;
-  const serving = start({}, "serve", "--port", port);
+  const web = await serveAndSignIn({
+    command: [...wrapper, binary, "serve", "--port", port],
+    cwd: project,
+    env,
+    url,
+    signingKey: newSecret(),
+    say: (text) => process.stdout.write(text),
+    onStart: (child) => running.push(child),
+  });
+  const serving = web.process;
   const found = await until(
     "a discoverable web app",
     async () => (await findWebApp(workspace)) ?? undefined,
   );
+  const allowExtension = async () => {
+    const { waiting } = (await (
+      await web.fetch("/api/extensions")
+    ).json()) as ExtensionsAnswer;
+    const [extension, another] = waiting;
+    if (!extension || another) {
+      throw new Error(`One extension should wait: ${JSON.stringify(waiting)}`);
+    }
+    const allowed = await web.fetch(`/api/extensions/${extension.name}/allow`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ digest: extension.digest }),
+    });
+    if (!allowed.ok) throw new Error(await allowed.text());
+  };
+  if ((await fetch(`${url}/api/extensions`)).status !== 401) {
+    throw new Error("Somebody without a key got an answer");
+  }
+  console.log("Passed: The web app refuses who has no key");
+  if ((await web.fetch("/assets/extensions.js")).status !== 404) {
+    throw new Error("The browser got an extension that nobody allowed");
+  }
+  await allowExtension();
+  console.log("Passed: An extension runs only after somebody allowed it");
   const compatibility = compareWebAppCode(found.code, captureAtelierCode());
   if (compatibility.older !== null) throw new Error(compatibility.message);
   await Bun.write(dependency, 'export const value = "changed";');
@@ -269,21 +294,25 @@ try {
     "Passed: The binary matches the source installation and detects changed extension dependencies",
   );
   const snapshot = async () => {
-    const res = await fetch(`${url}/api/initiatives/check`).catch(() => null);
+    const res = await web.fetch("/api/initiatives/check").catch(() => null);
     return res?.ok ? ((await res.json()) as Snapshot) : undefined;
   };
   const { id } = (await until("the web app", snapshot)).initiative;
   const api = async (method: string, path: string, body: object) => {
-    const res = await fetch(`${url}/api/initiatives/${id}/${path}`, {
+    const res = await web.fetch(`/api/initiatives/${id}/${path}`, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`${path}: ${await res.text()}`);
   };
-  const assets = await fetch(`${url}/assets/extensions.js`);
+  const assets = await web.fetch("/assets/extensions.js");
   const shown = await showWithExtension(await assets.text(), work);
-  const help = start({ stderr: "pipe" }, "reviews", "--help");
+  const help = start(
+    { stderr: "pipe", keys: web.forCommands },
+    "reviews",
+    "--help",
+  );
   const commands = await new Response(help.stdout as ReadableStream).text();
   if (
     !shown.page.includes("Reviewer sam") ||
@@ -300,7 +329,12 @@ try {
   );
 
   const site = join(work, "site");
-  const exporting = start({ stderr: "pipe" }, "export", "--out", site);
+  const exporting = start(
+    { stderr: "pipe", keys: web.forCommands },
+    "export",
+    "--out",
+    site,
+  );
   if ((await exporting.exited) !== 0) throw new Error("The export failed");
   const index = await Bun.file(join(site, "index.html")).text();
   const inSite = Bun.file(join(site, "assets", "extensions.js"));
@@ -320,7 +354,7 @@ try {
   }
   console.log("Passed: An export has the screens of an extension");
 
-  await api("PUT", "roles/editor/settings", {
+  await api("PUT", "roles/hyperagentic.editor/settings", {
     shared: {
       active: true,
       additionalInstructions: "",
@@ -331,21 +365,34 @@ try {
       max: 1,
       idleMinutes: 30,
       costLimit: 5,
-      mcpTools: {},
-      skillsOff: [],
       outputLines: null,
       outputKb: null,
       outputShownLines: null,
       maxContextTokens: null,
     },
-    personal: { extensionsOn: ["rewrite.ts"] },
+    personal: {},
   });
-  const controller = start({}, "controller", "--initiative", id);
+  await api("PUT", "roles/hyperagentic.editor/tools", {
+    skillsOff: [],
+    mcpTools: {},
+    extensionsOn: ["rewrite.ts"],
+  });
+  const controller = start(
+    {
+      keys: {
+        ...web.forController,
+        ATELIER_MODEL_KEY: `${service.address} sk-test`,
+      },
+    },
+    "controller",
+    "--initiative",
+    id,
+  );
   await api("POST", "comments", {
     phase: "discover",
     target: { kind: "page", id: "goals" },
     body: "Look at the files",
-    agent: "editor",
+    agent: "hyperagentic.editor",
     author: "human",
   });
   await api("POST", "comments/send", {});
@@ -383,6 +430,7 @@ try {
   await new Promise((resolve) => {
     console_.onopen = resolve;
   });
+  console_.send(keyMessage(web.browserKey));
   const type = (data: string) =>
     console_.send(JSON.stringify({ type: "input", data }));
   console_.send(JSON.stringify({ type: "size", cols: 100, rows: 30 }));

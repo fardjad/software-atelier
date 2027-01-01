@@ -18,5 +18,5 @@
   "signalId": "sig-86b21f5f",
   "resolutionNote": "Documented maintainer rules for code ownership, layers, public entry points, and boundary checks in docs/maintainers/reference/code-organization.md, and linked it from docs/README.md. Updated AGENTS.md to point mostly to the docs, and fixed the Herdr listener command to use `bun run atelier` so it keeps Bun's no-env-file behavior. Ran `bun run check`, `bun run typecheck`, and the docs and names tests.",
   "resolvedAt": "2026-12-29T05:36:40.057Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

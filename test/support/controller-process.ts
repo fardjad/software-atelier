@@ -4,9 +4,10 @@ import { createController } from "../../src/infrastructure/controller/controller
 import { createStartInstance } from "../../src/infrastructure/controller/instance-process.ts";
 import { accessTo, SLOWER } from "./agent-setup.ts";
 
-const [url = "", initiativeId = "", address = ""] = process.argv.slice(2);
+const [url = "", initiativeId = "", address = "", key = ""] =
+  process.argv.slice(2);
 const app = linkToApp({
-  url,
+  find: async () => ({ url, key }),
   initiativeId,
   controllerId: crypto.randomUUID(),
   hear: (name, data) => controller.hear(name, data),

@@ -2,7 +2,7 @@ import type {
   HoldProjectFiles,
   ManageExternalAgents,
   ManageInstances,
-  ManageKeys,
+  ManageModelKeys,
   ManageRoles,
   RouteTasks,
 } from "../../application/agents/index.ts";
@@ -59,7 +59,7 @@ export type AtelierRepository = PortOf<typeof ApplyChangeSet, "store"> &
   PortOf<typeof ManageInbox, "store"> &
   PortOf<typeof ManageInitiatives, "store"> &
   PortOf<typeof ManageInstances, "store"> &
-  ConstructorParameters<typeof ManageKeys>[0] &
+  ConstructorParameters<typeof ManageModelKeys>[0] &
   PortOf<typeof ManageRoles, "store"> &
   PortOf<typeof ReadContent, "store"> &
   PortOf<typeof ReadSignals, "store"> &

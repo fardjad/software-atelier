@@ -3,8 +3,13 @@ import type {
   RecordSaveContext,
 } from "../../../../model/index.ts";
 import { archivedPlanWork, artifactsOf, checkChain } from "../chains/index.ts";
-import { checkDecisionSave, checkQuestionSave } from "../decisions/index.ts";
-import { checkPlan, checkPlanDelete } from "../plans/index.ts";
+import {
+  checkDecisionDelete,
+  checkDecisionSave,
+  checkQuestionSave,
+} from "../decisions/index.ts";
+import { withGrillingActors } from "../grilling/index.ts";
+import { checkPlan, checkPlanDelete, withPlanActors } from "../plans/index.ts";
 
 export function checkRecord(ctx: RecordSaveContext): RecordSaveContext["data"] {
   const { id, iterations } = ctx;
@@ -24,13 +29,20 @@ export function checkRecord(ctx: RecordSaveContext): RecordSaveContext["data"] {
     case "chains":
       return checkChain(ctx);
     case "plan":
-      return checkPlan(ctx, archivedPlanWork(iterations));
+      return withPlanActors(
+        checkPlan(ctx, archivedPlanWork(iterations)),
+        ctx.previous,
+        ctx.actor,
+      );
+    case "grillings":
+      return withGrillingActors(ctx.data, ctx.previous, ctx.actor);
     default:
       return ctx.data;
   }
 }
 
 export const checkRecordDelete = (ctx: RecordDeleteContext): void => {
+  checkDecisionDelete(ctx);
   if (ctx.collection === "plan")
     checkPlanDelete(ctx, archivedPlanWork(ctx.iterations));
 };

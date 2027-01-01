@@ -11,7 +11,7 @@ export {
   freeKeptPlaces,
   ManageInstances,
 } from "./manage-instances/manage-instances.ts";
-export { ManageKeys } from "./manage-keys/manage-keys.ts";
+export { ManageModelKeys } from "./manage-model-keys/manage-model-keys.ts";
 export {
   changeTools,
   type KnownTools,
@@ -21,6 +21,7 @@ export { ManageRoles } from "./manage-roles/manage-roles.ts";
 export {
   readPersonalSettings,
   readSharedSettings,
+  roleToolsSchema,
   saveRoleSettingsSchema,
 } from "./manage-roles/role-settings.ts";
 export { RouteTasks } from "./route-tasks/route-tasks.ts";

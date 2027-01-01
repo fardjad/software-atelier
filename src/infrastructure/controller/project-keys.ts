@@ -8,6 +8,7 @@
 import { findLocalName, idInLocalName } from "../../model/index.ts";
 import type { SecretStore } from "../adapters/secret-store.ts";
 import type { SavedKeys, SavedKeysChange } from "../protocol/saved-keys.ts";
+import type { ControllerConnection } from "./controller-key.ts";
 
 export interface SavedKeysList {
   readonly read: () => Promise<SavedKeys>;
@@ -111,7 +112,13 @@ export async function openProjectKeys(options: {
 }
 
 /** Asks the web app, because only it changes files in the workspace. */
-export function savedKeysOf(url: string, initiativeId: string): SavedKeysList {
+export function savedKeysOf(
+  { url, key }: ControllerConnection,
+  initiativeId: string,
+): SavedKeysList {
+  const headers: Record<string, string> = key
+    ? { Authorization: `Bearer ${key}` }
+    : {};
   const ofWorkspace = new URL("/api/saved-keys", url);
   const ofInitiative = (name: string) =>
     new URL(`/api/initiatives/${encodeURIComponent(name)}/saved-keys`, url);
@@ -127,8 +134,8 @@ export function savedKeysOf(url: string, initiativeId: string): SavedKeysList {
   return {
     read: async () => {
       const [workspace, own] = await Promise.all([
-        fetch(ofWorkspace),
-        fetch(ofInitiative(initiativeId)),
+        fetch(ofWorkspace, { headers }),
+        fetch(ofInitiative(initiativeId), { headers }),
       ]);
       return {
         ...((await answerOf(workspace)) as Omit<SavedKeys, "initiative">),
@@ -142,7 +149,7 @@ export function savedKeysOf(url: string, initiativeId: string): SavedKeysList {
       await answerOf(
         await fetch(deleted ? ofWorkspace : ofInitiative(initiative), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
           body: JSON.stringify(deleted ? { initiative, ...names } : names),
         }),
       );

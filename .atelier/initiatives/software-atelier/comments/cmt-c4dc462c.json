@@ -24,10 +24,10 @@
     "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
     "targetExcerpt": "controller"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T06:01:56.225Z",
   "signalId": "sig-8b7819b1",
   "resolutionNote": "Yes, it is the agent controller. \"Layers first, then areas\" now says so in the text and diagram, and its proposed folder is `agent-controller/`. The glossary term is still \"Controller\"; I added the rename to \"Agent controller\" to the table on \"Get the glossary right, then name the areas\", so your answer to \"Correct the definitions and labels\" decides it, and the `atelier controller` command stays.",
   "resolvedAt": "2026-12-29T06:04:45.421Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

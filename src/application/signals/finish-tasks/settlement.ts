@@ -1,5 +1,6 @@
 /** What happens when tasks end, continue, or are withdrawn. */
 import {
+  type ActorRef,
   awaitedRecordOf,
   awaitedRecords,
   type Comment,
@@ -9,6 +10,7 @@ import {
   type NewTask,
   type ResultFieldValues,
   type Signal,
+  sendingAfter,
   type Task,
   type TaskOrigin,
   type TaskResult,
@@ -16,6 +18,7 @@ import {
   withTasks,
 } from "../../../model/index.ts";
 import { existingRecords, readRecords } from "../records.ts";
+import type { Senders } from "../senders.ts";
 import {
   closeTask,
   INSTANCE_GONE,
@@ -35,13 +38,20 @@ export class Settlement {
   readonly #store: FinishStore;
   readonly #host: FinishHost;
   readonly #routing: FinishRouting;
+  readonly #senders: Pick<Senders, "withReply" | "caller">;
   /** Set while results are saved, because saving them must not look like a change by the user. */
   #saving = false;
 
-  constructor(store: FinishStore, host: FinishHost, routing: FinishRouting) {
+  constructor(
+    store: FinishStore,
+    host: FinishHost,
+    routing: FinishRouting,
+    senders: Pick<Senders, "withReply" | "caller">,
+  ) {
     this.#store = store;
     this.#host = host;
     this.#routing = routing;
+    this.#senders = senders;
   }
 
   /**
@@ -113,7 +123,7 @@ export class Settlement {
           refreshed.push(
             isLostMessage(task)
               ? closeTask(task, INSTANCE_GONE)
-              : await this.#refreshTask(task),
+              : await this.#refreshTask(task, signal, signals),
           );
         }
         return refreshed;
@@ -181,7 +191,12 @@ export class Settlement {
         .catch(() => null); // The initiative is gone.
       if (!next) continue;
       const last = { ...next, origin: { kind: next.origin?.kind ?? kind, id } };
-      signals.push(newSignal({ tasks: [last] }, signal.initiativeId));
+      const latest = tasks.reduce((a, b) =>
+        (b.finishedAt ?? "") > (a.finishedAt ?? "") ? b : a,
+      );
+      signals.push(
+        newSignal({ tasks: [last] }, signal.initiativeId, sendingAfter(latest)),
+      );
       this.#host.notify("signal-emitted");
     }
   }
@@ -190,8 +205,9 @@ export class Settlement {
   async followFailure(
     signals: Signal[],
     { initiativeId, signalTarget }: Signal,
-    { origin, series }: Task,
+    failed: Task,
   ): Promise<void> {
+    const { origin, series } = failed;
     if (!origin) return;
     const related = signals
       .filter((s) => s.initiativeId === initiativeId)
@@ -216,7 +232,9 @@ export class Settlement {
     });
     if (next.length === 0) return;
     const tasks = next.map((t) => (series ? { ...t, series } : t));
-    signals.push(newSignal({ signalTarget, tasks }, initiativeId));
+    signals.push(
+      newSignal({ signalTarget, tasks }, initiativeId, sendingAfter(failed)),
+    );
     this.#host.notify("signal-emitted");
   }
 
@@ -259,7 +277,11 @@ export class Settlement {
     }
   }
 
-  async #refreshTask(task: Task): Promise<Task> {
+  async #refreshTask(
+    task: Task,
+    signal: Signal,
+    signals: readonly Signal[],
+  ): Promise<Task> {
     if (isTaskFinal(task)) return task;
     const withdrawn = await this.withdrawnReason(task.origin);
     if (withdrawn) return closeTask(task, withdrawn);
@@ -277,17 +299,44 @@ export class Settlement {
       claimId: _claimId,
       ...rest
     } = task;
-    const answered = (
-      await existingRecords(this.#store, awaitedRecords(task))
-    ).map(({ collection, id }) => ({ collection, id }));
+    const settled = await existingRecords(this.#store, awaitedRecords(task));
+    const answered = settled.map(({ collection, id }) => ({ collection, id }));
     const waited = Date.now() - Date.parse(waitingSince ?? nowIso());
-    return {
+    const next: Task = {
       ...rest,
       status: "ready",
       waitedMs: (task.waitedMs ?? 0) + Math.max(0, waited),
       ...waitingFor(answered),
       ...(answered.length > 0 ? { answerPending: true } : {}),
     };
+    if (settled.length === 0) return next;
+    const playbook = await this.#host.currentPlaybook();
+    const by = settled.flatMap(
+      (record) =>
+        (playbook &&
+          awaitedRecordOf(playbook, record.collection)?.settledBy?.(record)) ??
+        [],
+    );
+    const routing = await this.#routing.of(signals);
+    return this.#senders.withReply(next, by, signal.initiativeId, (t) =>
+      routing.refusesAnswer(signal, t),
+    );
+  }
+
+  /** Tells the origin of a task that somebody chose another agent. Without one, it is Auto. */
+  async saveChoice(
+    origin: TaskOrigin | undefined,
+    agent: string | undefined,
+  ): Promise<void> {
+    const handler = await this.handler(origin);
+    if (!origin || !handler?.saveChosenAgent) return;
+    const records = await readRecords(this.#store);
+    await this.save(async () => {
+      await handler.saveChosenAgent?.(origin.id, agent, {
+        records,
+        upsertRecord: this.#host.upsertRecord,
+      });
+    });
   }
 
   /** Saves a result in the origins of the tasks, then in the tasks, and reports it. */
@@ -326,7 +375,7 @@ export class Settlement {
       });
       const tasks = signal.tasks.map((task) => {
         const own = results.get(task.id);
-        return own ? applyResult(task, own) : task;
+        return own ? applyResult(task, own, this.#senders.caller()) : task;
       });
       signals[signals.indexOf(signal)] = withTasks(signal, tasks);
 
@@ -425,7 +474,12 @@ export class Settlement {
   }
 }
 
-function applyResult(task: Task, result: TaskResult): Task {
+function applyResult(
+  task: Task,
+  result: TaskResult,
+  by: ActorRef | undefined,
+): Task {
+  const finished = { finishedAt: result.at, ...(by ? { finishedBy: by } : {}) };
   const summary = result.summary ? { summary: result.summary } : {};
   switch (result.kind) {
     case "done":
@@ -434,7 +488,7 @@ function applyResult(task: Task, result: TaskResult): Task {
         ...task,
         ...summary,
         status: result.kind,
-        finishedAt: result.at,
+        ...finished,
       };
     case "skipped":
       return {
@@ -442,10 +496,10 @@ function applyResult(task: Task, result: TaskResult): Task {
         ...summary,
         status: "closed",
         skipped: true,
-        finishedAt: result.at,
+        ...finished,
       };
     case "closed":
-      return { ...task, ...summary, status: "closed", finishedAt: result.at };
+      return { ...task, ...summary, status: "closed", ...finished };
     case "waiting": {
       const { waitsFor: _before, alsoWaitsFor: _others, ...rest } = task;
       return {

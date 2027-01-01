@@ -8,6 +8,7 @@ import type {
 } from "../../protocol/agents.ts";
 import { accessOf, isOverDay } from "../../protocol/agents.ts";
 import type { PhaseViewTarget } from "../../shared/navigation.ts";
+import { AdminOnly } from "../access/AdminOnly.tsx";
 import type { ClientSnapshot } from "../api.ts";
 import { AgentConnections } from "./AgentConnections.tsx";
 import { AgentCosts } from "./AgentCosts.tsx";
@@ -23,6 +24,7 @@ import {
   StatusIcon,
   StatusLabel,
   useAgents,
+  WARNING,
 } from "./shared.tsx";
 import { agentsSource } from "./source.ts";
 
@@ -36,12 +38,6 @@ interface AgentsViewProps {
   readonly snapshot: ClientSnapshot;
   readonly onNavigate: (view: AgentsViewTarget) => void;
 }
-
-const WARNING = {
-  backgroundColor: "var(--warn-subtle)",
-  borderColor: "var(--warn-border)",
-  color: "var(--warn-text)",
-};
 
 /** Agents work without the skills and MCP servers of the project until somebody trusts it. */
 function TrustPrompt({ asks }: { readonly asks: boolean }) {
@@ -59,7 +55,7 @@ function TrustPrompt({ asks }: { readonly asks: boolean }) {
           ? "This project brings its own skills or MCP servers, which can run programs. Agents work without them until you trust the project."
           : "Agents work without the skills and MCP servers of this project, because you do not trust it."}
       </p>
-      <span className="flex gap-2">
+      <AdminOnly className="flex gap-2">
         <button
           type="button"
           className="at-btn-secondary px-2.5 py-1 text-xs font-semibold"
@@ -76,7 +72,7 @@ function TrustPrompt({ asks }: { readonly asks: boolean }) {
             Work without them
           </button>
         )}
-      </span>
+      </AdminOnly>
     </div>
   );
 }
@@ -284,8 +280,9 @@ function Header({
       <h2 className="text-xl font-bold tracking-tight">Agents</h2>
       {state.connected ? (
         <p className="at-text-support mt-1 text-sm">
-          {state.instances.length} instances, {working} working, {waiting}{" "}
-          {waiting === 1 ? "task" : "tasks"} in line,{" "}
+          {state.instances.length}{" "}
+          {state.instances.length === 1 ? "instance" : "instances"}, {working}{" "}
+          working, {waiting} {waiting === 1 ? "task" : "tasks"} in line,{" "}
           {formatCost(state.usage.total.cost)} so far
           <span className="ml-3">
             <ManageButtons state={state} target={{}} of="all instances" />
@@ -296,8 +293,8 @@ function Header({
           <p className="text-sm font-semibold">No controller is running</p>
           <p className="at-text-support mt-1 text-sm">
             Agents work while a controller runs. Start it in a terminal, and
-            press Ctrl+C there to stop it. Until then, external agents get the
-            tasks.
+            press Ctrl+C there to stop it, or ask your coding agent to run this
+            command. Until then, external agents get the tasks.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <code className="at-subtle min-w-0 border px-2 py-1.5 font-mono text-xs break-all">

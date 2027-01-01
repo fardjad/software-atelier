@@ -25,7 +25,7 @@
   },
   "createdAt": "2026-12-30T12:06:09.945Z",
   "signalId": "sig-3a8efb05",
-  "handledBy": "architect",
+  "handledBy": "hyperagentic.architect",
   "resolutionNote": "You chose that editing AGENTS.md waits for the login, so I recorded the decision \"Editing what agents read waits for the login\", which replaces the earlier one about MCP servers and skills. I sent a task to update \"How to edit what agents read\"; this means the login has to be built before AGENTS.md can be edited in Atelier.",
   "resolvedAt": "2026-12-30T12:10:49.251Z"
 }

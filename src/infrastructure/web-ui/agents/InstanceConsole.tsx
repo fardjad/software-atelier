@@ -1,6 +1,7 @@
 import { Maximize2, Minimize2 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import type { AgentsState, Entry, TaskGroup } from "../../protocol/agents.ts";
+import { useIsAdmin } from "../access/session.ts";
 import { readAgentRecord } from "../api.ts";
 import { useDraft } from "../drafts.ts";
 import { splitAtAddresses } from "./addresses.ts";
@@ -29,6 +30,7 @@ export function InstanceConsole({
   readonly onOpenInstance: (id: string) => void;
   readonly onOpenTask: OpenTask;
 }) {
+  const isAdmin = useIsAdmin();
   const instance = state.instances.find((i) => i.id === instanceId);
   if (!instance) {
     return (
@@ -77,7 +79,7 @@ export function InstanceConsole({
       }
       actions={
         <>
-          {instance.atLimit !== undefined && (
+          {isAdmin && instance.atLimit !== undefined && (
             <BarButton
               title="Lets this task cost more. The console lets you enter another amount."
               onClick={() =>

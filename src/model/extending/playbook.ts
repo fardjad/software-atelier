@@ -1,3 +1,4 @@
+import type { AccessBundle } from "../access/index.ts";
 import type { AgentsBundle } from "../agents/index.ts";
 import type { SignalsBundle } from "../signals/index.ts";
 import {
@@ -30,7 +31,8 @@ export interface Playbook extends WorkspacePlaybook {
  * Unified public contract implemented identically by the Embedded Playbook and any Extension.
  */
 export interface PlaybookBundle
-  extends WorkspaceBundle,
+  extends AccessBundle,
+    WorkspaceBundle,
     SignalsBundle,
     AgentsBundle {
   readonly manifest: Playbook;

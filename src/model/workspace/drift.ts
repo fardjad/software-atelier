@@ -1,3 +1,4 @@
+import type { ActorRef } from "../access/index.ts";
 import {
   type ArtifactEdge,
   type ArtifactId,
@@ -15,6 +16,8 @@ export interface ArtifactBaselineEntry {
   readonly contentHash: string;
   readonly reconciledInputs: Readonly<Record<ArtifactId, string>>;
   readonly updatedAt: string;
+  /** Who reconciled it last. */
+  readonly reconciledBy?: ActorRef;
 }
 
 export interface DependencyBaseline {
@@ -45,6 +48,8 @@ export interface ArtifactDriftNode {
   readonly directUpstreams: readonly ArtifactId[];
   readonly directDownstreams: readonly ArtifactId[];
   readonly driftReasons: readonly DriftReason[];
+  /** Who reconciled it last. */
+  readonly reconciledBy?: ActorRef;
   /** Why Reconcile leaves it out. The `noReconcile` of its collection. */
   readonly noReconcile?: string;
 }
@@ -145,6 +150,9 @@ export function evaluateDependencyDrift(
       phase: raw.phase,
       label: raw.label,
       contentHash: raw.contentHash,
+      ...(baseEntry?.reconciledBy
+        ? { reconciledBy: baseEntry.reconciledBy }
+        : {}),
       drifted,
       ...(raw.noReconcile ? { noReconcile: raw.noReconcile } : {}),
       directUpstreams: directIn.map((e) => e.from),
@@ -203,15 +211,20 @@ function updateBaseline(
     id: ArtifactId,
     accepted: Readonly<Record<ArtifactId, string>>,
   ) => Readonly<Record<ArtifactId, string>> | null,
+  /** Set if this is about reconciling, and not about saving. */
+  reconciler?: { readonly actor: ActorRef | undefined },
 ): DependencyBaseline {
   const artifacts: Record<ArtifactId, ArtifactBaselineEntry> = {};
   for (const [id, contentHash] of hashes) {
     const prev = previous.artifacts[id];
     const inputs = prev ? accept(id, prev.reconciledInputs) : upstreamsOf(id);
+    const reconciledBy =
+      inputs && prev && reconciler ? reconciler.actor : prev?.reconciledBy;
     artifacts[id] = {
       contentHash,
       reconciledInputs: inputs ?? prev?.reconciledInputs ?? {},
       updatedAt: inputs || !prev ? now : prev.updatedAt,
+      ...(reconciledBy ? { reconciledBy } : {}),
     };
   }
   return { version: 1, artifacts };
@@ -223,11 +236,16 @@ export function recordArtifactBaseline(
   previous: DependencyBaseline,
   reconciledIds: readonly ArtifactId[],
   now: string,
+  actor?: ActorRef,
 ): DependencyBaseline {
   const graph = readUpstreams(input);
   const reconciled = new Set(reconciledIds);
-  return updateBaseline(graph, previous, now, (id) =>
-    reconciled.has(id) ? graph.upstreamsOf(id) : null,
+  return updateBaseline(
+    graph,
+    previous,
+    now,
+    (id) => (reconciled.has(id) ? graph.upstreamsOf(id) : null),
+    { actor },
   );
 }
 
@@ -237,9 +255,13 @@ export function reconcileArtifactsWith(
   previous: DependencyBaseline,
   alignments: Readonly<Record<ArtifactId, readonly ArtifactId[]>>,
   now: string,
+  actor?: ActorRef,
 ): DependencyBaseline {
   const graph = readUpstreams(input);
-  return updateBaseline(graph, previous, now, (id, accepted) => {
+  const accept = (
+    id: ArtifactId,
+    accepted: Readonly<Record<ArtifactId, string>>,
+  ) => {
     const upstreams = alignments[id];
     if (!upstreams) return null;
     const current = graph.upstreamsOf(id);
@@ -249,7 +271,8 @@ export function reconcileArtifactsWith(
       if (hash) next[upId] = hash;
     }
     return next;
-  });
+  };
+  return updateBaseline(graph, previous, now, accept, { actor });
 }
 
 /**

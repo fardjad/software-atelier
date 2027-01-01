@@ -6,6 +6,8 @@
  */
 import { z } from "zod";
 import type {
+  Lists,
+  PermissionCatalog,
   PersonalSettings,
   Role,
   RoleSettings,
@@ -250,7 +252,32 @@ export const isOverDay = ({
 }: Pick<AgentsState, "usage" | "dayLimit">): boolean =>
   dayLimit !== null && today >= dayLimit + allowedToday;
 
+/** What a role may do now is on the side of the web app. This is what an admin has to know about it. */
+export interface RoleAccess {
+  /** What its shared file says, or what its Playbook names. */
+  readonly lists: Lists;
+  /** Whether an admin changed what its Playbook gives it. */
+  readonly isChanged: boolean;
+  /** What its shared file adds, and what no admin allowed on this machine yet. */
+  readonly waiting: readonly PermissionInfo[];
+  /** The CLI keys because of which its shell is blocked. Empty if the shell works or is off. */
+  readonly shellBlocks: readonly {
+    /** Only admins see whose key it is. */
+    readonly key?: { readonly name: string; readonly person: string };
+    readonly more: readonly PermissionInfo[];
+  }[];
+}
+
+export interface PermissionInfo {
+  readonly name: string;
+  readonly description: string;
+}
+
 export interface AgentsState extends ControllerState {
+  /** What there is to allow. Null until the web app sent it. */
+  readonly permissionCatalog: PermissionCatalog | null;
+  /** By role. */
+  readonly roleAccess: Readonly<Record<string, RoleAccess>>;
   readonly usage: AgentsUsage;
   /** What the initiative may cost each day, in dollars. */
   readonly dayLimit: number | null;

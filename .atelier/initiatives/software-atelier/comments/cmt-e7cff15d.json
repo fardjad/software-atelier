@@ -25,5 +25,5 @@
   "signalId": "sig-7f8b7489",
   "resolutionNote": "Updated BuildReportBlock in src/playbooks/hyperagentic/client.tsx to render report.summary, check result details, and list items (remainingWork, blockers, deviations) with MarkdownViewer instead of plain text. Verified with bun run typecheck, bun run check, and confirmed http://localhost:4173 responds with HTTP 200.",
   "resolvedAt": "2026-12-28T22:01:23.433Z",
-  "handledBy": "implementer"
+  "handledBy": "hyperagentic.implementer"
 }

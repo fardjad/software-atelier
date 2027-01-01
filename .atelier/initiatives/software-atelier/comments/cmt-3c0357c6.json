@@ -27,5 +27,5 @@
   "signalId": "sig-59bfe228",
   "resolutionNote": "Set the plan step `release-checks` (Check for sensitive data) back to `pending` and removed its `completedAt`, so it can be executed again. Workspace validation passes (`0 errors, 0 warnings`). Note: the step's previous `note`/`result` stay as history, and the partial build report still mentions that check as done.",
   "resolvedAt": "2026-12-28T20:57:52.580Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

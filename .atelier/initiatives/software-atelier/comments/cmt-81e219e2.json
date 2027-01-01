@@ -18,5 +18,5 @@
   "signalId": "sig-1469ef24",
   "resolutionNote": "Added attribution for workers with unknown cost to solution-delivery-cost-and-outcomes: the solution now records which agent or role did the work, marks cost as unknown for external agents on a seat or subscription, shows unknown cost separately from zero, and excludes it from cost totals.",
   "resolvedAt": "2026-12-29T18:57:55.284Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

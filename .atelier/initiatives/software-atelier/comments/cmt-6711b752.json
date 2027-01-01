@@ -23,10 +23,10 @@
     "urlPath": "/initiatives/software-atelier/views/questions",
     "targetExcerpt": "You decided that a command stops if an extension changed since the web app loaded it. This also hits the agent whose task was to change it. Example: your own agent edits extensions/meeting-notes/server.ts and runs atelier finish. It stops, and so does atelier signal renew. The agent has to restart the web app, or ask you to. If that takes longer than its claim, 30 minutes by default, another agent"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T11:36:03.906Z",
   "signalId": "sig-67224d11",
   "resolutionNote": "No, not with `bun run dev:self`: `bun --watch` restarts the web app by itself (the agent doesn't have to) when an extension file it has loaded changes, which I checked with a small test, so at most a command run during that brief restart has to be retried. The problem is for projects that run plain `atelier serve`, which keeps the old `server.ts` until someone restarts it; my example didn't say so, so I corrected [the question](/initiatives/software-atelier/views/questions), which is still yours to answer.",
   "resolvedAt": "2026-12-29T11:36:42.836Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

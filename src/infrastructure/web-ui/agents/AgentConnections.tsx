@@ -3,6 +3,7 @@ import type {
   AgentsState,
   McpServer,
 } from "../../protocol/agents.ts";
+import { AdminOnly } from "../access/AdminOnly.tsx";
 import { LoadProblems } from "./LoadProblems.tsx";
 import { McpStatus } from "./McpStatus.tsx";
 import { ModelAccessSection } from "./ModelAccess.tsx";
@@ -113,7 +114,7 @@ function McpRow({
         )}
       </span>
       <McpStatus status={status} />
-      <span className="flex gap-2">
+      <AdminOnly className="flex gap-2">
         {actions.map(([action, label]) => (
           <button
             key={action}
@@ -125,7 +126,7 @@ function McpRow({
             {label}
           </button>
         ))}
-      </span>
+      </AdminOnly>
     </li>
   );
 }

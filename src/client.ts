@@ -1,3 +1,6 @@
+export { subjectOf } from "./infrastructure/web-ui/access/actor-names.ts";
+export { mayDo } from "./infrastructure/web-ui/access/may-do.ts";
+export { SavedBy } from "./infrastructure/web-ui/access/SavedBy.tsx";
 export {
   AgentChoice,
   type AutoRule,

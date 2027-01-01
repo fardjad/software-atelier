@@ -4,17 +4,28 @@ The pages follow [Diátaxis](https://diataxis.fr/): a tutorial to learn, guides 
 
 ## For users
 
-| Type        | Page                                                            | Read it to                                                                   |
-| ----------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Tutorial    | [Getting started](user/tutorials/getting-started.md)            | Send your first comment to an agent, and follow a problem to its solution    |
-| How-to      | [Run built-in agents](user/how-to/run-agents.md)                | Let Atelier's own agents work on comments and plans                          |
-| How-to      | [Upgrade a workspace](user/how-to/upgrade-a-workspace.md)       | Continue when a new version of Atelier needs the data in another form        |
-| How-to      | [Export a static site](user/how-to/export-static-site.md)       | Publish an initiative as a website that cannot be changed                    |
-| How-to      | [Extend Atelier](user/how-to/extend-atelier.md)                 | Add a Playbook, a view, an operation, or routes, or use Atelier as a library |
-| Reference   | [Installation and commands](user/reference/cli.md)              | Look up how to install Atelier, and all commands with their options          |
-| Reference   | [How built-in agents behave](user/reference/built-in-agents.md) | Look up settings, limits, and what happens in special cases                  |
-| Reference   | [Glossary](user/reference/glossary.md)                          | Look up what a word means in Atelier                                         |
-| Explanation | [How Atelier works](user/explanation/architecture.md)           | Understand Core, Playbooks, and extensions, signals, drift, and upgrades     |
+| Type        | Page                                                                                  | Read it to                                                                      |
+| ----------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Tutorial    | [Getting started](user/tutorials/getting-started.md)                                  | Send your first comment to an agent, and follow a problem to its solution       |
+| Tutorial    | [Work with a second person](user/tutorials/work-with-somebody.md)                     | Invite somebody who connects an agent and shares it with you                    |
+| How-to      | [Run built-in agents](user/how-to/run-agents.md)                                      | Let Atelier's own agents work on comments and plans                             |
+| How-to      | [Sign in](user/how-to/sign-in.md)                                                     | Get in the first time, with a terminal or only an agent, and in other browsers  |
+| How-to      | [Connect your agent](user/how-to/connect-your-agent.md)                               | Let Claude Code or another agent of yours take work, private or shared          |
+| How-to      | [Manage keys and people](user/how-to/manage-keys-and-people.md)                       | Invite others, make keys, and choose what each one may do                       |
+| How-to      | [Recover access](user/how-to/recover-access.md)                                       | Get back in, or keep somebody out who has a key of yours                        |
+| How-to      | [Send work that waits](user/how-to/send-waiting-work.md)                              | Look at work that Atelier holds back, and send or cancel it                     |
+| How-to      | [Let people sign in with SSO](user/how-to/use-sso.md)                                 | Use the accounts of your company, with an extension                             |
+| How-to      | [Reach Atelier from other machines](user/how-to/reach-atelier-from-other-machines.md) | Use it on another laptop, with other people, or with an agent elsewhere         |
+| How-to      | [Run Atelier in a container or in CI](user/how-to/run-in-a-container.md)              | Export, run commands, or run the web app where there is no password store       |
+| How-to      | [Upgrade a workspace](user/how-to/upgrade-a-workspace.md)                             | Continue when a new version of Atelier needs the data in another form           |
+| How-to      | [Export a static site](user/how-to/export-static-site.md)                             | Publish an initiative as a website that cannot be changed                       |
+| How-to      | [Extend Atelier](user/how-to/extend-atelier.md)                                       | Add a Playbook, a view, an operation, or routes, or use Atelier as a library    |
+| Reference   | [Installation and commands](user/reference/cli.md)                                    | Look up how to install Atelier, and all commands with their options             |
+| Reference   | [Permissions and keys](user/reference/permissions-and-keys.md)                        | Look up permissions, kinds of keys, variables, files, and what each route needs |
+| Reference   | [How built-in agents behave](user/reference/built-in-agents.md)                       | Look up settings, limits, and what happens in special cases                     |
+| Reference   | [Glossary](user/reference/glossary.md)                                                | Look up what a word means in Atelier                                            |
+| Explanation | [How Atelier works](user/explanation/architecture.md)                                 | Understand Core, Playbooks, and extensions, signals, drift, and upgrades        |
+| Explanation | [How signing in works](user/explanation/signing-in.md)                                | Understand keys, admins, senders, and what the login cannot protect             |
 
 ## For maintainers
 

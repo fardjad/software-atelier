@@ -12,7 +12,7 @@ export const EXECUTABLE_PLAN_TEMPLATE: PageTemplate = {
   defaultTitle: "Plan",
   defaultSummary: "What to build: intent, steps, constraints, and checks.",
   guidance:
-    "Keep the plan small: only steps that are not done yet, and the constraints and checks that still apply. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes. " +
+    "Keep the plan small: only steps that are not done yet, and the constraints and checks that still apply. Add a step for the documentation if the work changes how something behaves. Add a step with the role `hyperagentic.reviewer` after risky or larger code changes. " +
     REVIEW_ORDER_RULE +
     " " +
     STEP_SIZE_RULE +
@@ -60,7 +60,7 @@ When the checks ran and the documentation is up to date, submit the build report
       label: "Write the plan from the pages",
       signalAction: "update-page",
       prompt:
-        "Write or update the plan (intent, invariants, constraints, steps, checks, and measures) from the pages and decisions of Discover, Discuss, and Model. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes. " +
+        "Write or update the plan (intent, invariants, constraints, steps, checks, and measures) from the pages and decisions of Discover, Discuss, and Model. Add a step for the documentation if the work changes how something behaves. Add a step with the role `hyperagentic.reviewer` after risky or larger code changes. " +
         REVIEW_ORDER_RULE +
         " " +
         STEP_SIZE_RULE +

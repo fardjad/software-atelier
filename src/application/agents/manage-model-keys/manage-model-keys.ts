@@ -1,7 +1,7 @@
 /** What the controllers saved in the password store. */
 import type { KeyStore } from "./ports/store.ts";
 
-export class ManageKeys {
+export class ManageModelKeys {
   readonly #store: KeyStore;
 
   constructor(store: KeyStore) {

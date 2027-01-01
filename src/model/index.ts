@@ -1,4 +1,17 @@
+export type * from "./access/activity.ts";
+export * from "./access/actors.ts";
+export * from "./access/additions.ts";
+export * from "./access/holders.ts";
+export * from "./access/keys.ts";
+export * from "./access/lists.ts";
+export * from "./access/may.ts";
+export * from "./access/names.ts";
+export * from "./access/permissions.ts";
+export * from "./access/registry.ts";
+export * from "./access/role-lists.ts";
+export type * from "./access/sso.ts";
 export * from "./agents/external-agents.ts";
+export * from "./agents/role-names.ts";
 export type {
   ActiveAgents,
   EffectiveSettings,
@@ -10,6 +23,7 @@ export type {
   RoleDefaults,
   RoleSettings,
   RunSettings,
+  SavedRoleSettings,
   SettingOrigin,
 } from "./agents/roles.ts";
 export {
@@ -23,6 +37,7 @@ export {
   extendRoleCatalog,
   PI_OUTPUT_LIMITS,
   settingsProblem,
+  startingSets,
 } from "./agents/roles.ts";
 export * from "./extending/index.ts";
 export type {

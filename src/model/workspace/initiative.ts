@@ -1,3 +1,4 @@
+import type { ActorRef, Authored } from "../access/index.ts";
 import type { PageType } from "./templates.ts";
 
 /**
@@ -14,7 +15,7 @@ export interface PhaseMeta {
 }
 
 /** The settings of an initiative. */
-export interface Initiative {
+export interface Initiative extends Authored {
   /** The name of its folder in the workspace. */
   readonly id: string;
   readonly title: string;
@@ -62,6 +63,7 @@ export interface Iteration {
   readonly id: string;
   readonly number: number;
   readonly closedAt: string;
+  readonly closedBy?: ActorRef;
   readonly summary: string;
   /** Generic phase-ordered map of archived pages (primary v2 representation). */
   readonly pagesByPhase: Readonly<Record<PhaseId, readonly IterationPage[]>>;
@@ -73,7 +75,7 @@ export interface Iteration {
   readonly artifacts?: Readonly<Record<string, unknown>>;
 }
 
-export interface Page {
+export interface Page extends Authored {
   readonly slug: string;
   readonly phase: PhaseId;
   readonly pageType: PageType;

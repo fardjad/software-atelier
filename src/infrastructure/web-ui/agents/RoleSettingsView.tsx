@@ -13,12 +13,14 @@ import {
   type RoleSettings,
   settingsOf,
 } from "../../protocol/agents.ts";
+import { AdminOnly } from "../access/AdminOnly.tsx";
 import { type ClientSnapshot, saveRoleSettings } from "../api.ts";
 import { useDraft } from "../drafts.ts";
 import { BulkButtons } from "./BulkButtons.tsx";
 import { LoadProblems } from "./LoadProblems.tsx";
 import { McpToolsSetting } from "./McpToolsSetting.tsx";
 import { AccessSummary } from "./ModelAccess.tsx";
+import { RolePermissions } from "./RolePermissions.tsx";
 import { groupRoles } from "./role-groups.ts";
 
 export function RoleSettingsView({
@@ -76,14 +78,16 @@ export function RoleSettingsView({
           ))}{" "}
         </nav>
         {agent && saved && (
-          <AgentForm
-            key={agent.id}
-            state={state}
-            agent={agent}
-            from={groups.find((g) => g.roles.includes(agent))?.from ?? "Core"}
-            saved={saved}
-            onOpenConnections={onOpenConnections}
-          />
+          <div key={agent.id} className="min-w-0 space-y-4">
+            <RolePermissions state={state} role={agent} />
+            <AgentForm
+              state={state}
+              agent={agent}
+              from={groups.find((g) => g.roles.includes(agent))?.from ?? "Core"}
+              saved={saved}
+              onOpenConnections={onOpenConnections}
+            />
+          </div>
         )}
       </div>
     </div>
@@ -463,7 +467,11 @@ function AgentForm({
       onSubmit={(e) => {
         e.preventDefault();
         setProblem("");
-        saveRoleSettings(agent.id, { shared: form, personal: own }).then(
+        saveRoleSettings(
+          agent.id,
+          { shared: saved, personal: savedOwn },
+          { shared: form, personal: own },
+        ).then(
           () => {
             clear();
             setJustSaved(true);
@@ -505,44 +513,50 @@ function AgentForm({
             Open Connections
           </button>
         </div>
-        <Row
-          label="Your model"
-          help={
-            !model ? (
-              "The agent cannot start without a model, so its tasks wait"
-            ) : info ? (
-              <ModelFacts info={info} />
-            ) : state.models.length > 0 ? (
-              "Its price is unknown"
-            ) : (
-              "The controller finds its price"
-            )
-          }
-        >
-          <select
-            className={CONTROL}
-            value={own.model ?? ""}
-            onChange={(e) => changeOwn({ model: e.target.value || undefined })}
-          >
-            <option value="">Shared: {form.model || "no model yet"}</option>
-            <SavedModelOption state={state} model={own.model} />
-            <ModelOptions state={state} />
-          </select>
-        </Row>
-        <Row label="Your thinking level">
-          <select
-            className={CONTROL}
-            value={own.thinking ?? ""}
-            onChange={(e) =>
-              changeOwn({
-                thinking: (e.target.value || undefined) as Thinking | undefined,
-              })
+        <AdminOnly className="divide-y divide-[var(--border-subtle)]">
+          <Row
+            label="Your model"
+            help={
+              !model ? (
+                "The agent cannot start without a model, so its tasks wait"
+              ) : info ? (
+                <ModelFacts info={info} />
+              ) : state.models.length > 0 ? (
+                "Its price is unknown"
+              ) : (
+                "The controller finds its price"
+              )
             }
           >
-            <option value="">Shared: {THINKING[form.thinking]}</option>
-            <ThinkingOptions />
-          </select>
-        </Row>
+            <select
+              className={CONTROL}
+              value={own.model ?? ""}
+              onChange={(e) =>
+                changeOwn({ model: e.target.value || undefined })
+              }
+            >
+              <option value="">Shared: {form.model || "no model yet"}</option>
+              <SavedModelOption state={state} model={own.model} />
+              <ModelOptions state={state} />
+            </select>
+          </Row>
+          <Row label="Your thinking level">
+            <select
+              className={CONTROL}
+              value={own.thinking ?? ""}
+              onChange={(e) =>
+                changeOwn({
+                  thinking: (e.target.value || undefined) as
+                    | Thinking
+                    | undefined,
+                })
+              }
+            >
+              <option value="">Shared: {THINKING[form.thinking]}</option>
+              <ThinkingOptions />
+            </select>
+          </Row>
+        </AdminOnly>
         <ExtensionsSetting
           extensions={state.extensions}
           on={own.extensionsOn ?? []}
@@ -556,133 +570,135 @@ function AgentForm({
         title="For everyone"
         help="Saved with the initiative and shared through Git."
       >
-        <Row label="Use this role">
-          <input
-            type="checkbox"
-            className={CHECKBOX}
-            checked={form.active}
-            onChange={(e) => change({ active: e.target.checked })}
-          />
-        </Row>
-        <Row label="Model" help="Each person can use another one.">
-          <select
-            className={CONTROL}
-            value={form.model}
-            onChange={(e) => change({ model: e.target.value })}
+        <AdminOnly className="divide-y divide-[var(--border-subtle)]">
+          <Row label="Use this role">
+            <input
+              type="checkbox"
+              className={CHECKBOX}
+              checked={form.active}
+              onChange={(e) => change({ active: e.target.checked })}
+            />
+          </Row>
+          <Row label="Model" help="Each person can use another one.">
+            <select
+              className={CONTROL}
+              value={form.model}
+              onChange={(e) => change({ model: e.target.value })}
+            >
+              <option value="">No model yet</option>
+              <SavedModelOption state={state} model={form.model} />
+              <ModelOptions state={state} />
+            </select>
+          </Row>
+          <Row
+            label="Thinking"
+            help="More thinking helps with hard work. It is slower and costs more."
           >
-            <option value="">No model yet</option>
-            <SavedModelOption state={state} model={form.model} />
-            <ModelOptions state={state} />
-          </select>
-        </Row>
-        <Row
-          label="Thinking"
-          help="More thinking helps with hard work. It is slower and costs more."
-        >
-          <select
-            className={CONTROL}
-            value={form.thinking}
-            onChange={(e) => change({ thinking: e.target.value as Thinking })}
+            <select
+              className={CONTROL}
+              value={form.thinking}
+              onChange={(e) => change({ thinking: e.target.value as Thinking })}
+            >
+              <ThinkingOptions />
+            </select>
+          </Row>
+          <Row
+            label="Allow shell commands"
+            help="With a shell, the agent can do anything that you can do on this machine."
           >
-            <ThinkingOptions />
-          </select>
-        </Row>
-        <Row
-          label="Allow shell commands"
-          help="With a shell, the agent can do anything that you can do on this machine."
-        >
-          <input
-            type="checkbox"
-            className={CHECKBOX}
-            checked={form.shell}
-            onChange={(e) => change({ shell: e.target.checked })}
-          />
-        </Row>
-        <Row
-          label="Minimum instances"
-          help="These run even without a task, so work starts right away. An instance without a task costs nothing."
-        >
-          <input
-            type="number"
-            min={0}
-            max={form.max}
-            required
-            className={CONTROL}
-            value={form.min}
-            onChange={(e) => change({ min: Number(e.target.value) })}
-          />
-        </Row>
-        <Row
-          label="Maximum instances"
-          help="More start when tasks are waiting, up to this number."
-        >
-          <input
-            type="number"
-            min={Math.max(1, form.min)}
-            max={16}
-            required
-            className={CONTROL}
-            value={form.max}
-            onChange={(e) => change({ max: Number(e.target.value) })}
-          />
-        </Row>
-        <Row
-          label="Idle minutes"
-          help="A follow-up within this time continues with what the instance knows. After it, the context is cleared, and an instance above the minimum stops."
-        >
-          <input
-            type="number"
-            min={0}
-            required
-            className={CONTROL}
-            value={form.idleMinutes}
-            onChange={(e) => change({ idleMinutes: Number(e.target.value) })}
-          />
-        </Row>
-        <Row
-          label="Cost limit for each task, in dollars"
-          help={
-            model &&
-            (!info || info.price === "unknown") &&
-            state.models.length > 0
-              ? "This limit cannot work, because the price of the model is unknown."
-              : "The agent stops there and asks you. Leave it empty for no limit."
-          }
-        >
-          <input
-            type="number"
-            min={0.05}
-            step="0.05"
-            className={CONTROL}
-            value={form.costLimit ?? ""}
-            onChange={(e) =>
-              change({
-                costLimit:
-                  e.target.value === "" ? null : Number(e.target.value),
-              })
+            <input
+              type="checkbox"
+              className={CHECKBOX}
+              checked={form.shell}
+              onChange={(e) => change({ shell: e.target.checked })}
+            />
+          </Row>
+          <Row
+            label="Minimum instances"
+            help="These run even without a task, so work starts right away. An instance without a task costs nothing."
+          >
+            <input
+              type="number"
+              min={0}
+              max={form.max}
+              required
+              className={CONTROL}
+              value={form.min}
+              onChange={(e) => change({ min: Number(e.target.value) })}
+            />
+          </Row>
+          <Row
+            label="Maximum instances"
+            help="More start when tasks are waiting, up to this number."
+          >
+            <input
+              type="number"
+              min={Math.max(1, form.min)}
+              max={16}
+              required
+              className={CONTROL}
+              value={form.max}
+              onChange={(e) => change({ max: Number(e.target.value) })}
+            />
+          </Row>
+          <Row
+            label="Idle minutes"
+            help="A follow-up within this time continues with what the instance knows. After it, the context is cleared, and an instance above the minimum stops."
+          >
+            <input
+              type="number"
+              min={0}
+              required
+              className={CONTROL}
+              value={form.idleMinutes}
+              onChange={(e) => change({ idleMinutes: Number(e.target.value) })}
+            />
+          </Row>
+          <Row
+            label="Cost limit for each task, in dollars"
+            help={
+              model &&
+              (!info || info.price === "unknown") &&
+              state.models.length > 0
+                ? "This limit cannot work, because the price of the model is unknown."
+                : "The agent stops there and asks you. Leave it empty for no limit."
             }
-          />
-        </Row>
-        <Row
-          label="Max context tokens"
-          help={`Context ceiling for compaction and warm reuse. Leave empty for the default (${DEFAULT_MAX_CONTEXT_TOKENS.toLocaleString()}).`}
-        >
-          <input
-            type="number"
-            min={1000}
-            step={10000}
-            placeholder={String(DEFAULT_MAX_CONTEXT_TOKENS)}
-            className={CONTROL}
-            value={form.maxContextTokens ?? ""}
-            onChange={(e) =>
-              change({
-                maxContextTokens:
-                  e.target.value === "" ? null : Number(e.target.value),
-              })
-            }
-          />
-        </Row>
-        <OutputSettings agent={agent} form={form} onChange={change} />
+          >
+            <input
+              type="number"
+              min={0.05}
+              step="0.05"
+              className={CONTROL}
+              value={form.costLimit ?? ""}
+              onChange={(e) =>
+                change({
+                  costLimit:
+                    e.target.value === "" ? null : Number(e.target.value),
+                })
+              }
+            />
+          </Row>
+          <Row
+            label="Max context tokens"
+            help={`Context ceiling for compaction and warm reuse. Leave empty for the default (${DEFAULT_MAX_CONTEXT_TOKENS.toLocaleString()}).`}
+          >
+            <input
+              type="number"
+              min={1000}
+              step={10000}
+              placeholder={String(DEFAULT_MAX_CONTEXT_TOKENS)}
+              className={CONTROL}
+              value={form.maxContextTokens ?? ""}
+              onChange={(e) =>
+                change({
+                  maxContextTokens:
+                    e.target.value === "" ? null : Number(e.target.value),
+                })
+              }
+            />
+          </Row>
+          <OutputSettings agent={agent} form={form} onChange={change} />
+        </AdminOnly>
         <SkillsSetting
           skills={state.skills}
           off={form.skillsOff}
@@ -695,24 +711,26 @@ function AgentForm({
           onOpenConnections={onOpenConnections}
         />
         <div className="space-y-3 py-3">
-          <label className="block">
-            <span className="block text-sm font-semibold">
-              Additional instructions
-            </span>
-            <span className="at-text-support mt-0.5 mb-2 block text-xs">
-              Added to the system instructions, for this role in this
-              initiative.
-            </span>
-            <textarea
-              rows={3}
-              className="at-input field-sizing-content max-h-80 min-h-20 w-full p-2 text-sm"
-              placeholder="For example: write in British English."
-              value={form.additionalInstructions}
-              onChange={(e) =>
-                change({ additionalInstructions: e.target.value })
-              }
-            />
-          </label>
+          <AdminOnly>
+            <label className="block">
+              <span className="block text-sm font-semibold">
+                Additional instructions
+              </span>
+              <span className="at-text-support mt-0.5 mb-2 block text-xs">
+                Added to the system instructions, for this role in this
+                initiative.
+              </span>
+              <textarea
+                rows={3}
+                className="at-input field-sizing-content max-h-80 min-h-20 w-full p-2 text-sm"
+                placeholder="For example: write in British English."
+                value={form.additionalInstructions}
+                onChange={(e) =>
+                  change({ additionalInstructions: e.target.value })
+                }
+              />
+            </label>
+          </AdminOnly>
           <details className="text-xs">
             <summary className="cursor-pointer font-semibold">
               Show the system instructions

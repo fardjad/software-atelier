@@ -3,17 +3,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import {
   localNameOf,
   type NewTask,
   type TaskResultKind,
 } from "../src/model/index.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
-
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { actorOfSam, openAsSam } from "./support/signed-in.ts";
+import { appOfSam } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -24,12 +21,12 @@ afterEach(async () => {
 
 const ALL = [
   "assistant",
-  "architect",
-  "researcher",
-  "editor",
-  "engineer",
-  "implementer",
-  "reviewer",
+  "hyperagentic.architect",
+  "hyperagentic.researcher",
+  "hyperagentic.editor",
+  "hyperagentic.engineer",
+  "hyperagentic.implementer",
+  "hyperagentic.reviewer",
 ];
 
 async function setup() {
@@ -37,14 +34,10 @@ async function setup() {
   dirs.push(dir);
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli" = "browser") =>
-    createTestUseCases(
-      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-      events,
-      { origin },
-    );
+    openAsSam(dir, events, { origin });
   const useCases = open();
   await useCases.manageInitiatives.createInitiative({ title: "A" });
-  const { app } = await createAtelierAppWithExtensions({
+  const { app } = await appOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -154,6 +147,7 @@ async function setup() {
       (await useCases.readSnapshot.getSnapshot()).taskHoldups ?? {},
     );
   return {
+    dir,
     useCases,
     open,
     home,
@@ -170,9 +164,9 @@ async function setup() {
 }
 
 const chain = [
-  { id: "a", role: "implementer" },
-  { id: "b", role: "implementer", dependsOn: ["a"] },
-  { id: "c", role: "reviewer", dependsOn: ["b"] },
+  { id: "a", role: "hyperagentic.implementer" },
+  { id: "b", role: "hyperagentic.implementer", dependsOn: ["a"] },
+  { id: "c", role: "hyperagentic.reviewer", dependsOn: ["b"] },
 ];
 
 /** What the tests know a task by. */
@@ -184,16 +178,16 @@ describe("which agent gets a task", () => {
     const { activate, claim, send } = await setup();
     await activate();
     for (const [action, agent] of [
-      ["comment", "editor"],
-      ["reconcile", "editor"],
-      ["update-page", "editor"],
-      ["check-measures", "editor"],
-      ["apply-decision", "editor"],
-      ["record-choice", "editor"],
-      ["self-dev-edit", "implementer"],
-      ["grill", "architect"],
-      ["answer-question", "architect"],
-      ["fetch-source", "researcher"],
+      ["comment", "hyperagentic.editor"],
+      ["reconcile", "hyperagentic.editor"],
+      ["update-page", "hyperagentic.editor"],
+      ["check-measures", "hyperagentic.editor"],
+      ["apply-decision", "hyperagentic.editor"],
+      ["record-choice", "hyperagentic.editor"],
+      ["self-dev-edit", "hyperagentic.implementer"],
+      ["grill", "hyperagentic.architect"],
+      ["answer-question", "hyperagentic.architect"],
+      ["fetch-source", "hyperagentic.researcher"],
       ["chat", "assistant"],
     ] as const) {
       await send({ action });
@@ -203,9 +197,9 @@ describe("which agent gets a task", () => {
       expect(await claim()).toBeNull();
       await (await claim(agent))?.finish();
     }
-    await send({ action: "comment", chosenAgent: "architect" });
-    expect(await claim("editor")).toBeNull();
-    expect(await claim("architect")).not.toBeNull();
+    await send({ action: "comment", chosenAgent: "hyperagentic.architect" });
+    expect(await claim("hyperagentic.editor")).toBeNull();
+    expect(await claim("hyperagentic.architect")).not.toBeNull();
   });
 
   test("an answer goes back to an agent of the user, if that one asked", async () => {
@@ -228,14 +222,14 @@ describe("which agent gets a task", () => {
     // Saving it again does not change who asked.
     await useCases.contentChanges.asAgent(() => ask("from-outside"));
     await answer("from-outside");
-    expect(await claim("architect")).toBeNull();
+    expect(await claim("hyperagentic.architect")).toBeNull();
     const own = await claim();
     expect(own?.tasks[0]?.target?.id).toBe("from-outside");
     await own?.finish();
 
     await answer("from-inside");
     expect(await claim()).toBeNull();
-    const architect = await claim("architect");
+    const architect = await claim("hyperagentic.architect");
     expect(architect?.tasks[0]?.target?.id).toBe("from-inside");
   });
 
@@ -256,11 +250,11 @@ describe("which agent gets a task", () => {
       });
     };
     await answer("simple", {});
-    expect(await claim("architect")).toBeNull();
-    await (await claim("editor"))?.finish();
+    expect(await claim("hyperagentic.architect")).toBeNull();
+    await (await claim("hyperagentic.editor"))?.finish();
     await answer("with-words", { freeText: "But only at night" });
-    expect(await claim("editor")).toBeNull();
-    expect(await claim("architect")).not.toBeNull();
+    expect(await claim("hyperagentic.editor")).toBeNull();
+    expect(await claim("hyperagentic.architect")).not.toBeNull();
   });
 
   test("a built-in agent gets the answer for another one if the user chose it", async () => {
@@ -269,10 +263,19 @@ describe("which agent gets a task", () => {
     await send({
       action: "answer-question",
       forExternalAgent: true,
-      chosenAgent: "editor",
+      chosenAgent: "hyperagentic.editor",
     });
     expect(await claim()).toBeNull();
-    expect(await claim("editor")).not.toBeNull();
+    expect(await claim("hyperagentic.editor")).not.toBeNull();
+  });
+
+  test("code can choose a role by its short name", async () => {
+    const { activate, claim, send } = await setup();
+    await activate();
+    await send({ message: "short", chosenAgent: "architect" });
+    expect(await claim("hyperagentic.editor")).toBeNull();
+    const work = await claim("hyperagentic.architect");
+    expect(work?.tasks[0]?.chosenAgent).toBe("hyperagentic.architect");
   });
 
   test("two agents share a signal, and each gets its own tasks", async () => {
@@ -284,12 +287,12 @@ describe("which agent gets a task", () => {
       { message: "two", action: "grill" },
       { message: "three", target },
     );
-    const editor = await claim("editor");
-    const architect = await claim("architect");
+    const editor = await claim("hyperagentic.editor");
+    const architect = await claim("hyperagentic.architect");
     expect(editor?.ids).toEqual(["one", "three"]);
     expect(architect?.ids).toEqual(["two"]);
     expect(editor?.claimId).not.toBe(architect?.claimId);
-    expect(await claim("editor")).toBeNull();
+    expect(await claim("hyperagentic.editor")).toBeNull();
     await editor?.finish();
     await architect?.finish();
     expect((await useCases.readSnapshot.getSnapshot()).signals[0]?.status).toBe(
@@ -319,8 +322,11 @@ describe("which agent gets a task", () => {
   test("the external agent gets what is left while a controller runs", async () => {
     const { activate, claim, savePlan, execute, send, open, useCases } =
       await setup();
-    await activate(["editor"]);
-    await savePlan([{ id: "a" }, { id: "b", role: "implementer" }]);
+    await activate(["hyperagentic.editor"]);
+    await savePlan([
+      { id: "a" },
+      { id: "b", role: "hyperagentic.implementer" },
+    ]);
     await execute();
     await send({ message: "for the editor" });
     const own = await claim();
@@ -348,14 +354,14 @@ describe("which agent gets a task", () => {
 
   test("a task waits for an agent without a model", async () => {
     const { activate, claim, send, holdups } = await setup();
-    await activate(ALL, { noModel: "editor" });
+    await activate(ALL, { noModel: "hyperagentic.editor" });
     await send({});
-    expect(await claim("editor")).toBeNull();
+    expect(await claim("hyperagentic.editor")).toBeNull();
     expect(await claim()).toBeNull();
-    expect(await holdups()).toEqual(["The editor has no model"]);
+    expect(await holdups()).toEqual(["The hyperagentic.editor has no model"]);
     await activate();
     expect(await holdups()).toEqual([]);
-    expect(await claim("editor")).not.toBeNull();
+    expect(await claim("hyperagentic.editor")).not.toBeNull();
   });
 });
 
@@ -363,7 +369,8 @@ describe("agents that the user runs", () => {
   /** An agent with a listener that says who it is. */
   const setupOwn = async () => {
     const all = await setup();
-    const { useCases, home } = all;
+    const { useCases, home, dir } = all;
+    const sam = await actorOfSam(dir, "browser");
     const listen = (
       id: string,
       can?: readonly string[],
@@ -376,6 +383,7 @@ describe("agents that the user runs", () => {
           id,
           initiativeId,
           name: id.toUpperCase(),
+          owner: sam,
           ...(can ? { roles: can } : {}),
           ...(target ? { target } : {}),
         },
@@ -395,6 +403,7 @@ describe("agents that the user runs", () => {
           external: true,
           initiativeId,
           agent: id,
+          actor: sam,
           ...(can ? { roles: can } : {}),
         },
       );
@@ -417,7 +426,7 @@ describe("agents that the user runs", () => {
       (await useCases.manageExternalAgents.listExternalAgents()).find(
         (a) => a.id === id,
       )?.status;
-    return { ...all, listen, claimAs, statusOf };
+    return { ...all, sam, listen, claimAs, statusOf };
   };
 
   test("only the one that you chose gets a task, also while built-in agents run", async () => {
@@ -427,13 +436,13 @@ describe("agents that the user runs", () => {
     await listen("claude");
     await listen("other");
     await send({ message: "for claude", chosenAgent: "claude" });
-    expect(await claim("editor")).toBeNull();
+    expect(await claim("hyperagentic.editor")).toBeNull();
     expect(await claimAs("other")).toBeNull();
     expect(await holdups()).toEqual([]);
     await (await claimAs("claude"))?.finish();
     await send({ message: "auto" });
     expect(await claimAs("claude")).toBeNull();
-    expect((await claim("editor"))?.ids).toEqual(["auto"]);
+    expect((await claim("hyperagentic.editor"))?.ids).toEqual(["auto"]);
   });
 
   test("another choice ends a claim that ran out, but only on that task", async () => {
@@ -485,40 +494,42 @@ describe("agents that the user runs", () => {
     const { activate, claim, claimAs, listen, send, holdups } =
       await setupOwn();
     await listen("claude");
-    await send({ chosenAgent: "architect" });
+    await send({ chosenAgent: "hyperagentic.architect" });
     expect(await claimAs("claude")).toBeNull();
     expect(await holdups()).toEqual([
       "Waits for the Architect, which does not run",
     ]);
     await activate();
-    expect(await claim("architect")).not.toBeNull();
+    expect(await claim("hyperagentic.architect")).not.toBeNull();
   });
 
   test("Auto gives an agent only the work of its roles", async () => {
     const { claimAs, listen, savePlan, execute, send, holdups } =
       await setupOwn();
     await savePlan([
-      { id: "a", role: "implementer" },
-      { id: "b", role: "reviewer" },
+      { id: "a", role: "hyperagentic.implementer" },
+      { id: "b", role: "hyperagentic.reviewer" },
     ]);
     await execute();
-    await listen("critic", ["reviewer"]);
+    await listen("critic", ["hyperagentic.reviewer"]);
     expect(await holdups()).toEqual([
-      "No agent with the role implementer is there",
+      "No agent with the role hyperagentic.implementer is there",
     ]);
-    const work = await claimAs("critic", ["reviewer"]);
+    const work = await claimAs("critic", ["hyperagentic.reviewer"]);
     expect(work?.ids).toEqual(["b"]);
     await work?.finish();
     await send({ message: "a comment" });
-    expect(await claimAs("critic", ["reviewer"])).toBeNull();
+    expect(await claimAs("critic", ["hyperagentic.reviewer"])).toBeNull();
     // It chose itself what it lists, so your choice counts more.
     await send({ message: "chosen", chosenAgent: "critic" });
-    expect((await claimAs("critic", ["reviewer"]))?.ids).toEqual(["chosen"]);
+    expect((await claimAs("critic", ["hyperagentic.reviewer"]))?.ids).toEqual([
+      "chosen",
+    ]);
   });
 
   test("a missing role clears when you choose an agent or give an agent the role", async () => {
     const { claimAs, listen, send, useCases } = await setupOwn();
-    await listen("claude", ["engineer"]);
+    await listen("claude", ["hyperagentic.engineer"]);
     const chosen = await send({
       action: "comment",
       message: "Choose an agent",
@@ -528,9 +539,9 @@ describe("agents that the user runs", () => {
     expect(
       (await useCases.readSnapshot.getSnapshot()).taskMissingRoles,
     ).toEqual({
-      [chosenTask.id]: "editor",
+      [chosenTask.id]: "hyperagentic.editor",
     });
-    expect(await claimAs("claude", ["engineer"])).toBeNull();
+    expect(await claimAs("claude", ["hyperagentic.engineer"])).toBeNull();
     await useCases.sendSignal.chooseTaskAgent(
       chosen.id,
       chosenTask.id,
@@ -539,7 +550,7 @@ describe("agents that the user runs", () => {
     expect(
       (await useCases.readSnapshot.getSnapshot()).taskMissingRoles,
     ).toBeUndefined();
-    const first = await claimAs("claude", ["engineer"]);
+    const first = await claimAs("claude", ["hyperagentic.engineer"]);
     expect(first?.ids).toEqual(["Choose an agent"]);
     await first?.finish();
 
@@ -552,14 +563,14 @@ describe("agents that the user runs", () => {
     expect(
       (await useCases.readSnapshot.getSnapshot()).taskMissingRoles,
     ).toEqual({
-      [reassignedTask.id]: "editor",
+      [reassignedTask.id]: "hyperagentic.editor",
     });
     await useCases.manageExternalAgents.changeExternalAgent("claude", {
       name: "CLAUDE",
-      roles: ["editor"],
+      roles: ["hyperagentic.editor"],
     });
-    const listener = await listen("claude", ["engineer"]);
-    expect(listener.roles).toEqual(["editor"]);
+    const listener = await listen("claude", ["hyperagentic.engineer"]);
+    expect(listener.roles).toEqual(["hyperagentic.editor"]);
     expect(
       (await useCases.readSnapshot.getSnapshot()).taskMissingRoles,
     ).toBeUndefined();
@@ -595,7 +606,7 @@ describe("agents that the user runs", () => {
     const { claimAs, listen, send, statusOf, holdups } = await setupOwn();
     await listen("claude");
     await listen("other");
-    await listen("critic", ["reviewer"]);
+    await listen("critic", ["hyperagentic.reviewer"]);
     await send({ message: "one", chosenAgent: "claude" });
     const one = await claimAs("claude");
     expect(await statusOf("claude")).toBe("working");
@@ -604,7 +615,9 @@ describe("agents that the user runs", () => {
     expect(await holdups()).toEqual(['Project files are in use by "one"']);
     // A reviewer changes no files, so it does not have to wait.
     await send({ message: "three", chosenAgent: "critic" });
-    expect((await claimAs("critic", ["reviewer"]))?.ids).toEqual(["three"]);
+    expect((await claimAs("critic", ["hyperagentic.reviewer"]))?.ids).toEqual([
+      "three",
+    ]);
     await one?.finish();
     expect((await claimAs("other"))?.ids).toEqual(["two"]);
   });
@@ -629,12 +642,12 @@ describe("agents that the user runs", () => {
     );
     await (await claimAs("claude"))?.finish({ waitsFor: "which" });
     await plan("POST", "questions/which/answer", { freeText: "This" });
-    expect(await claim("editor")).toBeNull();
+    expect(await claim("hyperagentic.editor")).toBeNull();
     await (await claimAs("claude"))?.finish();
 
     await useCases.comments.replyToComment(id, { body: "Second" });
     await useCases.comments.sendQueuedComments();
-    expect(await claim("editor")).toBeNull();
+    expect(await claim("hyperagentic.editor")).toBeNull();
     expect(await claimAs("claude")).not.toBeNull();
   });
 
@@ -660,7 +673,11 @@ describe("agents that the user runs", () => {
       { title: "Which?" },
       "which",
     );
-    await (await claim("editor"))?.finish("waiting", undefined, "which");
+    await (await claim("hyperagentic.editor"))?.finish(
+      "waiting",
+      undefined,
+      "which",
+    );
     await listen("claude");
     await plan("POST", "questions/which/answer", { freeText: "This" });
 
@@ -673,7 +690,7 @@ describe("agents that the user runs", () => {
       ),
     ).rejects.toThrow("The agent that asked");
     expect(await claimAs("claude")).toBeNull();
-    expect(await claim("editor")).not.toBeNull();
+    expect(await claim("hyperagentic.editor")).not.toBeNull();
   });
 
   test("you can choose another agent if the one you chose dies", async () => {
@@ -699,25 +716,36 @@ describe("agents that the user runs", () => {
   });
 
   test("the user can change its name and roles", async () => {
-    const { api, claimAs, listen, savePlan, execute, send, useCases, holdups } =
-      await setupOwn();
-    await listen("critic", ["reviewer"]);
-    await savePlan([{ id: "a", role: "implementer" }]);
+    const {
+      sam,
+      api,
+      claimAs,
+      listen,
+      savePlan,
+      execute,
+      send,
+      useCases,
+      holdups,
+    } = await setupOwn();
+    await listen("critic", ["hyperagentic.reviewer"]);
+    await savePlan([{ id: "a", role: "hyperagentic.implementer" }]);
     await execute();
-    expect(await claimAs("critic", ["reviewer"])).toBeNull();
+    expect(await claimAs("critic", ["hyperagentic.reviewer"])).toBeNull();
     const change = (name: string, roles: readonly string[]) =>
       api("PATCH", "external-agents/critic", { name, roles });
-    expect((await change("Maker", ["implementer"])).status).toBe(200);
+    expect((await change("Maker", ["hyperagentic.implementer"])).status).toBe(
+      200,
+    );
     // Its listener still runs with the old command, and says the same as before.
     const agent = async () =>
       (await useCases.readSnapshot.getSnapshot()).agents?.external?.[0];
-    await listen("critic", ["reviewer"]);
+    await listen("critic", ["hyperagentic.reviewer"]);
     expect(await agent()).toMatchObject({
       id: "critic",
       name: "Maker",
-      roles: ["implementer"],
+      roles: ["hyperagentic.implementer"],
     });
-    const work = await claimAs("critic", ["reviewer"]);
+    const work = await claimAs("critic", ["hyperagentic.reviewer"]);
     expect(work?.ids).toEqual(["a"]);
     await work?.finish();
 
@@ -730,14 +758,17 @@ describe("agents that the user runs", () => {
         id: "critic",
         initiativeId: home ?? "",
         name,
+        owner: sam,
         roles,
       });
-    expect((await say("Maker", ["implementer"])).name).toBe("Maker");
-    expect((await say("CRITIC", ["reviewer"])).name).toBe("Maker");
+    expect((await say("Maker", ["hyperagentic.implementer"])).name).toBe(
+      "Maker",
+    );
+    expect((await say("CRITIC", ["hyperagentic.reviewer"])).name).toBe("Maker");
     // Somebody connected it again with something else.
-    expect(await say("Writer", ["editor"])).toMatchObject({
+    expect(await say("Writer", ["hyperagentic.editor"])).toMatchObject({
       name: "Writer",
-      roles: ["editor"],
+      roles: ["hyperagentic.editor"],
     });
 
     expect((await change("Editor", [])).status).toBeGreaterThanOrEqual(400);
@@ -747,7 +778,7 @@ describe("agents that the user runs", () => {
     );
     await change("Critic", []);
     expect((await agent())?.roles).toBeUndefined();
-    await listen("critic", ["editor"], -1);
+    await listen("critic", ["hyperagentic.editor"], -1);
     await send({ chosenAgent: "critic" });
     expect(await holdups()).toEqual([
       "Waits for CRITIC, which is not listening",
@@ -795,7 +826,7 @@ describe("agents that the user runs", () => {
   test("finishing a signal leaves the work of others alone", async () => {
     const { claimAs, listen, send, useCases } = await setupOwn();
     await listen("claude");
-    await listen("other", ["reviewer"]);
+    await listen("other", ["hyperagentic.reviewer"]);
     const signal = await send(
       { message: "one", chosenAgent: "claude" },
       { message: "two", chosenAgent: "other" },
@@ -807,13 +838,17 @@ describe("agents that the user runs", () => {
         (t) => t.status,
       );
     expect(await statuses()).toEqual(["done", "ready"]);
-    expect((await claimAs("other", ["reviewer"]))?.ids).toEqual(["two"]);
+    expect((await claimAs("other", ["hyperagentic.reviewer"]))?.ids).toEqual([
+      "two",
+    ]);
   });
 
   test("says who it is, and can be removed when it is gone", async () => {
     const { listen, useCases, statusOf, api } = await setupOwn();
     await expect(listen("Claude Code")).rejects.toThrow("Invalid agent");
-    await expect(listen("editor")).rejects.toThrow("is a role in Atelier");
+    await expect(listen("hyperagentic.editor")).rejects.toThrow(
+      "is a role in Atelier",
+    );
     await expect(listen("claude", ["dance"])).rejects.toThrow(
       /Unknown role "dance". Known: .*reviewer/,
     );
@@ -841,12 +876,12 @@ describe("the order of steps", () => {
       [{ id: "old", title: "Old", status: "done" }],
     );
     await execute();
-    const a = await claim("implementer");
+    const a = await claim("hyperagentic.implementer");
     expect(a?.ids).toEqual(["a"]);
-    expect(await claim("implementer")).toBeNull();
+    expect(await claim("hyperagentic.implementer")).toBeNull();
     expect(await holdups()).toEqual(['After "Step a"']);
     await a?.finish();
-    expect((await claim("implementer"))?.ids).toEqual(["b"]);
+    expect((await claim("hyperagentic.implementer"))?.ids).toEqual(["b"]);
   });
 
   test("a failed step skips the whole chain after it", async () => {
@@ -854,7 +889,7 @@ describe("the order of steps", () => {
     await activate();
     await savePlan(chain);
     await execute();
-    await (await claim("implementer"))?.finish("failed");
+    await (await claim("hyperagentic.implementer"))?.finish("failed");
     const reason = 'This needs "Step a" first, which was not done.';
     expect(await steps()).toEqual({
       a: "blocked: Because",
@@ -870,9 +905,9 @@ describe("the order of steps", () => {
 
     // Trying it again can take the skipped steps along.
     expect((await execute("a", "b", "c")).missing).toEqual([]);
-    await (await claim("implementer"))?.finish();
-    await (await claim("implementer"))?.finish();
-    await (await claim("reviewer"))?.finish();
+    await (await claim("hyperagentic.implementer"))?.finish();
+    await (await claim("hyperagentic.implementer"))?.finish();
+    await (await claim("hyperagentic.reviewer"))?.finish();
     expect(Object.values(await steps())).toEqual(
       Array(3).fill("done: Because"),
     );
@@ -915,13 +950,17 @@ describe("the order of steps", () => {
     );
     await savePlan(chain);
     await execute();
-    await (await claim("implementer"))?.finish("waiting", undefined, "q");
+    await (await claim("hyperagentic.implementer"))?.finish(
+      "waiting",
+      undefined,
+      "q",
+    );
     expect(await useCases.readSignals.unfinishedOrigins("plan-step")).toEqual([
       "a",
       "b",
       "c",
     ]);
-    expect(await claim("implementer")).toBeNull();
+    expect(await claim("hyperagentic.implementer")).toBeNull();
   });
 
   test("a step can be sent while the one before it runs", async () => {
@@ -929,11 +968,11 @@ describe("the order of steps", () => {
     await activate();
     await savePlan(chain);
     await execute("a");
-    const a = await claim("implementer");
+    const a = await claim("hyperagentic.implementer");
     expect((await execute("b")).error).toBeUndefined();
-    expect(await claim("implementer")).toBeNull();
+    expect(await claim("hyperagentic.implementer")).toBeNull();
     await a?.finish();
-    expect((await claim("implementer"))?.ids).toEqual(["b"]);
+    expect((await claim("hyperagentic.implementer"))?.ids).toEqual(["b"]);
   });
 
   test("no step is stuck if the external agent disappears with a plan", async () => {
@@ -971,14 +1010,14 @@ describe("project files and pages", () => {
       await setup();
     await activate();
     await savePlan([
-      { id: "a", role: "implementer" },
-      { id: "b", role: "engineer" },
-      { id: "c", role: "researcher" },
+      { id: "a", role: "hyperagentic.implementer" },
+      { id: "b", role: "hyperagentic.engineer" },
+      { id: "c", role: "hyperagentic.researcher" },
     ]);
     await execute();
-    const a = await claim("implementer");
-    expect(await claim("engineer")).toBeNull();
-    const researcher = await claim("researcher");
+    const a = await claim("hyperagentic.implementer");
+    expect(await claim("hyperagentic.engineer")).toBeNull();
+    const researcher = await claim("hyperagentic.researcher");
     expect(researcher?.ids).toEqual(["c"]);
     expect(await holdups()).toEqual(['Project files are in use by "Step a"']);
     // An agent that needs the files later has to wait as well.
@@ -995,12 +1034,12 @@ describe("project files and pages", () => {
         true,
       ),
     ).toBeNull();
-    expect(await claim("engineer")).toBeNull();
+    expect(await claim("hyperagentic.engineer")).toBeNull();
     await useCases.holdProjectFiles.setProjectPlace(
       researcher?.claimId ?? "",
       false,
     );
-    expect((await claim("engineer"))?.ids).toEqual(["b"]);
+    expect((await claim("hyperagentic.engineer"))?.ids).toEqual(["b"]);
   });
 
   test("the place is shared by all initiatives and the external agent", async () => {
@@ -1012,16 +1051,16 @@ describe("project files and pages", () => {
     await useCases.manageInitiatives.openInitiative(home);
     await activate();
     await activate(ALL, { initiative: other });
-    await savePlan([{ id: "a", role: "implementer" }]);
+    await savePlan([{ id: "a", role: "hyperagentic.implementer" }]);
     await execute();
     await useCases.contentChanges.inInitiative(other.id, () =>
       send({ action: "self-dev-edit", message: "elsewhere" }),
     );
-    const a = await claim("implementer");
+    const a = await claim("hyperagentic.implementer");
     expect(a?.ids).toEqual(["a"]);
-    expect(await claim("implementer", other.id)).toBeNull();
+    expect(await claim("hyperagentic.implementer", other.id)).toBeNull();
     await a?.finish();
-    const b = await claim("implementer", other.id);
+    const b = await claim("hyperagentic.implementer", other.id);
     expect(b?.ids).toEqual(["elsewhere"]);
     // A step without a role goes to the external agent, which counts as changing files.
     await savePlan([{ id: "own" }]);
@@ -1038,14 +1077,16 @@ describe("project files and pages", () => {
     await send({ target });
     await send({ target, action: "grill" });
     await send({ target: { ...target, id: "other" }, action: "grill" });
-    const editor = await claim("editor");
-    const architect = await claim("architect");
+    const editor = await claim("hyperagentic.editor");
+    const architect = await claim("hyperagentic.architect");
     expect(architect?.tasks[0]?.target?.id).toBe("other");
     expect(await holdups()).toEqual([
       'Another agent is changing the same page or record for "Goals"',
     ]);
     await editor?.finish();
-    expect((await claim("architect"))?.tasks[0]?.target?.id).toBe("goals");
+    expect((await claim("hyperagentic.architect"))?.tasks[0]?.target?.id).toBe(
+      "goals",
+    );
   });
 
   test("two comments about a view do not wait for each other", async () => {
@@ -1054,9 +1095,9 @@ describe("project files and pages", () => {
     const target = { kind: "view", id: "agents", label: "Agents" };
     await send({ target });
     await send({ target, action: "grill" });
-    expect(await claim("editor")).not.toBeNull();
+    expect(await claim("hyperagentic.editor")).not.toBeNull();
     expect(await holdups()).toEqual([]);
-    expect(await claim("architect")).not.toBeNull();
+    expect(await claim("hyperagentic.architect")).not.toBeNull();
   });
 
   test("an agent that waits or still stops keeps its place", async () => {
@@ -1069,37 +1110,37 @@ describe("project files and pages", () => {
       "q",
     );
     await savePlan([
-      { id: "a", role: "implementer" },
-      { id: "b", role: "engineer" },
+      { id: "a", role: "hyperagentic.implementer" },
+      { id: "b", role: "hyperagentic.engineer" },
     ]);
     await execute();
-    const a = await claim("implementer");
+    const a = await claim("hyperagentic.implementer");
     await a?.finish("waiting", undefined, "q");
-    expect(await claim("engineer")).toBeNull();
+    expect(await claim("hyperagentic.engineer")).toBeNull();
     expect((await holdups())[0]).toContain("which waits for your answer");
     // Its instance is gone, so nothing can change the files any more.
-    await activate(ALL, { instances: ["engineer"] });
-    const b = await claim("engineer");
+    await activate(ALL, { instances: ["hyperagentic.engineer"] });
+    const b = await claim("hyperagentic.engineer");
     expect(b?.ids).toEqual(["b"]);
 
     await plan("PATCH", "plan/steps/b", { status: "on-hold" });
-    await savePlan([{ id: "c", role: "implementer" }]);
+    await savePlan([{ id: "c", role: "hyperagentic.implementer" }]);
     await execute();
     await activate();
-    expect(await claim("implementer")).toBeNull();
+    expect(await claim("hyperagentic.implementer")).toBeNull();
     await useCases.manageInstances.freePlaces(b?.tasks.map((t) => t.id) ?? []);
-    expect((await claim("implementer"))?.ids).toEqual(["c"]);
+    expect((await claim("hyperagentic.implementer"))?.ids).toEqual(["c"]);
   });
 });
 
 test("finish and release without a claim leave built-in agents alone", async () => {
   const { activate, claim, send, useCases } = await setup();
-  await activate(["editor"]);
+  await activate(["hyperagentic.editor"]);
   const signal = await send(
     { message: "one" },
     { message: "two", action: "grill" },
   );
-  const editor = await claim("editor");
+  const editor = await claim("hyperagentic.editor");
   await useCases.claimTasks.release(signal.id);
   await useCases.finishTasks.finishSignal(signal.id, "Done");
   const tasks = (await useCases.readSnapshot.getSnapshot()).signals[0]?.tasks;
@@ -1122,15 +1163,15 @@ describe("choosing an agent", () => {
           agent,
         })
       ).json()) as { id: string };
-    const first = await comment("one", "architect");
+    const first = await comment("one", "hyperagentic.architect");
     await comment("two");
     await api("POST", "comments/send");
-    const editor = await claim("editor");
+    const editor = await claim("hyperagentic.editor");
     expect(editor?.ids).toEqual(["two"]);
     // The page is in use, so the architect waits for the editor.
-    expect(await claim("architect")).toBeNull();
+    expect(await claim("hyperagentic.architect")).toBeNull();
     await editor?.finish();
-    const architect = await claim("architect");
+    const architect = await claim("hyperagentic.architect");
     expect(architect?.ids).toEqual(["one"]);
     await architect?.finish("failed");
 
@@ -1140,25 +1181,30 @@ describe("choosing an agent", () => {
     });
     await (await claim("assistant"))?.finish("skipped");
     await api("POST", `comments/${first.id}/send-again`, { agent: "" });
-    expect((await claim("editor"))?.ids).toEqual(["one"]);
+    expect((await claim("hyperagentic.editor"))?.ids).toEqual(["one"]);
   });
 
   test("a step goes to the chosen agent, and the plan does not say so", async () => {
     const { activate, claim, savePlan, plan, useCases } = await setup();
     await activate();
-    await savePlan([{ id: "a", role: "implementer" }]);
-    await plan("POST", "plan/execute", { agents: { a: "architect" } });
-    expect(await claim("implementer")).toBeNull();
-    const work = await claim("architect");
+    await savePlan([{ id: "a", role: "hyperagentic.implementer" }]);
+    await plan("POST", "plan/execute", {
+      agents: { a: "hyperagentic.architect" },
+    });
+    expect(await claim("hyperagentic.implementer")).toBeNull();
+    const work = await claim("hyperagentic.architect");
     expect(work?.ids).toEqual(["a"]);
     await work?.finish();
     const saved = JSON.stringify(
       await useCases.readContent.getRecord("plan", "default"),
     );
-    expect(saved).not.toContain("architect");
+    expect(saved).not.toContain("hyperagentic.architect");
     const task = (await useCases.readSnapshot.getSnapshot()).signals[0]
       ?.tasks?.[0];
-    expect(task).toMatchObject({ agent: "architect", status: "done" });
+    expect(task).toMatchObject({
+      agent: "hyperagentic.architect",
+      status: "done",
+    });
   });
 
   test("Accept only saves, and Accept and apply reserves the decision for the editor", async () => {
@@ -1182,7 +1228,7 @@ describe("choosing an agent", () => {
     });
     expect(res.status).toBe(200);
     expect((await useCases.readSnapshot.getSnapshot()).signals).toHaveLength(1);
-    const work = await claim("editor");
+    const work = await claim("hyperagentic.editor");
     expect(work?.tasks[0]?.target).toMatchObject({
       kind: "decision",
       id: "d2",
@@ -1196,15 +1242,17 @@ describe("choosing an agent", () => {
     expect((await useCases.readSnapshot.getSnapshot()).signals).toHaveLength(1);
     await send({
       message: "Clarify the decision",
-      chosenAgent: "architect",
+      chosenAgent: "hyperagentic.architect",
       target: {
         kind: "text-selection",
         id: "clarify",
         artifactId: "record:decisions:d2",
       },
     });
-    expect(await claim("architect")).toBeNull();
+    expect(await claim("hyperagentic.architect")).toBeNull();
     await work?.finish();
-    expect((await claim("architect"))?.ids).toEqual(["Clarify the decision"]);
+    expect((await claim("hyperagentic.architect"))?.ids).toEqual([
+      "Clarify the decision",
+    ]);
   });
 });

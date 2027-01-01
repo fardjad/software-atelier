@@ -3,14 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
   formatAddress,
   type PhaseViewTarget,
   parseAddress,
   resolveNavigationState,
 } from "../src/infrastructure/shared/navigation.ts";
-import { createAtelierApp } from "../src/infrastructure/web-server/server.ts";
 import {
   fetchSnapshot,
   openInitiative,
@@ -23,8 +21,9 @@ import {
 } from "../src/infrastructure/web-ui/browser-address.ts";
 import { setShownInitiative } from "../src/infrastructure/web-ui/shown-initiative.ts";
 import type { Iteration } from "../src/model/index.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import type { UseCases } from "./support/atelier.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { appOfSam } from "./support/web-app.ts";
 
 const VIEWS: Readonly<Record<string, PhaseViewTarget>> = {
   "": { kind: "initiative-home" },
@@ -34,10 +33,10 @@ const VIEWS: Readonly<Record<string, PhaseViewTarget>> = {
   "/agents": { kind: "agents" },
   "/agents/costs": { kind: "agents", section: "costs" },
   "/agents/by-id/a%2Fb": { kind: "agents", roleId: "a/b" },
-  "/agents/settings/editor": {
+  "/agents/settings/hyperagentic.editor": {
     kind: "agents",
     section: "settings",
-    roleId: "editor",
+    roleId: "hyperagentic.editor",
   },
   "/agents/instances/editor-1": { kind: "agents", instanceId: "editor-1" },
   "/agents/tasks/sig-1.2": { kind: "agents", taskId: "sig-1.2" },
@@ -132,11 +131,8 @@ describe("a tab", () => {
     run: (useCases: UseCases) => Promise<void>,
   ): Promise<void> {
     const workspaceDir = await mkdtemp(join(tmpdir(), "atelier-address-"));
-    const useCases = createTestUseCases(
-      new FilesystemRepository(workspaceDir, EMBEDDED_PLAYBOOK_BUNDLES),
-      new InMemoryEventBus(),
-    );
-    const app = createAtelierApp({
+    const useCases = openAsSam(workspaceDir, new InMemoryEventBus());
+    const { app } = await appOfSam({
       useCases,
       events: new InMemoryEventBus(),
       workspaceDir,

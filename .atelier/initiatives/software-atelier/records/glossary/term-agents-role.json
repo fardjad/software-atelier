@@ -10,10 +10,11 @@
     "invariants": [
       "A role does not run. Its instances do.",
       "An external agent can take one or more roles, but it brings its own model and tools.",
-      "A role gives no rights. Its instructions say what it should do.",
+      "Its permissions come from lists of its own, never from whoever runs the controller. Nothing that a change in Git adds to them counts before an admin allows it.",
+      "Its id starts with the id of the Playbook or the extension that brings it, such as `hyperagentic.editor`. A role of Core has no such prefix.",
       "It is not a skill."
     ],
     "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-29T07:04:17.345Z"
+  "updatedAt": "2027-01-01T01:09:12.747Z"
 }

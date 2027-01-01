@@ -13,6 +13,8 @@ import {
   type Comment,
   isTaskFinal,
 } from "../../../model/index.ts";
+import { isYours, mayDo } from "../access/may-do.ts";
+import { useIsAdmin } from "../access/session.ts";
 import { AgentChoice, agentNameOf, handledBy } from "../agents/AgentChoice.tsx";
 import {
   type ClientSnapshot,
@@ -87,7 +89,11 @@ export function CommentItem({
     }
   };
 
-  const { unfinished } = comment;
+  const { unfinished, actor, editedBy } = comment;
+  const isAdmin = useIsAdmin();
+  // The web app checks the same.
+  const mayEdit = !readOnly && (isAdmin || isYours(actor));
+  const mayClose = !readOnly && (mayDo("decide") || isYours(actor));
   const [agent, setAgent] = useState<string | null>(null);
   const by =
     handledBy(snapshot, "comment", comment.id) ??
@@ -179,6 +185,14 @@ export function CommentItem({
                 Unanchored
               </span>
             )}
+            {actor && (
+              <span data-atelier-component="comment-author">
+                {actor.name}
+                {editedBy &&
+                  editedBy.actorId !== actor.actorId &&
+                  `, changed by ${editedBy.name}`}
+              </span>
+            )}
             {by && <span data-atelier-component="comment-agent">{by}</span>}
             {comment.context?.uiFrozen && (
               <span className="font-mono text-[10px]">[frozen]</span>
@@ -206,7 +220,7 @@ export function CommentItem({
               <MapPin className="h-3 w-3" />
             </button>
           )}
-          {draft === null && (
+          {draft === null && mayEdit && (
             <button
               type="button"
               disabled={busy}
@@ -220,7 +234,7 @@ export function CommentItem({
               <Pencil className="h-3 w-3" />
             </button>
           )}
-          {comment.status === "resolved" ? (
+          {!mayClose ? null : comment.status === "resolved" ? (
             <button
               type="button"
               disabled={busy}
@@ -243,16 +257,18 @@ export function CommentItem({
               <CheckCircle2 className="h-3 w-3" />
             </button>
           )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setConfirmDeleteOpen(true)}
-            title="Delete comment"
-            className="at-text-muted p-1 hover:opacity-70 disabled:opacity-40"
-            aria-label="Delete comment"
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
+          {mayClose && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirmDeleteOpen(true)}
+              title="Delete comment"
+              className="at-text-muted p-1 hover:opacity-70 disabled:opacity-40"
+              aria-label="Delete comment"
+            >
+              <Trash2 className="h-3 w-3" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -349,7 +365,7 @@ export function CommentItem({
                 />
               </p>
             ))}
-          {!readOnly && !hasTask && (
+          {!readOnly && !hasTask && mayDo("send-work") && (
             <SendAgainButton
               onSend={() => sendCommentAgain(comment.id, agent ?? undefined)}
             >

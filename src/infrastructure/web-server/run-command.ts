@@ -33,6 +33,7 @@ import {
   searchText,
 } from "../shared/agent-text.ts";
 import type { UseCases } from "../shared/atelier.ts";
+import { initiativeToOpen } from "../shared/command-arguments.ts";
 import {
   listenAgainCommand,
   parseClaimForMs,
@@ -463,7 +464,7 @@ export async function runCommand(
     }
 
     case "initiative open": {
-      const id = values.id ?? args[0];
+      const id = initiativeToOpen(args, values);
       if (!id) throw new Error("Required: --id <initiative-id>");
       const initiative = await useCases.manageInitiatives.openInitiative(id);
       await print(

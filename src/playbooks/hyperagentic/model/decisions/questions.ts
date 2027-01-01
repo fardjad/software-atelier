@@ -24,12 +24,18 @@ export const withAnswer = (
   };
 };
 
-/** The answer in the words of the user. */
+/** The labels of options, in the order in which they were selected. */
+export const labelsOf = (
+  { options }: Pick<Question, "options">,
+  ids: readonly string[],
+): readonly string[] =>
+  ids.map((id) => options.find((o) => o.id === id)?.label ?? id);
+
+/** The answer in the words of the user, with the options as they were called then. */
 export const answerText = ({ answer, options }: Question): string =>
   [
-    ...(answer?.selectedOptionIds ?? []).map(
-      (id) => options.find((o) => o.id === id)?.label ?? id,
-    ),
+    ...(answer?.selectedLabels ??
+      labelsOf({ options }, answer?.selectedOptionIds ?? [])),
     answer?.freeText.trim(),
   ]
     .filter(Boolean)
@@ -39,6 +45,7 @@ export const AWAITED_RECORDS: readonly AwaitedRecordSupport[] = [
   {
     collection: "questions",
     isSettled: (record) => questionOf(record).status === "answered",
+    settledBy: (record) => questionOf(record).answer?.by,
     create: ({ title, text, options }: UserRequest) => ({
       phase: "discuss",
       title,

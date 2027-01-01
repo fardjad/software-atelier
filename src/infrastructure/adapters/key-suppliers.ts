@@ -1,22 +1,28 @@
-/** Loads the extensions that supply keys. Nothing of them runs before the user allowed it. */
+/** Loads the extensions that supply keys. Nothing of them runs before somebody allowed it. */
 
-import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname } from "node:path";
 import type { ModelKeySupplier } from "../../model/index.ts";
 import type { KeyExtension } from "../protocol/controller.ts";
+import type { ExtensionAllowedCall } from "../protocol/extensions.ts";
+import { extensionAt } from "./extensions/discover.ts";
+import {
+  type ExtensionCode,
+  readExtensionCode,
+} from "./extensions/extension-code.ts";
+import { importAllowed } from "./extensions/run-allowed-code.ts";
 
 export interface SuppliedKey {
   readonly key: string;
   readonly expiresAt?: number;
 }
 
+/** Somebody has to do something before the extension can supply a key. It contains no login. */
+export class KeyExtensionWaitsError extends Error {}
+
 /** Asks the extensions of the workspace for a key. */
 export interface KeySuppliers {
   readonly names: () => readonly string[];
-  /** Identifies the code of an extension, so that a change needs a new permission. */
-  readonly version: (name: string) => Promise<string>;
+  /** Fails with a `KeyExtensionWaitsError` if the code of the extension may not run. */
   readonly supply: (
     name: string,
     request: { readonly roleId: string; readonly rejected: boolean },
@@ -25,62 +31,53 @@ export interface KeySuppliers {
 
 const TIMEOUT_MS = 30_000;
 
-async function versionOf({ module }: KeyExtension): Promise<string> {
-  const dir = dirname(module);
-  const files: string[] = [];
-  const visit = async (folder: string) => {
-    for (const entry of await readdir(folder, { withFileTypes: true })) {
-      const path = join(folder, entry.name);
-      if (entry.isDirectory()) await visit(path);
-      else files.push(path);
-    }
-  };
-  await visit(dir);
-  const hash = createHash("sha256");
-  for (const file of files.sort()) {
-    hash.update(`${relative(dir, file)}\0`);
-    hash.update(
-      createHash("sha256")
-        .update(await readFile(file))
-        .digest(),
-    );
-  }
-  return hash.digest("hex");
-}
-
-export function createKeySuppliers(
-  initiativeId: string,
-  extensions: () => readonly KeyExtension[],
-): KeySuppliers {
-  /** Code that was loaded stays loaded, so another version needs another process. */
+export function createKeySuppliers(options: {
+  readonly initiativeId: string;
+  readonly extensions: () => readonly KeyExtension[];
+  /** Whether somebody allowed exactly this code. Waits while the web app is away. */
+  readonly isAllowed: (code: ExtensionAllowedCall) => Promise<boolean>;
+}): KeySuppliers {
+  const { initiativeId, extensions, isAllowed } = options;
+  /** Code that was imported stays in memory, so other code needs another process. */
   const loaded = new Map<
     string,
-    { readonly version: string; readonly supplier: ModelKeySupplier }
+    {
+      readonly digest: string;
+      readonly module: Promise<ModelKeySupplier | undefined>;
+    }
   >();
-  const find = (name: string) => {
-    const found = extensions().find((x) => x.name === name);
-    if (!found) throw new Error(`There is no extension "${name}".`);
-    return found;
-  };
+
   const load = async (name: string): Promise<ModelKeySupplier> => {
-    const extension = find(name);
-    const version = await versionOf(extension);
+    const found = extensions().find((x) => x.name === name);
+    if (!found) {
+      throw new KeyExtensionWaitsError(
+        `The extension "${name}" is missing, or nobody has allowed it in the browser.`,
+      );
+    }
+    const extension = extensionAt(dirname(found.module));
+    const { folder } = extension;
+    const code = readExtensionCode(extension);
+    const digest = code?.digest;
+    if (!digest || !(await isAllowed({ folder, digest }))) {
+      throw new KeyExtensionWaitsError(
+        `The extension "${name}" changed. Allow it again in the browser to continue.`,
+      );
+    }
     const known = loaded.get(name);
-    if (known?.version === version) return known.supplier;
-    const module = (await import(
-      `${pathToFileURL(extension.module).href}?v=${version.slice(0, 12)}`
-    )) as {
-      readonly modelKeys?: ModelKeySupplier;
-      readonly default?: { readonly modelKeys?: ModelKeySupplier };
-    };
-    const supplier = module.modelKeys ?? module.default?.modelKeys;
+    if (known && known.digest !== digest) {
+      throw new KeyExtensionWaitsError(
+        `The extension "${name}" changed, and the controller still has the code from before. Restart the controller.`,
+      );
+    }
+    const module = known?.module ?? importSupplier(code);
+    loaded.set(name, { digest, module });
+    const supplier = await module;
     if (!supplier) throw new Error(`"${name}" supplies no keys.`);
-    loaded.set(name, { version, supplier });
     return supplier;
   };
+
   return {
     names: () => extensions().map((x) => x.name),
-    version: async (name) => versionOf(find(name)),
     supply: async (name, { roleId, rejected }) => {
       const supplier = await load(name);
       const result = await Promise.race([
@@ -101,4 +98,15 @@ export function createKeySuppliers(
       };
     },
   };
+}
+
+async function importSupplier(
+  code: ExtensionCode,
+): Promise<ModelKeySupplier | undefined> {
+  if (!code.serverEntry) return undefined;
+  const module = (await importAllowed(code.serverEntry, code)) as {
+    readonly modelKeys?: ModelKeySupplier;
+    readonly default?: { readonly modelKeys?: ModelKeySupplier };
+  };
+  return module.modelKeys ?? module.default?.modelKeys;
 }

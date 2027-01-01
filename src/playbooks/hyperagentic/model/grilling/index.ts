@@ -18,7 +18,12 @@ export {
   pointsAnchor,
   sectionsOf,
 } from "./grilling-state.ts";
-export { grillingOrigin, roundOf, roundTask } from "./grilling-tasks.ts";
+export {
+  agentFieldOf,
+  grillingOrigin,
+  roundOf,
+  roundTask,
+} from "./grilling-tasks.ts";
 export {
   type Grilling,
   type GrillingItem,
@@ -30,3 +35,4 @@ export {
   type HashChange,
 } from "./schemas.ts";
 export { TREE_GRILLING_TEMPLATE } from "./templates.ts";
+export { withGrillingActors } from "./who-did-it.ts";

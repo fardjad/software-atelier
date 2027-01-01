@@ -1,3 +1,4 @@
+import type { ActorRef } from "../access/index.ts";
 import type { Comment, UserMessage } from "../signals/index.ts";
 import type {
   ChangeOrigin,
@@ -21,6 +22,19 @@ export interface RecordSaveContext {
   readonly records: CollectionRecordsMap;
   readonly comments: readonly Comment[];
   readonly origin: ChangeOrigin;
+  /** Whoever saves this. Missing without a login. */
+  readonly actor?: ActorRef;
   /** What the user typed to the agent that saves this, with the oldest first. */
   readonly messages: readonly UserMessage[];
+  /**
+   * Whether whoever saves this may accept what is proposed and answer what agents ask. A built-in
+   * agent with this permission still never decides itself. It can only link to what a person said.
+   */
+  readonly mayDecide: boolean;
+  /**
+   * Whether what somebody said still counts as a decision: they may decide here, and nobody ended
+   * their key. Pass whoever is saved with a comment or an answer. Without anybody it is from
+   * before the login, and counts.
+   */
+  readonly saidByDecider: (by: ActorRef | undefined) => boolean;
 }

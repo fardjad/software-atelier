@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { ChangeOrigin, PhaseId } from "../../../../model/index.ts";
+import type {
+  ActorRef,
+  ChangeOrigin,
+  PhaseId,
+} from "../../../../model/index.ts";
 
 export type ReversalCost = "cheap" | "one-way";
 export type DecisionStatus = "proposed" | "accepted" | "replaced";
@@ -15,8 +19,11 @@ export interface Approval {
   /** Where the question was answered. An answer from the CLI was reported by an agent. */
   readonly answeredIn?: ChangeOrigin;
   readonly at?: string;
+  /** Whose words or whose click it is. Missing without a login. */
+  readonly by?: ActorRef;
   /** When the user confirmed in the browser that this is right, after it was already accepted. */
   readonly confirmedAt?: string;
+  readonly confirmedBy?: ActorRef;
 }
 
 export const approvalSchema = z.object({
@@ -26,6 +33,8 @@ export const approvalSchema = z.object({
   answeredIn: z.enum(["browser", "cli", "agent"]).optional(),
   at: z.string().optional(),
   confirmedAt: z.string().optional(),
+  by: z.custom<ActorRef>().optional(),
+  confirmedBy: z.custom<ActorRef>().optional(),
 }) as z.ZodType<Approval>;
 
 /** Why a decision no longer applies. It has at least one of `by` and `reason`. */
@@ -67,6 +76,8 @@ export interface Decision {
   readonly topic?: string;
   readonly dependsOn: readonly string[];
   readonly linkedPhases: readonly PhaseId[];
+  /** Who saved it first. Missing without a login. */
+  readonly proposedBy?: ActorRef;
   readonly updatedAt: string;
 }
 
@@ -86,6 +97,7 @@ export const decisionSchema = z.object({
   topic: z.string().trim().min(1).optional(),
   dependsOn: z.array(z.string()).default([]),
   linkedPhases: z.array(z.string()).default(["discuss"]),
+  proposedBy: z.custom<ActorRef>().optional(),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
 
@@ -118,9 +130,15 @@ export interface Question {
     readonly freeText: string;
     readonly answeredAt: string;
     readonly answeredIn?: ChangeOrigin;
+    /** Whoever answered. Missing if there was no login then. */
+    readonly by?: ActorRef;
+    /** What the question said then, and what the selected options were called. */
+    readonly prompt?: string;
+    readonly selectedLabels?: readonly string[];
   };
   /** Who asked: `agent` is a built-in one, and `cli` one that the user runs. */
   readonly askedIn?: ChangeOrigin;
+  readonly askedBy?: ActorRef;
   readonly createdAt: string;
   readonly updatedAt?: string;
 }
@@ -158,9 +176,13 @@ export const questionSchema = z.object({
       freeText: z.string().default(""),
       answeredAt: z.string(),
       answeredIn: z.enum(["browser", "cli", "agent"]).optional(),
+      by: z.custom<ActorRef>().optional(),
+      prompt: z.string().optional(),
+      selectedLabels: z.array(z.string()).optional(),
     })
     .optional(),
   askedIn: z.enum(["browser", "cli", "agent"]).optional(),
+  askedBy: z.custom<ActorRef>().optional(),
   createdAt: z.string().default(() => new Date().toISOString()),
   updatedAt: z.string().optional(),
 });

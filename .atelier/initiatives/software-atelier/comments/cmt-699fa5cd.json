@@ -26,5 +26,5 @@
   "signalId": "sig-2b07649f",
   "resolutionNote": "Yes, the final report matches the current state: `9a79902` is HEAD and `origin/main`, all six plan steps are done, npm latest is `0.3.0`, GitHub Release `v0.3.0` has the 6 archives and `checksums.txt`, and workflow run `52400037409` succeeded in `detect`, `npm`, and `binaries`. Re-running validation gives the same 13 pages / 457 records, typecheck and `bun run check` pass, and the `src/agent-instances.test.ts:368` failure still reproduces with the same `OTHER=kept` truncation, so `partial` remains accurate. Note that this final report update is only in the local working tree; commit `9a79902` still contains the earlier blocked report.",
   "resolvedAt": "2026-12-28T22:49:05.811Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

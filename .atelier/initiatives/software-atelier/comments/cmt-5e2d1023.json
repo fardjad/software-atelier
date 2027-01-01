@@ -18,5 +18,5 @@
   "signalId": "sig-e0f732ac",
   "resolutionNote": "Extended the problem brief \"Code and domain should align\" so it covers the embedded Playbook's own layout: the minimal Core makes a clean, maintainable organization of `src/playbooks/hyperagentic/` part of the problem. Added the requirement to the Problem Statement, a maintainer failure mode, and concrete layout evidence in the \"Embedded Playbook shape and layout\" section.",
   "resolvedAt": "2026-12-29T05:37:10.044Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

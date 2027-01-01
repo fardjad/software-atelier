@@ -6,6 +6,7 @@ import {
   threadAgent,
   threadOf,
 } from "../../../model/index.ts";
+import { mayDo } from "../access/may-do.ts";
 import { AgentChoice } from "../agents/AgentChoice.tsx";
 import { type ClientSnapshot, replyToComment } from "../api.ts";
 import { useDraft } from "../drafts.ts";
@@ -67,7 +68,7 @@ function ReplyField({
     setBusy(true);
     setError(null);
     try {
-      await replyToComment(thread, text.trim(), agent);
+      await replyToComment(thread, text.trim(), agent, mayDo("send-work"));
       setText(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -125,7 +126,7 @@ function ReplyField({
           onClick={() => void send()}
           className="at-btn-primary px-2 py-0.5 text-[11px] font-semibold disabled:opacity-40"
         >
-          Send
+          {mayDo("send-work") ? "Send" : "Reply"}
         </button>
       </div>
       {error && (

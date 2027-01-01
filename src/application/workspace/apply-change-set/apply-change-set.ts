@@ -15,6 +15,7 @@ import {
 import { recordSaved } from "../dependencies.ts";
 import { preparePage } from "../prepare-page.ts";
 import { prepareRecord } from "../prepare-record.ts";
+import { pageHappened, recordHappened } from "../what-happened.ts";
 import type { ChangeSetCheck } from "./ports/check.ts";
 import type { ChangeSetContent } from "./ports/content.ts";
 import type { ChangeSetHost } from "./ports/host.ts";
@@ -62,6 +63,7 @@ export class ApplyChangeSet {
    */
   async apply(changes: ChangeSet): Promise<ChangeSetResult> {
     const snap = await this.#content.snapshot();
+    const author = await this.#host.author();
     const conflicts: OperationConflict[] = [];
     const pages = new Map<string, Page>();
     const records = new Map<string, CollectionRecord>();
@@ -125,7 +127,7 @@ export class ApplyChangeSet {
             {
               playbooks: this.#playbooks,
               check: this.#check,
-              host: this.#host,
+              author,
             },
           );
           records.set(on, record);
@@ -170,6 +172,7 @@ export class ApplyChangeSet {
               body: patches ? applyMarkdownPatches(body, patches).body : body,
             },
             stored,
+            author.actor,
           ),
         );
       });
@@ -185,7 +188,22 @@ export class ApplyChangeSet {
       ...pages.keys(),
     ]);
     await this.#lifecycle.refreshStored();
-    this.#host.notify("workspace-updated");
+    const specs = this.#playbooks.activeCollections(snap.playbook.id);
+    for (const record of records.values()) {
+      const { collection, id } = record;
+      this.#host.notify(
+        "workspace-updated",
+        recordHappened(
+          specs.find((c) => c.id === collection),
+          record,
+          snap.records[collection]?.find((r) => r.id === id),
+        ),
+      );
+    }
+    for (const page of pages.values()) {
+      const before = snap.pages.find((p) => p.slug === page.slug);
+      this.#host.notify("workspace-updated", pageHappened(page, before));
+    }
     return {
       conflicts,
       saved: [

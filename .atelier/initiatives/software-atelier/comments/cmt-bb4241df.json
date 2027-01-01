@@ -27,10 +27,10 @@
     "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
     "targetExcerpt": "cli"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T06:43:05.315Z",
   "signalId": "sig-21ee1aa7",
   "resolutionNote": "You're right: `cli/` only meant \"the commands that do one thing and exit\", and the name doesn't say that. I suggest `commands/`, plus `start/` for reading the command line and starting the right program; please answer the new question under \"The name `cli/`\" on [Layers first, then areas](page:solution-code-and-domain).",
   "resolvedAt": "2026-12-29T06:43:36.892Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

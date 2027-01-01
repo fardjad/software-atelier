@@ -437,6 +437,7 @@ export async function commitChange(
   if (more.length === 0) {
     if (!only) return;
     const path = resolve(only.path);
+    inWorkspace(workspaceDir, relative(resolve(workspaceDir), path));
     if (only.content !== null) {
       return replaceDurably(disk, workspaceDir, path, only.content);
     }

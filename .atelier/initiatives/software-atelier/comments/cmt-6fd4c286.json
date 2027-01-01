@@ -26,5 +26,5 @@
   "signalId": "sig-634c4f80",
   "resolutionNote": "Checked the plan and ran all seven checks: all passed (705 tests, typecheck, lint/format, 9 architecture tests, standalone binary, upgraded-copy validate --strict, and upgraded-copy export:pages). Submitted a partial build report because 7 of 21 steps are done and 14 remain pending; the largest model/application file is still atelier-service.ts at 2,570 lines and the Playbook top level still has 45 files. Committed the report and plan results in d1fd4fe without pushing.",
   "resolvedAt": "2026-12-29T20:01:29.687Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

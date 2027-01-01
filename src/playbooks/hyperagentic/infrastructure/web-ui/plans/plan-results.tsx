@@ -1,4 +1,5 @@
-import { MarkdownViewer } from "../../../../../client.ts";
+import { MarkdownViewer, SavedBy } from "../../../../../client.ts";
+import type { ActorRef } from "../../../../../model/index.ts";
 import type {
   BuildReport,
   ExecutablePlan,
@@ -85,9 +86,11 @@ const REPORT_STATUS: Readonly<Record<BuildReport["status"], string>> = {
 export function BuildReportBlock({
   plan,
   report,
+  savedBy,
 }: {
   readonly plan: ExecutablePlan;
   readonly report: BuildReport | undefined;
+  readonly savedBy: ActorRef | undefined;
 }) {
   if (!report?.summary) return null;
   const lists = [
@@ -107,6 +110,7 @@ export function BuildReportBlock({
       <p className="at-text-muted mt-0.5 text-[11px]">
         {new Date(report.updatedAt).toLocaleString()}
       </p>
+      <SavedBy names={{ Saved: savedBy }} />
       <div className="mt-2">
         <RecordText text={report.summary} size="xs" />
       </div>
@@ -179,13 +183,14 @@ export function RoundsOfReview({
             {Math.max(sent.length, max) === 1 ? "round" : "rounds"}
           </summary>
           <ol className="mt-1 space-y-2 pl-4">
-            {sent.map(({ at, text, about }, i) => (
+            {sent.map(({ at, text, about, by }, i) => (
               <li key={at}>
                 <span className="font-semibold">
                   Round {i + 1}, to{" "}
                   {about.map((id) => `“${titleOf(id)}”`).join(", ")}
                 </span>
                 <RecordText text={text} size="note" muted />
+                <SavedBy names={{ "Sent back": by }} />
               </li>
             ))}
           </ol>

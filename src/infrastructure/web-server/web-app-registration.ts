@@ -1,5 +1,6 @@
 import { mkdir, realpath, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { ensureWorkspaceKey } from "../adapters/access/workspace-id.ts";
 import { tryFileLock } from "../adapters/persistence/workspace-lock.ts";
 import { DEFAULT_WEB_APP_PORT, webAppAddressFile } from "../shared/web-app.ts";
 
@@ -10,6 +11,7 @@ export async function registerWebApp(workspaceDir: string) {
   const address = webAppAddressFile(workspace);
   const local = dirname(address);
   await mkdir(local, { recursive: true });
+  await ensureWorkspaceKey(workspace);
   const release = tryFileLock(join(local, "web-app.lock"));
   if (!release)
     throw new Error(

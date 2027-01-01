@@ -17,6 +17,20 @@ export const DECISIONS_COLLECTION: CollectionSpec = {
   validate: (data) =>
     decisionSchema.parse(data) as unknown as Record<string, unknown>,
   contentOf: decisionContent,
+  whatHappened: (after, before) => {
+    const { status, approval, replacement } = after as unknown as Decision;
+    const was = before as unknown as Decision | null;
+    if (status === "replaced" && was?.status !== "replaced") return "Replaced";
+    if (status === "accepted" && was?.status !== "accepted") return "Accepted";
+    const confirmed = [approval, replacement?.approval].some(
+      (a) => a?.confirmedAt,
+    );
+    const wasConfirmed = [was?.approval, was?.replacement?.approval].some(
+      (a) => a?.confirmedAt,
+    );
+    if (confirmed && !wasConfirmed) return "Confirmed";
+    return was ? undefined : "Proposed";
+  },
   line: (raw) => {
     const { status, title, id } = raw as unknown as Decision;
     return `${status ?? "proposed"}: ${title ?? id}`;
@@ -50,6 +64,14 @@ export const QUESTIONS_COLLECTION: CollectionSpec = {
   archiveRelevance: "none",
   validate: (data) =>
     questionSchema.parse(data) as unknown as Record<string, unknown>,
+  whatHappened: (after, before) => {
+    const { answer } = after as unknown as Question;
+    const was = before as unknown as Question | null;
+    if (answer && answer.answeredAt !== was?.answer?.answeredAt) {
+      return "Answered";
+    }
+    return was ? undefined : "Asked";
+  },
   summarize: (raw) => {
     const q = raw as unknown as Question;
     return {

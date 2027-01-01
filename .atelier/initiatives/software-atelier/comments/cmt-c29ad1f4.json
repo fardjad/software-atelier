@@ -24,10 +24,10 @@
     "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
     "targetExcerpt": "Infrastructure"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T06:37:36.901Z",
   "signalId": "sig-7990b539",
   "resolutionNote": "The \"Infrastructure\" section of [Layers first, then areas](/initiatives/software-atelier/pages/solution-code-and-domain) now compares five layouts, and I recommend B, one folder for each program. Choose one in the question below the recommendation, or write what is still unclear; your earlier decision (option A) counts until then.",
   "resolvedAt": "2026-12-29T06:39:05.813Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

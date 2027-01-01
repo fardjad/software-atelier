@@ -3,12 +3,14 @@ import {
   COMMAND_PATH,
   type CommandResponse,
   commandResponseSchema,
+  TASK_VARIABLE,
 } from "../protocol/commands.ts";
 import {
   captureAtelierCode,
   compareWebAppCode,
 } from "../shared/code-version.ts";
 import type { OptionPlace } from "../shared/command-arguments.ts";
+import { askWith, type Connection, isRefusal } from "../shared/connection.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
 import type { WebApp } from "../shared/web-app.ts";
 
@@ -32,32 +34,26 @@ export function usableSession(webApp: WebApp): string {
 }
 
 export async function runRemoteCommand(
-  webApp: WebApp,
+  connection: Connection,
   argv: readonly string[],
   workspaceFlag: string | undefined,
   json?: OptionPlace,
 ): Promise<void> {
-  const session = usableSession(webApp);
-  const body = JSON.stringify({
+  const session = usableSession(connection.webApp);
+  const tasks = process.env[TASK_VARIABLE]?.split(",").filter(Boolean);
+  const body = {
     session,
     argv: await withFileContent(argv, json),
+    ...(tasks?.length ? { tasks } : {}),
     workspace: workspaceFlag ?? process.env.ATELIER_WORKSPACE ?? ".atelier",
-  });
+  };
 
   let result: CommandResponse;
   try {
-    const response = await fetch(new URL(COMMAND_PATH, webApp.url), {
-      method: "POST",
-      redirect: "error",
-      // The web app is on this machine, whatever HTTP_PROXY says.
-      proxy: false,
-      // An operation can take long, and giving up would not stop it.
-      timeout: false,
-      headers: { "Content-Type": "application/json" },
-      body,
-    });
+    const response = await askWith(connection, COMMAND_PATH, { body });
     result = commandResponseSchema.parse(await response.json());
-  } catch {
+  } catch (err) {
+    if (isRefusal(err)) throw err;
     throw new Error(
       "The connection to the web app broke during the command. Atelier does not know whether it saved the change. Read the affected pages, records, or signals before you try again.",
     );

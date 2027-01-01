@@ -17,7 +17,8 @@ const PARTS = [
   },
   {
     title: "Sign-in",
-    intro: "These words belong to Core as well. The login is not built yet.",
+    intro:
+      "These words belong to Core as well. [How signing in works](../explanation/signing-in.md) explains how they fit together.",
     areas: ["Access"],
   },
   {

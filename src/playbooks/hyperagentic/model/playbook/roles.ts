@@ -1,4 +1,8 @@
-import type { RoleContribution } from "../../../../model/index.ts";
+import {
+  DECIDE_AND_SEND_WORK,
+  EDIT,
+  type RoleContribution,
+} from "../../../../model/index.ts";
 import { CHAIN_RULES, researcherRole } from "../chains/index.ts";
 import { ASK_RESEARCHER } from "../decisions/index.ts";
 import {
@@ -18,6 +22,8 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       editsProjectFiles: false,
       systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it, use the tool hyperagentic_request_decision_task, and leave the pages to the editor. ${LINKS} ${STEP_SIZE_RULE} ${ASK_RESEARCHER}`,
       defaults: { thinking: "high", costLimit: 5 },
+      // It asks for the tasks that carry out a decision.
+      sets: [EDIT, DECIDE_AND_SEND_WORK],
     },
     researcherRole,
     {
@@ -27,6 +33,8 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       editsProjectFiles: false,
       systemInstructions: `You change pages and documentation as asked. If the user answered a question, record what they chose where the question belongs, such as in a decision that links to the answer, and do nothing beyond that. Do not accept decisions that the user did not make, delete pages, or change the steps of a plan. If something needs a decision or is too much for you, finish the rest and say what you left open. ${LINKS} ${ASK_RESEARCHER}`,
       defaults: { thinking: "medium", max: 2, costLimit: 0.25 },
+      // It records the option that the user selected, and sends the task that applies it.
+      sets: [EDIT, DECIDE_AND_SEND_WORK],
     },
     ...PLAN_ROLES,
   ],

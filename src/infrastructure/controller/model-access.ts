@@ -5,11 +5,20 @@
  */
 
 import { z } from "zod";
-import type { KeySuppliers, SuppliedKey } from "../adapters/key-suppliers.ts";
-import type { SecretStore } from "../adapters/secret-store.ts";
+import { renamedRoles, shortName } from "../../model/index.ts";
+import {
+  KeyExtensionWaitsError,
+  type KeySuppliers,
+  type SuppliedKey,
+} from "../adapters/key-suppliers.ts";
+import {
+  MissingSecretStoreError,
+  type SecretStore,
+} from "../adapters/secret-store.ts";
 import type { ModelAccess, ModelInfo, Retention } from "../protocol/agents.ts";
 import { NO_ACCESS } from "../protocol/agents.ts";
 import type { OfferedModel } from "../protocol/controller.ts";
+import { getErrorMessage } from "../shared/errors.ts";
 import { modelErrorKind } from "../shared/model-errors.ts";
 import { KEY_VARIABLE } from "../shared/model-variables.ts";
 
@@ -21,8 +30,6 @@ const storedSchema = z.object({
   address: z.string(),
   source: z.string(),
   key: z.string().optional(),
-  /** The version of the extension that the user allowed. */
-  allowed: z.string().optional(),
 });
 type Stored = z.infer<typeof storedSchema>;
 
@@ -31,6 +38,8 @@ interface Access {
   status: ModelAccess["status"];
   problem?: string;
   checkedAt: number;
+  /** Set if its extension may not run now, so a change of the extensions can help. */
+  waitsForExtension?: true;
   models: readonly OfferedModel[] | null;
   /** The keys that an extension supplied, by agent. */
   readonly supplied: Map<string, SuppliedKey>;
@@ -41,6 +50,8 @@ const SHARED = "";
 export interface ModelAccesses {
   /** Reads what is saved, and checks it. */
   readonly open: (roleIds: readonly string[]) => Promise<void>;
+  /** Call this when there can be other roles or extensions. It asks for nothing that works. */
+  readonly refresh: (roleIds: readonly string[]) => Promise<void>;
   readonly save: (change: {
     readonly roleId?: string;
     readonly address: string;
@@ -112,7 +123,7 @@ export function createModelAccesses(options: {
     roleId: string,
     rejected = false,
   ): Promise<string> => {
-    const { source, key, allowed } = access.stored;
+    const { source, key } = access.stored;
     if (source === "key") {
       if (!key) throw new Error("There is no key for the models.");
       return key;
@@ -123,22 +134,18 @@ export function createModelAccesses(options: {
       known.expiresAt - EXPIRY_MARGIN_MS < Date.now();
     if (known && !rejected && !expired) return known.key;
     access.supplied.delete(roleId);
-    if (!suppliers.names().includes(source)) {
-      throw refuse(access, `The extension "${source}" is missing.`);
-    }
-    if ((await suppliers.version(source).catch(() => "")) !== allowed) {
-      throw refuse(
-        access,
-        `The extension "${source}" changed. Allow it again to continue.`,
-      );
-    }
     let supplied: SuppliedKey;
     try {
       supplied = await suppliers.supply(source, { roleId, rejected });
-    } catch {
+    } catch (error) {
+      if (error instanceof KeyExtensionWaitsError) {
+        access.waitsForExtension = true;
+        throw refuse(access, error.message);
+      }
       // Its error can contain a login.
       throw refuse(access, `The extension "${source}" could not supply a key.`);
     }
+    delete access.waitsForExtension;
     access.supplied.set(roleId, supplied);
     return supplied.key;
   };
@@ -191,6 +198,19 @@ export function createModelAccesses(options: {
     }
   };
 
+  /** Moves the keys from before roles had namespaces, which only Atelier can reach. */
+  const moveOldNames = async (roleIds: readonly string[]) => {
+    const olds = [...new Set(roleIds.map(shortName))];
+    for (const { from, to } of renamedRoles(roleIds, olds)) {
+      const old = await store.get(nameOf(from));
+      if (old === null) continue;
+      if ((await store.get(nameOf(to))) === null) {
+        await store.set(nameOf(to), old);
+      }
+      await store.delete(nameOf(from));
+    }
+  };
+
   const read = async (id: string): Promise<Stored | null> => {
     const text = await store.get(nameOf(id));
     if (!text) return null;
@@ -200,6 +220,32 @@ export function createModelAccesses(options: {
       log("A saved access to the models is not readable, so it is ignored.");
       return null;
     }
+  };
+
+  /** The roles that were looked for. One of an extension can come later. */
+  const looked = new Set<string>();
+
+  /** Reads the access that roles have for themselves. Returns the roles that have one. */
+  const openOwn = async (
+    roleIds: readonly string[],
+  ): Promise<readonly string[]> => {
+    const next = roleIds.filter((id) => !looked.has(id));
+    if (!hasStore || next.length === 0) return [];
+    for (const id of next) looked.add(id);
+    await moveOldNames(roleIds).catch(() =>
+      log(
+        "A model key that a role has for itself could not get the new name of the role. Enter it again if it is missing.",
+      ),
+    );
+    const found: string[] = [];
+    for (const id of next) {
+      // Somebody may have entered one in the meantime.
+      const own = accesses.has(id) ? null : await read(id);
+      if (!own) continue;
+      add(id, own);
+      found.push(id);
+    }
+    return found;
   };
 
   const seen = ({
@@ -221,8 +267,18 @@ export function createModelAccesses(options: {
       try {
         const shared = await read(SHARED);
         if (shared) add(SHARED, shared);
-      } catch {
+      } catch (err) {
         hasStore = false;
+        if (!(err instanceof MissingSecretStoreError)) {
+          // Somebody else could have set the variable, so it does not count then.
+          log(
+            `${getErrorMessage(err)} What you enter in the browser is forgotten when the controller stops.`,
+          );
+          await openOwn(roleIds);
+          opened = true;
+          onChange();
+          return;
+        }
         const [first = "", second] = (options.env?.[KEY_VARIABLE] ?? "")
           .trim()
           .split(/\s+/);
@@ -238,15 +294,21 @@ export function createModelAccesses(options: {
           });
         }
       }
-      if (hasStore) {
-        for (const id of roleIds) {
-          const own = await read(id);
-          if (own) add(id, own);
-        }
-      }
+      await openOwn(roleIds);
       opened = true;
       onChange();
       await Promise.all([...accesses.keys()].map(check));
+    },
+
+    refresh: async (roleIds) => {
+      if (!opened) return;
+      const known = new Set(accesses.keys());
+      const added = await openOwn(roleIds);
+      const waiting = [...known].filter(
+        (id) => accesses.get(id)?.waitsForExtension,
+      );
+      if (added.length > 0) onChange();
+      await Promise.all([...added, ...waiting].map(check));
     },
 
     save: async ({ roleId = SHARED, address, source, key }) => {
@@ -263,7 +325,7 @@ export function createModelAccesses(options: {
           ? (key ?? kept)
             ? { key: key ?? kept }
             : {}
-          : { allowed: await suppliers.version(source) }),
+          : {}),
       });
       onChange();
       await persist(roleId, access);

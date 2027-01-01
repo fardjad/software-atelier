@@ -5,15 +5,14 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { runCli } from "../src/cli.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { atelierFor } from "../src/infrastructure/shared/atelier.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { PlaybookBundle } from "../src/model/index.ts";
 import { registerHyperagenticServerRoutes } from "../src/playbooks/hyperagentic/infrastructure/web-server/server.ts";
-
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases, type UseCases } from "./support/atelier.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { MACHINE, testProgram } from "./support/allowed-extensions.ts";
+import type { UseCases } from "./support/atelier.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -24,11 +23,7 @@ afterEach(async () => {
 });
 
 function open(dir: string, playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
-  return createTestUseCases(
-    new FilesystemRepository(dir, playbooks),
-    new InMemoryEventBus(),
-    { playbooks },
-  );
+  return openAsSam(dir, new InMemoryEventBus(), { playbooks });
 }
 
 async function setup(playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
@@ -455,7 +450,7 @@ async function cli(dir: string, ...args: readonly string[]) {
   await webAppFor(dir);
   const proc = Bun.spawn(
     [
-      ...[process.execPath, "src/bin.ts", ...args],
+      ...[process.execPath, ...testProgram(...args)],
       ...["--format", "json", "--workspace", dir],
     ],
     { stdout: "pipe", stderr: "pipe" },
@@ -477,6 +472,7 @@ async function answerInBrowser(useCases: UseCases) {
     id: "",
     basePath: "",
     events: new InMemoryEventBus(),
+    needs: () => (_c, next) => next(),
   });
   const body = JSON.stringify({ freeText: "10" });
   await router.request("/questions/q1/answer", { method: "POST", body });
@@ -561,7 +557,7 @@ test("an initiative with a broken Playbook does not hold back work from others",
 
 test("the user can cancel work that no agent has started, and send it again", async () => {
   const { dir, useCases } = await setup();
-  const { app } = await createAtelierAppWithExtensions({
+  const { app } = await appOfSam({
     useCases,
     events: new InMemoryEventBus(),
     workspaceDir: dir,
@@ -845,11 +841,14 @@ test("finish takes the result flag of each task's Playbook", async () => {
   const elsewhere = await start("elsewhere");
 
   await webAppFor(dir, playbooks);
-  await runCli([...jobs, "--owner", "Sam"], { playbooks });
+  await runCli([...jobs, "--owner", "Sam"], { playbooks, machine: MACHINE });
   await expect(
-    runCli([...elsewhere, "--owner", "Sam"], { playbooks }),
+    runCli([...elsewhere, "--owner", "Sam"], { playbooks, machine: MACHINE }),
   ).rejects.toThrow("--owner");
-  await runCli([...elsewhere, "--assignee", "Rae"], { playbooks });
+  await runCli([...elsewhere, "--assignee", "Rae"], {
+    playbooks,
+    machine: MACHINE,
+  });
   expect(saved).toEqual({
     jobs: { owner: "owner:Sam" },
     elsewhere: { owner: "assignee:Rae" },
@@ -857,7 +856,7 @@ test("finish takes the result flag of each task's Playbook", async () => {
 
   const log = spyOn(console, "log").mockImplementation(() => {});
   try {
-    await runCli(["finish", "--help"], { playbooks });
+    await runCli(["finish", "--help"], { playbooks, machine: MACHINE });
     const help = log.mock.calls[0]?.[0];
     expect(help).toContain("--owner");
     expect(help).toContain("--assignee");

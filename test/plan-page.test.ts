@@ -102,8 +102,8 @@ test("steps name a role that exists and steps that come first", () => {
   expect(
     issues(
       step("a"),
-      step("b", { role: "implementer", dependsOn: ["a", "old"] }),
-      step("c", { role: "reviewer", dependsOn: ["b"] }),
+      step("b", { role: "hyperagentic.implementer", dependsOn: ["a", "old"] }),
+      step("c", { role: "hyperagentic.reviewer", dependsOn: ["b"] }),
     ),
   ).toEqual([]);
   expect(issues(step("a", { role: "juggle" }))).toEqual([
@@ -130,19 +130,32 @@ test("a plan says when nobody reviews its code", () => {
     role?: string,
     status: "pending" | "done" | "on-hold" = "pending",
   ) => ({ status, ...(role ? { role } : {}) });
-  expect(lacksReview([step("implementer")])).toBe(true);
-  expect(lacksReview([step("engineer"), step("editor")])).toBe(true);
-  expect(lacksReview([step("implementer"), step("reviewer")])).toBe(false);
+  expect(lacksReview([step("hyperagentic.implementer")])).toBe(true);
+  expect(
+    lacksReview([step("hyperagentic.engineer"), step("hyperagentic.editor")]),
+  ).toBe(true);
+  expect(
+    lacksReview([
+      step("hyperagentic.implementer"),
+      step("hyperagentic.reviewer"),
+    ]),
+  ).toBe(false);
   // This review is over, or is not going to happen.
-  expect(lacksReview([step("implementer"), step("reviewer", "done")])).toBe(
-    true,
-  );
-  expect(lacksReview([step("implementer"), step("reviewer", "on-hold")])).toBe(
-    true,
-  );
+  expect(
+    lacksReview([
+      step("hyperagentic.implementer"),
+      step("hyperagentic.reviewer", "done"),
+    ]),
+  ).toBe(true);
+  expect(
+    lacksReview([
+      step("hyperagentic.implementer"),
+      step("hyperagentic.reviewer", "on-hold"),
+    ]),
+  ).toBe(true);
   // Nothing is going to change code.
-  expect(lacksReview([step("implementer", "done")])).toBe(false);
-  expect(lacksReview([step("editor"), step()])).toBe(false);
+  expect(lacksReview([step("hyperagentic.implementer", "done")])).toBe(false);
+  expect(lacksReview([step("hyperagentic.editor"), step()])).toBe(false);
 });
 
 test("a page cannot show a question that does not exist", () => {
@@ -180,7 +193,10 @@ function overlaps(steps: readonly Row[], archived: readonly object[] = []) {
   ).filter((i) => i.code === "plan-reviews-overlap");
 }
 
-const review = (...carriesOut: string[]) => ({ role: "reviewer", carriesOut });
+const review = (...carriesOut: string[]) => ({
+  role: "hyperagentic.reviewer",
+  carriesOut,
+});
 const forPage = (...carriesOut: string[]) => ({ carriesOut });
 
 test("two reviews of the same step that do not wait for each other get a warning", () => {
@@ -328,7 +344,7 @@ test("executable-plan renders Markdown in plan, step, review, and report fields"
         title: "Step `one`",
         description: "Inspect `package.json`.",
         status: "pending",
-        role: "implementer",
+        role: "hyperagentic.implementer",
         dependsOn: [],
         acceptance: [
           "Meets [Decision](/initiatives/software-atelier/views/decisions#record-d1) and `checks`.",
@@ -344,7 +360,7 @@ test("executable-plan renders Markdown in plan, step, review, and report fields"
         title: "Review",
         description: "",
         status: "done",
-        role: "reviewer",
+        role: "hyperagentic.reviewer",
         dependsOn: ["step-1"],
         rounds: {
           max: 3,

@@ -50,6 +50,7 @@ export async function save(
 /** Defines an operation whose input is checked with a schema. */
 export function define<T extends z.ZodType>(
   name: string,
+  access: Required<Pick<Operation, "permission" | "saves">>,
   description: string,
   schema: T,
   output: z.ZodType,
@@ -57,6 +58,7 @@ export function define<T extends z.ZodType>(
 ): Operation {
   return {
     name,
+    ...access,
     description,
     input: z.toJSONSchema(schema, { io: "input" }) as JsonSchema,
     output: z.toJSONSchema(output) as JsonSchema,

@@ -1,39 +1,120 @@
 /** A web app for a temporary workspace, which the commands of a test go through. */
 import { realpath } from "node:fs/promises";
+import type { IssuedKey } from "../../src/application/access/index.ts";
 import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { MermaidDiagramValidator } from "../../src/infrastructure/adapters/validation/mermaid-diagram-validator.ts";
 import { createUseCases } from "../../src/infrastructure/shared/atelier.ts";
-import { startAtelierServer } from "../../src/infrastructure/web-server/server.ts";
-import type { PlaybookBundle } from "../../src/model/index.ts";
+import { extensionApprovals } from "../../src/infrastructure/shared/extension-approvals.ts";
+import { ExtensionHost } from "../../src/infrastructure/web-server/extension-host.ts";
+import type { LoginPlace } from "../../src/infrastructure/web-server/gate.ts";
+import {
+  createAppWithExtensions,
+  startWebApp,
+} from "../../src/infrastructure/web-server/server.ts";
+import type { Limits, PlaybookBundle, Signal } from "../../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
+import { signInAsYou, swap, testMachine } from "./access.ts";
+import {
+  allowExtensions,
+  MACHINE,
+  testExtensionHost,
+} from "./allowed-extensions.ts";
+import { createTestUseCases, type UseCases } from "./atelier.ts";
+import { appAsSam, fetchAsSam, signInTo, withoutSam } from "./signed-in.ts";
 
-type WebApp = Awaited<ReturnType<typeof startAtelierServer>>;
+type WebApp = Awaited<ReturnType<typeof startWebApp>>;
 
-const running = new Map<string, Promise<WebApp>>();
+/** A web app, and what Sam sends to it in a browser. */
+export type WebAppOfSam = WebApp & {
+  readonly fetch: (path: string | URL, init?: RequestInit) => Promise<Response>;
+};
+
+const running = new Map<string, Promise<WebAppOfSam>>();
 
 /**
  * Starts the web app of a workspace in this process, on a free port, as `atelier serve` sets it
- * up. A workspace that has one already keeps it. The test must not run a command with
- * `spawnSync`, which would stop the web app from answering.
+ * up. Sam is signed in there as an admin, and so are the commands from `testProgram`. It allows the
+ * extensions that are there. A workspace that has one already keeps it. The test must not run a
+ * command with `spawnSync`, which would stop the web app from answering.
  */
 export async function webAppFor(
   workspaceDir: string,
   playbooks: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
-): Promise<WebApp> {
+): Promise<WebAppOfSam> {
   const key = await realpath(workspaceDir).catch(() => workspaceDir);
   let web = running.get(key);
   if (!web) {
-    web = start(workspaceDir, playbooks);
+    web = startSignedIn(workspaceDir, playbooks);
     running.set(key, web);
   }
   return web;
 }
 
+const startSignedIn = async (
+  workspaceDir: string,
+  playbooks: readonly PlaybookBundle[],
+): Promise<WebAppOfSam> =>
+  ofSam(workspaceDir, await start(workspaceDir, playbooks));
+
+async function ofSam(workspaceDir: string, web: WebApp): Promise<WebAppOfSam> {
+  await signInTo(workspaceDir);
+  return {
+    ...web,
+    fetch: (path, init) =>
+      fetchAsSam(workspaceDir, new URL(path, web.server.url), init),
+  };
+}
+
+/** The web app of use cases that a test made itself. It allows no extension. */
+export const startWebAppOfSam = async (
+  options: Parameters<typeof startWebApp>[0] & { readonly useCases: UseCases },
+): Promise<WebAppOfSam> =>
+  ofSam(
+    options.workspaceDir,
+    await startWebApp({
+      login: MACHINE,
+      ...(options.extensions
+        ? {}
+        : {
+            extensionHost: testExtensionHost(
+              options.workspaceDir,
+              withoutSam(options.useCases),
+            ),
+          }),
+      ...options,
+      useCases: withoutSam(options.useCases),
+    }),
+  );
+
+/** The same without a server. A test calls its routes with `app.request`, as Sam in a browser. */
+export async function appOfSam(
+  options: Parameters<typeof createAppWithExtensions>[0] & {
+    readonly useCases: UseCases;
+  },
+) {
+  const { workspaceDir } = options;
+  const useCases = withoutSam(options.useCases);
+  const { app, ...rest } = await createAppWithExtensions({
+    login: MACHINE,
+    ...(options.extensions
+      ? {}
+      : { extensionHost: testExtensionHost(workspaceDir, useCases) }),
+    ...options,
+    useCases,
+  });
+  return { ...rest, app: await appAsSam(workspaceDir, app) };
+}
+
 async function start(
   workspaceDir: string,
   playbooks: readonly PlaybookBundle[],
+  login: LoginPlace = MACHINE,
+  more: Pick<
+    Parameters<typeof startWebApp>[0],
+    "onNewSigningKey" | "publicAddress" | "listenAddress"
+  > = {},
 ): Promise<WebApp> {
   const repo = new FilesystemRepository(workspaceDir, playbooks);
   const events = new InMemoryEventBus();
@@ -43,7 +124,13 @@ async function start(
     origin: "browser",
     changes: new GitChangeTracker(workspaceDir, repo),
   });
-  return startAtelierServer({
+  await allowExtensions(workspaceDir);
+  return startWebApp({
+    extensionHost: new ExtensionHost({
+      workspaceDir,
+      useCases,
+      approvals: extensionApprovals(workspaceDir, login.configFolder),
+    }),
     useCases,
     events,
     workspaceDir,
@@ -51,7 +138,156 @@ async function start(
     selfDev: false,
     // Commands need no browser app, so it is not built.
     assetsDir: workspaceDir,
+    login,
+    ...more,
   });
+}
+
+export type ListenerWork = Signal & {
+  readonly claimId: string;
+  readonly nextStep: { readonly listenAgain: string };
+};
+
+/**
+ * Starts the web app of a temporary workspace with the login on. It has an initiative `first`, and
+ * a second one if you name it. You get a key of each kind, all of an admin, and can make others.
+ */
+export async function webAppWithLogin(
+  options: {
+    readonly second?: string;
+    /** Where its keys are, instead of a machine of its own. */
+    readonly login?: LoginPlace;
+    readonly publicAddress?: string;
+    readonly listenAddress?: string;
+    readonly ssoLastsMs?: number;
+  } = {},
+) {
+  const machine = await testMachine();
+  const dir = await machine.workspaceDir();
+  const useCases = createTestUseCases(
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new InMemoryEventBus(),
+  );
+  const create = (title: string) =>
+    useCases.manageInitiatives.createInitiative({ title });
+  await create("First");
+  if (options.second) await create(options.second);
+  await useCases.manageInitiatives.openInitiative("first");
+  const login: LoginPlace = {
+    ...(options.login ?? machine.machine),
+    ...(options.ssoLastsMs === undefined
+      ? {}
+      : { ssoLastsMs: options.ssoLastsMs }),
+  };
+  const signingKeys = { new: 0 };
+  const { publicAddress, listenAddress } = options;
+  const web = await start(dir, EMBEDDED_PLAYBOOK_BUNDLES, login, {
+    ...(publicAddress ? { publicAddress } : {}),
+    ...(listenAddress ? { listenAddress } : {}),
+    onNewSigningKey: () => {
+      signingKeys.new++;
+    },
+  });
+  // Another program of the same machine, which reads the same keys.
+  const access = await machine.open(dir, { ...login, now: () => new Date() });
+  const admin = await signInAsYou(access);
+  const make = async (
+    kind: "cli" | "client" | "controller",
+    limits?: Limits,
+    by = admin,
+  ) =>
+    access.manageKeys.make(by.key.id, {
+      kind,
+      name: kind,
+      ...(limits ? { limits } : {}),
+    });
+  /** Another person, signed in with a browser. */
+  const invite = async (name: string, limits: Limits) =>
+    swap(
+      access,
+      await access.managePeople.invite(admin.key.id, { name }, limits),
+    );
+  const [cli, client, controller] = await Promise.all([
+    make("cli"),
+    make("client"),
+    make("controller"),
+  ]);
+  const ask = (
+    key: IssuedKey | null,
+    method: string,
+    path: string,
+    body?: object,
+  ) =>
+    fetch(new URL(path, web.server.url), {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        ...(key ? { Authorization: `Bearer ${key.token}` } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const json = async (
+    key: IssuedKey,
+    method: string,
+    path: string,
+    body?: object,
+  ) => {
+    const answer = await ask(key, method, path, body);
+    const text = await answer.text();
+    if (!answer.ok) throw new Error(`${answer.status}: ${text}`);
+    return text ? JSON.parse(text) : undefined;
+  };
+  const session = async (): Promise<string> =>
+    (await (await ask(null, "GET", "/api/web-app")).json()).commandSession;
+  return {
+    dir,
+    web,
+    machine,
+    access,
+    useCases,
+    url: web.server.url,
+    keys: { admin, cli, client, controller },
+    /** How often the web app said that there is a new one, so that `serve` gives a link. */
+    signingKeys,
+    make,
+    invite,
+    /** Sends a request with a key, or without one. */
+    ask,
+    /** The same, and fails if it is refused. */
+    json,
+    /** Runs a command with a key. `tasks` is what `ATELIER_TASK` has. */
+    command: async (
+      key: IssuedKey,
+      argv: readonly string[],
+      tasks?: readonly string[],
+    ): Promise<{ readonly stdout: string; readonly error?: string }> =>
+      json(key, "POST", "/api/command", {
+        argv,
+        session: await session(),
+        workspace: dir,
+        ...(tasks ? { tasks } : {}),
+      }),
+    /** What an external agent with this key gets when it listens for the first initiative. */
+    listen: async (
+      key: IssuedKey,
+      asked: { readonly agent?: string; readonly shared?: boolean } = {},
+    ): Promise<ListenerWork | null> => {
+      const answer = await json(key, "POST", "/api/listen", {
+        session: await session(),
+        claimRequest: crypto.randomUUID().replaceAll("-", "").slice(0, 16),
+        agent: "owl",
+        initiative: "first",
+        ...asked,
+      });
+      if (answer.kind === "claimed") return JSON.parse(answer.payload);
+      if (answer.kind === "nothing") return null;
+      throw new Error(JSON.stringify(answer));
+    },
+    [Symbol.asyncDispose]: async () => {
+      await web.close();
+      await machine[Symbol.asyncDispose]();
+    },
+  };
 }
 
 /** Stops every web app that `webAppFor` started. Call it before the workspaces are removed. */

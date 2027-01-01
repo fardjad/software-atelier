@@ -1,3 +1,4 @@
+import type { PermissionName } from "../access/index.ts";
 import type { NewTask, Task, TaskOrigin } from "../signals/index.ts";
 import type {
   ArtifactId,
@@ -13,8 +14,13 @@ export interface OperationContext extends ChangeSetContext {
   readonly reconcile: (
     alignments: Readonly<Record<ArtifactId, readonly ArtifactId[]>>,
   ) => Promise<void>;
-  /** Asks for more work. False if its origin already has an unfinished task. */
-  readonly sendTask: (task: NewTask) => Promise<boolean>;
+  /**
+   * Asks for more work. False if its origin already has an unfinished task. Whoever runs the
+   * operation sends it, and an agent together with whoever sent its own task. If the operation
+   * only goes on with work, pass the origin of that work as `follows`. The task then comes from
+   * whoever sent that, and the agent needs no right to send work.
+   */
+  readonly sendTask: (task: NewTask, follows?: TaskOrigin) => Promise<boolean>;
   /** The tasks of this initiative, also finished ones, in the order in which they were sent. */
   readonly listTasks: () => Promise<readonly Task[]>;
   /**
@@ -49,6 +55,17 @@ export interface Operation {
   readonly description: string;
   readonly input: JsonSchema;
   readonly output: JsonSchema;
+  /**
+   * What somebody needs to run it: a permission of Core, or a short name from `access` of the
+   * same Playbook or extension. Without it, `send-work`.
+   */
+  readonly permission?: PermissionName;
+  /**
+   * The collections that it writes as part of its own work, and `phases` for the enabled phases
+   * of the initiative. Then it can save them also for somebody without `write`. It counts only
+   * together with `permission`.
+   */
+  readonly saves?: readonly string[];
   /** Checks the input itself. Runs while no other change can be made to the workspace. */
   readonly run: (
     input: Readonly<Record<string, unknown>>,

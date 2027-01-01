@@ -1,24 +1,25 @@
 /**
  * Measures how many CLI calls an agent needs, how much output it has to read, and whether the
- * final status is correct. Runs in a temporary workspace.
+ * final status is correct. Runs in a temporary workspace, with a signing key and keys of its own.
+ * You send the comments from a browser, and the agent has a key for the CLI in its environment.
  *
  *   bun scripts/measure-agent-workflow.ts [--out <file.json>]
  *
  * The calls follow the instructions in SKILL.md. They are part of the result, so a comparison
  * between two versions can be checked.
  */
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
-  createUseCases,
-  type UseCases,
-} from "../src/infrastructure/shared/atelier.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { closeWebApps, webAppFor } from "../test/support/web-app.ts";
+  ADDRESS_VARIABLE,
+  KEY_VARIABLE,
+  PUBLIC_KEY_VARIABLE,
+} from "../src/infrastructure/shared/connection.ts";
+import type { UseCases } from "../test/support/atelier.ts";
+import { webAppWithLogin } from "../test/support/web-app.ts";
 
+type SignedInWebApp = Awaited<ReturnType<typeof webAppWithLogin>>;
+
+const INITIATIVE = "/api/initiatives/first";
 const ROOT = join(import.meta.dir, "..");
 const PAGES = ["login", "sessions", "tokens"] as const;
 
@@ -37,13 +38,27 @@ interface ScenarioResult {
 
 class Agent {
   readonly calls: Call[] = [];
-  constructor(readonly workspace: string) {}
+  readonly #web: SignedInWebApp;
+
+  constructor(web: SignedInWebApp) {
+    this.#web = web;
+  }
 
   /** Runs one CLI command the way an agent does and records what it has to read. */
   async run(...args: readonly string[]): Promise<string> {
+    const { dir, keys, url } = this.#web;
     const proc = Bun.spawn(
-      ["bun", join(ROOT, "src/bin.ts"), ...args, "--workspace", this.workspace],
-      { stdout: "pipe", stderr: "pipe" },
+      ["bun", join(ROOT, "src/bin.ts"), ...args, "--workspace", dir],
+      {
+        stdout: "pipe",
+        stderr: "pipe",
+        env: {
+          ...process.env,
+          [KEY_VARIABLE]: keys.cli.token,
+          [PUBLIC_KEY_VARIABLE]: keys.cli.publicKey,
+          [ADDRESS_VARIABLE]: url.origin,
+        },
+      },
     );
     const [out, err, code] = await Promise.all([
       new Response(proc.stdout).text(),
@@ -69,14 +84,6 @@ class Agent {
       commands: this.calls,
     };
   }
-}
-
-function openUseCases(workspace: string): UseCases {
-  return createUseCases(
-    new FilesystemRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
-  );
 }
 
 /** A value from the text that a command prints, such as the revision. */
@@ -111,30 +118,29 @@ async function seedPages(useCases: UseCases): Promise<void> {
 }
 
 /** Four comments in one request. The last one cannot be done. */
-async function measureComments(workspace: string): Promise<ScenarioResult> {
-  const useCases = openUseCases(workspace);
-  await useCases.manageInitiatives.createInitiative({ title: "A" });
-  await seedPages(useCases);
+async function measureComments(web: SignedInWebApp): Promise<ScenarioResult> {
+  await seedPages(web.useCases);
+  const { admin } = web.keys;
   const targets = [...PAGES, "login"];
   const ids: string[] = [];
   for (const slug of targets) {
-    const comment = await useCases.comments.addComment({
+    const comment = await web.json(admin, "POST", `${INITIATIVE}/comments`, {
       phase: "discuss",
       target: { kind: "page", id: slug, label: slug },
       body: slug === "login" && ids.length === 3 ? "Attach the log" : "Use 10",
     });
     ids.push(comment.id);
   }
-  await useCases.comments.sendQueuedComments();
+  await web.json(admin, "POST", `${INITIATIVE}/comments/send`, {});
 
-  const agent = new Agent(workspace);
+  const agent = new Agent(web);
   const signal = JSON.parse(
     await agent.run(
       "listen",
       "--agent",
       "tester",
       "--initiative",
-      (await useCases.manageInitiatives.getInitiative()).id,
+      "first",
       "--once",
     ),
   ) as {
@@ -181,7 +187,7 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
     "The log could not be attached because it does not exist.",
   );
 
-  const { comments } = await openUseCases(workspace).readSnapshot.getSnapshot();
+  const { comments } = await web.useCases.readSnapshot.getSnapshot();
   const expected = ["resolved", "resolved", "resolved", "sent"];
   const correct = ids.filter(
     (id, i) => comments.find((c) => c.id === id)?.status === expected[i],
@@ -193,9 +199,8 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
 }
 
 /** One approved decision that changes three pages. */
-async function measureDecision(workspace: string): Promise<ScenarioResult> {
-  const useCases = openUseCases(workspace);
-  await useCases.manageInitiatives.createInitiative({ title: "A" });
+async function measureDecision(web: SignedInWebApp): Promise<ScenarioResult> {
+  const { useCases } = web;
   await seedPages(useCases);
   await useCases.reconcile.markArtifactsReconciled();
   await useCases.saveRecord.upsertRecord(
@@ -208,7 +213,7 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
     "dec-expiry",
   );
 
-  const agent = new Agent(workspace);
+  const agent = new Agent(web);
   const decision = await agent.run(
     "artifact",
     "get",
@@ -232,7 +237,7 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
     }),
   );
 
-  const snap = await openUseCases(workspace).readSnapshot.getSnapshot();
+  const snap = await useCases.readSnapshot.getSnapshot();
   const correct = PAGES.filter(
     (slug) =>
       snap.pages.find((p) => p.slug === slug)?.body.includes("10 minutes") &&
@@ -246,14 +251,8 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
 
 const results: ScenarioResult[] = [];
 for (const measure of [measureComments, measureDecision]) {
-  const workspace = await mkdtemp(join(tmpdir(), "atelier-measure-"));
-  try {
-    await webAppFor(workspace);
-    results.push(await measure(workspace));
-  } finally {
-    await closeWebApps();
-    await rm(workspace, { recursive: true, force: true });
-  }
+  await using web = await webAppWithLogin();
+  results.push(await measure(web));
 }
 
 const outFlag = process.argv.indexOf("--out");

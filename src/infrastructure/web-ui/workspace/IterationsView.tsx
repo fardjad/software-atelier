@@ -18,6 +18,7 @@ import {
   type Playbook,
 } from "../../../model/index.ts";
 import { findPage } from "../../shared/navigation.ts";
+import { SavedBy } from "../access/SavedBy.tsx";
 import type { ClientSnapshot } from "../api.ts";
 import { MarkdownViewer } from "../components/MarkdownViewer.tsx";
 import { resolvePlaybookViews } from "../extending/block-registry.ts";
@@ -542,6 +543,7 @@ export function IterationsView({
                           {allPages.length} page
                           {allPages.length === 1 ? "" : "s"}
                         </span>
+                        <SavedBy names={{ Closed: iter.closedBy }} />
                       </div>
                       <p className="at-text-support mt-0.5 text-xs">
                         {iter.summary}

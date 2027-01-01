@@ -1,4 +1,5 @@
 import type {
+  ActorId,
   Initiative,
   InitiativeSummary,
   PlaybookPhase,
@@ -12,14 +13,18 @@ export interface InitiativeStore {
   /** Null if it is not here. Fails if it cannot be used. */
   findInitiative(idOrName: string): Promise<InitiativeRef | null>;
   /** Null if there is none. */
-  getOpenInitiativeId(): Promise<string | null>;
-  /** Opens an initiative for everyone who does not name one. */
-  openInitiative(id: string): Promise<void>;
+  getOpenInitiativeId(person?: ActorId): Promise<string | null>;
+  /** Opens an initiative for a person, or for everybody who has not opened another one. */
+  openInitiative(id: string, person?: ActorId): Promise<void>;
+  /** Makes everything inside `fn` read this initiative, whichever one is open. */
+  runInInitiative<T>(id: string, fn: () => Promise<T>): Promise<T>;
   createInitiative(input: {
     readonly title: string;
     readonly goal: string;
     readonly playbookId?: string;
     readonly id?: string;
+    /** Whom it is open for from now on. Without one, it is open for everybody. */
+    readonly person?: ActorId;
   }): Promise<Initiative>;
   /** Also deletes everything about it on this machine. */
   deleteInitiative(idOrName: string): Promise<void>;

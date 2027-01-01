@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { OriginResult, RecordRef } from "../../../../model/index.ts";
+import type {
+  ActorRef,
+  OriginResult,
+  RecordRef,
+} from "../../../../model/index.ts";
 import type { PlanMeasure } from "./measures.ts";
 
 export type PlanStepStatus =
@@ -11,6 +15,8 @@ export interface PlanStep {
   readonly description: string;
   readonly status?: PlanStepStatus;
   readonly completedAt?: string;
+  /** Who worked on it last, or changed how far it is. Missing if nobody did, or without a login. */
+  readonly changedBy?: ActorRef;
   readonly note?: string;
   /** The record this step waits for, such as an open question. */
   readonly waitsFor?: RecordRef;
@@ -48,6 +54,7 @@ export interface ReviewRounds {
     readonly text: string;
     /** The ids of the steps that had to be corrected. */
     readonly about: readonly string[];
+    readonly by?: ActorRef;
   }[];
 }
 
@@ -87,6 +94,7 @@ const planStepSchema = z.looseObject({
     .enum(["pending", "in-progress", "on-hold", "waiting", "done", "blocked"])
     .default("pending"),
   completedAt: z.string().optional(),
+  changedBy: z.custom<ActorRef>().optional(),
   note: z.string().optional(),
   waitsFor: z.object({ collection: z.string(), id: z.string() }).optional(),
   alsoWaitsFor: z
@@ -130,6 +138,7 @@ const planStepSchema = z.looseObject({
           at: z.string(),
           text: z.string(),
           about: z.array(z.string()),
+          by: z.custom<ActorRef>().optional(),
         }),
       ),
     })
@@ -187,6 +196,7 @@ export const WRITTEN_STEP_FIELDS = {
   description: true,
   status: false,
   completedAt: false,
+  changedBy: false,
   note: false,
   waitsFor: false,
   alsoWaitsFor: false,

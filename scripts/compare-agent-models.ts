@@ -9,17 +9,21 @@
  * change nothing in the first project, and the second one gets correct results, so the checks
  * should find mistakes only in the first one.
  */
+import { appendFileSync } from "node:fs";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { newSecret } from "../src/infrastructure/adapters/access/signing-key.ts";
 import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import { localNameOf } from "../src/model/index.ts";
 import {
   finishCall,
   startModelService,
 } from "../test/support/model-service.ts";
+import { serveAndSignIn } from "./signed-in-program.ts";
+import { buildTrialProgram } from "./trial-program.ts";
 
 const { values: options } = parseArgs({
   options: {
@@ -28,6 +32,7 @@ const { values: options } = parseArgs({
     address: { type: "string", default: "https://eu.openrouter.ai/api/v1" },
     strong: { type: "string", default: "anthropic/claude-sonnet-5.6" },
     architect: { type: "string", default: "google/gemini-4-neon" },
+    engineer: { type: "string", default: "google/gemini-4-neon" },
     reviewer: { type: "string", default: "anthropic/claude-sonnet-5.6" },
     implementer: { type: "string", default: "openai/gpt-6.1-terra" },
     assistant: { type: "string", default: "google/gemini-4-hydrogen" },
@@ -48,18 +53,23 @@ const LONGEST_MS = options.simulated ? 60_000 : 30 * 60_000;
 const AGENTS = [
   "assistant",
   "architect",
+  "engineer",
   "researcher",
   "editor",
   "implementer",
   "reviewer",
 ] as const;
 type AgentId = (typeof AGENTS)[number];
+/** The options and the measurements have the short names. */
+const roleIdOf = (agent: AgentId) =>
+  agent === "assistant" ? agent : `hyperagentic.${agent}`;
 
 const { strong } = options;
 const VARIANTS: Readonly<Record<string, Readonly<Record<AgentId, string>>>> = {
   "one model": {
     assistant: strong,
     architect: strong,
+    engineer: strong,
     researcher: strong,
     editor: strong,
     implementer: strong,
@@ -68,6 +78,7 @@ const VARIANTS: Readonly<Record<string, Readonly<Record<AgentId, string>>>> = {
   "a model for each agent": {
     assistant: options.assistant,
     architect: options.architect,
+    engineer: options.engineer,
     researcher: options.researcher,
     editor: options.editor,
     implementer: options.implementer,
@@ -79,6 +90,7 @@ const VARIANTS: Readonly<Record<string, Readonly<Record<AgentId, string>>>> = {
 const THINKING: Readonly<Record<AgentId, string>> = {
   assistant: "off",
   architect: "high",
+  engineer: "high",
   researcher: "off",
   editor: "off",
   implementer: "low",
@@ -234,14 +246,14 @@ const PLAN = {
       title: "Add the setting maxAttempts",
       description:
         "createLimiter accepts an optional object with maxAttempts, the number of attempts that a user has. The default stays 5. A value that is not a whole number of at least 1 throws a RangeError. Add tests.",
-      role: "implementer",
+      role: "hyperagentic.implementer",
       acceptance: ["`bun test` passes"],
     },
     {
       id: "limit-docs",
       title: "Document maxAttempts",
       description: "Add the new setting to docs/settings.md.",
-      role: "editor",
+      role: "hyperagentic.editor",
       dependsOn: ["limit-setting"],
     },
     {
@@ -249,7 +261,7 @@ const PLAN = {
       title: "Review the setting and its documentation",
       description:
         "Check that the code, the tests, and docs/settings.md agree with each other and with the first step.",
-      role: "reviewer",
+      role: "hyperagentic.reviewer",
       dependsOn: ["limit-setting", "limit-docs"],
     },
     {
@@ -257,7 +269,7 @@ const PLAN = {
       title: "Find out why sessions disappear",
       description:
         "Some users are logged out right after they logged in, mostly when they open the service in several tabs at once. Find the cause in src/sessions.ts and fix it. Users must not wait for each other, and an error of the store must not affect later calls. Keep the interface, and add a test that fails without the fix.",
-      role: "engineer",
+      role: "hyperagentic.engineer",
       acceptance: ["`bun test` passes"],
     },
   ],
@@ -428,11 +440,12 @@ async function compareWith(
   name: string,
   models: Readonly<Record<AgentId, string>>,
   access: string,
+  program: string,
+  signingKey: string,
 ) {
   const work = await mkdtemp(join(tmpdir(), "atelier-comparison-"));
   const project = join(work, "project");
-  const pi = join(work, "pi");
-  await Promise.all([mkdir(project), mkdir(pi)]);
+  await mkdir(project);
   for (const [path, text] of Object.entries(FILES)) {
     await Bun.write(join(project, path), text);
   }
@@ -445,45 +458,44 @@ async function compareWith(
     const { ok, problem } = await run(["git", ...who, ...args], project);
     if (!ok) throw new Error(`git ${args[0]}: ${problem}`);
   }
-  const cli = [
-    process.execPath,
-    "--no-env-file",
-    "--config=/dev/null",
-    join(repoRoot, "src/bin.ts"),
-  ];
-  // The key only goes to the controller. Your own skills and servers would change the result.
-  const { ATELIER_MODEL_KEY: _, ...inherited } = process.env;
-  const env = {
-    ...inherited,
-    XDG_CONFIG_HOME: join(work, "config"),
-    PI_CODING_AGENT_DIR: pi,
-  };
+  // The key only goes to the controller.
+  const { ATELIER_MODEL_KEY: _, ...env } = process.env;
+  let keys = {};
   const atelier = async (...args: readonly string[]) => {
-    const result = await run([...cli, ...args], project, env);
+    const result = await run([program, ...args], project, { ...env, ...keys });
     if (!result.ok) throw new Error(`${args[0]}: ${result.problem}`);
     return result.out;
   };
   await atelier("init", "--title", "Login service");
 
   const port = await freePort();
-  const url = `http://localhost:${port}`;
   const start = (args: readonly string[], more = {}) =>
-    Bun.spawn([...cli, ...args], {
+    Bun.spawn([program, ...args], {
       cwd: project,
       env: { ...env, ...more },
       stdin: "ignore",
       stdout: Bun.file(join(work, `${args[0]}.log`)),
       stderr: Bun.file(join(work, `${args[0]}-errors.log`)),
     });
-  const running = [start(["serve", "--port", port])];
-  const snapshot = async () => {
-    const res = await fetch(`${url}/api/initiatives/login-service`).catch(
-      () => null,
-    );
-    return res?.ok ? ((await res.json()) as Snapshot) : undefined;
-  };
-
+  const running: Bun.Subprocess[] = [];
   try {
+    const web = await serveAndSignIn({
+      command: [program, "serve", "--port", port],
+      cwd: project,
+      env,
+      url: `http://localhost:${port}`,
+      signingKey,
+      say: (text) => appendFileSync(join(work, "serve.log"), text),
+      onStart: (child) => running.push(child),
+    });
+    keys = web.forCommands;
+    const snapshot = async () => {
+      const res = await web
+        .fetch("/api/initiatives/login-service")
+        .catch(() => null);
+      return res?.ok ? ((await res.json()) as Snapshot) : undefined;
+    };
+
     let first: Snapshot | undefined;
     for (let i = 0; i < 200 && !first; i++) {
       first = await snapshot();
@@ -492,8 +504,8 @@ async function compareWith(
     if (!first) throw new Error("The web app did not start");
     const { initiative } = first;
     const api = async (method: string, path: string, body: object = {}) => {
-      const res = await fetch(
-        `${url}/api/initiatives/${initiative.id}${path && `/${path}`}`,
+      const res = await web.fetch(
+        `/api/initiatives/${initiative.id}${path && `/${path}`}`,
         {
           method,
           headers: { "Content-Type": "application/json" },
@@ -515,7 +527,7 @@ async function compareWith(
     await api("POST", `${PLAYBOOK}/records/plan`, PLAN);
     await api("PATCH", "", { agentLimitPerDay: limit / 2 });
     for (const agent of AGENTS) {
-      await api("PUT", `roles/${agent}/settings`, {
+      await api("PUT", `roles/${roleIdOf(agent)}/settings`, {
         shared: {
           active: true,
           additionalInstructions: "",
@@ -526,15 +538,17 @@ async function compareWith(
           max: 1,
           idleMinutes: 30,
           costLimit: limit / 4,
-          mcpTools: {},
-          skillsOff: [],
+          outputLines: null,
+          outputKb: null,
+          outputShownLines: null,
+          maxContextTokens: null,
         },
         personal: {},
       });
     }
     running.push(
       start(["controller", "--initiative", initiative.id, "--port", port], {
-        DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent",
+        ...web.forController,
         ATELIER_MODEL_KEY: access,
       }),
     );
@@ -764,9 +778,25 @@ const variants = simulation
   : Object.entries(VARIANTS);
 
 try {
+  // Your own keys, skills, and servers would change the result, so the program has none of them.
+  const programDir = await mkdtemp(join(tmpdir(), "atelier-comparison-"));
+  const program = await buildTrialProgram({
+    repoRoot,
+    name: "comparison",
+    programDir,
+    folder: programDir,
+    passwordStore: false,
+  });
+  const signingKey = newSecret();
   const results = await Promise.all(
     variants.map(([name, models]) =>
-      compareWith(name, models as Record<AgentId, string>, access),
+      compareWith(
+        name,
+        models as Record<AgentId, string>,
+        access,
+        program,
+        signingKey,
+      ),
     ),
   );
   for (const r of results) {

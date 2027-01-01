@@ -10,6 +10,7 @@ import {
 } from "../../../model/index.ts";
 import { recordSaved } from "../dependencies.ts";
 import { type PageInput, preparePage } from "../prepare-page.ts";
+import { pageDeleted, pageHappened } from "../what-happened.ts";
 import type { PageHost } from "./ports/host.ts";
 import type { PagePlaybooks } from "./ports/playbooks.ts";
 import type { PageStore } from "./ports/store.ts";
@@ -43,12 +44,12 @@ export class SavePage {
         input.ifRevision,
         existing ? computePageRevision(existing) : null,
       );
-      const page = preparePage(input, existing);
+      const page = preparePage(input, existing, this.#host.actor());
       await this.#store.savePage(page);
       await recordSaved(this.#store, this.#playbooks, snap, [
         pageArtifactId(page.slug),
       ]);
-      this.#host.notify("page-updated");
+      this.#host.notify("page-updated", pageHappened(page, existing));
       return { ...page, revision: computePageRevision(page) };
     });
   }
@@ -116,8 +117,9 @@ export class SavePage {
 
   async deletePage(slug: string): Promise<void> {
     return this.#host.change(async () => {
+      const page = await this.#find(slug);
       await this.#store.deletePage(slug);
-      this.#host.notify("page-updated");
+      this.#host.notify("page-updated", pageDeleted(page));
     });
   }
 
@@ -144,7 +146,7 @@ export class SavePage {
         ...missing.map((tpl) => tpl.defaultSlug),
       ]);
       for (const tpl of missing) {
-        const page = startingPage(tpl, slugs, now);
+        const page = startingPage(tpl, slugs, now, this.#host.actor());
         await this.#store.savePage(page);
         created.push(page);
       }
@@ -156,7 +158,9 @@ export class SavePage {
           snap,
           created.map((p) => pageArtifactId(p.slug)),
         );
-        this.#host.notify("page-updated");
+        for (const page of created) {
+          this.#host.notify("page-updated", pageHappened(page, undefined));
+        }
       }
       return created;
     });

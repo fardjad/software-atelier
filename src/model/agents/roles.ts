@@ -1,5 +1,13 @@
 /** The roles that Atelier can fill itself. Core defines one, and Playbooks define the others. */
+import {
+  DECIDE_AND_SEND_WORK,
+  EDIT,
+  nameIn,
+  type RoleLists,
+  SHORT_NAME,
+} from "../access/index.ts";
 import type { SignalAction } from "../workspace/index.ts";
+import { findRoleId } from "./role-names.ts";
 
 /** What a new initiative starts with. It never names a model, because that is a choice of the user. */
 export interface RoleDefaults {
@@ -18,6 +26,10 @@ export interface RoleDefaults {
  * a role too, but they bring their own model and tools.
  */
 export interface Role {
+  /**
+   * In the code of a Playbook or an extension, a short name such as `translator`. Atelier puts the
+   * namespace in front, as in `translations.translator`.
+   */
   readonly id: string;
   /** Which Playbook or extension it is from. Atelier sets this. One of Core has none. */
   readonly playbook?: string;
@@ -38,6 +50,11 @@ export interface Role {
    */
   readonly answersAgents?: string;
   readonly defaults?: Partial<RoleDefaults>;
+  /**
+   * The permission sets that it starts with, until an admin gives it lists of its own. In code,
+   * a short name is enough. Without any, it can read, comment, and change pages and records.
+   */
+  readonly sets?: readonly string[];
 }
 
 /** What a Playbook adds. */
@@ -97,6 +114,13 @@ export interface RoleSettings {
   readonly outputShownLines: number | null;
 }
 
+/** The file of a role. What it may do is apart from its settings, because more of it has to wait. */
+export type SavedRoleSettings = Partial<RoleSettings> & RoleLists;
+
+/** The permission sets of a role without lists of its own. */
+export const startingSets = ({ sets }: Pick<Role, "sets">): readonly string[] =>
+  sets ?? [EDIT];
+
 /** Default per-agent context/compaction threshold when `maxContextTokens` is null. */
 export const DEFAULT_MAX_CONTEXT_TOKENS = 400_000;
 
@@ -136,6 +160,8 @@ export interface EffectiveSettings {
   /** What everyone gets. */
   readonly shared: RoleSettings;
   readonly personal: PersonalSettings;
+  /** What its shared file says that it may do. */
+  readonly lists: RoleLists;
   readonly origins: Readonly<Record<keyof RoleSettings, SettingOrigin>>;
 }
 
@@ -174,29 +200,32 @@ export const CORE_ROLES: RoleCatalog = {
       systemInstructions:
         "You help with whatever the user asks. Answer from the workspace and the project, and say where you found it. If a task needs the user's input, ask for it.",
       defaults: { thinking: "medium", min: 1, max: 3 },
+      // It adds skills and tools, and needs its shell for that.
+      sets: [DECIDE_AND_SEND_WORK],
     },
   ],
   auto: {},
 };
 
-const ID = /^[a-z0-9][a-z0-9.-]*$/;
-
 /**
- * Adds roles to a catalog. Throws if a name is taken or unknown, and then adds nothing. Two
- * Playbooks can share a definition, so the same one again is fine.
+ * Adds the roles of a Playbook or an extension to a catalog, with its id as their namespace.
+ * Throws if a name is taken or unknown, and then adds nothing.
  */
 export function extendRoleCatalog(
   base: RoleCatalog,
   added: RoleContribution,
+  namespace: string,
 ): RoleCatalog {
   const roles = [...base.roles];
   for (const role of added.roles ?? []) {
-    if (roles.includes(role)) continue;
-    if (!ID.test(role.id)) {
-      throw new Error(`Invalid role name "${role.id}": must match ${ID}.`);
+    if (!SHORT_NAME.test(role.id)) {
+      throw new Error(
+        `Invalid role name "${role.id}": must match ${SHORT_NAME}. Atelier puts "${namespace}." in front.`,
+      );
     }
-    if (roles.some((r) => r.id === role.id)) {
-      throw new Error(`There is already a role named "${role.id}".`);
+    const id = nameIn(namespace, role.id);
+    if (roles.some((r) => r.id === id)) {
+      throw new Error(`There is already a role named "${id}".`);
     }
     const { min, max } = { ...DEFAULT_ROLE_DEFAULTS, ...role.defaults };
     if (min < 0 || max < 1 || min > max) {
@@ -204,13 +233,14 @@ export function extendRoleCatalog(
         `The role "${role.id}" needs a maximum of at least 1 that is not below its minimum.`,
       );
     }
-    roles.push(role);
+    roles.push({ ...role, id, playbook: namespace });
   }
   const auto = { ...base.auto };
-  for (const [action, roleId] of Object.entries(added.auto ?? {})) {
-    if (!roles.some((r) => r.id === roleId)) {
+  for (const [action, name] of Object.entries(added.auto ?? {})) {
+    const roleId = name && findRoleId(roles, name, namespace);
+    if (!roleId) {
       throw new Error(
-        `The rule for "${action}" names the unknown role "${roleId}".`,
+        `The rule for "${action}" names the unknown role "${name}".`,
       );
     }
     if (auto[action] && auto[action] !== roleId) {
@@ -230,7 +260,7 @@ export const autoRoleFor = (
 /** Combines what the role starts with, what the initiative saved, and your own choices. */
 export function effectiveSettings(
   role: Role,
-  saved: Partial<RoleSettings> = {},
+  { allow, block, ...saved }: SavedRoleSettings = {},
   personal: PersonalSettings = {},
 ): EffectiveSettings {
   const { thinking, min, max, idleMinutes, costLimit } = {
@@ -261,6 +291,7 @@ export function effectiveSettings(
     settings: { ...shared, extensionsOn: [], ...personal },
     shared,
     personal,
+    lists: { ...(allow ? { allow } : {}), ...(block ? { block } : {}) },
     origins: Object.fromEntries(
       Object.keys(start).map((key) => [key, originOf(key)]),
     ) as EffectiveSettings["origins"],

@@ -12,16 +12,12 @@ import {
   isCoreCommand,
 } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import {
-  loadWorkspaceExtensions,
-  registerExtensionPlaybooks,
-} from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
+import { registerExtensionPlaybooks } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { loadExtensions, testProgram } from "./support/allowed-extensions.ts";
 import { oldNamesIn } from "./support/old-names.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const PLAYBOOK = "hyperagentic";
@@ -67,7 +63,7 @@ async function cli(dir: string, ...args: readonly string[]) {
   await webAppFor(dir);
   const proc = Bun.spawn(
     [
-      ...[process.execPath, "src/bin.ts", ...args],
+      ...[process.execPath, ...testProgram(...args)],
       ...["--format", "json", "--workspace", dir],
     ],
     { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
@@ -88,11 +84,8 @@ async function setup() {
     await Bun.write(join(dir, "extensions", name, "server.js"), code);
   }
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-  );
-  const extensions = await loadWorkspaceExtensions(dir);
+  const useCases = openAsSam(dir, events);
+  const extensions = await loadExtensions(dir);
   registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
   await useCases.manageInitiatives.createInitiative({
     title: "Rfc",
@@ -106,7 +99,7 @@ async function setup() {
     summary: "",
     body: "## A\n\nText",
   });
-  const { app } = await createAtelierAppWithExtensions({
+  const { app, routes } = await appOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -114,7 +107,7 @@ async function setup() {
     selfDev: false,
     extensions,
   });
-  return { dir, useCases, app };
+  return { dir, useCases, app, routes };
 }
 
 let ws: Awaited<ReturnType<typeof setup>>;
@@ -235,7 +228,10 @@ test("the help lists every command with its actions, and each of them exists", a
   // These two run until somebody stops them.
   const others = names.filter((n) => n !== "serve" && n !== "controller");
   const results = await Promise.all(
-    others.map((name) => run(...name.split(" "))),
+    others.map((name) =>
+      // Without the option, it ends the login that the other tests need.
+      run(...name.split(" "), ...(name === "auth logout" ? ["--help"] : [])),
+    ),
   );
   for (const [i, { stderr }] of results.entries()) {
     expect([others[i], stderr]).not.toEqual([
@@ -381,22 +377,28 @@ describe("extensions", () => {
 describe("routes", () => {
   /** What is about all initiatives, or about none. */
   const SHARED = [
+    "/api/me",
     "/api/*",
     "/api/docs",
     "/api/initiatives",
     "/api/saved-keys",
     "/api/dev-reload",
+    "/api/extensions",
+    "/api/extensions/:name/allow",
   ];
+  const LOGIN = /^\/api\/(access|access-requests|key|sign-in|sso)(\/|$)/;
 
   test("each one for the content of an initiative names it", async () => {
-    const paths = [...new Set(ws.app.routes.map((r) => r.path))].filter((p) =>
+    const paths = [...new Set(ws.routes().map((r) => r.path))].filter((p) =>
       p.startsWith("/api"),
     );
     expect(paths.length).toBeGreaterThan(40);
     expect(
       paths.filter(
         (p) =>
-          !SHARED.includes(p) && !p.startsWith("/api/initiatives/:initiative"),
+          !SHARED.includes(p) &&
+          !LOGIN.test(p) &&
+          !p.startsWith("/api/initiatives/:initiative"),
       ),
     ).toEqual([]);
     for (const old of ["snapshot", "pages", "records/decisions", "config"]) {

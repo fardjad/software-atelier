@@ -18,6 +18,7 @@ import { currentPath } from "../browser-address.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { CommentItem } from "./CommentItem.tsx";
 import { CommentThread, threadsOf } from "./CommentThread.tsx";
+import { isFromOthers, OtherComments } from "./OtherComments.tsx";
 
 interface SelfDevInspectorProps {
   readonly active: boolean;
@@ -208,7 +209,9 @@ export function SelfDevInspector({
   selfDevComments,
   onToggleFreeze,
 }: SelfDevInspectorProps) {
-  const queuedComments = selfDevComments.filter((c) => c.status === "queued");
+  const queuedComments = selfDevComments.filter(
+    (c) => c.status === "queued" && !isFromOthers(snapshot, c),
+  );
   const [picking, setPicking] = useState(true);
   const [selectedEl, setSelectedEl] = useState<HTMLElement | null>(null);
   const [hoveredBox, setHoveredBox] = useState<HighlightBox | null>(null);
@@ -626,6 +629,11 @@ export function SelfDevInspector({
                   </button>
                 )}
               </div>
+              <OtherComments
+                snapshot={snapshot}
+                comments={selfDevComments}
+                target="self-dev"
+              />
               <ul className="max-h-44 space-y-1.5 overflow-auto">
                 {threadsOf(selfDevComments, selfDevComments).map((thread) => (
                   <CommentThread

@@ -25,6 +25,7 @@ import type { StartGrillingContext } from "./ports/context.ts";
 
 export const startGrilling = define(
   "start-grilling",
+  { permission: "send-work", saves: ["grillings", "questions"] },
   "Starts to grill a page in rounds, until a fresh agent finds nothing that matters. Use it only if the user asks for it.",
   z.strictObject({
     page: pageInput,

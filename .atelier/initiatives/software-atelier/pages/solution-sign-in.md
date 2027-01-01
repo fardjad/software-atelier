@@ -72,12 +72,12 @@ summary: Every client sends a bearer key with its identity, and Atelier looks up
   its person as a live link, only a browser key speaks in your name, a wider
   list of a role waits for you, a role has no shell while your CLI may do more
   than it, and work waits once its sender may no longer send it.
-updatedAt: 2026-12-31T16:46:17.120Z
+updatedAt: 2027-01-01T01:09:03.800Z
 ---
 
 Solves [The web app does not know who sends a request](page:problem-web-app-does-not-know-who-asks).
 
-Every client authenticates with an `Authorization: Bearer <jwt>` token carrying actor identity: browsers, the CLI including `atelier listen`, programs of your own that call the HTTP API, and the controller for built-in agents. This page calls such a token a key. A key holds no permissions or initiative scope: `serve` looks them up for each request. A sign-in link is not a key: a browser swaps it for one. Authorization is pluggable (for SSO, permission mapping, and custom policies), and Core ships a simple default implementation. Nothing of this is built yet. Until it is, the web app stays on `127.0.0.1`, and the warnings in `SECURITY.md` and in the documentation stay as they are.
+Every client authenticates with an `Authorization: Bearer <jwt>` token carrying actor identity: browsers, the CLI including `atelier listen`, programs of your own that call the HTTP API, and the controller for built-in agents. This page calls such a token a key. A key holds no permissions or initiative scope: `serve` looks them up for each request. A sign-in link is not a key: a browser swaps it for one. Authorization is pluggable (for SSO, permission mapping, and custom policies), and Core ships a simple default implementation. This is built. Where this page says "today", it describes version 0.4.0, which had no login.
 
 On this page, you are the person who runs the web app: its files, agents, and model keys are on your machine. You are an [admin](#admins), like anybody whom you name. There is no role above admin.
 
@@ -89,7 +89,7 @@ The diagrams and data are in the Model phase:
 
 - [Parts and flows](page:sign-in-architecture): processes, secrets, sign-in, a request, an agent at work
 - [Keys, people, and permissions](page:sign-in-model): the permission rule, the kinds of keys, an example, and what must always be true
-- [Code layout](page:sign-in-code-layout): where it goes, what each route needs, and what is missing today
+- [Code layout](page:sign-in-code-layout): where it goes, what each route needs, and what was missing before
 
 ## Decisions
 

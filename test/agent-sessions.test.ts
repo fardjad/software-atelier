@@ -29,7 +29,10 @@ async function start(
 ) {
   const web = await setUpAgents();
   const change = (settings: Partial<RoleSettings>) =>
-    web.user.manageRoles.changeSharedSettings(["editor"], () => settings);
+    web.user.manageRoles.changeSharedSettings(
+      ["hyperagentic.editor"],
+      () => settings,
+    );
   await change(editor);
   const page = (slug: string, body: string) =>
     web.user.savePage.upsertPage({
@@ -55,7 +58,7 @@ async function start(
       target: { kind: "page", id: slug },
       body,
       author: "human",
-      agent: "editor",
+      agent: "hyperagentic.editor",
     });
   const send = async () => {
     const signal = await web.user.comments.sendQueuedComments();
@@ -218,19 +221,22 @@ describe("a reply", () => {
 
   test("goes to the agent that had the thread last, unless another one is chosen", async () => {
     const web = await start();
-    await web.user.manageRoles.changeSharedSettings(["architect"], () => ({
-      model: "a/model",
-    }));
+    await web.user.manageRoles.changeSharedSettings(
+      ["hyperagentic.architect"],
+      () => ({
+        model: "a/model",
+      }),
+    );
     const root = await web.user.comments.addComment({
       phase: "discover",
       target: { kind: "page", id: "goals" },
       body: "Weigh the options",
       author: "human",
-      agent: "architect",
+      agent: "hyperagentic.architect",
     });
     await web.send();
     const { instance } = await web.next(1);
-    expect(instance.setup.role.id).toBe("architect");
+    expect(instance.setup.role.id).toBe("hyperagentic.architect");
     // A reply waits for what comes before it in the thread.
     const early = await web.reply(root.id, "Also the price");
     await Bun.sleep(80);
@@ -245,9 +251,9 @@ describe("a reply", () => {
     expect(second.instance).toBe(instance);
     await web.complete(instance);
 
-    await web.reply(root.id, "Fix the typo", "editor");
+    await web.reply(root.id, "Fix the typo", "hyperagentic.editor");
     const third = await until("the editor", () =>
-      web.all().find((t) => t.instance.setup.role.id === "editor"),
+      web.all().find((t) => t.instance.setup.role.id === "hyperagentic.editor"),
     );
     expect(third.fresh).toBe(true);
     expect(third.prompt).toContain("- User: Also the price");
@@ -256,17 +262,23 @@ describe("a reply", () => {
     await web.reply(early.comment.id, "And this");
     const fourth = await until(
       "the editor again",
-      () => web.all().filter((t) => t.instance.setup.role.id === "editor")[1],
+      () =>
+        web
+          .all()
+          .filter((t) => t.instance.setup.role.id === "hyperagentic.editor")[1],
     );
     expect(fourth.fresh).toBe(false);
     await web.complete(fourth.instance);
     // If that agent is off, the usual rules decide.
-    await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
-      active: false,
-    }));
+    await web.user.manageRoles.changeSharedSettings(
+      ["hyperagentic.editor"],
+      () => ({
+        active: false,
+      }),
+    );
     await until("off", async () => {
       const { agents } = await web.user.readSnapshot.getSnapshot();
-      return !agents?.running.includes("editor");
+      return !agents?.running.includes("hyperagentic.editor");
     });
     await web.reply(root.id, "One more");
     expect(await web.user.claimTasks.claimNext()).toMatchObject({
@@ -326,14 +338,14 @@ test("a plan step starts with an empty context after the step before it", async 
   const step = (id: string, dependsOn: string[] = []) => ({
     id,
     title: `Rename part ${id}`,
-    role: "implementer",
+    role: "hyperagentic.implementer",
     dependsOn,
   });
   await web.user.saveRecord.upsertRecord("plan", {
     title: "Rename a word",
     steps: [step("first"), step("second", ["first"])],
   });
-  await fetch(
+  await web.fetch(
     `${web.url()}/api/initiatives/${web.initiativeId}/playbooks/hyperagentic/plan/execute`,
     { method: "POST", body: "{}" },
   );
@@ -342,8 +354,12 @@ test("a plan step starts with an empty context after the step before it", async 
     const data = plan?.data as unknown as ExecutablePlan | undefined;
     return data?.steps.every((s) => s.status === "done");
   });
-  // The same instance did both.
-  expect(controller.state().instances).toHaveLength(1);
+  // The same instance did both. The editor can have started on the report already.
+  expect(
+    controller
+      .state()
+      .instances.filter((i) => i.roleId === "hyperagentic.implementer"),
+  ).toHaveLength(1);
   const second = service.requests.find((r) =>
     r.last.includes("Rename part second"),
   );

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { AgentsState, TaskGroup } from "../../protocol/agents.ts";
 import { isOverDay, settingsOf } from "../../protocol/agents.ts";
+import { AdminOnly } from "../access/AdminOnly.tsx";
+import { useIsAdmin } from "../access/session.ts";
 import { patchInitiative } from "../api.ts";
 import { agentName, formatCost, formatTokens } from "./shared.tsx";
 import { agentsSource } from "./source.ts";
@@ -138,51 +140,54 @@ function DayLimit({ state }: { readonly state: AgentsState }) {
   const [problem, setProblem] = useState("");
   const value = typed ?? (dayLimit === null ? "" : String(dayLimit));
   const isOver = isOverDay(state);
+  const isAdmin = useIsAdmin();
   return (
     <section
       className="at-surface border p-3"
       data-atelier-component="agents-day-limit"
     >
-      <form
-        className="flex flex-wrap items-center gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setProblem("");
-          patchInitiative({
-            agentLimitPerDay: value === "" ? null : Number(value),
-          }).then(
-            () => setTyped(null),
-            (err: Error) => setProblem(`Not saved: ${err.message}`),
-          );
-        }}
-      >
-        <label className="mr-auto flex flex-wrap items-center gap-x-6 gap-y-2">
-          <span>
-            <span className="block text-sm font-semibold">
-              Limit for each day, in dollars
-            </span>
-            <span className="at-text-support mt-0.5 block text-xs">
-              At this limit, running tasks finish and no new one starts. Leave
-              it empty for no limit. Unknown costs do not count.
-            </span>
-          </span>
-          <input
-            type="number"
-            min={0.01}
-            step="0.01"
-            className="at-input w-28 px-2 py-1 text-sm"
-            value={value}
-            onChange={(e) => setTyped(e.target.value)}
-          />
-        </label>
-        <button
-          type="submit"
-          className="at-btn-secondary px-2.5 py-1 text-xs"
-          disabled={typed === null}
+      <AdminOnly>
+        <form
+          className="flex flex-wrap items-center gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setProblem("");
+            patchInitiative({
+              agentLimitPerDay: value === "" ? null : Number(value),
+            }).then(
+              () => setTyped(null),
+              (err: Error) => setProblem(`Not saved: ${err.message}`),
+            );
+          }}
         >
-          Save
-        </button>
-      </form>
+          <label className="mr-auto flex flex-wrap items-center gap-x-6 gap-y-2">
+            <span>
+              <span className="block text-sm font-semibold">
+                Limit for each day, in dollars
+              </span>
+              <span className="at-text-support mt-0.5 block text-xs">
+                At this limit, running tasks finish and no new one starts. Leave
+                it empty for no limit. Unknown costs do not count.
+              </span>
+            </span>
+            <input
+              type="number"
+              min={0.01}
+              step="0.01"
+              className="at-input w-28 px-2 py-1 text-sm"
+              value={value}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            className="at-btn-secondary px-2.5 py-1 text-xs"
+            disabled={typed === null}
+          >
+            Save
+          </button>
+        </form>
+      </AdminOnly>
       <p className="mt-2 text-sm" role={isOver ? "alert" : undefined}>
         {formatCost(usage.today)} today
         {dayLimit !== null &&
@@ -191,19 +196,21 @@ function DayLimit({ state }: { readonly state: AgentsState }) {
         {isOver && dayLimit !== null && (
           <>
             . No new task starts until tomorrow.{" "}
-            <button
-              type="button"
-              className="at-btn-secondary px-2 py-0.5 text-xs"
-              onClick={() =>
-                agentsSource.act({
-                  type: "allow-today",
-                  // Counts from what they used already, which can be more than the limit.
-                  amount: usage.today - usage.allowedToday,
-                })
-              }
-            >
-              Allow {formatCost(dayLimit)} more today
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                className="at-btn-secondary px-2 py-0.5 text-xs"
+                onClick={() =>
+                  agentsSource.act({
+                    type: "allow-today",
+                    // Counts from what they used already, which can be more than the limit.
+                    amount: usage.today - usage.allowedToday,
+                  })
+                }
+              >
+                Allow {formatCost(dayLimit)} more today
+              </button>
+            )}
           </>
         )}
       </p>

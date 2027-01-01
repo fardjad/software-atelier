@@ -2,8 +2,12 @@ import { z } from "zod";
 import {
   type PersonalSettings,
   PI_OUTPUT_LIMITS,
+  type RoleLists,
   type RoleSettings,
+  type SavedRoleSettings,
 } from "../../../model/index.ts";
+
+import type { ToolSettings } from "./agent-tools.ts";
 
 const thinking = z.enum(["off", "low", "medium", "high"]);
 
@@ -31,10 +35,38 @@ export const personalSettingsSchema = z.object({
   extensionsOn: z.array(z.string()).readonly().exactOptional(),
 }) satisfies z.ZodType<PersonalSettings>;
 
-/** What the settings screen sends for one agent. */
+/** What a role may do. */
+export const roleListsSchema = z.object({
+  allow: z
+    .union([
+      z.literal("everything"),
+      z
+        .array(
+          z.union([
+            z.strictObject({ set: z.string() }),
+            z.strictObject({ permission: z.string() }),
+          ]),
+        )
+        .readonly(),
+    ])
+    .exactOptional(),
+  block: z.array(z.string()).readonly().exactOptional(),
+}) satisfies z.ZodType<RoleLists>;
+
+/** What an agent may use. Whoever can change pages and records can also change this. */
+export const roleToolsSchema = z.object({
+  skillsOff: roleSettingsSchema.shape.skillsOff,
+  mcpTools: roleSettingsSchema.shape.mcpTools,
+  extensionsOn: z.array(z.string()).readonly(),
+}) satisfies z.ZodType<ToolSettings>;
+
+/**
+ * The rest of what the settings screen sends for one agent, which only an admin can change. It
+ * refuses the tools, so that nobody believes that they were saved.
+ */
 export const saveRoleSettingsSchema = z.object({
-  shared: roleSettingsSchema,
-  personal: personalSettingsSchema,
+  shared: roleSettingsSchema.omit({ skillsOff: true, mcpTools: true }).strict(),
+  personal: personalSettingsSchema.omit({ extensionsOn: true }).strict(),
 });
 
 /**
@@ -54,8 +86,16 @@ function readEach<T extends object>(
   return read as Partial<T>;
 }
 
-export const readSharedSettings = (data: unknown): Partial<RoleSettings> =>
-  readEach<RoleSettings>(roleSettingsSchema, data);
+export const readSharedSettings = (data: unknown): SavedRoleSettings => ({
+  ...readEach<RoleSettings>(roleSettingsSchema, data),
+  ...readLists(data),
+});
+
+/** Lists that nobody can read allow nothing, because a block could be lost otherwise. */
+const readLists = (data: unknown): RoleLists =>
+  typeof data === "object" && data !== null
+    ? (roleListsSchema.safeParse(data).data ?? { allow: [] })
+    : {};
 
 export const readPersonalSettings = (data: unknown): PersonalSettings =>
   readEach<PersonalSettings>(personalSettingsSchema, data);

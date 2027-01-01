@@ -24,17 +24,18 @@ bun add -g software-atelier
    atelier serve
    ```
 
-2. Open `http://localhost:4173` and create your first initiative, which is one larger effort such as a new product or feature.
+2. Open the link that it prints, which signs you in, and create your first initiative, which is one larger effort such as a new product or feature.
 3. Open **Agents**, copy the prompt under **Connect an agent**, and give it to your coding agent, such as Claude Code. Atelier also has [agents of its own](docs/user/how-to/run-agents.md), which you use with a key for a model service.
 4. Select a sentence on a page, write a comment, and send it.
 
 The [tutorial](docs/user/tutorials/getting-started.md) explains these steps.
 
-Atelier is for local use only and has no login. Read [the known limitations](SECURITY.md#local-use-only) before you run it on a shared machine or behind a proxy.
+Atelier runs on your machine, and only who signs in can use it. You can [invite others](docs/user/how-to/manage-keys-and-people.md#invite-somebody) and [reach it from other machines](docs/user/how-to/reach-atelier-from-other-machines.md). Read [what the login protects](SECURITY.md#what-the-login-protects) before you do.
 
 ## Documentation
 
 - [Getting started](docs/user/tutorials/getting-started.md)
+- [Work with a second person](docs/user/tutorials/work-with-somebody.md)
 - [Run built-in agents](docs/user/how-to/run-agents.md)
 - [Upgrade a workspace](docs/user/how-to/upgrade-a-workspace.md) after an update of Atelier
 - [Extend Atelier](docs/user/how-to/extend-atelier.md) with a Playbook, a view, or an operation of your own

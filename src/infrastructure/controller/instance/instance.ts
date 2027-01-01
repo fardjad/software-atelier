@@ -26,6 +26,7 @@ import type { TUI } from "@earendil-works/pi-tui";
 import type { UserRequest } from "../../../model/index.ts";
 import { DEFAULT_MAX_CONTEXT_TOKENS } from "../../../model/index.ts";
 import type { Entry } from "../../protocol/agents.ts";
+import { TASK_VARIABLE } from "../../protocol/commands.ts";
 import type {
   AnswerCall,
   AskCall,
@@ -60,7 +61,7 @@ import { TASK_INSTRUCTIONS } from "./instructions.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createShortOutputs } from "./outputs.ts";
 import { CLEAR_COMMAND, createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
-import { protectSecrets } from "./secrets.ts";
+import { protectFiles } from "./secrets.ts";
 import {
   addAtelierTools,
   describeInput,
@@ -461,6 +462,10 @@ function reporting(pi: ExtensionAPI): void {
   pi.on("tool_call", async ({ toolName, toolCallId, input }, ctx) => {
     await told;
     await mayAct(ctx.signal);
+    if (toolName === "bash" || toolName === "powershell") {
+      const reason = (await controller.call("shell", null)) as string | null;
+      if (reason) return { block: true, reason };
+    }
     const { command } = input as { readonly command?: unknown };
     if (toolName === "bash" && isCommit(String(command ?? ""))) {
       while (!(await controller.call("commit", { take: true }))) {
@@ -777,7 +782,10 @@ const runtime = await createAgentSessionRuntime(
             },
             openUrl: () => {},
           }),
-          protectSecrets,
+          protectFiles({
+            privateDirs: setup.privateDirs,
+            workspaceDir: setup.workspaceDir,
+          }),
           {
             name: "atelier-work",
             factory: (pi) => {
@@ -911,9 +919,13 @@ onTold = (name, data) => {
       loginChanges.set(name, (loginChanges.get(name) ?? 0) + 1);
       return;
     }
-    case "claim":
-      claimUntil = (data as ToInstance["claim"]).until;
+    case "claim": {
+      const { until, taskIds } = data as ToInstance["claim"];
+      claimUntil = until;
+      // Commands of the shell inherit it.
+      process.env[TASK_VARIABLE] = taskIds.join(",");
       return;
+    }
     case "freeze":
       frozen = (data as ToInstance["freeze"]).frozen;
       return;

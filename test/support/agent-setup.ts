@@ -26,7 +26,6 @@ export const accessTo =
       },
       suppliers: {
         names: () => [],
-        version: async () => "",
         supply: async () => ({ key: "" }),
       },
       onChange,

@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { WorkspaceLock } from "../src/infrastructure/adapters/persistence/workspace-lock.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { Signal } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { asSam } from "./support/signed-in.ts";
+import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 
@@ -23,7 +24,7 @@ afterEach(async () => {
 function openWorkspace(dir: string) {
   const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(repo, events);
+  const useCases = asSam(dir, createTestUseCases(repo, events));
   return { dir, repo, events, useCases };
 }
 
@@ -41,7 +42,7 @@ async function makeWorkspace() {
 async function cli(dir: string, ...args: string[]) {
   await webAppFor(dir);
   const proc = Bun.spawn(
-    [process.execPath, "run", "src/bin.ts", ...args, "--workspace", dir],
+    [process.execPath, ...testProgram(...args, "--workspace", dir)],
     { stdout: "pipe", stderr: "pipe" },
   );
   const [stdout, stderr, code] = await Promise.all([
@@ -137,7 +138,7 @@ describe("signal claims", () => {
       title: "Other",
       goal: "",
     });
-    const { app } = await createAtelierAppWithExtensions({
+    const { app } = await appOfSam({
       useCases,
       events,
       workspaceDir: dir,
@@ -152,7 +153,7 @@ describe("signal claims", () => {
       });
 
     const before = await repo.listSignals();
-    const agent = { taskId: `${ready}.1`, agent: "editor" };
+    const agent = { taskId: `${ready}.1`, agent: "hyperagentic.editor" };
     for (const [path, body] of [
       [`${ready}/cancel`],
       [`${ready}/agent`, agent],
@@ -162,7 +163,7 @@ describe("signal claims", () => {
       const refused = await post(other.id, path, body);
       expect(refused.ok).toBe(false);
       expect(((await refused.json()) as { error: string }).error).toContain(
-        `belongs to the initiative "${here}"`,
+        "does not belong to this initiative",
       );
     }
     expect(await repo.listSignals()).toEqual(before);
@@ -191,7 +192,7 @@ describe("signal claims", () => {
     for (const args of [release, finish]) {
       const refused = await cli(dir, ...args);
       expect(refused.code).toBe(1);
-      expect(refused.stderr).toContain(`belongs to the initiative "${here}"`);
+      expect(refused.stderr).toContain("does not belong to this initiative");
     }
     const named = ["--initiative", here];
     expect((await cli(dir, ...release, ...named)).code).toBe(0);
@@ -335,7 +336,7 @@ describe("concurrent writes", () => {
 
   test("the HTTP API answers 409 with the current revision", async () => {
     const { dir, events, useCases } = await makeWorkspace();
-    const { app } = await createAtelierAppWithExtensions({
+    const { app } = await appOfSam({
       useCases,
       events,
       workspaceDir: dir,

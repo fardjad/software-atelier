@@ -12,8 +12,15 @@ import {
   captureAtelierCode,
   compareWebAppCode,
 } from "../shared/code-version.ts";
+import {
+  askWith,
+  type Connection,
+  type FindConnection,
+  isRefusal,
+  NotNowError,
+} from "../shared/connection.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
-import { findWebApp, type WebApp, webAppHelp } from "../shared/web-app.ts";
+import { webAppHelp } from "../shared/web-app.ts";
 
 const POLL_MS = 400;
 /** A web app that restarts is back before this, and nothing is said about it. */
@@ -26,33 +33,31 @@ const newClaimRequest = () =>
 
 /** The answer, or null if the connection broke or this web app has no answer for a listener. */
 async function ask(
-  webApp: WebApp,
+  connection: Connection,
   body: object,
 ): Promise<ListenResponse | null> {
   try {
-    const response = await fetch(new URL(LISTEN_PATH, webApp.url), {
-      method: "POST",
-      redirect: "error",
-      // The web app is on this machine, whatever HTTP_PROXY says.
-      proxy: false,
-      timeout: false,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const response = await askWith(connection, LISTEN_PATH, { body });
     return listenResponseSchema.parse(await response.json());
-  } catch {
+  } catch (err) {
+    if (err instanceof NotNowError) {
+      return { kind: "waiting", message: `The listener waits. ${err.message}` };
+    }
+    if (isRefusal(err)) throw err;
     return null;
   }
 }
 
 export async function runListener(options: {
   readonly workspaceDir: string;
+  readonly findConnection: FindConnection;
   /** What `--workspace` said, to name it again in the next command. */
   readonly workspaceFlag: string | undefined;
   readonly initiativeId: string | undefined;
   readonly agentId: string | undefined;
   readonly name: string | undefined;
   readonly roles: string[] | undefined;
+  readonly shared: boolean;
   readonly target: SignalTarget | undefined;
   readonly once: boolean;
   readonly claimForMs: number | undefined;
@@ -69,6 +74,7 @@ export async function runListener(options: {
     agent: agentId,
     name: options.name,
     roles: options.roles,
+    shared: options.shared,
     initiative: initiativeId,
     target: options.target,
     claimForMs: options.claimForMs,
@@ -91,7 +97,8 @@ export async function runListener(options: {
   };
 
   for (;;) {
-    const webApp = await findWebApp(workspaceDir);
+    const connection = await options.findConnection();
+    const { webApp } = connection;
     let answer: ListenResponse | null = null;
     let older: string | undefined;
     if (webApp?.commandSession !== undefined) {
@@ -107,8 +114,8 @@ export async function runListener(options: {
         );
       } else if (compatibility.older === "unknown") {
         older = `The web app (${webApp.code.folder}) and this listener (${code.folder}) run different copies of Atelier ${code.version}. Use the same installation for both.`;
-      } else {
-        answer = await ask(webApp, {
+      } else if (connection.webApp) {
+        answer = await ask(connection, {
           ...asked,
           session: webApp.commandSession,
           claimRequest,
@@ -133,7 +140,9 @@ export async function runListener(options: {
         waitFor(
           [
             `Waiting for the web app for ${workspaceDir}.`,
-            ...webAppHelp(workspaceDir),
+            ...("help" in connection
+              ? connection.help
+              : webAppHelp(workspaceDir)),
           ].join("\n"),
         );
       }

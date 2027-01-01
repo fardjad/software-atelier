@@ -1,3 +1,4 @@
+import type { Authored } from "../access/index.ts";
 import type { PhaseId } from "./initiative.ts";
 
 export interface CollectionRecordSummary {
@@ -12,7 +13,7 @@ export interface CollectionRecord<
   T extends Readonly<Record<string, unknown>> = Readonly<
     Record<string, unknown>
   >,
-> {
+> extends Authored {
   readonly id: string;
   readonly collection: string;
   readonly data: T;
@@ -40,6 +41,11 @@ export interface CollectionSpec<
    * are added. The default is the title and the section of `summarize`.
    */
   readonly line?: (record: T) => string;
+  /**
+   * What somebody did who saved a record, for the list of changes, such as "Accepted". Without it,
+   * they created or changed it. `before` is null for a new record.
+   */
+  readonly whatHappened?: (after: T, before: T | null) => string | undefined;
   /** The field that a new record without an id gets its id from, such as its title. */
   readonly idFrom?: string;
   /**
@@ -62,6 +68,10 @@ export type CollectionRecordsMap = Readonly<
 export function recordArtifactId(collection: string, id: string): string {
   return `record:${collection}:${id}`;
 }
+
+/** The collection of a record from its artifact id. Null for a page. */
+export const collectionOfArtifact = (id: string): string | null =>
+  /^record:([^:]+):/.exec(id)?.[1] ?? null;
 
 /** The element id a view gives to a record, so that a link can scroll to it. */
 export function recordAnchor(id: string): string {

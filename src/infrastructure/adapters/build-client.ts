@@ -1,37 +1,12 @@
-import { mkdir, realpath } from "node:fs/promises";
-import { dirname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
-import {
-  clientRegistrations,
-  discoverWorkspaceExtensions,
-  listClientExtensions,
-} from "./extensions/workspace-extensions.ts";
+import { mkdir, realpath, rm } from "node:fs/promises";
+import { dirname, join, relative, resolve } from "node:path";
+import { buildExtensions } from "./extensions/browser-bundle.ts";
+import { skillRoot } from "./prebuilt-client.ts";
 
-const skillRoot = dirname(
-  dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
-);
 const defaultOutDir = join(skillRoot, ".tmp");
 
-/**
- * Allows workspace extensions located outside `skillRoot` (e.g. `<repo>/.atelier/extensions/...`)
- * to resolve bare npm packages (`react`, `react/jsx-runtime`, `lucide-react`, etc.) from
- * Atelier's own `node_modules` without requiring a duplicate `package.json` in `.atelier/`.
- */
-const atelierDepsFallbackPlugin: Bun.BunPlugin = {
-  name: "atelier-workspace-extension-deps",
-  setup(build) {
-    build.onResolve({ filter: /^[^./]/ }, (args) => {
-      if (args.importer.startsWith(skillRoot + sep)) return undefined;
-      try {
-        return { path: Bun.resolveSync(args.path, skillRoot) };
-      } catch {
-        return undefined;
-      }
-    });
-  },
-};
-
 export interface BuildClientOptions {
+  /** Also builds its extensions that somebody allowed, as `extensions.js` and `extensions.css`. */
   readonly workspaceDir?: string;
   readonly outDir?: string;
   readonly production?: boolean;
@@ -50,10 +25,6 @@ export async function buildClient(
   await mkdir(rawOutDir, { recursive: true });
   const outDir = await realpath(rawOutDir);
 
-  const extensions = options.workspaceDir
-    ? await listClientExtensions(options.workspaceDir)
-    : [];
-
   const mainEntry = join(skillRoot, "src/infrastructure/web-ui/main.tsx");
   const hyperClientEntry = join(
     skillRoot,
@@ -61,7 +32,7 @@ export async function buildClient(
   );
   const hyperIdEntry = join(
     skillRoot,
-    "src/playbooks/hyperagentic/model/playbook/id.ts",
+    "src/playbooks/hyperagentic/model/decisions/id.ts",
   );
   const registryPath = join(
     skillRoot,
@@ -75,7 +46,6 @@ export async function buildClient(
     `import { HYPERAGENTIC_CLIENT } from ${JSON.stringify(toImportSpecifier(outDir, hyperClientEntry))};`,
     `import { PLAYBOOK_ID } from ${JSON.stringify(toImportSpecifier(outDir, hyperIdEntry))};`,
     "registerPlaybookClient({ id: PLAYBOOK_ID, playbookId: PLAYBOOK_ID }, HYPERAGENTIC_CLIENT);",
-    clientRegistrations(extensions, (path) => toImportSpecifier(outDir, path)),
     `import ${JSON.stringify(toImportSpecifier(outDir, mainEntry))};`,
     "",
   ].join("\n");
@@ -89,7 +59,6 @@ export async function buildClient(
     target: "browser",
     minify: production,
     sourcemap: production ? "linked" : "inline",
-    plugins: [atelierDepsFallbackPlugin],
   });
 
   if (!jsResult.success) {
@@ -118,11 +87,6 @@ export async function buildClient(
     `@import ${JSON.stringify(toImportSpecifier(outDir, xtermCssPath))};`,
     `@source ${JSON.stringify(toImportSpecifier(outDir, clientSrcDir))};`,
     `@source ${JSON.stringify(toImportSpecifier(outDir, playbooksSrcDir))};`,
-    ...(options.workspaceDir && extensions.length > 0
-      ? [
-          `@source ${JSON.stringify(toImportSpecifier(outDir, discoverWorkspaceExtensions(options.workspaceDir).extensionsDir))};`,
-        ]
-      : []),
     "",
     baseStylesWithoutImport,
   ];
@@ -150,4 +114,19 @@ export async function buildClient(
     const stderr = await new Response(cssProc.stderr).text();
     throw new Error(`Tailwind CSS build failed (exit ${exitCode}):\n${stderr}`);
   }
+  if (!options.workspaceDir) return;
+  const extensions = await buildExtensions({
+    workspaceDir: options.workspaceDir,
+    clientJs: await Bun.file(join(outDir, "client.js")).text(),
+    production,
+  });
+  await Promise.all(
+    (["js", "css"] as const).map((kind) => {
+      const file = Bun.file(join(outDir, `extensions.${kind}`));
+      // One from an earlier build has code that may not be allowed any more.
+      return extensions
+        ? Bun.write(file, extensions[kind])
+        : rm(join(outDir, `extensions.${kind}`), { force: true });
+    }),
+  );
 }

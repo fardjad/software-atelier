@@ -14,10 +14,10 @@
     "selfDev": false,
     "urlPath": "/initiatives/software-atelier/pages/small-jobs"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T07:16:22.586Z",
   "signalId": "sig-a1db0134",
   "resolutionNote": "All twelve small jobs are now in the plan as four steps, shown on the new page [Plan the small jobs](/initiatives/software-atelier/pages/plan-small-jobs). Nothing has been executed; read the steps there and execute the plan when you are ready. I added no review step, so add one if you want a second look before the final report.",
   "resolvedAt": "2026-12-29T07:17:50.769Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

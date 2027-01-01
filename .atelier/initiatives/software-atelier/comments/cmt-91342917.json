@@ -23,10 +23,10 @@
     "urlPath": "/initiatives/software-atelier/views/questions",
     "targetExcerpt": "Which layout infrastructure gets"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T06:48:46.061Z",
   "signalId": "sig-ee71a225",
   "resolutionNote": "I updated [Which layout infrastructure gets](/initiatives/software-atelier/views/questions) so it says that `commands/` and `composition/` replace `cli/` under every layout; your answer, B, is unchanged. B is not yet recorded as a decision (that task is still waiting), and the folder trees on [Layers first, then areas](/initiatives/software-atelier/pages/solution-code-and-domain) still show `cli/`, which I left to the editor tasks now running.",
   "resolvedAt": "2026-12-29T06:50:12.709Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

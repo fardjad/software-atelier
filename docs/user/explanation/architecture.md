@@ -38,6 +38,7 @@ Pages are Markdown files, and records are JSON files. Each one has a file of its
     ├── versions.json              # versions of the data in this folder
     ├── signals.json               # signals with their tasks
     ├── inbox.json                 # messages from agents to you
+    ├── activity.jsonl             # who changed what, one line for each change
     ├── write.lock
     ├── recovery.json              # whether this machine has turned on recovery
     ├── generation                 # changes when a multi-file save finishes or is set aside
@@ -164,6 +165,8 @@ A program that runs already compares the versions again before each write, becau
 
 The controller is a process of its own that runs the agents of one initiative. It connects to the web app and asks it for tasks, so it does not open the workspace itself. Each instance of a role is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/controller/instance/` runs Pi. The rest of Core knows roles, tasks, and results. The Playbook defines most of the roles, and which tasks they get.
 
+The web app also checks what each role may do. The controller has a key that by itself can do almost nothing. For each call of an agent, it adds a short token of the role, which it gets from the web app. The token names the role, the initiative, and the key of the controller, so the web app can compare the call with the current permissions of the role. The process of an agent gets neither, because an agent with a shell could read them there.
+
 The controller renews the claims of its instances. If it cannot reach the web app, it pauses them before a claim ends, so that nobody else works on the same task at that moment.
 
 Two things can only be used by one task at a time: the files of the project, and each page or record. A task that needs one of them waits until it is free, and starts with what changed in the meantime.
@@ -176,7 +179,45 @@ An external agent is one that you run yourself, such as Claude Code. While its l
 
 A task that you gave to an agent waits for that agent. For all others, a role that runs in Atelier comes first. If it does not run, an external agent gets the task if it takes the role that the plan step names, or the one that would do this work with **Auto**.
 
+An external agent belongs to the person whose key it uses. The entry has this owner and whether the agent is shared, and the id of the agent has the owner in it, so two people can use the same name. What names an agent, such as a task or a thread, has this id. **Auto** and the affinity of a thread lead only to agents of the people who sent the work, because an agent works with the files and the key of its owner. Somebody else has to choose the agent, and it has to be shared.
+
 External agents follow the same rules about project files, pages, and records as built-in ones. An agent that listed only roles that do not edit project files does not have to wait for them. Several listeners with the same name are one agent, so Atelier does not keep them from changing the same files.
+
+## Who did what
+
+Atelier saves who did something in two places:
+
+- **On the content itself.** A page or a record has `createdBy` and `updatedBy`. An approval, an answer, a plan step, or a round of a grilling has the name of its own person as well, because several people can work on one record. These names are in the files of the workspace, so everybody with the repository can read them. They are optional: content from before the login loads as it is.
+- **In a log on this machine.** `.local/activity.jsonl` has a line for each change of the content, and `access-log.jsonl` in the configuration folder of your user has one for each change of people, keys, extensions, trust, and saved model keys. The second file is for all workspaces of the machine, because they share the keys. **Keys and people** shows the lines of one key from both.
+
+A name has the id of the person, the kind of key, and the id of the key. Atelier takes it from the key that somebody used, and drops a name that a client sends. For a built-in agent, it is the role with the key of its controller. Names count for neither drift nor revisions, so saving the same content as somebody else changes nothing for others.
+
+A log is a file that every program of your user can change. It helps you find out what a key did, but it proves nothing against somebody who controls the machine.
+
+## The login
+
+Everybody who uses the web app has a key. [How signing in works](signing-in.md) explains why, and this part says where it is in the code.
+
+The area `access` of Core is the first one, and the others build on it. It knows people, keys, permissions, and extensions that an admin allowed, and it knows nothing of pages or agents.
+
+```mermaid
+flowchart LR
+  accTitle: How a request is checked
+  accDescr: A browser, a command, a controller, and an extension route all pass the gate of the web app. The gate asks the access area, which reads the key registry of the account. Only then a use case runs, and it asks again before it saves.
+  B[Browser] --> G
+  C[Command line] --> G
+  K[Controller, for a role] --> G
+  G["Gate: does the key work, and may it do this?"] --> U[Use case]
+  U -->|"may it save this?"| G
+  G --> A[(Key registry of your user)]
+  U --> W[(Workspace)]
+```
+
+- **One gate for everything.** Each route, command, and message of a WebSocket says what it needs, and one place compares that with the key. A route that says nothing still needs a permission, so a forgotten one is closed and not open.
+- **Checked again inside.** A route of an extension calls Core with the rights of whoever asked. What it saves is checked there, so it cannot do more for somebody than they may do themselves.
+- **Saved outside the project.** People and keys are in the configuration folder of your user, and not in `.atelier/`. Otherwise a `git pull` could bring an admin. They are for one machine, so each clone has people of its own.
+
+A program of yours that calls `createAtelier` works on the files directly and has no login, because it has your rights already.
 
 ## The embedded Playbook
 
@@ -248,3 +289,5 @@ An extension has one id, which is used for its command, its routes, its placehol
 | Placeholders         | `[[<id>:<kind>:<name>]]`                         |
 
 [Extend Atelier](../how-to/extend-atelier.md) shows how to write one.
+
+An extension can do everything that you can do, and it is part of the project, so a `git pull` can bring one that you never saw. Atelier therefore runs only code that you allowed in the browser. It saves a hash of this code in your account and not in the project, where whoever wrote the extension could change it too. Before the web app or the controller loads an extension, or puts it into the code for the browser, it calculates the hash again and compares. An agent can write an extension, but the commands that it uses cannot allow one.

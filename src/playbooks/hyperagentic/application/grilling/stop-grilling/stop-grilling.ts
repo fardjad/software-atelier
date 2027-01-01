@@ -5,6 +5,7 @@ import type { StopGrillingContext } from "./ports/context.ts";
 
 export const stopGrilling = define(
   "stop-grilling",
+  { permission: "write", saves: ["grillings", "questions"] },
   "Stops the grilling of a page. What was found and corrected stays.",
   z.strictObject({ page: pageInput }),
   z.object({}),

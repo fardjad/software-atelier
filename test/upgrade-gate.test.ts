@@ -13,12 +13,17 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";
 import { createRunHistory } from "../src/infrastructure/web-server/run-history.ts";
-import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import { localNameOf } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases, type UseCases } from "./support/atelier.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
+import type { UseCases } from "./support/atelier.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import {
+  closeWebApps,
+  startWebAppOfSam,
+  webAppFor,
+} from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -32,10 +37,7 @@ const PLAYBOOK_VERSION = PLAYBOOK.dataVersion ?? 1;
 
 function open(dir: string) {
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-  );
+  const useCases = openAsSam(dir, events);
   return { useCases, events };
 }
 
@@ -115,10 +117,7 @@ function start(dir: string, ...args: readonly string[]) {
     [
       process.execPath,
       ...BUN_OPTIONS,
-      "src/bin.ts",
-      ...args,
-      "--workspace",
-      dir,
+      ...testProgram(...args, "--workspace", dir),
     ],
     { stdout: "pipe", stderr: "pipe" },
   );
@@ -218,6 +217,31 @@ describe("an older workspace", () => {
     expect([listened.code, listened.stdout]).toEqual([1, ""]);
     expect(listened.stderr).toContain("older version of Atelier");
   }, 20_000);
+
+  test("says what the login needs, and keeps the drift from before", async () => {
+    const { dir, a } = await workspace();
+    await write(join(dir, "workspace.json"), { coreDataVersion: 8 });
+    const versions = join(dir, ".local", "versions.json");
+    const text = await Bun.file(versions).text();
+    await Bun.write(
+      versions,
+      text.replaceAll(/"coreDataVersion": \d+/g, '"coreDataVersion": 8'),
+    );
+    const prompt = (await gateOf(dir))?.prompt ?? "";
+    for (const part of [
+      '"beforeLogin": true',
+      "ask the user to allow it until the upgrade is done",
+      "Ask the user whether you may start it",
+      "atelier auth request --workspace",
+      "whether to trust the skills and MCP servers",
+      'starts with "Edit"',
+      "List what is drifted now",
+      "atelier reconcile --initiative <id>",
+    ]) {
+      expect(prompt).toContain(part);
+    }
+    expect(prompt).toContain(a);
+  });
 
   test("moves legacy results only for the Playbook that defines their records", async () => {
     const { dir, a } = await workspace();
@@ -390,11 +414,13 @@ describe("an initiative that is only on another branch", () => {
     const nameOfB = localNameOf(initiative);
     const comment = await sendComment(useCases);
     await useCases.contentChanges.inInitiative(b, async () => {
-      await useCases.manageRoles.savePersonalSettings("editor", { model: "m" });
+      await useCases.manageRoles.savePersonalSettings("hyperagentic.editor", {
+        model: "m",
+      });
     });
     await createUsageLog(dir).add(nameOfB, {
       at: new Date().toISOString(),
-      roleId: "editor",
+      roleId: "hyperagentic.editor",
       instanceId: "editor-1",
       model: "m",
       input: 1,
@@ -478,7 +504,7 @@ test("a branch that is not upgraded stops programs that run", async () => {
   );
   // Another agent has it, so that the listener waits.
   await useCases.claimTasks.claimNext();
-  const { server, close } = await startAtelierServer({
+  const { server, close, fetch } = await startWebAppOfSam({
     useCases,
     events,
     workspaceDir: dir,

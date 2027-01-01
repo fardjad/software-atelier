@@ -14,10 +14,10 @@
     "selfDev": false,
     "urlPath": "/initiatives/software-atelier/pages/solution-sign-in"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-30T12:13:37.855Z",
   "signalId": "sig-c39740df",
   "resolutionNote": "I recorded your direction as the accepted decision \"You select the permissions of every client\" and sent a task to update the sign-in page. Please answer the four new questions on [How you and the CLI sign in](page:solution-sign-in): ready-made sets, rights that stay with you, permissions for built-in agent roles, and who gets a new permission of an extension.",
   "resolvedAt": "2026-12-30T12:16:04.833Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

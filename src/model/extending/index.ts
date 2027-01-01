@@ -1,6 +1,9 @@
 export {
+  type AccessOfSource,
+  accessOf,
   bundlesFor,
   collectionsOf,
+  permissionCatalogOf,
   roleCatalogOf,
   validatorsOf,
 } from "./bundles.ts";

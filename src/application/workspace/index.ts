@@ -20,7 +20,12 @@ export {
   WorkspaceVersionError,
 } from "./check-versions/upgrade-gate.ts";
 export { CloseIteration } from "./close-iteration/close-iteration.ts";
-export { ContentChanges } from "./content-changes.ts";
+export {
+  type CallerRights,
+  type ChangeAuthor,
+  ContentChanges,
+  PHASES,
+} from "./content-changes.ts";
 export {
   InitiativeIdError,
   InitiativeNotFoundError,

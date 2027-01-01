@@ -1,14 +1,21 @@
 /** Which agent gets which task, and why tasks wait. */
 import {
+  commandNameOf,
+  type ExternalAgent,
+  findRoleId,
   isTaskClaimable,
+  mayGetWork,
+  type Sending,
   type Signal,
   type TaskOrigin,
 } from "../../../model/index.ts";
+import { AccessDeniedError } from "../../access/index.ts";
 import {
   type Claimant,
   describeTask,
   readRecords,
 } from "../../signals/index.ts";
+import { withOwner } from "../manage-external-agents/manage-external-agents.ts";
 import type { RouteHost } from "./ports/host.ts";
 import type { RouteStore } from "./ports/store.ts";
 import { TaskRouting } from "./routing.ts";
@@ -41,11 +48,13 @@ export class RouteTasks {
     signals: readonly Signal[],
     now: number = Date.now(),
   ): Promise<TaskRouting> {
+    const login = this.#host.login();
     return new TaskRouting({
       signals,
       now,
       active: await this.#store.getActiveAgents(),
-      external: await this.#store.getExternalAgents(),
+      external: await this.#externalAgents(),
+      ...(login ? { login: { self: await login.self() } } : {}),
       load: (signal) =>
         this.#host
           .inInitiative(signal.initiativeId, async () => {
@@ -54,22 +63,76 @@ export class RouteTasks {
             const handlers = playbook.taskOrigins?.filter((h) => h.needs) ?? [];
             const records =
               handlers.length > 0 ? await readRecords(this.#store) : {};
+            const catalog = await this.#host.roles();
+            const { playbookId } = await this.#store.getInitiative();
             return {
-              catalog: await this.#host.roles(),
-              needsOf: (origin: TaskOrigin) =>
-                handlers
+              catalog,
+              needsOf: (origin: TaskOrigin) => {
+                const needs = handlers
                   .find((h) => h.kind === origin.kind)
-                  ?.needs?.(origin.id, records) ?? null,
+                  ?.needs?.(origin.id, records);
+                if (!needs?.role) return needs ?? null;
+                // The code of a Playbook can use the short names of roles.
+                const role = findRoleId(catalog.roles, needs.role, playbookId);
+                return role ? { ...needs, role } : needs;
+              },
             };
           })
           .catch(() => null), // The initiative is on another branch.
     });
   }
 
+  async #externalAgents(): Promise<readonly ExternalAgent[]> {
+    return withOwner(
+      await this.#store.getExternalAgents(),
+      this.#host.login() !== undefined,
+    );
+  }
+
+  /**
+   * The id of the agent that somebody means. An agent calls itself and others by the name of its
+   * commands, and that is the one of the person who sends the work.
+   */
+  async findAgent(name: string, sending: Sending): Promise<string> {
+    const login = this.#host.login();
+    if (!login) return name;
+    const [initiativeId, self] = [
+      await this.#store.currentInitiativeId(),
+      await login.self(),
+    ];
+    const own = (await this.#externalAgents()).find(
+      (a) =>
+        a.initiativeId === initiativeId &&
+        commandNameOf(a.id) === name &&
+        mayGetWork(a, sending, { isChosen: false, self }),
+    );
+    return own?.id ?? name;
+  }
+
+  /** Fails if somebody chooses an agent that may not get this work. */
+  async checkChoice(id: string, sending: Sending): Promise<void> {
+    const login = this.#host.login();
+    if (!login) return;
+    const initiativeId = await this.#store.currentInitiativeId();
+    const agent = (await this.#externalAgents()).find(
+      (a) => a.id === id && a.initiativeId === initiativeId,
+    );
+    if (
+      !agent ||
+      mayGetWork(agent, sending, { isChosen: true, self: await login.self() })
+    ) {
+      return;
+    }
+    const { name = "somebody else" } = agent.owner ?? {};
+    throw new AccessDeniedError(
+      `${agent.name} is private to ${name}, so it only gets work that ${name} sent. Nothing was changed.`,
+    );
+  }
+
   /** The user can change what an external agent does, also while its listener runs. */
   async asSaved(by: Claimant | undefined): Promise<Claimant | undefined> {
     if (!by || !("external" in by)) return by;
-    const saved = (await this.#store.getExternalAgents()).find(
+    const saved = (await this.#externalAgents()).find(
       (a) => a.id === by.agent && a.initiativeId === by.initiativeId,
     );
     if (!saved) return by;

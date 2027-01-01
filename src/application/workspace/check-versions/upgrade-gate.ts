@@ -38,7 +38,7 @@ export interface StoredInitiativeVersion {
   readonly playbookId: string;
   /** Missing if it was saved before versions existed. */
   readonly playbookDataVersion?: number;
-  /** Whether `.atelier/.local/` has anything about it. */
+  /** Whether `.atelier/.local/` has anything about it. Only known if it has no version there. */
   readonly hasLocalData: boolean;
 }
 
@@ -314,8 +314,9 @@ function promptFor(input: PromptInput): string {
   );
   const hasOldLocalData = isOld(shared) || oldLocally.length > 0;
   /** Those whose drift the program calculates in another way than the one before. */
-  const drifting = initiatives.filter(
-    (i) => i.hasLocalData && (isOld(i.localCore) || isOld(i.localPlaybook)),
+  const known = Object.keys(stored.local.versions?.initiatives ?? {});
+  const drifting = oldLocally.filter(
+    (i) => i.hasLocalData || findLocalName(i.localName, known) !== undefined,
   );
   const missing = initiatives.filter((i) => !i.playbook);
 
@@ -396,7 +397,7 @@ function promptFor(input: PromptInput): string {
   }
   if (missing.length > 0) {
     sections.push(
-      `## Playbooks that were not loaded\n\nThe Playbook of ${named(missing)} could not be loaded (${[...new Set(missing.map((i) => `\`${i.playbookId}\``))].join(", ")}), so its instructions are missing here. This can happen if its extension still uses old names. Change the extension as described above. When you start Atelier afterwards, it shows what is left for this Playbook.`,
+      `## Playbooks that were not loaded\n\nThe Playbook of ${named(missing)} was not loaded (${[...new Set(missing.map((i) => `\`${i.playbookId}\``))].join(", ")}), so its instructions are missing here. Only the web app loads extensions, and not a command. It cannot load one that still uses old names, so change the extension as described above. When you start the web app afterwards, it shows what is left for this Playbook.`,
     );
   }
   sections.push(finish(input, { oldInGit, hasOldLocalData, drifting }));
@@ -415,6 +416,7 @@ function prepare(
 ): string {
   const { dir } = stored;
   const steps = [
+    `If you run in a sandbox, or if a rule forbids you to write in \`${dir}\`, ask the user to allow it until the upgrade is done.`,
     "Stop everything that uses this workspace: the web app, the controllers, and the listeners. An older version that still runs does not notice the upgrade and can damage the data. If you did not start a program yourself, ask the user to stop it.",
     `Copy the whole folder \`${dir}\`, with \`.local/\`, to a folder outside of this project. Keep the copy until the user says that everything is right.`,
   ];
@@ -435,7 +437,8 @@ function prepare(
         oldInGit
           ? "make a second copy like the first one,"
           : "take the commit of the project from before the upgrade in a separate folder, for example with `git worktree add`, and put a copy of the `.local/` of this machine into its workspace folder,",
-        `and run \`bunx software-atelier@<version> drift --initiative <id> --workspace <copy>\` there for ${named(drifting)}. If it says that it cannot connect to a web app, run \`bunx software-atelier@<version> serve --workspace <copy>\` in the background with the same version, and stop it afterwards. If the version is a commit, run \`bun src/bin.ts drift\` with the same options in a clone of the repository at that commit. Write down the ids. A very long list is a sign of the wrong version.`,
+        listDrift(stored.coreDataVersion, named(drifting)),
+        "If the version is a commit, run `bun src/bin.ts drift` with the same options in a clone of the repository at that commit. Write down the ids. A very long list is a sign of the wrong version.",
       ].join(" "),
     );
   }
@@ -447,8 +450,21 @@ function prepare(
   return `## Before you change anything\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
 }
 
+/** The first version of the data whose program has a login. */
+const LOGIN_VERSION = 10;
+
+/** The first version of the data whose program lists drift without a web app. */
+const LISTS_DRIFT_ITSELF = 9;
+
+function listDrift(version: number | undefined, initiatives: string): string {
+  const drift = "bunx software-atelier@<version> drift";
+  return (version ?? 0) >= LISTS_DRIFT_ITSELF
+    ? `and run \`${drift} --without-web-app --initiative <id> --workspace <copy>\` there for ${initiatives}. It needs no web app and no login.`
+    : `and run \`${drift} --initiative <id> --workspace <copy>\` there for ${initiatives}. If it says that it cannot connect to a web app, run \`bunx software-atelier@<version> serve --workspace <copy>\` in the background with the same version, and stop it afterwards.`;
+}
+
 function finish(
-  { stored, initiatives }: PromptInput,
+  { stored, shared, initiatives }: PromptInput,
   {
     oldInGit,
     hasOldLocalData,
@@ -513,18 +529,25 @@ function finish(
     );
   }
   steps.push(
-    `Start the web app with \`atelier serve --workspace ${stored.dir}\` in the background, because the commands below need it. Stop it when you are done.`,
+    `The commands below need the web app. Ask the user whether you may start it. If they allow it, run \`atelier serve --workspace ${stored.dir}\` in the background, and stop it when you are done. The first time, it opens the browser of the user with a link that signs them in.`,
+    "If the web app says that an extension waits, ask the user to look at it in the browser and allow it. The commands cannot use it before.",
+    `Get a key with \`atelier auth request --workspace ${stored.dir}\`. It prints a code and waits. Show the code to the user, who types it in the browser.`,
   );
   steps.push(
     `Run \`atelier validate --strict --workspace ${stored.dir}\`. ${stored.initiatives.length > 1 ? "It checks the open initiative, so run it once more for each other one, with `--initiative <id>`. " : ""}If it shows a text like this one again, follow it for what is left. If it shows other problems, such as a diagram that does not exist, they can be from before the upgrade. Compare them with the copy, correct only what the upgrade broke, and tell the user about the rest.`,
   );
   if (drifting.length > 0) {
     steps.push(
-      `Run \`atelier drift --initiative <id> --workspace ${stored.dir}\` for ${namedAfter(drifting)}. Everything that was not on your list from before the upgrade only looks drifted because of the upgrade. Mark that with \`atelier reconcile --initiative <id> --id <ids> --workspace ${stored.dir}\`. Never reconcile what was on your list, also if it has more reasons now. Somebody still has to check it.`,
+      `Run \`atelier drift --initiative <id> --workspace ${stored.dir}\` for ${namedAfter(drifting)}. Everything that was not on your list from before the upgrade only looks drifted because of the upgrade. Mark that with \`atelier reconcile --initiative <id> --id <ids> --workspace ${stored.dir}\`. Never reconcile what was on your list, also if it has more reasons now. Somebody still has to check it. The command refuses or leaves out some records. Leave those drifted, and tell the user which ones.`,
+    );
+  }
+  if (shared.from < LOGIN_VERSION) {
+    steps.push(
+      'Tell the user what is new with the login: each controller and each agent of their own asks for a key once, with a code that they type in the browser. An admin answers once more whether to trust the skills and MCP servers of the project. A role of an extension that names no permission sets starts with "Edit".',
     );
   }
   steps.push(
-    "Tell the user what you changed, where the copy is, and that they can start the web app, the controllers, and the listeners again. Do not commit anything unless the user or the instructions of the project say so.",
+    "Tell the user what you changed, where the copy is, and that they can start the web app, the controllers, and the listeners again. If they allowed you to write in the workspace folder only for this, remind them to forbid it again. Do not commit anything unless the user or the instructions of the project say so.",
   );
   return `## At the end\n\nThe versions come last, so that Atelier does not open data that is only half upgraded.\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
 }

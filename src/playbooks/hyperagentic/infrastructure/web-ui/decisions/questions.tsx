@@ -5,8 +5,11 @@ import {
   type ClientSnapshot,
   contributorUrl,
   MarkdownViewer,
+  mayDo,
   type PlaceholderRenderProps,
+  SavedBy,
   type SidebarViewSpec,
+  subjectOf,
   useDraft,
 } from "../../../../../client.ts";
 import {
@@ -33,7 +36,7 @@ export function QuestionCardList({
   return (
     <div className="space-y-3">
       {questions.map((q) => (
-        <QuestionCard
+        <OpenQuestion
           key={q.id}
           question={q}
           snapshot={snapshot}
@@ -44,18 +47,42 @@ export function QuestionCardList({
   );
 }
 
-const NO_ANSWER: { readonly picks: readonly string[]; readonly note: string } =
-  { picks: [], note: "" };
-
-function QuestionCard({
-  question: q,
-  snapshot,
-  onReload,
-}: {
+interface OpenQuestionProps {
   readonly question: Question;
   readonly snapshot: ClientSnapshot;
   readonly onReload: () => void;
-}) {
+}
+
+const OpenQuestion = (props: OpenQuestionProps) =>
+  mayDo("decide") ? (
+    <QuestionCard {...props} />
+  ) : (
+    <UnansweredQuestion question={props.question} />
+  );
+
+/** For somebody who cannot answer it. */
+const UnansweredQuestion = ({ question }: { readonly question: Question }) => (
+  <div
+    id={recordAnchor(question.id)}
+    className="at-subtle scroll-mt-20 space-y-2 border p-4 text-xs"
+  >
+    <div className="font-semibold">{question.title}</div>
+    {question.prompt && <RecordText text={question.prompt} />}
+    {question.options.length > 0 && (
+      <ul className="list-disc space-y-0.5 pl-5">
+        {question.options.map((o) => (
+          <li key={o.id}>{o.label}</li>
+        ))}
+      </ul>
+    )}
+    <p className="at-text-muted">It was not answered yet.</p>
+  </div>
+);
+
+const NO_ANSWER: { readonly picks: readonly string[]; readonly note: string } =
+  { picks: [], note: "" };
+
+function QuestionCard({ question: q, snapshot, onReload }: OpenQuestionProps) {
   const [answer, setAnswer] = useDraft(`answer:${q.id}`, NO_ANSWER);
   const { picks: chosen, note } = answer;
   const isMulti = q.kind === "multi-choice";
@@ -123,6 +150,7 @@ function QuestionCard({
           {q.reversalCost === "one-way" ? "One-way door" : "Cheap"}
         </span>
       </div>
+      <SavedBy names={{ Asked: q.askedBy }} />
       {q.prompt && <RecordText text={q.prompt} />}
       {q.options.length > 0 && (
         <div className="space-y-1.5">
@@ -232,25 +260,12 @@ export function QuestionPlaceholder({
   }
   const question = found.data as unknown as Question;
   if (question.status === "open" && readOnly) {
-    return (
-      <div className="at-subtle space-y-2 border p-4 text-xs">
-        <div className="font-semibold">{question.title}</div>
-        {question.prompt && <RecordText text={question.prompt} />}
-        {question.options.length > 0 && (
-          <ul className="list-disc space-y-0.5 pl-5">
-            {question.options.map((o) => (
-              <li key={o.id}>{o.label}</li>
-            ))}
-          </ul>
-        )}
-        <p className="at-text-muted">It was not answered yet.</p>
-      </div>
-    );
+    return <UnansweredQuestion question={question} />;
   }
   if (question.status === "open") {
     // The page loads again by itself when the answer is saved.
     return (
-      <QuestionCard
+      <OpenQuestion
         question={question}
         snapshot={snapshot}
         onReload={() => {}}
@@ -268,7 +283,8 @@ export function QuestionPlaceholder({
     >
       <div className="font-semibold">{question.title}</div>
       <p className="mt-1">
-        You answered: {[...chosen, freeText].filter(Boolean).join(". ")}
+        {subjectOf(question.answer?.by)} answered:{" "}
+        {[...chosen, freeText].filter(Boolean).join(". ")}
       </p>
     </div>
   );
@@ -375,12 +391,20 @@ export const questionsView: SidebarViewSpec = {
             )}
             {q.answer && (
               <p className="mt-2 font-medium">
-                Answer: {q.answer.selectedOptionIds.join(", ")}{" "}
+                Answer:{" "}
+                {q.options
+                  .filter((o) => q.answer?.selectedOptionIds.includes(o.id))
+                  .map((o) => o.label)
+                  .join(", ")}{" "}
                 {q.answer.freeText && (
                   <MarkdownViewer content={q.answer.freeText} inline />
                 )}
               </p>
             )}
+            <SavedBy
+              className="mt-1"
+              names={{ Asked: q.askedBy, Answered: q.answer?.by }}
+            />
           </div>
         ))}
       </div>

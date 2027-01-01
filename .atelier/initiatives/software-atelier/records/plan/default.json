@@ -26,8 +26,10 @@
         "id": "access-gaps",
         "title": "Close the gaps of 0.4.0",
         "description": "The section \"Gaps in 0.4.0 to fix\" of [How you and the CLI sign in](page:solution-sign-in). Only `serve` and `controller` still load code of extensions: a command that finds no web app does not (`commands/without-web-app.ts`), and neither do `init` and `recovery activate` (`composition/cli.ts`). For an initiative whose Playbook comes from an extension, such a command compares only the version of Core. `init` with such a Playbook says to create the initiative in the web app. The guides drop the sandbox rules for `bun run atelier` and `bunx software-atelier`, and leave `serve`, `controller`, and `recovery` out of the rule for `atelier`. They make the agent ask before `export`. `SECURITY.md` and the guide say that trust is not asked again when `.pi/mcp.json` changes.",
-        "status": "pending",
-        "role": "implementer",
+        "status": "done",
+        "completedAt": "2026-12-31T17:57:18.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.implementer",
         "dependsOn": [],
         "carriesOut": [
           "problem-web-app-does-not-know-who-asks"
@@ -42,8 +44,10 @@
         "id": "access-names",
         "title": "Give names from outside Core their namespace",
         "description": "Roles, permissions, and sets of a Playbook or extension are `<namespace>.<name>`. Upgrade the Hyperagentic data in every place that saves a role id, as the upgrade table of [code layout](page:sign-in-code-layout) lists them, also in archived plan steps and in replies. Rename `application/agents/manage-keys` to `manage-model-keys`. Model tool names are made from role ids, so replace `.` in them (`controller/instance/tools.ts`). `scripts/check-agents-binary.ts` and `scripts/compare-agent-models.ts` take the new names. Roles that extensions define are renamed by an entry in `CORE_UPGRADES`. A short role name in the code of an extension still resolves to a role of its Playbook or its own.",
-        "status": "pending",
-        "role": "implementer",
+        "status": "done",
+        "completedAt": "2026-12-31T18:20:30.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.implementer",
         "dependsOn": [
           "access-gaps"
         ],
@@ -63,8 +67,10 @@
         "id": "access-model",
         "title": "Add the Access area and its rules",
         "description": "`model/access` as on [keys, people, and permissions](page:sign-in-model) and its three child pages: actors, kinds, lists, `may` and `covers`, Core permissions and sets, keys, links, and rights. Also the rule for a permission that an update renames or splits: every list that names the old one gets the new ones, and a block list keeps the old one too. The glossary has the area already. Add it to the code organization page and `test/architecture.test.ts`. The starting sets of every role, also of the assistant in Core, are on that page. The new files say \"request\" for a request to a web server, so `test/support/old-names.ts` needs an exception for them. Add the contract with which a Playbook or extension declares its permissions and sets (`AccessBundle` on the code layout page), and `sets` on a role.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T18:28:42.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-names"
         ],
@@ -85,8 +91,10 @@
         "id": "access-storage",
         "title": "Store keys and prove who the web app is",
         "description": "Ports and adapters of [person, key, and link](page:sign-in-model-person-key) and [parts and flows](page:sign-in-architecture): the registry with a file lock and unknown fields kept, the signing key in the password store or `ATELIER_SIGNING_KEY`, Ed25519 tokens without permissions, and the signed proof of the web app. Add the sign-in, key, people, and signing key use cases in `application/access`. Tests pass their own configuration folder by a path that no environment variable sets. Add `scripts/try-atelier.ts`, which builds a program with a fixed temporary configuration folder, a folder of Pi in it, and a file instead of the password store. The scripts of later steps build theirs in the same way, and a released program has none of it. A workspace is its folder and a random id in `.atelier/.local/`. `serve` saves it, or the CLI when somebody logs in from a project that has none. The registry, keys, links, saved logins, and the proof name both. If the id differs or is missing, the workspace is new and gets an entry of its own, and the old entry stays but does not count for it.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T18:41:41.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-model"
         ],
@@ -107,8 +115,10 @@
         "id": "access-extension-approval",
         "title": "Ask before running a new or changed extension",
         "description": "Not built today. Until the login is on, whoever uses the browser can allow an extension, and a command cannot. With the login on, this needs an admin, which `access-gate` adds. The approval covers all code an extension runs, is saved outside the workspace, and is given in the browser. The browser bundle of extensions is built from the allowed code, kept in memory, and separate from `client.js`. No browser code is served from a file in the project. See [code layout](page:sign-in-code-layout). Change `scripts/check-agents-binary.ts` and `scripts/compare-agent-models.ts` so that each builds its program as `scripts/try-atelier.ts` does, but with a store that says that there is no password store instead of a file, so that model and signing keys come from variables. The first also allows its test extension. The check is where a server module is imported, where browser code is bundled, and where the controller imports one for a model key (`key-suppliers.ts`), so that `buildClient` and programs that host the web app have it too. Tests that start `serve` with an extension do it through an entry of their own with an internal argument for the configuration folder, as `test/recovery-cutover.test.ts` starts one, and not through a public option. The separate bundle still finds packages of Atelier that an extension imports without installing them, as `atelierDepsFallbackPlugin` does today. When an extension is allowed after an upgrade, the move of personal settings and model keys from `access-names` runs again, because its roles were unknown before.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T19:16:01.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-names",
           "access-storage"
@@ -134,8 +144,10 @@
         "id": "access-review-core",
         "title": "Review the extension approval and the key core",
         "description": "Security and boundaries of the approval, the registry, the tokens, and the proof, before anything builds on them.",
-        "status": "pending",
-        "role": "reviewer",
+        "status": "done",
+        "completedAt": "2026-12-31T19:33:41.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.reviewer",
         "dependsOn": [
           "access-extension-approval",
           "access-storage"
@@ -151,8 +163,10 @@
         "id": "access-gate",
         "title": "Check every request in one place",
         "description": "Each route, command, operation, WebSocket action, and controller call declares its need, as the tables on [code layout](page:sign-in-code-layout) say. One gate checks the key and the need before anything runs, also for commands, `listen`, the export, and WebSockets, which are answered outside the Hono app today. With the login on, the actor from the key replaces the origin `browser`, `cli`, and `agent`. Add the internal argument that turns the login on, as the constraints of this plan say. `test/support/web-app.ts` can start a web app with the login on and gives tests a key of each kind. `createAtelierApp` and `mountContributorRoutes` are no longer exported. What code may do inside a request comes in the next step. The upgrade instructions for extensions say that `createAtelierApp` and `mountContributorRoutes` are gone, and the older entry in `core-upgrades.ts` no longer points to the second. That text belongs to the entry that `access-names` added. Until `access-turn-on`, `scripts/check-agents-binary.ts` and `scripts/compare-agent-models.ts` build their programs with the login off. The check of the data versions stays before the need of a route, but after the key: whoever has a working key still gets the upgrade message, also the controller. For WebSockets, this step has the side of the server, which takes the key as the first message, and `access-browser` adds the side of the browser. The skills, MCP tools, and Pi extensions of a role get a route of their own that needs `write`. The other settings of a role stay with admins.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T19:54:49.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-review-core"
         ],
@@ -171,8 +185,10 @@
         "id": "access-inside",
         "title": "Check what runs inside a request",
         "description": "The `Atelier` interface that a route or operation gets is bound to its request, and checks again as [code layout](page:sign-in-code-layout) says. Routes and operations declare in `saves` what they write as part of their own work. The rules for decisions and questions learn whether the actor may `decide`, when a record is saved and when it is deleted. Live events, consoles, and lists are filtered by permission and initiative. Until `access-senders`, work that somebody without `send-work` causes inside a request is sent as today, and not refused, because a refusal would undo the action. A CLI key reports an approval or answer only if its own lists and its person allow `decide`.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T20:05:39.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-gate"
         ],
@@ -192,8 +208,10 @@
         "id": "access-browser",
         "title": "Sign in a browser",
         "description": "The link that `serve` prints, the recovery flag that prints one anyway, the flag for a new signing key, the sign-in screen, the key on every request and on WebSockets as the first message, `[::1]`, the accepted `Host` and `Origin`, and `fetch` calls of Playbook and extension code. Open connections close when a key ends. Without a terminal, `serve` opens the link in the browser through a private file and prints only the address, and it takes the signing key from the variable only where there is no password store. Consoles close when `see-output` goes, and the open initiative and seen marks are kept for each person. `startAtelierServer` and `createAtelierAppWithExtensions` give their caller the first sign-in link. Existing seen marks and the open initiative stay in their files and count for everybody until a person has their own. What opens the browser is an internal argument, so that no test opens a window. `adapters/secret-store.ts` tells a password store that is missing from one that does not open. Without a terminal, `serve` finds the store through the account (on Linux the bus at `/run/user/<uid>/bus`), not through `DBUS_SESSION_BUS_ADDRESS` or `XDG_RUNTIME_DIR`. If a change of the environment inside the process does not reach the library, it starts itself again with a clean one. If the signing key or its source differs from the one in the registry, `serve` stops and changes no key, until the flag for a new signing key accepts it in a terminal. Without a terminal, the opener of the browser gets an environment that `serve` builds from the account, with a fixed `PATH`, a fixed `XDG_DATA_DIRS` that includes the folders of Flatpak, and only the display variables from outside. Read the sections \"First sign-in\", \"Without a terminal\", \"Browser storage\", and \"Admins\" of [How you and the CLI sign in](page:solution-sign-in), and also [person, key, and link](page:sign-in-model-person-key) and [parts and flows](page:sign-in-architecture). Where the store is found is an internal argument of its adapter. Tests give it a bus of their own with a store, one without a store, and one whose store does not open. The file of `scripts/try-atelier.ts` does not count for the checks about the password store, also in later steps.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T20:26:27.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-inside"
         ],
@@ -219,8 +237,10 @@
         "id": "access-cli",
         "title": "Give the CLI and the listener a key",
         "description": "`auth login`, `whoami`, and `logout`, one login for each web app, the proof check before a key is sent, the environment variables, and messages that say how to log in. Add `auth request`: a code that a person types in a signed-in browser, as decided in `an-agent-may-start-the-web-app-and-signing-in-needs-no-terminal`. The **Allow** screen is part of this step. The ask rule for `serve` and the form of `auth request` follow the section \"What agents may start\". Without a password store, the login is saved in a `0600` file. The prompt for connecting an agent (`web-ui/agents/connect-prompt.ts`) says to sign in with `auth request`, but only while the login is on. The instructions for agents change in `access-turn-on`. A command sends its key whenever it has one, also while the login is off in the ordinary program. Without a terminal, the CLI finds the password store through the account, as `access-browser` does for `serve`, and saves no login in a file when a store is there but does not open. Without an account entry, it works with a key from a variable. The CLI looks for a login in the variable, the store, and the file, in this order. `auth login` and `auth logout` cover the store and the file. Name the environment variables for the key, the address, and the public half. If the proof names another port than the address, the CLI says that an SSH tunnel needs the same port on both ends. Logging in again with the same key does not end it. `auth request` takes no address, and `auth request-from <address>` is for a web app elsewhere, so that a sandbox rule can tell them apart. The action has to follow `auth` directly, because a sandbox rule sees only how a command starts. With the random id, the CLI also writes the `.gitignore` of `.atelier/.local/`. Read the sections \"The key of the CLI\", \"Without a terminal\", and \"What agents may start\" of [How you and the CLI sign in](page:solution-sign-in), and also [person, key, and link](page:sign-in-model-person-key). Here, a web app elsewhere is tested with a loopback address from another folder. Making and fetching a request is rate-limited, as the `public` row on [code layout](page:sign-in-code-layout) says.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T20:45:18.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-browser"
         ],
@@ -251,8 +271,10 @@
         "id": "access-controller",
         "title": "Limit built-in agents to their roles",
         "description": "The controller key, role tokens with `initiative` and `controllerKeyId`, role lists and what was allowed, the shell check, and the file tool guard, as [role permissions](page:sign-in-model-role-lists) says. The controller can ask for its key with a code that only an admin allows, and the guides make an agent ask before it starts the controller. Only an admin answers trust, in the browser, and the terminal question goes. The same holds for the questions that need an admin, such as passing a cost limit. The web app shows on the role what waits to be allowed, and why its shell is blocked. Console input is attributed to the admin who types. The answers about trust are saved in the registry entry of the workspace, and no longer in `trusted-projects.json` (`adapters/project-trust.ts`). The old ones are not taken over, because they name only a folder, so an admin answers once more for each project. Without a terminal, the controller also takes the folder of Pi from the account, and not from `PI_CODING_AGENT_DIR` or `HOME`. Without a terminal, the controller finds the password store as `serve` does, so its key, the public half, and `ATELIER_MODEL_KEY` come from a variable only where there is no store. If `serve` wrote its public half into the configuration folder of the account, the one of the controller has to be the same. Before it sends its key, the controller checks the proof of the web app, as the CLI does. Its key is saved under a name of its own, one for each workspace. Read \"Controller and built-in agent roles\" of [How you and the CLI sign in](page:solution-sign-in).",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T21:05:51.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-cli"
         ],
@@ -282,8 +304,10 @@
         "id": "access-people",
         "title": "Manage keys and people in the web app",
         "description": "Keys and links, invitations, the permission dialog with sets, also for the lists of a role, allow and block lists, admins, removing somebody, a new signing key (the flag of `serve` exists since `access-browser`), and who gets a new permission when an extension is allowed. Read the sections about issuing keys, admins, and everybody else of [How you and the CLI sign in](page:solution-sign-in), and also [keys, people, and permissions](page:sign-in-model) and [person, key, and link](page:sign-in-model-person-key). The dialog for an extension also names the roles whose shell a new permission would block, as \"When the shell of a role is blocked\" of [How you and the CLI sign in](page:solution-sign-in) says.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T21:31:13.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-controller"
         ],
@@ -310,8 +334,10 @@
         "id": "access-senders",
         "title": "Know who sent work",
         "description": "[Senders and names](page:sign-in-model-sender): senders on tasks, `--task` and `ATELIER_TASK`, the check when a task is claimed, work that follows other work, and the actor of a comment with the comment rules. Also `editedBy` of a comment and `by` of an answer and a console message, which the check of an approval needs. Work of somebody without `send-work` is now saved as waiting. The web app lists waiting tasks with who sent them, to send or cancel. The button that sends your comments sends only those that you wrote, and an agent gets no unsent comment of somebody who may not send work as earlier text of a thread. Read \"Who sent a task, and when it waits\" and \"Everybody else\" of [How you and the CLI sign in](page:solution-sign-in).",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T22:05:44.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-people"
         ],
@@ -347,8 +373,10 @@
         "id": "access-agents",
         "title": "Know whose agent it is",
         "description": "The section \"External agents\" of [senders and names](page:sign-in-model-sender), as decided in `only-its-owner-sends-work-to-a-private-agent`: an external agent gets its owner from its key, and is private or shared (`listen --shared`). Everything that names an agent stores owner and id. **Auto** and threads use only your own agents. The prompt for connecting an agent lets you choose private or shared, and adds `--shared`. The command `listenAgain` that an agent gets after each signal repeats `--shared`.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T22:24:45.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-senders"
         ],
@@ -367,8 +395,10 @@
         "id": "access-who-did-what",
         "title": "Show who did what",
         "description": "The section \"Names on what is saved\" of [senders and names](page:sign-in-model-sender): an optional `ActorRef` on decisions, questions, plan steps, pages, and the other models of its table, filled from the key. The activity log, the log of changes to the key registry and saved keys beside the registry, the list of what was changed with each key, who works on a plan step, and who is connected. The web app shows these names.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T22:50:51.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-agents"
         ],
@@ -386,8 +416,10 @@
         "id": "access-remote",
         "title": "Reach Atelier from other machines, and export in CI",
         "description": "The public address and the listen address of `serve` behind a proxy, `serve --export` with `--allow-extensions`, `scripts/export-pages.ts` and the workflow of the export, and the command that lists drift on a copy. With a public address, the prompt for connecting an agent can name that address instead of the folder on the machine of the web app. `scripts/export-pages.ts` always runs `serve --export`, which only reads, so it takes no lock of the workspace and works next to a running web app. The prompt for connecting an agent uses `auth request-from` when it names the public address. Read the sections \"Reaching Atelier from other machines\" and \"What changes for what exists\" of [How you and the CLI sign in](page:solution-sign-in), and the export in CI on [parts and flows](page:sign-in-architecture).",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T23:03:26.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-who-did-what"
         ],
@@ -411,8 +443,10 @@
         "id": "access-sso",
         "title": "Let extensions add SSO",
         "description": "\"How SSO works\" on the [code layout](page:sign-in-code-layout) page: `auth` on the server module, choosing and clearing the plugin under **Keys and people**, Core's start and callback routes, and identities on a person. The sign-in screen offers the plugin, and the one-time link of the callback never gives admin. Core gets no code or dependency of any provider. `rightsOf` returns the ids of initiatives that people see, and Core turns them into local names. If the plugin does not load or `rightsOf` fails, claiming skips the tasks of its people without marking them. Before an admin turns SSO on, the web app says what ends, as \"Signing keys and plugins\" of [How you and the CLI sign in](page:solution-sign-in) says.",
-        "status": "pending",
-        "role": "engineer",
+        "status": "done",
+        "completedAt": "2026-12-31T23:22:24.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.engineer",
         "dependsOn": [
           "access-remote"
         ],
@@ -436,8 +470,10 @@
         "id": "access-tests-sign-in",
         "title": "Run every test with the login on",
         "description": "Let `test/support/` start its web apps, commands, listeners, and controllers with the login on by default, and move the tests that start their own web app or call routes directly to it. What a test expects changes only where a rule of the model says so. Then `access-turn-on` has only the switch to remove. `scripts/measure-agent-workflow.ts` keeps its web app in its own process, with a temporary configuration folder passed by path and a temporary signing key. It swaps a link code there, sends its comments over HTTP with that key, and gives its agent an ordinary CLI key in the environment.",
-        "status": "pending",
-        "role": "implementer",
+        "status": "done",
+        "completedAt": "2026-12-31T23:58:39.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.implementer",
         "dependsOn": [
           "access-sso"
         ],
@@ -454,8 +490,10 @@
         "id": "access-turn-on",
         "title": "Require the login and document it",
         "description": "Remove the switch, and the tests about it being off. Add the `CORE_UPGRADES` entry with which the coding agent marks all saved tasks in `signals.json`, the new upgrade instructions, and the statements that become wrong then: `SECURITY.md`, `README.md`, the maintainer how-to, agent instructions, the commands in getting started and in the guide for the export, and the changelog. The full documentation is the next step. The guides' sandbox rules allow `auth request`, ask before `serve`, `controller`, `auth request-from`, and `export`, and forbid `recovery`, `auth login`, and `auth logout`. `scripts/check-agents-binary.ts` and `scripts/compare-agent-models.ts` sign in with the link that `serve` prints in a pseudo-terminal. Both make a CLI key that may only read, so that no shell of a role is blocked. This entry raises the Core data version again, after the one of `access-names`, so a workspace that was upgraded in between is upgraded a second time. The sandbox guides and the upgrade instructions say to allow writing in `.atelier/` for the time of an upgrade. The upgrade instructions also say that an admin answers once more whether to trust each project, and that a role of an extension that names no sets starts with \"Edit\". The design is [How you and the CLI sign in](page:solution-sign-in).",
-        "status": "pending",
-        "role": "implementer",
+        "status": "done",
+        "completedAt": "2027-01-01T00:25:29.000Z",
+        "note": "The login is always on. No option of a released program skips it. Carried out outside Atelier, as you asked.",
+        "role": "hyperagentic.implementer",
         "dependsOn": [
           "access-tests-sign-in"
         ],
@@ -477,8 +515,10 @@
         "id": "access-docs",
         "title": "Write the documentation in all four Diátaxis kinds",
         "description": "Comprehensive user and maintainer documentation of sign-in, linked from `docs/README.md`, each page of one kind.\nTutorial: from a first start to inviting a second person who connects an agent; getting started includes signing in.\nHow-to guides: sign in with a terminal and with only an agent; connect your agent, private or shared; invite, limit, and remove people; make, change, and end keys; recover after a lost or leaked key; send or cancel waiting work; reach Atelier from another machine behind a proxy; run in a container and in CI; allow an extension; declare permissions in an extension; plug in SSO; upgrade a workspace.\nReference: commands and options, permissions and sets, kinds of keys and what each can never do, environment variables, files outside the workspace, what each route needs, and the glossary area Access, whose introduction no longer says that the login is not built (`test/support/glossary-page.ts`).\nExplanation: how signing in works, what the login protects and what it does not, built-in agents and their roles, and the Access area in the architecture. The explanation says that an admin who makes a link in somebody's name can act as that person, also with their private agents.\nThe explanation says what of SSO is in Core and what an extension brings, and that with SSO on, only admins still use links. The guides for extension authors say to set `keysEndAt`. The container how-to says to keep the configuration folder on storage that outlives the container, and how to make the value of `ATELIER_SIGNING_KEY`, and `access-storage` defines its format. The extension guide covers `saves`, and that `createAtelier` works without a login. The guide for hosting the web app from a program (`docs/user/how-to/extend-atelier.md`) covers the first sign-in. The how-to for other machines says that an SSH tunnel needs the same port on both ends. The design is [How you and the CLI sign in](page:solution-sign-in).",
-        "status": "pending",
-        "role": "editor",
+        "status": "done",
+        "completedAt": "2027-01-01T00:32:37.000Z",
+        "note": "Carried out outside Atelier, as you asked, so there is no task or list of changed files. The code is in the working tree.",
+        "role": "hyperagentic.editor",
         "dependsOn": [
           "access-turn-on"
         ],
@@ -496,8 +536,10 @@
         "id": "access-review-security",
         "title": "Review the security of the whole login",
         "description": "Try to get around it: routes, WebSockets, extensions, agents, the CLI, and the registry, against the rules of the model and the threat table of the design. The design is [How you and the CLI sign in](page:solution-sign-in).",
-        "status": "pending",
-        "role": "reviewer",
+        "status": "done",
+        "completedAt": "2027-01-01T00:52:36.000Z",
+        "note": "Two reviews found 17 points, and neither found a way in without a key. 13 are fixed with tests. Four needed no change of the code: two follow the approved design, and the pages were corrected. Carried out outside Atelier, as you asked.",
+        "role": "hyperagentic.reviewer",
         "dependsOn": [
           "access-docs"
         ],
@@ -512,8 +554,10 @@
         "id": "access-review-product",
         "title": "Walk through it as a user",
         "description": "In a real browser and terminal: first start, invite, restrict, remove, a built-in agent, and an upgrade. Check clarity of every message and screen, and the code layout. Follow the new tutorial and how-to guides as written. The design is [How you and the CLI sign in](page:solution-sign-in).",
-        "status": "pending",
-        "role": "reviewer",
+        "status": "done",
+        "completedAt": "2027-01-01T01:06:33.000Z",
+        "note": "Tried in a real browser and terminal: first start, invite, restrict, remove, a built-in agent with a simulated model, and an upgrade. Five unclear texts and details are fixed. Carried out outside Atelier, as you asked.",
+        "role": "hyperagentic.reviewer",
         "dependsOn": [
           "access-review-security"
         ],
@@ -533,7 +577,7 @@
         "status": "done",
         "completedAt": "2026-12-29T18:15:11.318Z",
         "note": "Updated the 19 Embedded Playbook glossary records with `Playbook`, `Chains`, `Decisions`, `Plans`, and `Grilling`, adapted `src/testing/glossary-page.ts`, regenerated `docs/user/reference/glossary.md`, and updated the areas table in `docs/maintainers/reference/code-organization.md`. Both `bun test src/docs.test.ts` and `bun run check` pass.",
-        "role": "implementer",
+        "role": "hyperagentic.implementer",
         "dependsOn": [],
         "carriesOut": [
           "problem-code-and-domain"
@@ -595,7 +639,7 @@
         "status": "done",
         "completedAt": "2026-12-29T18:37:52.436Z",
         "note": "Moved `src/testing/` to `test/support/`, the tests of one file next to it, and the spanning tests to `test/`, and added the layer and `model/` I/O check to `test/architecture.test.ts`. The one failing test is fixed: `starts without keys and settings that are not for it` now prints only the variables it checks, so a large shell environment no longer cuts them off. All 701 tests pass.",
-        "role": "implementer",
+        "role": "hyperagentic.implementer",
         "dependsOn": [
           "align-glossary"
         ],
@@ -676,7 +720,7 @@
         "status": "done",
         "completedAt": "2026-12-29T19:00:13.288Z",
         "note": "The web server, the browser app (`web-ui/`, with its four area folders) and the adapters now have their folders, and `protocol/` and `shared/` are new. To keep imports one-way, I moved the route mounting into `web-server/contributor-routes.ts`, the whole of `agents/model.ts` (types and the small functions the browser app uses) to `protocol/agents.ts`, and `navigation.ts` to `shared/`. All 701 tests, typecheck, check, the binary check and the export pass, and the step is committed but not pushed.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "layout",
         "dependsOn": [
           "align-test-layout"
@@ -762,7 +806,7 @@
         "status": "done",
         "completedAt": "2026-12-29T19:11:22.164Z",
         "note": "`infrastructure/agents/` is now split into `controller/` (with `instance/`), `web-server/`, `protocol/`, `adapters/` and `shared/`, and the step is committed but not pushed. The MCP client went to `adapters/mcp/` and the reader of `mcp.json`, which instances use too, to `shared/`. One test, \"a plan step starts with an empty context after the step before it\", is flaky: it failed in both full runs and in 2 of 10 runs of its file, and also in 2 of 10 runs of that file without this change.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "layout",
         "dependsOn": [
           "align-infra-web"
@@ -848,7 +892,7 @@
         "status": "done",
         "completedAt": "2026-12-29T19:16:30.184Z",
         "note": "`src/cli.ts` now only exports, and its code is split into `composition/`, `commands/` and `listener/`, which `code-organization.md` describes with what each may import. I moved `cli-text.ts`, `role-command.ts`, `contributor-command.ts` and the static export to `commands/`, `agent-text.ts` to `shared/`, and the lookup of the built browser app to `adapters/prebuilt-client.ts`. All 702 tests and the other checks pass, and the step is committed but not pushed.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "layout",
         "dependsOn": [
           "align-infra-agents"
@@ -939,7 +983,7 @@
         "status": "done",
         "completedAt": "2026-12-29T22:16:02.513Z",
         "note": "Fixed both review findings: result field options now apply per the task's Playbook, and grouped finish keeps each task's own accepted values. Regression tests added.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "generic",
         "dependsOn": [
           "align-infra-commands"
@@ -1016,7 +1060,7 @@
         "status": "done",
         "completedAt": "2026-12-29T22:16:09.952Z",
         "note": "Removed the unused second names from the awaited record contract and the service, so each thing has one name.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "generic",
         "dependsOn": [
           "align-gen-tasks"
@@ -1067,7 +1111,7 @@
         "status": "done",
         "completedAt": "2026-12-29T22:16:18.200Z",
         "note": "Fixed the three review findings: the sidebar impact badge is back through a Playbook view, search finds archived impact summaries again, and PlanMeasure is exported again.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "generic",
         "dependsOn": [
           "align-gen-awaited"
@@ -1123,7 +1167,7 @@
         "status": "done",
         "completedAt": "2026-12-29T22:44:26.833Z",
         "note": "Clear. Round one found six issues, now fixed. A fresh re-review of the three fix commits and their callers (Gemini 4 Neon) found nothing. Not tried: live controller session, binary build after the fixes.",
-        "role": "reviewer",
+        "role": "hyperagentic.reviewer",
         "dependsOn": [
           "align-gen-measures",
           "align-gen-tasks",
@@ -1186,7 +1230,7 @@
         "status": "done",
         "completedAt": "2026-12-30T00:37:40.272Z",
         "note": "Model area indexes export only named members, and the architecture test now catches inline type imports and rejects export *.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "areas",
         "dependsOn": [
           "align-review-generic"
@@ -1262,7 +1306,7 @@
         "status": "done",
         "completedAt": "2026-12-30T00:37:40.894Z",
         "note": "Signals and agents area indexes export only what is used.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "areas",
         "dependsOn": [
           "align-model-areas"
@@ -1308,7 +1352,7 @@
         "status": "done",
         "completedAt": "2026-12-30T00:37:41.597Z",
         "note": "Workspace and extending area indexes export only what is used. ReadImpact now evaluates impact from the same snapshot and CheckVersions runs the version checks. FilesystemRepository.getSnapshot() no longer includes impact, which the upgrade instructions say.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "areas",
         "dependsOn": [
           "align-app-signals-agents"
@@ -1359,7 +1403,7 @@
         "status": "done",
         "completedAt": "2026-12-29T23:45:40.951Z",
         "note": "AtelierService is removed. Routes get the narrow atelier interface from software-atelier/application, and library callers use createAtelier. Deviation: Atelier has 11 methods, not 10, because the measures editor also needs deleteRecord.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "areas",
         "dependsOn": [
           "align-app-workspace"
@@ -1442,7 +1486,7 @@
         "status": "done",
         "completedAt": "2026-12-30T00:01:26.581Z",
         "note": "The Playbook's rules are in model/ and application/ with areas. The first attempt broke the browser build by reaching node:crypto from the client; it is fixed, and the architecture test now rejects Node built-ins reachable from the browser.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "playbook",
         "dependsOn": [
           "align-atelier-interface"
@@ -1537,7 +1581,7 @@
         "status": "done",
         "completedAt": "2026-12-30T00:13:32.088Z",
         "note": "The Playbook's screens and routes are under infrastructure/ by area. Public exports, route URLs, and data versions are unchanged. A browser comparison of 12 screens on an upgraded copy found the same controls and styles; the archived impact summary sits in another place than before.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "playbook",
         "dependsOn": [
           "align-playbook-core"
@@ -1620,7 +1664,7 @@
         "status": "done",
         "completedAt": "2026-12-30T00:37:42.233Z",
         "note": "Clear. Three findings, fixed and re-reviewed by a fresh agent, which found nothing. Not tried: the full suite, a live browser session of the split screens in the review.",
-        "role": "reviewer",
+        "role": "hyperagentic.reviewer",
         "dependsOn": [
           "align-playbook-screens",
           "align-model-areas",
@@ -1682,7 +1726,7 @@
         "status": "done",
         "completedAt": "2026-12-30T02:31:38.529Z",
         "note": "Review rework: files that a failed extension imports are now tracked, so their fix is noticed. Verified by the controller: typecheck, check, build:client, check:binary, and 613 targeted tests pass.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "web-app",
         "dependsOn": [
           "align-review-areas"
@@ -1750,7 +1794,7 @@
         "status": "done",
         "completedAt": "2026-12-30T01:49:56.054Z",
         "note": "Commands now go through the web app. Without one they stop and say how to start it, apart from the listed exceptions. init can no longer create a second initiative. Verified by the controller: typecheck, check, build:client, check:binary, and 529 targeted tests in 50 files pass.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "web-app",
         "dependsOn": [
           "align-web-app"
@@ -1838,7 +1882,7 @@
         "status": "done",
         "completedAt": "2026-12-30T02:31:39.198Z",
         "note": "Review rework: the listener waits for another copy of the same version; the unfinished-change text, the missing --json file, the serve hint and the sandbox notes are fixed. Same verification.",
-        "role": "engineer",
+        "role": "hyperagentic.engineer",
         "contextGroup": "web-app",
         "dependsOn": [
           "align-commands"
@@ -1894,7 +1938,7 @@
         "status": "done",
         "completedAt": "2026-12-30T02:35:38.132Z",
         "note": "Re-review of the fixes (Opus 5.6, fresh context): every accepted decision about commands and the listener is met. One low gap left: JSX in .js and aliases (#name, tsconfig paths) are not followed for a failed extension. Being fixed or documented with align-docs.",
-        "role": "reviewer",
+        "role": "hyperagentic.reviewer",
         "dependsOn": [
           "align-listener-export",
           "align-web-app"
@@ -1953,7 +1997,7 @@
         "status": "done",
         "completedAt": "2026-12-30T02:44:08.682Z",
         "note": "code-organization.md holds the architecture rules, AGENTS.md is shortened, and the Herdr rules and data format practice are in a new maintainers' how-to. Also closed the review leftovers (imports of a failed extension, hint and doc wording). Verified: typecheck, check, build:client, check:binary, and the full suite (768 tests, 72 files) pass.",
-        "role": "implementer",
+        "role": "hyperagentic.implementer",
         "dependsOn": [
           "align-review-commands"
         ],
@@ -2087,5 +2131,5 @@
     "reportInstruction": "Run each check once in the project, the upgrade and `validate --strict` in a temporary copy, submit the build report with how each measure came out, and tell the user how to upgrade and sign in.",
     "updatedAt": "2026-12-31T17:02:04.172Z"
   },
-  "updatedAt": "2026-12-31T17:02:04.172Z"
+  "updatedAt": "2027-01-01T01:09:32.000Z"
 }

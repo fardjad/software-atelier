@@ -1,3 +1,4 @@
+import type { ActorId } from "../access/index.ts";
 import type { PhaseId, RecordRef } from "../workspace/index.ts";
 
 /** A place that an inbox entry leads to. */
@@ -29,7 +30,10 @@ export interface InboxEntry {
   /** The tasks this entry reports. */
   readonly signalId?: string;
   readonly taskIds?: readonly string[];
+  /** In a snapshot, whether whoever asks has read it. In the file, whether it counts as read for everybody. */
   readonly read: boolean;
+  /** The people who signed in and read it. A snapshot leaves it out. */
+  readonly readBy?: readonly ActorId[];
   readonly createdAt: string;
 }
 

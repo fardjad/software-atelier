@@ -1,4 +1,8 @@
-import type { OwnedOperation } from "../../model/index.ts";
+import {
+  helperToolName,
+  type OwnedOperation,
+  type Role,
+} from "../../model/index.ts";
 
 /**
  * The commands of Core with their actions. The CLI and its help have to know all of them. A
@@ -10,6 +14,7 @@ export const CORE_COMMANDS = {
   listen: [],
   finish: [],
   controller: [],
+  auth: ["login", "request", "request-from", "whoami", "logout"],
   outline: [],
   search: [],
   validate: [],
@@ -88,6 +93,14 @@ const MAX_TOOL_NAME = 64;
 /** The tool for an operation. It starts with the id of its Playbook or extension. */
 export const operationToolName = (operation: OwnedOperation): string =>
   `${operation.playbook ?? "atelier"}_${operation.name}`.replaceAll("-", "_");
+
+/** What is wrong with the tool with which agents ask a role, or null. */
+export function helperToolProblem({ id, answersAgents }: Role): string | null {
+  const name = helperToolName(id);
+  return answersAgents && name.length > MAX_TOOL_NAME
+    ? `The tool for the role "${id}" would be called "${name}", which is longer than ${MAX_TOOL_NAME} characters. Choose a shorter name.`
+    : null;
+}
 
 /** What is wrong with the tool for an operation, or null. */
 export function toolNameProblem(

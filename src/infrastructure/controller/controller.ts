@@ -17,11 +17,11 @@ import {
   MESSAGE_ACTION,
   type Role,
   settingsProblem,
+  shortName,
   type TaskDelivery,
   type UserMessage,
 } from "../../model/index.ts";
 import type { McpConnections, McpEvents } from "../adapters/mcp/connections.ts";
-import type { ProjectTrust } from "../adapters/project-trust.ts";
 import {
   type AgentAction,
   type AgentInstance,
@@ -33,6 +33,7 @@ import {
   type TaskGroup,
 } from "../protocol/agents.ts";
 import type {
+  AnswerCall,
   AskCall,
   AskResult,
   ControllerSetup,
@@ -46,6 +47,7 @@ import type {
   PlaceAnswer,
   PlaceCall,
   RequestUsage,
+  RoleToken,
   SendCall,
   ToInstance,
   UsageEntry,
@@ -60,6 +62,9 @@ import {
   type GitBaseline,
 } from "./git-baseline.ts";
 import type { ModelAccesses } from "./model-access.ts";
+
+/** A token is replaced this long before it ends. */
+const TOKEN_MARGIN_MS = 60_000;
 
 /** The process of an instance, seen from the controller. */
 export interface InstanceProcess {
@@ -205,7 +210,8 @@ export function createController(options: {
   /** Null as long as nothing can run an agent. All tasks then stay with the external agent. */
   readonly startInstance: StartInstance | null;
   readonly access: (setup: ControllerSetup) => ModelAccesses;
-  readonly trust?: (setup: ControllerSetup) => Promise<ProjectTrust>;
+  /** Whether the project brings skills or MCP servers, which need trust. */
+  readonly needsTrust?: (setup: ControllerSetup) => Promise<boolean>;
   readonly servers?: (
     setup: ControllerSetup,
     events: McpEvents,
@@ -224,7 +230,9 @@ export function createController(options: {
   const times = { ...CONTROLLER_TIMES, ...options.times };
   let setup: ControllerSetup | undefined;
   let access: ModelAccesses | undefined;
-  let trust: ProjectTrust | undefined;
+  /** Undefined until somebody looked at the project. */
+  let needsTrust: boolean | undefined;
+  let wasTrusted: boolean | null = null;
   let servers: McpConnections | undefined;
   /** What the last instance that looked for skills could not read. */
   let knownSkills: readonly string[] = [];
@@ -286,7 +294,7 @@ export function createController(options: {
       ]),
     ],
     ...access?.state(),
-    trust: trust?.state() ?? null,
+    trust: trustState(),
     problems: problems(),
     instances: [...instances.values()].map(
       ({
@@ -303,6 +311,12 @@ export function createController(options: {
       }) => seen,
     ),
   });
+
+  const trustState = (): ControllerState["trust"] => {
+    if (!needsTrust || !setup) return null;
+    if (setup.trusted === null) return "asks";
+    return setup.trusted ? "trusted" : "untrusted";
+  };
 
   const publish = () => app.tell("state", state());
   const publishGroup = (work: Work) => app.tell("group", work.group);
@@ -508,7 +522,10 @@ export function createController(options: {
     if (name === "keep") return keep(instance, input as KeepCall);
     if (name === "send") return send(instance, input as SendCall);
     // The person chose or typed this in the console.
-    if (name === "answer") return app.call("answer", input);
+    if (name === "answer") {
+      const own = input as AnswerCall;
+      return app.call("answer", { ...own, instance: instance.id });
+    }
     if (name === "place") {
       if (!work) throw new Error("There is no task to change files for.");
       return place(work, (input ?? {}) as PlaceCall);
@@ -517,16 +534,38 @@ export function createController(options: {
       const { take } = input as { readonly take: boolean };
       return app.call("commit", { instance: instance.id, take });
     }
+    if (name === "shell") {
+      // Without the web app, nobody can say whether the role may.
+      return app.callWhenBack("shell", { roleId: instance.roleId });
+    }
     if (name === "operation" || name === "tool") {
       const result = await app.call(name, {
         ...(input as object),
         messages: work?.messages ?? [],
+        taskIds: work ? taskIdsOf(work) : [],
+        token: await tokenOf(instance.roleId),
         ...(work && !work.sentBy ? { claimId: work.claimId } : {}),
       });
       if (instance.context) noteRevisions(result, instance.context.seen);
       return result;
     }
     throw new Error(`The controller does not know "${name}".`);
+  };
+
+  // --- Who a role is for the web app ---
+
+  const tokens = new Map<string, Promise<RoleToken>>();
+  /** Its process never gets the token. */
+  const tokenOf = async (roleId: string): Promise<string> => {
+    const known = await tokens.get(roleId)?.catch(() => null);
+    if (known && Date.parse(known.expiresAt) - Date.now() > TOKEN_MARGIN_MS) {
+      return known.token;
+    }
+    const next = app.call("roleToken", {
+      roleId,
+    }) as Promise<RoleToken>;
+    tokens.set(roleId, next);
+    return (await next).token;
   };
 
   // --- Large outputs ---
@@ -1134,10 +1173,15 @@ export function createController(options: {
 
   // --- Claims ---
 
+  /** The tasks that work is for. Work that another instance asked for is for those of that one. */
+  const taskIdsOf = ({ sentBy, tasks }: Work): readonly string[] =>
+    sentBy ? taskIdsOf(sentBy.parent) : tasks.map((t) => t.id);
+
   const sendClaim = (instance: Instance) => {
     if (instance.work) {
       instance.process.tell("claim", {
         until: instance.work.claimUntil - times.marginMs,
+        taskIds: taskIdsOf(instance.work),
       });
     }
   };
@@ -1492,8 +1536,11 @@ export function createController(options: {
     }
     const remember = (work: Work) => {
       record(work.group.id, { kind: "user", text });
+      const id = `${work.group.id}.${work.messages.length + 1}`;
+      // The web app knows who typed in this console just now.
+      app.tell("typed", { instance: instance.id, messageId: id });
       work.messages.push({
-        id: `${work.group.id}.${work.messages.length + 1}`,
+        id,
         text,
         at: new Date().toISOString(),
       });
@@ -1554,9 +1601,11 @@ export function createController(options: {
   const isFree = (i: Instance) =>
     !i.work && !i.gone && (i.status === "idle" || i.status === "starting");
 
+  /** Two roles can have the same short name. Then they share the numbers. */
   const newId = (roleId: string) => {
     for (let n = 1; ; n++) {
-      if (!instances.has(`${roleId}-${n}`)) return `${roleId}-${n}`;
+      const id = `${shortName(roleId)}-${n}`;
+      if (!instances.has(id)) return id;
     }
   };
 
@@ -1779,7 +1828,7 @@ export function createController(options: {
       extensionsOf(roleId),
     ]);
 
-  const isTrusted = () => trust?.state() === "trusted";
+  const isTrusted = () => trustState() === "trusted";
 
   /** Loads skills, MCP servers, and instructions again. A working instance does it afterwards. */
   const reload = (instance: Instance) => {
@@ -1795,11 +1844,11 @@ export function createController(options: {
     instance.process.tell("reload", { settings, trusted: isTrusted() });
   };
 
-  const answerTrust = async (trusted: boolean) => {
-    if (!trust?.state()) return;
-    await trust.answer(trusted);
+  /** An admin answered in the browser, and the web app saved it. */
+  const onTrustChange = () => {
+    if (!needsTrust) return;
     log(
-      trusted
+      isTrusted()
         ? "You trust this project. Agents get its skills and MCP servers."
         : "Agents work without the skills and MCP servers of this project.",
     );
@@ -1938,9 +1987,6 @@ export function createController(options: {
         });
         return;
       }
-      case "trust-project":
-        await answerTrust(action.trusted);
-        return;
       case "check-model-access":
         await access?.check(action.roleId);
         return;
@@ -1956,6 +2002,10 @@ export function createController(options: {
       switch (name) {
         case "setup":
           setup = data as ControllerSetup;
+          if (setup.trusted !== wasTrusted) {
+            wasTrusted = setup.trusted;
+            onTrustChange();
+          }
           if (!access) {
             access = options.access(setup);
             access.open(setup.roles.map((a) => a.id)).catch(report);
@@ -1964,18 +2014,20 @@ export function createController(options: {
               onChange: onServersChange,
               onLogin,
             });
-            if (!options.trust) openServers();
+            if (!options.needsTrust) openServers();
             options
-              .trust?.(setup)
+              .needsTrust?.(setup)
               .then((found) => {
-                trust = found;
+                needsTrust = found;
                 openServers();
                 // Nothing waits for the answer, so whoever started before it reloads.
                 for (const instance of instances.values()) reload(instance);
                 publish();
-                if (found.state() === "asks") options.askForTrust?.(cwd);
+                if (trustState() === "asks") options.askForTrust?.(cwd);
               })
               .catch(report);
+          } else {
+            access.refresh(setup.roles.map((a) => a.id)).catch(report);
           }
           findExtensions();
           for (const instance of instances.values()) {
@@ -1993,6 +2045,9 @@ export function createController(options: {
           return;
         case "access":
           onAccessChange();
+          return;
+        case "extensions":
+          access?.refresh(setup?.roles.map((a) => a.id) ?? []).catch(report);
           return;
         case "changed":
           for (const instance of instances.values()) {
@@ -2017,6 +2072,8 @@ export function createController(options: {
       }
     },
     onConnection: (connected) => {
+      // Another controller key can count by the next connection.
+      tokens.clear();
       if (!connected) return;
       saidActive = "";
       publish();

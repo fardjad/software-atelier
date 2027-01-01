@@ -4,8 +4,12 @@ import {
   effectiveSettings,
   type PersonalSettings,
   type RoleCatalog,
+  type RoleLists,
   type RoleSettings,
+  renamedRoles,
+  startingSets,
 } from "../../../model/index.ts";
+import type { RoleHere } from "../../access/index.ts";
 import type { KnownTools, ToolSettings } from "./agent-tools.ts";
 import type { RoleHost } from "./ports/host.ts";
 import type { RoleStore } from "./ports/store.ts";
@@ -18,6 +22,26 @@ export class ManageRoles {
   constructor(ports: { readonly store: RoleStore; readonly host: RoleHost }) {
     this.#store = ports.store;
     this.#host = ports.host;
+  }
+
+  /**
+   * Moves what this machine saved under the names from before roles had namespaces. The coding
+   * agent that upgrades a workspace leaves this to Atelier, and a role of an extension is only
+   * known once that is loaded.
+   */
+  async moveOldNames(): Promise<void> {
+    const { roles } = await this.listRoles();
+    const isOld = async () =>
+      renamedRoles(
+        roles.map((r) => r.id),
+        Object.keys(await this.#store.getPersonalRoleSettings()),
+      );
+    if ((await isOld()).length === 0) return;
+    await this.#store.runExclusive(async () => {
+      for (const { from, to } of await isOld()) {
+        await this.#store.renamePersonalRoleSettings(from, to);
+      }
+    });
   }
 
   /** The settings of every role, with your own choices and where each value comes from. */
@@ -71,7 +95,10 @@ export class ManageRoles {
           ...changed,
         });
       }
-      this.#host.notify("role-settings-updated");
+      this.#host.notify(
+        "role-settings-updated",
+        `Changed the settings of ${next.map(({ id }) => id).join(", ")}`,
+      );
       return this.listRoleSettings();
     });
   }
@@ -118,24 +145,81 @@ export class ManageRoles {
           });
         }
       }
-      this.#host.notify("role-settings-updated");
+      this.#host.notify(
+        "role-settings-updated",
+        `Changed the tools of ${roleIds.join(", ")}`,
+      );
       return this.listRoleSettings();
     });
   }
 
-  /** Saves your own settings. A missing model or thinking level means the shared one. */
+  /**
+   * Saves your own model and thinking level. Without one, the shared one counts. `changeRoleTools`
+   * changes the extensions of Pi.
+   */
   async savePersonalSettings(
     roleId: string,
-    settings: PersonalSettings,
+    settings: Omit<PersonalSettings, "extensionsOn">,
   ): Promise<void> {
     await this.#host.change(async () => {
-      if (!(await this.listRoleSettings())[roleId]) {
-        throw new Error(`There is no role "${roleId}".`);
-      }
+      const role = (await this.listRoleSettings())[roleId];
+      if (!role) throw new Error(`There is no role "${roleId}".`);
+      const { extensionsOn } = role.personal;
       await this.#store.savePersonalRoleSettings(
         roleId,
-        personalSettingsSchema.parse(settings),
+        personalSettingsSchema.parse({
+          ...settings,
+          ...(extensionsOn ? { extensionsOn } : {}),
+        }),
       );
+      this.#host.notify(
+        "role-settings-updated",
+        `Changed their own settings of ${roleId}`,
+      );
+    });
+  }
+
+  /** A role with what its shared file says that it may do. Null if there is none. */
+  async findRole(roleId: string): Promise<RoleHere | null> {
+    const { roles } = await this.listRoles();
+    const role = roles.find((r) => r.id === roleId);
+    if (!role) return null;
+    const { [roleId]: saved } = await this.#store.getSharedRoleSettings();
+    const { lists } = effectiveSettings(role, saved);
+    return {
+      id: role.id,
+      name: role.name,
+      lists,
+      startsWith: startingSets(role),
+    };
+  }
+
+  /** The same for all roles, and whether each one has a shell. */
+  async listRolesHere(): Promise<
+    readonly (RoleHere & { readonly hasShell: boolean })[]
+  > {
+    const { roles } = await this.listRoles();
+    const settings = await this.listRoleSettings();
+    return roles.map((role) => ({
+      id: role.id,
+      name: role.name,
+      lists: settings[role.id]?.lists ?? {},
+      startsWith: startingSets(role),
+      hasShell: settings[role.id]?.settings.shell ?? false,
+    }));
+  }
+
+  /** Changes what a role may do in its shared file. */
+  async changeLists(roleId: string, lists: RoleLists): Promise<void> {
+    await this.#host.change(async () => {
+      const saved = await this.#store.getSharedRoleSettings();
+      const { allow: _allow, block: _block, ...settings } = saved[roleId] ?? {};
+      // A list that is gone has to be named, because the file keeps what is not.
+      await this.#store.saveSharedRoleSettings(roleId, {
+        ...settings,
+        allow: lists.allow,
+        block: lists.block?.length ? lists.block : undefined,
+      });
       this.#host.notify("role-settings-updated");
     });
   }

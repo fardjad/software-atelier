@@ -25,5 +25,5 @@
   "signalId": "sig-15b452a6",
   "resolutionNote": "Replaced ad-hoc backtick-only `withCode` and plain-text interpolation in `src/playbooks/hyperagentic/client.tsx` and `src/infrastructure/web/client/components/PageCard.tsx` with `RecordText` (extended with `xs`, `note`, and `muted` variants) and `MarkdownViewer inline`, so all plan, step, review, report, question, and page summary fields render full Markdown. Added a rendering test in `src/plan-page.test.ts`; `bun test src/plan-page.test.ts` (11/11), `bun run typecheck`, `bun run check`, and `http://localhost:4173` (200) all pass.",
   "resolvedAt": "2026-12-28T22:04:44.668Z",
-  "handledBy": "implementer"
+  "handledBy": "hyperagentic.implementer"
 }

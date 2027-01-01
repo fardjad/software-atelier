@@ -7,7 +7,6 @@ import { z } from "zod";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { PlaybookServerContext } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import {
   applyMarkdownPatches,
   type PlaybookBundle,
@@ -18,6 +17,7 @@ import {
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { appOfSam } from "./support/web-app.ts";
 
 async function makeTempWorkspace(
   bundles: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
@@ -184,6 +184,24 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(wrong).toEqual([]);
   });
 
+  test("only the files that ask first import code of a user", async () => {
+    const root = join(import.meta.dir, "../src");
+    const importing: string[] = [];
+    for (const path of await listTsFilesRecursive(root)) {
+      if (/\.test\.tsx?$/.test(path)) continue;
+      const code = await Bun.file(path).text();
+      // The path of every other import is written out, so it is code of Atelier.
+      if (/(?<![\w.#])(?:import|require)\(\s*(?!["'\s])/.test(code)) {
+        importing.push(relative(root, path));
+      }
+    }
+    expect(importing.sort()).toEqual([
+      "infrastructure/adapters/extensions/run-allowed-code.ts",
+      // The bundle that the web app made from allowed code.
+      "infrastructure/web-ui/main.tsx",
+    ]);
+  });
+
   test("only composition/ imports a program", async () => {
     const root = "src/infrastructure/";
     // The longer folder first, because instances are not part of the controller.
@@ -248,13 +266,14 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         /adapters\/(persistence|docs|changes|handoff|extensions)\//.test(path),
       ),
     ).toEqual([]);
-    // Besides the file that `--json` names, only these read files.
+    // Besides the file that `--json` names, only these read files: the code of Atelier, and the
+    // address of the web app.
     expect(
       [...sending]
         .filter(([, builtins]) => builtins.some((b) => /\bfs\b/.test(b)))
         .map(([path]) => path.slice(infrastructure.length))
         .sort(),
-    ).toEqual(["shared/code-version.ts"]);
+    ).toEqual(["shared/code-version.ts", "shared/web-app.ts"]);
 
     // The listener and `export` ask the web app, and load nothing that opens the workspace. The
     // only files that they read are the address of the web app and the code of Atelier.
@@ -549,7 +568,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
   test("the areas of model/ follow the arrows, and import each other through index.ts", async () => {
     const root = "src/model";
     // An area may import the ones before it.
-    const areas = ["workspace", "signals", "agents", "extending"];
+    const areas = ["access", "workspace", "signals", "agents", "extending"];
     const entries = await readdir(root);
     expect(entries.sort()).toEqual([...areas, "index.ts"].sort());
     const wrong: string[] = [];
@@ -574,7 +593,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
   test("the areas of application/ follow the arrows through index.ts, and a use case keeps its ports to itself", async () => {
     const root = "src/application";
     // An area may import the ones before it.
-    const areas = ["workspace", "signals", "agents", "extending"];
+    const areas = ["access", "workspace", "signals", "agents", "extending"];
     expect((await readdir(root)).sort()).toEqual([...areas, "index.ts"].sort());
     const wrong: string[] = [];
     for (const path of await listTsFilesRecursive("src")) {
@@ -763,7 +782,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
 
       // Its own route is below the initiative.
       const { id } = await useCases.manageInitiatives.getInitiative();
-      const { app } = await createAtelierAppWithExtensions({
+      const { app } = await appOfSam({
         useCases,
         events,
         workspaceDir: dir,

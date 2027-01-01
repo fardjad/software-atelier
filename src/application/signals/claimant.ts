@@ -1,5 +1,7 @@
 /** Who asks for work. Claiming takes it, and routing decides what it gets. */
 
+import type { ActorRef } from "../../model/index.ts";
+
 /** Optional warm-context affinity filter for claiming compatible tasks in the same series. */
 export interface TaskAffinity {
   readonly series: string;
@@ -7,8 +9,13 @@ export interface TaskAffinity {
   readonly afterOriginId?: string;
 }
 
+interface HasKey {
+  /** Whose key asks. Missing without a login. */
+  readonly actor?: ActorRef;
+}
+
 /** An instance of a built-in agent that asks for work. */
-export interface InstanceClaimant {
+export interface InstanceClaimant extends HasKey {
   readonly agent: string;
   readonly instance: string;
   readonly initiativeId: string;
@@ -21,7 +28,7 @@ export interface InstanceClaimant {
 }
 
 /** An agent of the user that asks for work with its listener. */
-export interface ExternalClaimant {
+export interface ExternalClaimant extends HasKey {
   readonly external: true;
   readonly initiativeId: string;
   readonly agent: string;

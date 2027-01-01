@@ -1,12 +1,10 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import {
   PhaseOutline,
   type PhaseOutlineProps,
@@ -27,9 +25,12 @@ import {
 } from "../src/playbooks/hyperagentic/model/grilling/index.ts";
 import type { PlanStep } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 import { PLAYBOOK_ID } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
+import type { UseCases } from "./support/atelier.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { signInBrowser } from "./support/signed-in-browser.ts";
+import { appOfSam } from "./support/web-app.ts";
 
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+beforeAll(signInBrowser);
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -42,13 +43,9 @@ async function setup(pageType = "note") {
   const dir = await mkdtemp(join(tmpdir(), "atelier-grilling-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-    { origin: "browser" },
-  );
+  const useCases = openAsSam(dir, events, { origin: "browser" });
   await useCases.manageInitiatives.createInitiative({ title: "A" });
-  const { app } = await createAtelierAppWithExtensions({
+  const { app } = await appOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -696,7 +693,7 @@ test("the grilling box renders all four states, tracks reordered steps, hides bu
     id,
     title,
     description: title,
-    role: "implementer",
+    role: "hyperagentic.implementer",
     status: "pending",
     acceptance: ["Done"],
     dependsOn: [],

@@ -1,74 +1,146 @@
+/** The files of the browser app: those of Atelier, and the bundle of the extensions. */
 import { watch } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildClient } from "../adapters/build-client.ts";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
 import type { EventBus } from "../adapters/events/event-bus.ts";
 import {
-  buildStandaloneExtensions,
-  type StandaloneExtensionBundle,
-} from "../adapters/extensions/standalone-extension-builder.ts";
-import { discoverWorkspaceExtensions } from "../adapters/extensions/workspace-extensions.ts";
+  type ExtensionBundle,
+  keepExtensionBundle,
+} from "../adapters/extensions/browser-bundle.ts";
+import { reportExtensionFailure } from "../adapters/extensions/workspace-extensions.ts";
 import {
   hasClient,
   prebuiltAssetsDir,
   skillRoot,
 } from "../adapters/prebuilt-client.ts";
+import type { ExtensionApprovals } from "../shared/extension-approvals.ts";
 
-const selfDevAssetsDir = join(skillRoot, ".tmp");
+const CLIENT_FILES = ["client.js", "client.js.map", "styles.css"] as const;
+type ClientFile = (typeof CLIENT_FILES)[number];
 
-export function defaultClientAssetsDir(): string {
-  return hasClient(prebuiltAssetsDir) ? prebuiltAssetsDir : selfDevAssetsDir;
+/** The browser code of Atelier itself, which is the same for every workspace. */
+export type ClientFiles = Readonly<Partial<Record<ClientFile, string>>>;
+
+async function filesIn(dir: string): Promise<ClientFiles> {
+  const files: Partial<Record<ClientFile, string>> = {};
+  for (const name of CLIENT_FILES) {
+    const file = Bun.file(join(dir, name));
+    if (await file.exists()) files[name] = await file.text();
+  }
+  return files;
 }
 
-/** What the server currently serves to the browser. Rebuilds replace the values in place. */
+/** Builds in a folder of its own and keeps the result in memory. */
+async function buildFiles(production: boolean): Promise<ClientFiles> {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-client-"));
+  try {
+    await buildClient({ outDir: dir, production });
+    return await filesIn(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** What came with the program, or a new build if there is nothing, as in a new clone. */
+export async function clientFiles(production: boolean): Promise<ClientFiles> {
+  const embedded = getEmbeddedAssets();
+  if (embedded) {
+    return {
+      "client.js": embedded.clientJs,
+      "client.js.map": embedded.clientSourceMap,
+      "styles.css": embedded.stylesCss,
+    };
+  }
+  return hasClient(prebuiltAssetsDir)
+    ? filesIn(prebuiltAssetsDir)
+    : buildFiles(production);
+}
+
+/** What the server gives to the browser. The first question builds it. */
 export interface ClientAssets {
-  dir: string;
-  extensions: StandaloneExtensionBundle | null;
-  /** Fingerprint of a client built by this server, or null for a prebuilt one. */
-  version: string | null;
+  readonly files: () => Promise<ClientFiles>;
+  readonly extensions: () => Promise<ExtensionBundle | null>;
+  /** Changes with the code, so that an open tab knows when to reload. */
+  readonly version: () => string | null;
+  /** Builds what changed. True if the browser gets something else now. */
+  readonly refresh: () => Promise<boolean>;
 }
 
 export interface ClientAssetsOptions {
   readonly workspaceDir: string;
   readonly selfDev: boolean;
+  /** Has the files of Atelier already. Then nothing is built, also not for extensions. */
   readonly assetsDir?: string;
+  readonly approvals: ExtensionApprovals;
 }
 
-async function build(options: ClientAssetsOptions): Promise<ClientAssets> {
-  const { workspaceDir, selfDev } = options;
-  const embedded = getEmbeddedAssets();
-  if (embedded) {
-    const extensions = await buildStandaloneExtensions({
-      workspaceDir,
-      tailwindThemeCss: embedded.tailwindThemeCss,
-      tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
-      production: true,
-    });
-    const version = extensions
-      ? String(Bun.hash(extensions.js + extensions.css))
-      : null;
-    return { dir: defaultClientAssetsDir(), extensions, version };
-  }
+const rebuildsItself = ({ selfDev, assetsDir }: ClientAssetsOptions) =>
+  selfDev && !assetsDir && !getEmbeddedAssets();
 
-  const hasExtensions =
-    discoverWorkspaceExtensions(workspaceDir).clientModules.length > 0;
-  if (!selfDev && !hasExtensions && hasClient(prebuiltAssetsDir)) {
-    return { dir: prebuiltAssetsDir, extensions: null, version: null };
-  }
-  const dir = selfDev
-    ? selfDevAssetsDir
-    : join(workspaceDir, ".local/client-cache");
-  await buildClient({ workspaceDir, outDir: dir });
-  const [js, css] = await Promise.all(
-    ["client.js", "styles.css"].map((name) => Bun.file(join(dir, name)).text()),
+export function createClientAssets(
+  options: ClientAssetsOptions,
+  /** Whether the code of Atelier changed since the last build. */
+  sourceChanged = () => false,
+): ClientAssets {
+  const { workspaceDir, selfDev, assetsDir, approvals } = options;
+  const bundleFor = keepExtensionBundle(
+    { workspaceDir, approvals, production: !selfDev },
+    reportExtensionFailure,
   );
-  return { dir, extensions: null, version: String(Bun.hash(`${js}${css}`)) };
+  let files: ClientFiles | undefined;
+  let extensions: ExtensionBundle | null = null;
+  let version: string | null = null;
+
+  const build = async (): Promise<boolean> => {
+    if (assetsDir) {
+      files ??= await filesIn(assetsDir);
+      return false;
+    }
+    if (rebuildsItself(options)) {
+      if (!files || sourceChanged()) files = await buildFiles(false);
+    } else {
+      files ??= await clientFiles(true);
+    }
+    extensions = await bundleFor(files["client.js"] ?? "");
+    const parts = [
+      files["client.js"],
+      files["styles.css"],
+      extensions?.js,
+      extensions?.css,
+    ];
+    const next = String(Bun.hash(parts.join("\0")));
+    const changed = next !== version;
+    version = next;
+    return changed;
+  };
+
+  let last: Promise<boolean> | undefined;
+  const refresh = (): Promise<boolean> => {
+    // One after the other. A broken edit keeps what worked, so a page survives until it is fixed.
+    last = (last ?? Promise.resolve(false)).then(build).catch((err) => {
+      console.error("[atelier] client build failed:", err);
+      return false;
+    });
+    return last;
+  };
+  return {
+    files: async () => {
+      await (last ?? refresh());
+      return files ?? {};
+    },
+    extensions: async () => {
+      await (last ?? refresh());
+      return extensions;
+    },
+    version: () => version,
+    refresh,
+  };
 }
 
-/**
- * Builds the client when the workspace or `--self-dev` needs its own build. `rebuild` waits for a
- * short pause in edits, then builds again and tells the browser to reload if the result changed.
- */
+/** Builds again shortly after an edit, and tells the browser to reload if something changed. */
 export async function createLiveClientAssets(
   options: ClientAssetsOptions,
   events: EventBus,
@@ -77,56 +149,40 @@ export async function createLiveClientAssets(
   readonly rebuild: (file: string) => void;
   readonly close: () => void;
 }> {
-  const assets: ClientAssets = {
-    dir: options.assetsDir ?? defaultClientAssetsDir(),
-    extensions: null,
-    version: null,
-  };
-  if (options.assetsDir) {
-    return { assets, rebuild: () => {}, close: () => {} };
-  }
-
-  // A broken edit keeps the last working client, so the page survives until the next save.
-  const refresh = async (): Promise<boolean> => {
-    try {
-      const next = await build(options);
-      const changed =
-        next.version !== assets.version || next.dir !== assets.dir;
-      Object.assign(assets, next);
-      return changed;
-    } catch (err) {
-      console.error("[atelier] client build failed:", err);
-      return false;
-    }
-  };
-  await refresh();
+  // Earlier versions kept builds there. Nothing reads them any more.
+  const oldBuilds = join(options.workspaceDir, ".local", "client-cache");
+  await rm(oldBuilds, { recursive: true, force: true });
+  let edited = false;
+  const assets = createClientAssets(options, () => {
+    const was = edited;
+    edited = false;
+    return was;
+  });
+  await assets.refresh();
 
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let queue = Promise.resolve();
   let closed = false;
   const rebuild = (file: string) => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      queue = queue.then(async () => {
-        if (closed || !(await refresh()) || closed) return;
-        events.publish({
-          type: "hmr-reload",
-          at: new Date().toISOString(),
-          file,
-        });
+    timer = setTimeout(async () => {
+      if (closed || !(await assets.refresh()) || closed) return;
+      events.publish({
+        type: "hmr-reload",
+        at: new Date().toISOString(),
+        file,
       });
     }, 120);
   };
 
   // Self-dev watches all of `src` because the client also uses the shared model and Playbooks.
-  const sourceWatcher =
-    options.selfDev && !getEmbeddedAssets()
-      ? watch(join(skillRoot, "src"), { recursive: true }, (_event, file) => {
-          if (file && /\.(tsx?|css)$/.test(file) && !/\.test\.ts$/.test(file)) {
-            rebuild(file);
-          }
-        })
-      : null;
+  const sourceWatcher = rebuildsItself(options)
+    ? watch(join(skillRoot, "src"), { recursive: true }, (_event, file) => {
+        if (file && /\.(tsx?|css)$/.test(file) && !/\.test\.ts$/.test(file)) {
+          edited = true;
+          rebuild(file);
+        }
+      })
+    : null;
   sourceWatcher?.on("error", (err) => {
     console.error("[atelier] automatic client rebuilds stopped:", err);
   });

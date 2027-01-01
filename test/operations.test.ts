@@ -6,7 +6,9 @@ import { PlaybookRegistry } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import { openAsSam } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
@@ -85,7 +87,7 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
 async function cli(dir: string, ...args: readonly string[]) {
   await webAppFor(dir);
   const proc = Bun.spawn(
-    [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
+    [process.execPath, ...testProgram(...args, "--workspace", dir)],
     { stdout: "pipe", stderr: "pipe" },
   );
   const [stdout, stderr, code] = await Promise.all([
@@ -162,6 +164,8 @@ test("a Playbook offers its operations only to initiatives that use it", () => {
   });
   const bundle = (id: string, name: string, extendsPlaybookId?: string) => ({
     ...builtin,
+    // The rules for its roles are there already.
+    roles: {},
     manifest: {
       ...builtin.manifest,
       id,
@@ -604,10 +608,7 @@ test("the example in the extension guide works", async () => {
     review: new Bun.Transpiler({ loader: "ts" }).transformSync(code ?? ""),
   });
   const page = { slug: "a", phase: "discuss", title: "A", summary: "" };
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-  );
+  const useCases = openAsSam(dir, new InMemoryEventBus());
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   const { revision } = await useCases.savePage.upsertPage({
     ...page,

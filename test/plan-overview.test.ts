@@ -19,6 +19,7 @@ import {
   setUpAgents,
   until,
 } from "./support/agent-harness.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { finishCall } from "./support/model-service.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
@@ -262,11 +263,14 @@ describe("the work of others", () => {
 async function share(options: { readonly reportInstruction?: string } = {}) {
   const web = await setUpAgents();
   const { user, initiativeId } = web;
-  await user.manageRoles.changeSharedSettings(["reviewer"], () => ({
-    model: "a/model",
-    min: 0,
-    max: 1,
-  }));
+  await user.manageRoles.changeSharedSettings(
+    ["hyperagentic.reviewer"],
+    () => ({
+      model: "a/model",
+      min: 0,
+      max: 1,
+    }),
+  );
   await user.saveRecord.upsertRecord("plan", {
     title: "P",
     ...options,
@@ -274,18 +278,28 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
       {
         id: "a",
         title: "First",
-        role: "implementer",
+        role: "hyperagentic.implementer",
         acceptance: ["`bun test` passes", "It is documented"],
       },
-      { id: "b", title: "Second", role: "implementer", dependsOn: ["a"] },
-      { id: "r", title: "Review", role: "reviewer", dependsOn: ["b"] },
-      { id: "d", title: "Docs", role: "editor", dependsOn: ["r"] },
+      {
+        id: "b",
+        title: "Second",
+        role: "hyperagentic.implementer",
+        dependsOn: ["a"],
+      },
+      {
+        id: "r",
+        title: "Review",
+        role: "hyperagentic.reviewer",
+        dependsOn: ["b"],
+      },
+      { id: "d", title: "Docs", role: "hyperagentic.editor", dependsOn: ["r"] },
     ],
     checks: [{ id: "tests", description: "All tests", command: "bun test" }],
   });
   const post = async (path: string, body: object = {}) =>
     (
-      await fetch(
+      await web.fetch(
         `${web.url()}/api/initiatives/${initiativeId}/playbooks/hyperagentic/${path}`,
         {
           method: "POST",
@@ -349,7 +363,7 @@ describe("a plan that several agents share", () => {
     // The steps after it are skipped, and nothing is left to do.
     await plan.end("b", "failed");
     const editor = await plan.reporting();
-    expect(editor.setup.role.id).toBe("editor");
+    expect(editor.setup.role.id).toBe("hyperagentic.editor");
     expect(editor.prompt()).toContain("- tests: All tests (`bun test`)");
     expect(editor.prompt()).toContain("Say what it cost.");
     expect((await plan.steps()).r?.status).toBe("pending");
@@ -456,11 +470,13 @@ describe("a plan that several agents share", () => {
     const finish = async (check: string) => {
       const run = Bun.spawn(
         [
-          ...[process.execPath, "src/bin.ts", "finish"],
-          work.tasks[0]?.id ?? "",
-          ...["--claim", work.signal.claimId ?? "", "--as", "done"],
-          ...["--summary", "Did it", "--check", check],
-          ...["--workspace", join(project, ".atelier")],
+          process.execPath,
+          ...testProgram(
+            ...["finish", work.tasks[0]?.id ?? ""],
+            ...["--claim", work.signal.claimId ?? "", "--as", "done"],
+            ...["--summary", "Did it", "--check", check],
+            ...["--workspace", join(project, ".atelier")],
+          ),
         ],
         { stdout: "pipe", stderr: "pipe" },
       );
@@ -516,7 +532,7 @@ describe("a plan that several agents share", () => {
     expect(await plan.post("plan/steps/b/send-back")).toBe(400);
     expect(await plan.post("plan/steps/r/send-back")).toBe(201);
     const again = await plan.doing("a");
-    expect(again.setup.role.id).toBe("implementer");
+    expect(again.setup.role.id).toBe("hyperagentic.implementer");
     expect(again.prompt()).toContain("The total is wrong for 0.");
     // The step in between is still done, but the review waits for the one that is fixed.
     const { a, b, r } = await plan.steps();
@@ -702,9 +718,9 @@ describe("a plan that several agents share", () => {
     await plan.user.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: [
-        { id: "a", title: "First", role: "implementer" },
-        { id: "b", title: "Second", role: "implementer" },
-        { id: "r", title: "Review", role: "reviewer" },
+        { id: "a", title: "First", role: "hyperagentic.implementer" },
+        { id: "b", title: "Second", role: "hyperagentic.implementer" },
+        { id: "r", title: "Review", role: "hyperagentic.reviewer" },
       ],
     });
     await plan.post("plan/execute");
@@ -755,7 +771,7 @@ test("only one agent commits at a time, and only the files of its task", async (
     await git(web.project, ...args);
   }
   await web.user.manageRoles.changeSharedSettings(
-    ["assistant", "editor"],
+    ["assistant", "hyperagentic.editor"],
     () => ({
       model: "a/model",
       shell: true,
@@ -766,7 +782,7 @@ test("only one agent commits at a time, and only the files of its task", async (
   await git(web.project, "add", "mine.txt");
   web.connect(SLOWER, accessTo(useCases.address), await realInstances());
   const both = [
-    await web.comment("Do one", "goals", "editor"),
+    await web.comment("Do one", "goals", "hyperagentic.editor"),
     await web.comment("Do two", "costs", "assistant"),
   ];
   await untilDone(web, both);

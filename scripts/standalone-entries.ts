@@ -28,8 +28,10 @@ export interface StandaloneEntries {
 
 export async function writeStandaloneEntries(
   repoRoot: string,
+  /** For a program that is not released. `machine` is code that uses `trial-machine.ts`. */
+  trial?: { readonly name: string; readonly machine: string },
 ): Promise<StandaloneEntries> {
-  const root = join(repoRoot, ".tmp", "standalone");
+  const root = join(repoRoot, ".tmp", trial?.name ?? "standalone");
   await rm(root, { recursive: true, force: true });
   const write = async (name: string, lines: readonly string[]) => {
     const path = join(root, name);
@@ -82,6 +84,9 @@ export async function writeStandaloneEntries(
     `import { startCli } from "repo:src/cli.ts";`,
     `import { setEmbeddedAssets } from "repo:src/infrastructure/adapters/embedded-assets.ts";`,
     `import { EMBEDDED_PLAYBOOK_BUNDLES } from "repo:src/playbooks/index.ts";`,
+    ...(trial
+      ? [`import { trialMachine } from "repo:scripts/trial-machine.ts";`]
+      : []),
     ...files.map(
       ({ source }, i) =>
         `import f${i} from "repo:${source}" with { type: "file" };`,
@@ -96,7 +101,7 @@ export async function writeStandaloneEntries(
     ...files.map(({ target }, i) => `    ${JSON.stringify(target)}: f${i},`),
     `  },`,
     `});`,
-    `await startCli(Bun.argv.slice(2), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES });`,
+    `await startCli(Bun.argv.slice(2), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES${trial ? `, machine: ${trial.machine}` : ""} });`,
   ]);
   const entry = await write("entry.ts", [
     `import { INSTANCE_ARGUMENT } from "repo:src/infrastructure/adapters/embedded-assets.ts";`,

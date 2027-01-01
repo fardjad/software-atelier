@@ -17,6 +17,8 @@ const LOADING: AgentsState = {
   ...EMPTY_CONTROLLER_STATE,
   connected: true,
   roles: [],
+  roleAccess: {},
+  permissionCatalog: null,
   settings: {},
   personal: {},
   skills: [],

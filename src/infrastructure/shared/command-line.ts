@@ -1,6 +1,10 @@
 /** What `composition/`, the commands, and the listener share about the command line. */
 import { resolve } from "node:path";
-import type { ExternalAgent, SignalTarget } from "../../model/index.ts";
+import {
+  commandNameOf,
+  type ExternalAgent,
+  type SignalTarget,
+} from "../../model/index.ts";
 import { shellQuote } from "./shell-quote.ts";
 
 export function resolveWorkspaceDir(flag?: string): string {
@@ -18,11 +22,12 @@ export function listenAgainCommand(
   const targetPart = only ? ` --target ${only}` : "";
   const agentPart = agent
     ? [
-        ` --agent ${agent.id}`,
-        ...(agent.name === agent.id
+        ` --agent ${commandNameOf(agent.id)}`,
+        ...(agent.name === commandNameOf(agent.id)
           ? []
           : [` --name ${shellQuote(agent.name)}`]),
         ...(agent.roles ?? []).map((r) => ` --role ${r}`),
+        ...(agent.shared ? [" --shared"] : []),
       ].join("")
     : " --agent <your-name>";
   return `atelier listen${agentPart} --initiative ${initiativeId ?? "<id>"} --workspace ${shellQuote(wsArg)}${targetPart} --once`;

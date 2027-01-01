@@ -2,12 +2,16 @@
 import { Copy } from "lucide-react";
 import { useState } from "react";
 import {
+  commandNameOf,
   EXTERNAL_AGENT_ID,
   externalAgentIdFrom,
 } from "../../../model/agents/index.ts";
 import type { ClientSnapshot } from "../api.ts";
 import { connectPrompt } from "./connect-prompt.ts";
+import { isOwnAgent } from "./external-agent-names.ts";
+import { PlaceChoice } from "./PlaceChoice.tsx";
 import { RoleChoice } from "./RoleChoice.tsx";
+import { SharedChoice } from "./SharedChoice.tsx";
 
 export function ConnectAgent({
   snapshot,
@@ -16,11 +20,14 @@ export function ConnectAgent({
 }) {
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<readonly string[]>([]);
+  const [shared, setShared] = useState(false);
   const [copied, setCopied] = useState("");
   const all = snapshot.agents?.catalog.roles ?? [];
   const id = externalAgentIdFrom(name);
   const builtIn = snapshot.agents?.catalog.roles.some((a) => a.id === id);
-  const same = snapshot.agents?.external.find((a) => a.id === id);
+  const same = snapshot.agents?.external.find(
+    (a) => commandNameOf(a.id) === id && isOwnAgent(a),
+  );
   const isUsable = EXTERNAL_AGENT_ID.test(id) && !builtIn;
   const note = builtIn
     ? "This is the name of a role. Choose another one."
@@ -29,6 +36,10 @@ export function ConnectAgent({
       : same
         ? `${same.name} is connected already. Two sessions with one name count as one agent.`
         : null;
+  const { publicAddress, workspaceDir = ".atelier" } = snapshot;
+  const [isElsewhere, setIsElsewhere] = useState(
+    publicAddress === window.location.origin,
+  );
   const prompt = connectPrompt({
     name,
     roles: all.filter((r) => chosen.includes(r.id)),
@@ -36,8 +47,10 @@ export function ConnectAgent({
       id: snapshot.initiative.id,
       title: snapshot.initiative.title,
     },
-    workspaceDir: snapshot.workspaceDir ?? ".atelier",
-    url: window.location.origin,
+    ...(publicAddress && isElsewhere
+      ? { url: publicAddress }
+      : { url: window.location.origin, workspaceDir }),
+    shared,
   });
   return (
     <details
@@ -69,7 +82,11 @@ export function ConnectAgent({
             </p>
           )}
         </div>
+        {publicAddress && (
+          <PlaceChoice value={isElsewhere} onChange={setIsElsewhere} />
+        )}
         <RoleChoice snapshot={snapshot} value={chosen} onChange={setChosen} />
+        <SharedChoice value={shared} onChange={setShared} />
         {isUsable && (
           <>
             <pre className="at-subtle max-h-80 overflow-auto border p-2 font-mono text-xs break-words whitespace-pre-wrap">

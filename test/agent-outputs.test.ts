@@ -74,15 +74,21 @@ async function run(
     return finishCall(request.taskIds);
   });
   const web = await setUpAgents();
-  await web.user.manageRoles.changeSharedSettings(["researcher"], () => ({
-    model: "a/model",
-  }));
-  await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
-    model: "a/model",
-    min: 0,
-    max: 1,
-    ...settings,
-  }));
+  await web.user.manageRoles.changeSharedSettings(
+    ["hyperagentic.researcher"],
+    () => ({
+      model: "a/model",
+    }),
+  );
+  await web.user.manageRoles.changeSharedSettings(
+    ["hyperagentic.editor"],
+    () => ({
+      model: "a/model",
+      min: 0,
+      max: 1,
+      ...settings,
+    }),
+  );
   for (const [name, text] of Object.entries(files)) {
     await Bun.write(join(web.project, name), text);
   }
@@ -376,7 +382,7 @@ async function playOutputs() {
       target: { kind: "page", id: "goals" },
       body,
       author: "human",
-      agent: "editor",
+      agent: "hyperagentic.editor",
     });
   }
   const signal = await web.user.comments.sendQueuedComments();
@@ -479,10 +485,13 @@ test("a changed limit applies to the next task without a restart", async () => {
   await run_.finish();
 
   // Empty fields are the defaults again.
-  await run_.user.manageRoles.changeSharedSettings(["editor"], () => ({
-    outputLines: null,
-    outputShownLines: null,
-  }));
+  await run_.user.manageRoles.changeSharedSettings(
+    ["hyperagentic.editor"],
+    () => ({
+      outputLines: null,
+      outputShownLines: null,
+    }),
+  );
   await until("the instance has them", () => run_.told.includes("reload"));
   const sent = await run_.comment("Look again");
   await until(

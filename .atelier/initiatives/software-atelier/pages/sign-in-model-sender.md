@@ -10,10 +10,10 @@ dependsOn:
 title: Senders and names
 summary: Who waiting work comes from, when it waits, and which models record who
   did something.
-updatedAt: 2026-12-31T16:39:14.334Z
+updatedAt: 2027-01-01T01:08:55.931Z
 ---
 
-Part of [keys, people, and permissions](page:sign-in-model). It covers who work comes from, and the names that Atelier saves. Your choices are in [How you and the CLI sign in](page:solution-sign-in).
+Part of [keys, people, and permissions](page:sign-in-model). It covers who work comes from, and the names that Atelier saves. All of it is built. Your choices are in [How you and the CLI sign in](page:solution-sign-in).
 
 ## Schema
 
@@ -96,4 +96,6 @@ A task may go to an external agent only if every person in its sender is the own
 
 1. A sender is never taken from what a client says about itself.
 2. A task never runs for a sender who may not send work at the time it is claimed.
-3. The mark `beforeLogin` is set during the upgrade, and copied only to follow-ups of marked work. For a private agent, such work counts as sent by the person whom the printed link signs in.
+3. Comments go out only as the sender saw them: the browser sends the words that it shows, and if somebody changed them since then, nothing is sent.
+4. What somebody types in a console counts as theirs for 60 seconds, so an answer that comes later names nobody.
+5. The mark `beforeLogin` is set during the upgrade, and copied only to follow-ups of marked work. For a private agent, such work counts as sent by the person whom the printed link signs in.

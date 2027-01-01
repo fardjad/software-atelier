@@ -1,7 +1,8 @@
 import { Flame } from "lucide-react";
-import type {
-  BlockRenderProps,
-  PlaybookViewsSpec,
+import {
+  type BlockRenderProps,
+  mayDo,
+  type PlaybookViewsSpec,
 } from "../../../../../client.ts";
 import { QuestionCardList } from "../decisions/questions.tsx";
 import { GrillDialog, GrillPhaseDialog } from "./grilling-status.tsx";
@@ -25,6 +26,7 @@ export function GrillingTreeBlock(props: BlockRenderProps) {
 export const grillingActions: NonNullable<
   PlaybookViewsSpec["contextActions"]
 > = ({ scope, snapshot, onReload, openDialog }) => {
+  if (!mayDo("send-work")) return [];
   if (scope.kind === "phase") {
     const pbPhase = snapshot.playbook.phases.find((p) => p.id === scope.phase);
     const phaseLabel = pbPhase?.label ?? scope.label;

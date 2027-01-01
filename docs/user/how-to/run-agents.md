@@ -7,7 +7,7 @@ You can still use your own coding agent, also together with the built-in ones. S
 ## Start the agents
 
 1. Start the web app in your project with `atelier serve`.
-2. Open **Agents** in the sidebar. It shows the command that starts the controller for the open initiative, such as `atelier controller --initiative payment-api`. Run it in a second terminal and leave it running.
+2. Open **Agents** in the sidebar. It shows the command that starts the controller for the open initiative, such as `atelier controller --initiative payment-api`. Run it in a second terminal and leave it running. The first time, it prints a code. Type it at `/allow`, as [described below](#allow-the-controller).
 3. Open **Agents > Connections** and enter your key. OpenRouter has a separate address for the EU. Atelier keeps the key in the password store of your system.
 4. Open **Agents > Settings** and choose a model for each role that you want to use. The list shows the price for a million tokens of input and output, and the score for intelligence. Below your choice, you also see the price for large requests, and whether the service keeps prompts. A role without a model does nothing, and its tasks wait. **Agents > Instances** says so too.
 
@@ -15,9 +15,24 @@ The controller finds the web app for its workspace, even if Atelier is also runn
 
 Then write a comment on a page and send it. Under **Agents**, you see who works on it, and the result appears at your comment. If you press Ctrl+C in the terminal of the controller, unfinished tasks are available again.
 
+### Start the controller without a terminal
+
+You can ask your coding agent to run the command for you. The controller runs with your rights and starts other agents, so set your agent up to [ask you first](#let-atelier-through-a-sandbox). It has to keep the command running in the background. Your agent then shows you the code.
+
+### Allow the controller
+
+The controller needs a key of its own. The first time, it prints a code and waits:
+
+1. Open **`/allow`** at the address of your web app, for example `http://localhost:4173/allow`.
+2. Type the code, and choose **Allow**. Only an admin can do this.
+
+The controller saves its key in the password store of your system, so it does not ask at the next start. An agent that started it sees the code and never the key.
+
 ## Choose a role or an agent
 
 A role is the setup for one kind of work, with its own instructions, model, tools, and limits. Core has the assistant, and the embedded Playbook adds the others. Another Playbook can have other roles.
+
+Commands and files use the id of a role. It starts with the id of the Playbook or the extension that brings the role, such as `hyperagentic.editor`. The assistant is only `assistant`, because it is from Core. `atelier role list` shows all of them.
 
 | Role        | Work                                                          |
 | ----------- | ------------------------------------------------------------- |
@@ -31,7 +46,7 @@ A role is the setup for one kind of work, with its own instructions, model, tool
 
 With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the role that it names. You can choose another role or one of your own agents wherever you send something: for a comment, a plan step or a whole plan, a grilling, an answer, and next to the buttons that send work. If you chose one that is not there, the task waits for it, and you can give it to another one while it waits. If one of your own agents asked a question, your answer goes to your own agents, also while built-in agents run. If you have several, choose one next to the answer. For questions of built-in agents, the editor records an answer that only selects an option. The architect gets answers in your own words.
 
-The reviewer works on plan steps with the role `reviewer`, checks a page at the end of a grilling, and does what you send to it yourself. Agents add such a step after risky or larger code changes. If a plan changes code without one, its page says so, and you can still execute it.
+The reviewer works on plan steps with the role `hyperagentic.reviewer`, checks a page at the end of a grilling, and does what you send to it yourself. Agents add such a step after risky or larger code changes. If a plan changes code without one, its page says so, and you can still execute it.
 
 A strong model helps the architect and the engineer most. The researcher reads a lot and answers briefly, so a cheap model saves the most there.
 
@@ -49,6 +64,8 @@ atelier listen --agent claude-code --name "Claude Code" --initiative <id> --once
 
 The listener and the other commands of the agent work through the web app, so keep `atelier serve` running. While it does not run, the listener waits for it. After an update of Atelier, a listener that runs the old code ends and says to start it again. It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
 
+The agent belongs to the person whose key it uses, and only they can send it work. [Share an agent with others](connect-your-agent.md#share-an-agent-with-others) says how to change that.
+
 The pencil next to an agent changes its name and its roles. This applies at once, and the agent does not have to connect again.
 
 Agents that are not there can be removed from the list, and they come back when they listen again.
@@ -56,7 +73,7 @@ Agents that are not there can be removed from the list, and they come back when 
 Such an agent takes all roles, unless its listener lists some. This one only gets reviews and research with **Auto**:
 
 ```bash
-atelier listen --agent critic --role reviewer --role researcher --initiative <id> --once
+atelier listen --agent critic --role hyperagentic.reviewer --role hyperagentic.researcher --initiative <id> --once
 ```
 
 With **Auto**, Atelier uses a role that runs first, and your own agents get the rest. To give your own agent more, choose it when you send something. Atelier does not know the model or the cost of your own agents.
@@ -69,26 +86,82 @@ The commands that your agent runs, including its listener, connect to the web ap
 
   ```python
   prefix_rule(pattern = ["atelier"], decision = "allow")
+  prefix_rule(pattern = ["atelier", ["serve", "controller", "export"]], decision = "prompt")
+  prefix_rule(pattern = ["atelier", "auth", "request-from"], decision = "prompt")
+  prefix_rule(pattern = ["atelier", "recovery"], decision = "forbidden")
+  prefix_rule(pattern = ["atelier", "auth", ["login", "logout"]], decision = "forbidden")
   ```
 
-- Claude Code with sandboxing on gives a command its own `localhost` on Linux, and does not let it connect on macOS. Add `atelier *` to `sandbox.excludedCommands` in its settings.
+  The strictest rule that matches a command counts.
 
-Such a rule lets every `atelier` command run outside the sandbox. Write it for the way your agent calls Atelier: `bunx software-atelier` and `bun run atelier` need rules of their own. The instructions for agents say to run `atelier` on its own, because some calls stay in the sandbox despite the rule:
+- Claude Code with sandboxing on gives a command its own `localhost` on Linux, and does not let it connect on macOS. Add this to its settings:
+
+  ```json
+  {
+    "sandbox": { "excludedCommands": ["atelier *"] },
+    "permissions": {
+      "ask": [
+        "Bash(atelier serve *)",
+        "Bash(atelier controller *)",
+        "Bash(atelier export *)",
+        "Bash(atelier auth request-from *)"
+      ],
+      "deny": [
+        "Bash(atelier recovery *)",
+        "Bash(atelier auth login *)",
+        "Bash(atelier auth logout *)"
+      ]
+    }
+  }
+  ```
+
+These rules let `atelier` commands run outside the sandbox without asking you, apart from those that can do more than work with the workspace:
+
+- `serve` and `controller` run the MCP servers and agents of the project with your rights, and the extensions that you [allowed](extend-atelier.md#allow-an-extension), so the agent asks you first.
+- `export` replaces files in any folder that the agent names, so the agent asks you first.
+- `recovery` can stop the web app, controllers, and listeners, so the agent may not run it.
+- `auth request-from` lets the folder use a web app elsewhere, and another server could allow its own access, so the agent asks you first. `auth request` takes no address and only works for your web app on this machine, so it needs no question.
+- `auth login` and `auth logout` replace or end the access that all your agents use, so the agent may not run them.
+
+Do not write such rules for `bun run atelier` or `bunx software-atelier`. They run what the project contains, and an agent can change that from inside its sandbox. [Install Atelier](../reference/cli.md) outside the project instead, so that the agent can call `atelier`.
+
+The instructions for agents say to run `atelier` on its own, because some calls stay in the sandbox despite the rule:
 
 - In Codex, a call with a redirection, a substitution, a variable, or a wildcard is not split into its commands, so the rule does not match it. A heredoc is a redirection.
 - In Claude Code, a call can stay sandboxed if it has a `cd` anywhere, names `atelier` with its full path, has a redirection or a substitution, or also runs a command that no entry covers, such as `| tee`.
 
-In Claude Code, an excluded command still goes through your permission rules and permission mode, so it can ask you before it runs.
+In Claude Code, the other excluded commands still go through your permission rules and permission mode too, so it can ask you before one runs.
 
-Instead of a rule, you can let the sandbox connect, with `network_access = true` in Codex, or with `sandbox.network.allowLocalBinding` in Claude Code on macOS. The command then stays in the sandbox, but this opens more than Atelier. The agent can then also call the web app in the way the browser does, and those calls count as yours. It could, for example, accept a decision or answer a question as you.
+Instead of a rule, you can let the sandbox connect, with `network_access = true` in Codex, or with `sandbox.network.allowLocalBinding` in Claude Code on macOS. The command then stays in the sandbox, but this opens more than Atelier. The agent can then reach everything else on your machine that listens there. For the web app, it still needs a key.
 
-An agent in a container or a virtual machine that has its own `localhost` cannot reach the web app, and no rule changes that. The web app listens only on `127.0.0.1`, and only accepts requests addressed to `localhost`. Run the agent where the web app runs, or let the two share `localhost`.
+An agent in a container or a virtual machine that has its own `localhost` cannot reach the web app this way, and no rule changes that. See [Reach Atelier from other machines](reach-atelier-from-other-machines.md).
+
+### Keep an agent out of the files of the workspace
+
+The web app checks who somebody is, and the files in `.atelier/` do not. An agent that can write there could save a decision as accepted by you. Agents change the workspace with `atelier` commands, which the rules above run outside the sandbox, so you can forbid the rest:
+
+- In Codex, use a [permission profile](https://developers.openai.com/codex/permissions) instead of `sandbox_mode`:
+
+  ```toml
+  default_permissions = "project"
+
+  [permissions.project]
+  extends = ":workspace"
+
+  [permissions.project.filesystem.":workspace_roots"]
+  ".atelier" = "read"
+  ```
+
+- In Claude Code, add `"Edit(.atelier/**)"` to the list `deny` from above. It counts for the file tools, and for commands in the sandbox.
+
+Allow it again while your agent writes an [extension](extend-atelier.md) or does an [upgrade of the workspace](upgrade-a-workspace.md), because both change files there. An agent without a sandbox can still write everywhere with its shell.
 
 ## Work with an agent
 
 - Open an instance to see its console, and type to it. A message changes what it is doing, and Alt+Enter sends one for afterwards. Esc stops it.
 - An agent asks you if it needs a decision. Answer in its console or on the page with the open questions.
 - Reply to a comment to continue its thread.
+- Only an admin can type in a console. What you type is sent by you, and an answer there is saved as yours.
 - Set a limit for each task in the settings of a role, and one for each day under **Costs**.
 
 ## Add instructions, skills, and MCP servers
@@ -99,15 +172,15 @@ Skills and MCP servers come from the same files as for [Pi](https://github.com/e
 
 ```bash
 atelier role tools
-atelier role set-tools editor,researcher --disable "mcp:wiki/delete_*"
+atelier role set-tools hyperagentic.editor,hyperagentic.researcher --disable "mcp:wiki/delete_*"
 ```
 
-If a project brings its own, the controller asks once whether you trust it. After you changed these files, reload the agents.
+If a project brings its own, Atelier asks once under **Agents** whether you trust it. It does not ask again when these files change, for example `.pi/mcp.json` after a `git pull`, so look at such changes yourself. After you changed these files, reload the agents.
 
 [Extensions of Pi](../reference/built-in-agents.md#extensions-of-pi), such as RTK, can run any code. All are off until you turn one on for a role, which only counts for you:
 
 ```bash
-atelier role set-tools implementer --enable extension:rtk.ts
+atelier role set-tools hyperagentic.implementer --enable extension:rtk.ts
 ```
 
 ## Grill a page
@@ -130,7 +203,7 @@ To do a single round without a check, turn off **Repeat until nothing important 
 
 ## Execute a plan
 
-Each step of a plan names a role, such as `implementer` or `reviewer`. It can name the steps that come first and what has to be true when it is done. The button **Execute** at the top of the plan sends all open steps, and says how many there are. Afterwards, the editor has the checks of the plan run and submits a build report.
+Each step of a plan names a role, such as `hyperagentic.implementer` or `hyperagentic.reviewer`. It can name the steps that come first and what has to be true when it is done. The button **Execute** at the top of the plan sends all open steps, and says how many there are. Afterwards, the editor has the checks of the plan run and submits a build report.
 
 Agents are told to write coherent, independently verifiable steps and to assign verification at three levels: implementation steps run only the relevant tests and step-specific checks; risky integration boundaries run broader checks covering affected subsystems; and the full test suite runs once in the final report (with a timeout of at least 600s). Steps that work on the same subsystem can also share an optional `contextGroup`.
 

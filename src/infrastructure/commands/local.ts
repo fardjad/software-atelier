@@ -22,6 +22,12 @@ export async function runLocalCommand(
   const json = values.format === "json";
   switch (name) {
     case "init": {
+      const { playbook } = values;
+      if (!(await useCases.loadPlaybooks.has(playbook))) {
+        throw new Error(
+          `Atelier does not come with a Playbook "${playbook}". Nothing was created. If it belongs to an extension, start the web app with \`atelier serve\` and create the initiative there, because commands do not run the code of extensions.`,
+        );
+      }
       const initiative = await initWorkspace(useCases, values);
       console.log(
         json ? JSON.stringify(initiative, null, 2) : createdText(initiative),

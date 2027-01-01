@@ -45,6 +45,7 @@ import {
   type PlaybookPhase,
 } from "../../../model/index.ts";
 import type { PhaseViewTarget } from "../../shared/navigation.ts";
+import { mayDo } from "../access/may-do.ts";
 import { AgentsNav } from "../agents/AgentsNav.tsx";
 import { type ClientSnapshot, isStaticReadOnlyMode } from "../api.ts";
 import { addressInInitiative, openAddress } from "../browser-address.ts";
@@ -417,6 +418,7 @@ function OutlineRow({
   readonly onDropOnNode: (node: OutlineNode, position: DropPosition) => void;
   readonly onDragEndPage: () => void;
 }) {
+  const canWrite = mayDo("write");
   const hasChildren = Boolean(node.children && node.children.length > 0);
   const isCollapsed = collapsedNodes.has(node.id);
   const isActive = isNodeActive(node, activeView);
@@ -610,7 +612,7 @@ function OutlineRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          {node.kind === "phase" && (
+          {canWrite && node.kind === "phase" && (
             <button
               type="button"
               title={`New page in ${node.label}`}
@@ -624,7 +626,7 @@ function OutlineRow({
               <Plus className="h-3 w-3" />
             </button>
           )}
-          {isOptionalPhase && (
+          {canWrite && isOptionalPhase && (
             <button
               type="button"
               title={`Hide phase "${node.label}"`}
@@ -638,7 +640,7 @@ function OutlineRow({
               <Trash2 className="h-3 w-3" />
             </button>
           )}
-          {pageSlug && (
+          {canWrite && pageSlug && (
             <button
               type="button"
               title={`Delete "${node.label}"`}
@@ -793,6 +795,7 @@ export function PhaseOutline({
   onCreateInitiative,
   onDeleteInitiative,
 }: PhaseOutlineProps) {
+  const canWrite = mayDo("write");
   const enabledPhases = snapshot.initiative.enabledPhases;
   const requiredPhases = new Set<PhaseId>(
     snapshot.playbook.requiredPhases ?? [],
@@ -1210,19 +1213,21 @@ export function PhaseOutline({
           onSelect: () => void act.onSelect(),
         });
       }
-      if (onReconcilePhase) {
+      if (canWrite && onReconcilePhase) {
         items.push({
           label: `Reconcile "${node.label}"`,
           icon: <RefreshCw className="h-3.5 w-3.5 shrink-0 opacity-75" />,
           onSelect: () => onReconcilePhase(node.phase),
         });
       }
-      items.push({
-        label: `New page in "${node.label}"`,
-        icon: <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" />,
-        onSelect: () => onNewPage(node.phase),
-      });
-      if (!requiredPhases.has(node.phase)) {
+      if (canWrite) {
+        items.push({
+          label: `New page in "${node.label}"`,
+          icon: <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: () => onNewPage(node.phase),
+        });
+      }
+      if (canWrite && !requiredPhases.has(node.phase)) {
         const key = `phase:${node.phase}`;
         items.push({
           label: selectedKeys.has(key) ? "Deselect phase" : "Select phase",
@@ -1258,23 +1263,25 @@ export function PhaseOutline({
           });
         }
       }
-      if (onReconcilePage) {
+      if (canWrite && onReconcilePage) {
         items.push({
           label: `Reconcile "${node.label}"`,
           icon: <RefreshCw className="h-3.5 w-3.5 shrink-0 opacity-75" />,
           onSelect: () => onReconcilePage(slug),
         });
       }
-      items.push({
-        label: `New page under "${node.label}"`,
-        icon: <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" />,
-        onSelect: () => onNewPage(node.phase, slug),
-      });
-      items.push({
-        label: selectedKeys.has(key) ? "Deselect" : "Select",
-        icon: <CheckSquare className="h-3.5 w-3.5 shrink-0 opacity-75" />,
-        onSelect: () => toggleSelection(key),
-      });
+      if (canWrite)
+        items.push({
+          label: `New page under "${node.label}"`,
+          icon: <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: () => onNewPage(node.phase, slug),
+        });
+      if (canWrite)
+        items.push({
+          label: selectedKeys.has(key) ? "Deselect" : "Select",
+          icon: <CheckSquare className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: () => toggleSelection(key),
+        });
       if (selectionMode || selectedKeys.size > 0) {
         items.push({
           label: "Exit selection (Esc)",
@@ -1289,12 +1296,13 @@ export function PhaseOutline({
           onSelect: triggerBatchMerge,
         });
       }
-      items.push({
-        label: "Delete page",
-        icon: <Trash2 className="h-3.5 w-3.5 shrink-0" />,
-        danger: true,
-        onSelect: () => onDeletePage(slug),
-      });
+      if (canWrite)
+        items.push({
+          label: "Delete page",
+          icon: <Trash2 className="h-3.5 w-3.5 shrink-0" />,
+          danger: true,
+          onSelect: () => onDeletePage(slug),
+        });
     }
     openContextMenu(e, items);
   };
@@ -1432,14 +1440,16 @@ export function PhaseOutline({
             </button>
           );
         })}
-        <button
-          type="button"
-          title="New initiative"
-          onClick={onCreateInitiative}
-          className="at-btn-secondary mt-1 flex h-8 w-8 items-center justify-center"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </button>
+        {canWrite && (
+          <button
+            type="button"
+            title="New initiative"
+            onClick={onCreateInitiative}
+            className="at-btn-secondary mt-1 flex h-8 w-8 items-center justify-center"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
     );
   }
@@ -1453,15 +1463,17 @@ export function PhaseOutline({
         <span className="at-text-muted text-[10px] font-semibold tracking-wider uppercase">
           Initiatives
         </span>
-        <button
-          type="button"
-          onClick={onCreateInitiative}
-          title="New initiative"
-          aria-label="New initiative"
-          className="at-btn-secondary inline-flex h-6 w-6 shrink-0 items-center justify-center"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </button>
+        {canWrite && (
+          <button
+            type="button"
+            onClick={onCreateInitiative}
+            title="New initiative"
+            aria-label="New initiative"
+            className="at-btn-secondary inline-flex h-6 w-6 shrink-0 items-center justify-center"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
@@ -1496,19 +1508,23 @@ export function PhaseOutline({
                         setShownExpanded(true);
                       },
                     },
-                    {
-                      label: "New initiative",
-                      icon: (
-                        <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                      ),
-                      onSelect: onCreateInitiative,
-                    },
-                    {
-                      label: "Delete initiative",
-                      icon: <Trash2 className="h-3.5 w-3.5 shrink-0" />,
-                      danger: true,
-                      onSelect: () => onDeleteInitiative(init.id),
-                    },
+                    ...(canWrite
+                      ? [
+                          {
+                            label: "New initiative",
+                            icon: (
+                              <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                            ),
+                            onSelect: onCreateInitiative,
+                          },
+                          {
+                            label: "Delete initiative",
+                            icon: <Trash2 className="h-3.5 w-3.5 shrink-0" />,
+                            danger: true,
+                            onSelect: () => onDeleteInitiative(init.id),
+                          },
+                        ]
+                      : []),
                   ];
                   openContextMenu(e, items);
                 }}
@@ -1559,7 +1575,7 @@ export function PhaseOutline({
                   <span className="truncate">{init.title}</span>
                 </div>
 
-                {snapshot.initiatives.length > 1 && (
+                {canWrite && snapshot.initiatives.length > 1 && (
                   <button
                     type="button"
                     title={`Delete initiative "${init.title}"`}
@@ -1609,7 +1625,7 @@ export function PhaseOutline({
                       onRemovePhase={onRemovePhase}
                       onDeletePage={onDeletePage}
                       onContextMenuNode={handleNodeContextMenu}
-                      canDrag={!grouping}
+                      canDrag={canWrite && !grouping}
                       draggingSlug={draggingSlug}
                       dropHint={dropHint}
                       canDropOnNode={canDropOnNode}
@@ -1630,7 +1646,7 @@ export function PhaseOutline({
                   ))}
 
                   {/* Optional Disabled Playbook Phases */}
-                  {!grouping && disabledPhases.length > 0 && (
+                  {canWrite && !grouping && disabledPhases.length > 0 && (
                     <div className="mt-1 space-y-1 px-2 pb-1">
                       {disabledPhases.map((pbPhase) => (
                         <button

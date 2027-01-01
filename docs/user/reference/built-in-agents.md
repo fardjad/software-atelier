@@ -16,11 +16,38 @@ The settings of each role are saved in `initiatives/<id>/roles/<role>.json` in t
 
 A reload makes an instance load skills, MCP servers, and instructions again, and its context stays. A restart replaces its process, with the current settings and an empty context. You can do both for one instance, for all instances of a role, or for all of them. A working instance does it after its task, or you choose to restart it now, which stops the task. Changed settings of a role reload its instances by themselves. If you turn its shell or an extension of Pi on or off, they restart.
 
+## What a role may do
+
+Each role has permissions, as people and keys do. They decide what its instances may do in Atelier, in one initiative. **Agents > Settings** shows them for each role, and an admin can change them, [in the same way as for people](../how-to/manage-keys-and-people.md#choose-what-somebody-may-do). A change counts at once, also for an agent that works.
+
+| Role                             | What it may do at first                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------- |
+| Assistant, architect, and editor | Read, comment, change pages and records, decide, send work, see consoles, and take tasks |
+| All others                       | Read, comment, and change pages and records                                              |
+
+The assistant, the architect, and the editor can decide because they record what you decided, and send the task that follows from it. A decision still needs [your approval](#work-of-the-embedded-playbook).
+
+**Changes from others wait.** What a role may do is saved with its other settings, in a file that you share through Git. If a `git pull` brings a file that lets a role do more, this waits until an admin on your machine allows it under **Agents > Settings**. If the file takes something away, that counts at once.
+
+**New permissions of an extension wait too.** No role has them before an admin [confirms who gets them](../how-to/manage-keys-and-people.md#say-who-gets-the-permissions-of-an-extension).
+
+**The shell can be blocked.** A shell runs as you, so an agent could run `atelier` in it with the key of your command line. If that key belongs to an admin and may do more than the role, Atelier refuses each command of the shell, also in scripts. The settings of the role say which key it is and what it may do more. You have three choices:
+
+- Turn the shell off for this role.
+- Let the role do the same as the key.
+- Make a key for the command line that may do less.
+
+This prevents that an agent gets around its role by accident. It does not isolate a shell that is allowed.
+
+An instance never gets a key. The controller has one, and gets a separate token for each role, which ends after 15 minutes and works only in its own initiative.
+
 ## Skills, MCP servers, and trust
 
 Agents get the instructions of the project, such as its `AGENTS.md`, and the skills and MCP servers from your setup of Pi: `~/.agents/skills/`, `~/.pi/agent/skills/`, and `~/.pi/agent/mcp.json`. They do not load your other settings or logins of Pi, and only those of your [extensions](#extensions-of-pi) that you turn on.
 
-A project can bring its own in `.agents/skills/`, `.pi/skills/`, and `.pi/mcp.json`. They can run programs, so the controller asks once whether you trust the project, in the browser and in its terminal. Your answer is saved in `~/.config/atelier/trusted-projects.json`, outside the project.
+A project can bring its own in `.agents/skills/`, `.pi/skills/`, and `.pi/mcp.json`. They can run programs, so Atelier asks once whether you trust the project, under **Agents** in the browser. Until you answer, agents work without them. The controller says in its terminal that it waits for the answer, but takes none there, because an agent could type it.
+
+Your answer is saved outside the project, in the configuration folder of Atelier in your account. It belongs to this workspace. If you delete the project and put another one in the same folder, Atelier asks again. It does not ask again when the files of the project change.
 
 MCP servers from your own setup start in the folder of the project, as in Pi, so a server that runs with `bun` or `npx` reads the configuration of the project.
 
@@ -30,11 +57,11 @@ You sign in to MCP servers under **Agents > Connections**, once for all agents o
 
 ## Extensions of Pi
 
-The settings of each role list the extensions in your setup of Pi, under **Agents > Settings**. They are in `~/.pi/agent/extensions/`, or in `extensions/` of the folder that `PI_CODING_AGENT_DIR` names. **All are off**, also new ones that appear later.
+The settings of each role list the extensions in your setup of Pi, under **Agents > Settings**. They are in `~/.pi/agent/extensions/`, or in `extensions/` of the folder that `PI_CODING_AGENT_DIR` names. This variable only counts if you start the controller in a terminal. Otherwise an agent that starts it could choose the folder. **All are off**, also new ones that appear later.
 
 > **An extension can run any code with your rights.** Turn on only what you trust.
 
-What you turn on applies to one role, only for you and on this machine. It is not shared through Git, so nobody else can make an extension run on your machine. `atelier role tools` and `atelier role set-tools` show and change the same, with names such as `extension:rtk.ts`. A `*` turns an extension on only in a name that starts with `extension:`.
+What you turn on applies to one role, only for you and on this machine. It is not shared through Git, so a change that you pull turns nothing on. Everybody who may change pages and records in your web app can turn on an extension that is in your folder. `atelier role tools` and `atelier role set-tools` show and change the same, with names such as `extension:rtk.ts`. A `*` turns an extension on only in a name that starts with `extension:`.
 
 | Question             | Answer                                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -46,7 +73,7 @@ What you turn on applies to one role, only for you and on this machine. It is no
 
 The rules of Atelier still apply to the tools and commands of Pi:
 
-- The file tools do not open `.env` files, also if an extension changes a path.
+- The file tools do not open `.env` files or the logins of Atelier, and change nothing in the workspace folder, also if an extension changes a path.
 - Commands and keys that are off in a console stay off.
 - [Large outputs](#large-outputs) are shortened after the extensions are done with them.
 
@@ -58,7 +85,7 @@ Atelier cannot check a tool that an extension adds itself, or what the code of a
 
 1. Install RTK, as its documentation describes.
 2. Run `rtk init --agent pi --global`, which writes `~/.pi/agent/extensions/rtk.ts`.
-3. Turn `rtk.ts` on under **Agents > Settings** for the implementer, or run `atelier role set-tools implementer --enable extension:rtk.ts`. If the command does not know the name, start the controller first.
+3. Turn `rtk.ts` on under **Agents > Settings** for the implementer, or run `atelier role set-tools hyperagentic.implementer --enable extension:rtk.ts`. If the command does not know the name, start the controller first.
 
 A `git status` of the implementer then runs as `rtk git status`. Atelier leaves a short output as it is, and a line such as `[full output: rtk recall ...]` stays in one that is still too large.
 
@@ -72,9 +99,9 @@ A script of the agent gets the same as data, without the limit for lists. Only t
 
 You enter a key and its address under **Agents > Connections**. The controller keeps them in the password store of your system, separately for each initiative, and for each role that has its own key. A key is only sent to the address that you entered it for, so you have to enter it again if you change the address.
 
-On a machine without a password store, set `ATELIER_MODEL_KEY` before you start the controller. It contains the key, or an address and a key with a space between them. It applies to the initiative that you start the controller for. What you enter in the browser is then forgotten when the controller stops.
+On a machine without a password store, set `ATELIER_MODEL_KEY` before you start the controller. If there is a password store and it is only locked, Atelier says so and does not use the variable. It contains the key, or an address and a key with a space between them. It applies to the initiative that you start the controller for. What you enter in the browser is then forgotten when the controller stops.
 
-Atelier does not use other keys that are set in your terminal, such as `OPENROUTER_API_KEY`, or logins from Pi. An extension can [supply the key](../how-to/extend-atelier.md#keys-for-models-serverts) instead.
+Atelier does not use other keys that are set in your terminal, such as `OPENROUTER_API_KEY`, or logins from Pi. An extension can [supply the key](../how-to/extend-atelier.md#keys-for-models-serverts) instead. If its code changes, the roles that use it wait until you [allow it again](../how-to/extend-atelier.md#allow-an-extension).
 
 ## Costs and limits
 
@@ -152,6 +179,8 @@ Agents commit only if the project or you tell them to. They are told to add only
 
 The file tools of agents refuse to open `.env` files, except templates such as `.env.example`, and the instructions tell agents not to read them. An agent with a shell can still do it.
 
+The file tools also keep out of the folder with the logins of Atelier, and change no file in the workspace folder except in `extensions/`. Agents change pages and records with the tools of Atelier, which check each change.
+
 ## Work of the embedded Playbook
 
 **Decisions.** An agent can accept a decision if you tell it to, and the decision then shows your message. If a decision changes while an agent applies it, Atelier refuses the next save of that agent and closes the task. Some pages can then keep the earlier version:
@@ -162,7 +191,7 @@ The file tools of agents refuse to open `.env` files, except templates such as `
 
 The card of the decision under **Decisions** names these pages next to **Accept**, such as "One page already has the earlier version". If the decision is accepted, no task is on the way, and a page still has the earlier version, the card says that too, and **Correct this page** or **Correct these pages** sends the task.
 
-**Plans.** Each step is a task of its own and gets the results of the steps that it depends on. A `reviewer` step always starts with an empty context, even if the same instance did a step before it or was reassigned. Within the same plan execution, a non-review step can reuse an idle warm instance if it is compatible (same `contextGroup` or depends directly on the instance's previous step), its context is still economical (within **Max context tokens**, or the model's window, and within **Idle minutes**), and its settings and Git baseline are still valid (with changed files and artifacts reported on continuation). Otherwise it starts with an empty context. An agent checks the acceptance criteria of a step before it finishes the step, and reports each result. A step with a failed check cannot be finished as done, and a criterion that nobody reported is shown as not run. Before an agent runs checks, it takes the project files, so that nobody changes them in the meantime.
+**Plans.** Each step is a task of its own and gets the results of the steps that it depends on. A `hyperagentic.reviewer` step always starts with an empty context, even if the same instance did a step before it or was reassigned. Within the same plan execution, a non-review step can reuse an idle warm instance if it is compatible (same `contextGroup` or depends directly on the instance's previous step), its context is still economical (within **Max context tokens**, or the model's window, and within **Idle minutes**), and its settings and Git baseline are still valid (with changed files and artifacts reported on continuation). Otherwise it starts with an empty context. An agent checks the acceptance criteria of a step before it finishes the step, and reports each result. A step with a failed check cannot be finished as done, and a criterion that nobody reported is shown as not run. Before an agent runs checks, it takes the project files, so that nobody changes them in the meantime.
 
 **Reviews.** If a review finds a problem in an earlier step, the review fails, and the steps after it do not start. The findings go to the agent that had that step, also if it is an external one. Afterwards the review runs again, and the rest of the plan follows once it passes.
 

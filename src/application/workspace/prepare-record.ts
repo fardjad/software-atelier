@@ -1,14 +1,14 @@
-import type {
-  ChangeOrigin,
-  CollectionRecord,
-  CollectionRecordsMap,
-  CollectionSpec,
-  Comment,
-  Iteration,
-  Page,
-  RecordSaveContext,
-  UserMessage,
+import {
+  authoredBy,
+  type CollectionRecord,
+  type CollectionRecordsMap,
+  type CollectionSpec,
+  type Comment,
+  type Iteration,
+  type Page,
+  type RecordSaveContext,
 } from "../../model/index.ts";
+import type { ChangeAuthor } from "./content-changes.ts";
 
 export interface RecordState {
   readonly playbook: { readonly id: string };
@@ -34,12 +34,7 @@ export function prepareRecord(
         record: RecordSaveContext,
       ): Readonly<Record<string, unknown>>;
     };
-    readonly host: {
-      author(): {
-        readonly origin: ChangeOrigin;
-        readonly messages: readonly UserMessage[];
-      };
-    };
+    readonly author: ChangeAuthor;
   },
 ): CollectionRecord {
   const playbookId = state.playbook.id;
@@ -47,6 +42,7 @@ export function prepareRecord(
     .activeCollections(playbookId)
     .find((c) => c.id === collection);
   const now = new Date().toISOString();
+  const previous = state.records[collection]?.find((r) => r.id === id) ?? null;
   const candidate = {
     ...data,
     ...(spec?.cardinality !== "singleton" && !data.id ? { id } : {}),
@@ -61,13 +57,14 @@ export function prepareRecord(
       id,
       input: data,
       data: validated,
-      previous: state.records[collection]?.find((r) => r.id === id) ?? null,
+      previous,
       pages: state.pages,
       iterations: state.iterations,
       records: state.records,
       comments: state.comments,
-      ...ports.host.author(),
+      ...ports.author,
     }),
     updatedAt: now,
+    ...authoredBy(ports.author.actor, previous),
   };
 }

@@ -14,10 +14,10 @@
     "selfDev": false,
     "urlPath": "/initiatives/software-atelier/pages/align-the-glossary"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T07:10:24.199Z",
   "signalId": "sig-45fe6949",
   "resolutionNote": "No: all seven glossary questions on it are answered, the decisions keep the results, and \"Layers first, then areas\" already says that the Playbook's areas are still open. Only its leftovers are not recorded there or on \"Small jobs\" and still apply, such as old labels in the browser (\"Open Questions\", \"Waiting for you\", \"Cheap to reverse\"), recommended options not being shown, and outdated sentences in the docs. If you reply \"move them\", I would put these on \"Small jobs\" and remove the link to this page from \"Layers first, then areas\", and you can then use **Delete page** (nothing is changed yet).",
   "resolvedAt": "2026-12-29T07:10:59.780Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

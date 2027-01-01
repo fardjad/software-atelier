@@ -27,10 +27,10 @@
     "urlPath": "/initiatives/software-atelier/pages/solution-sign-in",
     "targetExcerpt": "A key of your CLI follows what you may do A key for a program of your own has what you selected for it"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-30T22:47:36.109Z",
   "signalId": "sig-be5bab4f",
   "resolutionNote": "Yes, for keys of a CLI or a program I'd offer both lists, preset as today: Atelier has to build both anyway, and it lets you keep a container agent narrow or let a trusted script keep up with you. I wouldn't extend it to people's rights, because they would get new permissions that nobody selected for them; please answer the new question under [Issuing keys](/initiatives/software-atelier/pages/solution-sign-in), and your two earlier decisions stay until then.",
   "resolvedAt": "2026-12-30T22:48:32.028Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

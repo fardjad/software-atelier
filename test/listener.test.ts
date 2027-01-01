@@ -4,14 +4,11 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { captureAtelierCode } from "../src/infrastructure/shared/code-version.ts";
 import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { allowExtensions, testProgram } from "./support/allowed-extensions.ts";
+import { openAsSam, signInTo } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
-
-const BIN = join(import.meta.dir, "../src/bin.ts");
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
@@ -25,11 +22,9 @@ async function workspace() {
   );
   cleanups.push(() => rm(base, { recursive: true, force: true }));
   const dir = join(base, ".atelier");
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-    { origin: "browser" },
-  );
+  const useCases = openAsSam(dir, new InMemoryEventBus(), {
+    origin: "browser",
+  });
   const { id } = await useCases.manageInitiatives.createInitiative({
     title: "Login",
   });
@@ -42,8 +37,8 @@ async function workspace() {
 function start(dir: string, ...args: readonly string[]) {
   const child = Bun.spawn(
     [
-      ...[process.execPath, "--no-env-file", "--config=/dev/null", BIN],
-      ...[...args, "--workspace", dir],
+      ...[process.execPath, "--no-env-file", "--config=/dev/null"],
+      ...testProgram(...args, "--workspace", dir),
     ],
     { stdout: "pipe", stderr: "pipe" },
   );
@@ -182,6 +177,7 @@ test("waits after an extension changed, until the web app restarts", async () =>
   await Bun.write(extension, "export const nothing = 1;");
   // In a process of its own, because it has to load the changed extension again.
   const serve = async () => {
+    await allowExtensions(dir);
     const web = start(dir, "serve", "--port", "0");
     await web.waitFor("out", "Atelier running");
     return web.child;
@@ -206,6 +202,7 @@ test("gets the task to fix a broken extension", async () => {
     join(dir, "extensions", "broken", "server.js"),
     "export const a = ;",
   );
+  await allowExtensions(dir);
   await send("Fix the extension");
   const web = start(dir, "serve", "--port", "0");
   await web.waitFor("out", "Atelier running");
@@ -217,15 +214,16 @@ test("gets the task to fix a broken extension", async () => {
 
 /** Asks the web app as a listener does. */
 async function claimer(dir: string, initiative: string) {
-  const { server } = await webAppFor(dir);
-  const url = `http://127.0.0.1:${server.port}`;
+  const web = await webAppFor(dir);
+  const { cli } = await signInTo(dir);
   const { commandSession } = (await (
-    await fetch(`${url}/api/web-app`)
+    await web.fetch("/api/web-app")
   ).json()) as { commandSession: string };
   return async (claimRequest: string) =>
     (await (
-      await fetch(`${url}/api/listen`, {
+      await web.fetch("/api/listen", {
         method: "POST",
+        headers: { Authorization: `Bearer ${cli.token}` },
         body: JSON.stringify({
           session: commandSession,
           claimRequest,
@@ -257,7 +255,8 @@ test("the same id gets the same claim, also after a restart", async () => {
     first.claimId,
   ]);
   // A finished task is not given again.
-  await useCases.finishTasks.finish({
+  const commands = openAsSam(dir, new InMemoryEventBus(), { origin: "cli" });
+  await commands.finishTasks.finish({
     taskIds: [first.tasks[0].id],
     claimId: first.claimId,
     result: "done",
@@ -270,6 +269,7 @@ test("asks with the same id again if an answer got lost", async () => {
   const { dir, id, send } = await workspace();
   await send("Do this");
   const { server } = await webAppFor(dir);
+  const { access } = await signInTo(dir);
   const real = `http://127.0.0.1:${server.port}`;
   const ids: string[] = [];
   let lost = 0;
@@ -277,13 +277,26 @@ test("asks with the same id again if an answer got lost", async () => {
   const between = Bun.serve({
     port: 0,
     fetch: async (request) => {
-      const { pathname } = new URL(request.url);
+      const { pathname, search, searchParams } = new URL(request.url);
       const body = request.method === "POST" ? await request.text() : undefined;
-      const answer = await fetch(new URL(pathname, real), {
+      const answer = await fetch(new URL(pathname + search, real), {
         method: request.method,
+        headers: request.headers,
         ...(body === undefined ? {} : { body }),
       });
       const text = await answer.text();
+      if (pathname === "/api/web-app") {
+        // It has the keys of this machine, so it can say who it is at its own address.
+        const asked = {
+          nonce: searchParams.get("nonce") ?? "",
+          address: searchParams.get("address") ?? "",
+        };
+        const proof = await access.proveWebApp.prove(asked, [asked.address]);
+        return Response.json({
+          ...JSON.parse(text),
+          proof: { address: asked.address, ...proof },
+        });
+      }
       if (pathname === "/api/listen") {
         ids.push(JSON.parse(body ?? "").claimRequest);
         if (text.includes('"claimed"') && lost++ === 0) {

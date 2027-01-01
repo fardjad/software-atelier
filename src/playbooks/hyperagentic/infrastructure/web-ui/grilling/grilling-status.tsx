@@ -22,9 +22,10 @@ import {
   contributorUrl,
   emitSignal,
   InitiativeLink,
-  isStaticReadOnlyMode,
   MarkdownViewer,
+  mayDo,
   type PlaybookPageStatusProps,
+  SavedBy,
   sectionElementId,
 } from "../../../../../client.ts";
 import {
@@ -619,6 +620,7 @@ function Found({ grilling }: { readonly grilling: Grilling }) {
           >
             {round.by === "fresh" ? "Fresh check: " : ""}
             <MarkdownViewer content={round.summary} inline />
+            <SavedBy names={{ Done: round.actor }} />
             {round.found.length > 0 && (
               <ul className="at-text-support mt-1 list-disc space-y-1 pl-4">
                 {round.found.map((f) => (
@@ -692,8 +694,8 @@ export function GrillingStatus({
   const [error, setError] = useState<string | null>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const grilling = grillingOf(snapshot.records, page.slug);
-  const readOnly = isStaticReadOnlyMode();
-  if (!grilling && readOnly) return null;
+  const canSend = mayDo("send-work");
+  if (!grilling && !canSend) return null;
 
   const running = grilling?.status === "running";
   const isPlan = grilling?.dependsOn.includes(PLAN) ?? false;
@@ -713,7 +715,7 @@ export function GrillingStatus({
       : sectionChanges(changes, page);
   const plan = planOf(snapshot);
   const canExecute =
-    !readOnly &&
+    canSend &&
     isPlan &&
     plan !== undefined &&
     actionableStepsOf(
@@ -728,7 +730,7 @@ export function GrillingStatus({
     statusRef.current?.focus();
   };
 
-  const grillAgain = !readOnly && (
+  const grillAgain = canSend && (
     <button
       type="button"
       onClick={() => setDialogOpen(true)}
@@ -777,12 +779,12 @@ export function GrillingStatus({
       : passed && unanswered.length === 0
         ? "Nothing is open."
         : null;
-    if (!before && !advice && readOnly) return null;
+    if (!before && !advice && !canSend) return null;
     return (
       <>
         {before}
         {advice && <p>{advice}</p>}
-        {!readOnly && (
+        {canSend && (
           <div className="mt-1 flex flex-wrap items-center gap-2">
             {canExecute && (
               <button
@@ -852,7 +854,7 @@ export function GrillingStatus({
           )}
         </p>
         {!grilling && grillAgain}
-        {running && !readOnly && (
+        {running && mayDo("write") && (
           <button
             type="button"
             onClick={() => void stop()}
@@ -867,6 +869,9 @@ export function GrillingStatus({
         <p role="alert" style={{ color: "var(--danger-text)" }}>
           {error}
         </p>
+      )}
+      {grilling && (
+        <SavedBy className="mt-1" names={{ Started: grilling.startedBy }} />
       )}
       {grilling && (
         <dl className="mt-2 space-y-1.5">

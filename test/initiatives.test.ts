@@ -3,11 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import {
+  closeWebApps,
+  startWebAppOfSam,
+  webAppFor,
+} from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -17,11 +19,7 @@ afterEach(async () => {
 
 function open(dir: string, origin: "browser" | "cli" = "cli") {
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-    { origin },
-  );
+  const useCases = openAsSam(dir, events, { origin });
   return { useCases, events };
 }
 
@@ -41,12 +39,13 @@ async function setup() {
   const a = (await useCases.manageInitiatives.createInitiative({ title: "A" }))
     .id;
   await useCases.savePage.upsertPage(SPEC);
-  const comment = await useCases.comments.addComment({
+  const { comments } = open(dir, "browser").useCases;
+  const comment = await comments.addComment({
     phase: "discuss",
     target: { kind: "page", id: "spec", label: "Spec" },
     body: "Use 10",
   });
-  await useCases.comments.sendQueuedComments();
+  await comments.sendQueuedComments();
   const b = (await useCases.manageInitiatives.createInitiative({ title: "B" }))
     .id;
   await useCases.savePage.upsertPage(SPEC);
@@ -63,7 +62,7 @@ async function setup() {
 async function cli(dir: string, ...args: readonly string[]) {
   await webAppFor(dir);
   const proc = Bun.spawn(
-    [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
+    [process.execPath, ...testProgram(...args, "--workspace", dir)],
     { stdout: "pipe", stderr: "pipe" },
   );
   const [stdout, stderr, code] = await Promise.all([
@@ -146,7 +145,7 @@ test("an agent gets a signal with the page of its initiative", async () => {
   const { useCases, a, comment, signal } = await setup();
   // Another one is open.
   await expect(useCases.claimTasks.release(signal.id)).rejects.toThrow(
-    `belongs to the initiative "${a}"`,
+    "does not belong to this initiative",
   );
   await useCases.contentChanges.inInitiative(a, () =>
     useCases.claimTasks.release(signal.id),
@@ -166,7 +165,7 @@ test("an agent gets a signal with the page of its initiative", async () => {
 test("a browser tab reads and changes the initiative it shows", async () => {
   const { dir, a, b, bodyIn } = await setup();
   const { useCases, events } = open(dir, "browser");
-  const { server, close } = await startAtelierServer({
+  const { server, close, fetch } = await startWebAppOfSam({
     useCases,
     events,
     workspaceDir: dir,

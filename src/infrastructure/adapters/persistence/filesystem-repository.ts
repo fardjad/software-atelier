@@ -26,6 +26,10 @@ import {
 } from "../../../application/workspace/index.ts";
 import {
   type ActiveAgents,
+  type ActivityEntry,
+  type ActorId,
+  type ActorRef,
+  authoredBy,
   bundlesFor,
   type CollectionRecord,
   type Comment,
@@ -38,6 +42,7 @@ import {
   derivePageStates,
   type ExternalAgent,
   emptyDependencyBaseline,
+  entryOf,
   evaluateDependencyDrift,
   evaluateValidation,
   findLocalName,
@@ -60,9 +65,9 @@ import {
   type PhaseId,
   type Playbook,
   type PlaybookBundle,
-  type RoleSettings,
   resolvePlaybook,
   roleCatalogOf,
+  type SavedRoleSettings,
   type Signal,
   type StoredSignal,
   startingPage,
@@ -72,6 +77,7 @@ import {
   withTasks,
 } from "../../../model/index.ts";
 import type { AtelierRepository } from "../../shared/atelier-adapters.ts";
+import { workspaceActivity } from "../activity-log.ts";
 import {
   deleteLocalFiles,
   type LocalPlace,
@@ -118,6 +124,8 @@ function formatMarkdownPage(page: Page): string {
     summary: page.summary,
     ...(page.guidance ? { guidance: page.guidance } : {}),
     updatedAt: page.updatedAt,
+    ...(page.createdBy ? { createdBy: page.createdBy } : {}),
+    ...(page.updatedBy ? { updatedBy: page.updatedBy } : {}),
   }).trimEnd();
   return `---\n${frontmatter}\n---\n\n${page.body.trimEnd()}\n`;
 }
@@ -157,6 +165,8 @@ function parseMarkdownPage(
     ...(meta.guidance ? { guidance: meta.guidance } : {}),
     body: (match[2] ?? "").trim(),
     updatedAt: meta.updatedAt ?? new Date().toISOString(),
+    ...(meta.createdBy ? { createdBy: meta.createdBy } : {}),
+    ...(meta.updatedBy ? { updatedBy: meta.updatedBy } : {}),
   };
 }
 
@@ -166,7 +176,10 @@ const OLD_INITIATIVE_FILE = "workspace.json";
 
 /** What `.local/state.json` contains. */
 interface LocalState {
-  readonly openInitiative: string;
+  /** The local name of the one that is open for everybody who has not opened another one. */
+  readonly openInitiative?: string;
+  /** Those of people who signed in, by the id of the person. */
+  readonly openInitiatives?: Readonly<Record<ActorId, string>>;
 }
 
 /** An initiative as it is in Git. The name of its folder is its id. */
@@ -174,6 +187,19 @@ type StoredInitiative = Omit<Initiative, "id">;
 
 /** An entry in a file that all initiatives share. It has a local name instead of an id. */
 type Owned<T> = Omit<T, "initiativeId"> & { readonly initiative: string };
+
+/**
+ * The slug of a page is the name of its file. Anybody who may write chooses it, so it must not
+ * lead to another folder. Older workspaces can have any other character in it.
+ */
+function safeSlug(slug: string): string {
+  if (/^\.|[/\\:\p{Cc}]/u.test(slug)) {
+    throw new Error(
+      `"${slug}" cannot be the slug of a page. It starts with no dot, and has no slash, backslash, or colon.`,
+    );
+  }
+  return slug;
+}
 
 function safeRecordFilename(id: string): string {
   return `${id.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`;
@@ -251,6 +277,10 @@ export class FilesystemRepository implements AtelierRepository {
     return join(this.#initiativeDir(id), "records");
   }
 
+  #pageFile(id: string, slug: string): string {
+    return join(this.#pagesDir(id), `${safeSlug(slug)}.md`);
+  }
+
   #collectionDir(id: string, collection: string): string {
     if (!VALID_COLLECTION_RE.test(collection)) {
       throw new Error(
@@ -325,6 +355,10 @@ export class FilesystemRepository implements AtelierRepository {
 
   afterChange(fn: () => unknown): unknown {
     return this.#files.afterChange(fn);
+  }
+
+  logActivity(entry: ActivityEntry): Promise<void> {
+    return workspaceActivity(this.#dir).add(entry);
   }
 
   async #locked<T>(fn: () => Promise<T>): Promise<T> {
@@ -734,6 +768,7 @@ export class FilesystemRepository implements AtelierRepository {
     readonly playbookId?: string;
     /** Without it, the id is made from the title. */
     readonly id?: string;
+    readonly actor?: ActorRef;
   }): Promise<Initiative> {
     await this.#beforeWrite();
     const id = input.id ?? initiativeIdFrom(input.title);
@@ -772,6 +807,7 @@ export class FilesystemRepository implements AtelierRepository {
       enabledPhases,
       createdAt: now,
       updatedAt: now,
+      ...authoredBy(input.actor, null),
     };
 
     await this.saveInitiative(initiative);
@@ -783,14 +819,14 @@ export class FilesystemRepository implements AtelierRepository {
     );
     const slugs = new Set(starting.map((tpl) => tpl.defaultSlug));
     for (const tpl of starting) {
-      const page = startingPage(tpl, slugs, now);
+      const page = startingPage(tpl, slugs, now, input.actor);
       await this.#files.write(
-        join(this.#pagesDir(id), `${page.slug}.md`),
+        this.#pageFile(id, page.slug),
         formatMarkdownPage(page),
       );
     }
 
-    await this.openInitiative(id);
+    await this.openInitiative(id, input.actor?.actorId);
     return initiative;
   }
 
@@ -928,32 +964,41 @@ export class FilesystemRepository implements AtelierRepository {
   }
 
   /** The open one can be on another branch. Then it is the first one that is here. */
-  async #openInitiative(): Promise<InitiativeRef | null> {
-    const state = await this.#readJson<LocalState | null>(
-      this.#localStatePath(),
-      null,
-    );
-    const open =
-      state?.openInitiative &&
-      (await this.findInitiative(state.openInitiative));
-    if (open) return open;
+  async #openInitiative(person?: ActorId): Promise<InitiativeRef | null> {
+    const state = await this.#localState();
+    for (const name of [
+      person && entryOf(state.openInitiatives ?? {}, person),
+      state.openInitiative,
+    ]) {
+      const open = name && (await this.findInitiative(name));
+      if (open) return open;
+    }
     const [first] = (await this.#findInitiatives()).usable;
     return first ? { id: first.id, localName: localNameOf(first) } : null;
   }
 
-  async getOpenInitiativeId(): Promise<string | null> {
-    return this.readTogether(() => this.#openId());
+  #localState(): Promise<LocalState> {
+    return this.#readJson<LocalState>(this.#localStatePath(), {});
   }
 
-  async #openId(): Promise<string | null> {
-    return (await this.#openInitiative())?.id ?? null;
+  /** The one of a person who signed in, or else the one that is open for everybody. */
+  async getOpenInitiativeId(person?: ActorId): Promise<string | null> {
+    return this.readTogether(
+      async () => (await this.#openInitiative(person))?.id ?? null,
+    );
   }
 
-  async openInitiative(id: string): Promise<void> {
+  async openInitiative(id: string, person?: ActorId): Promise<void> {
     await this.#beforeWrite();
     const { localName } = await this.#require(id);
     await this.#ensureLocalGitignore();
-    const state: LocalState = { openInitiative: localName };
+    const before = await this.#localState();
+    const state: LocalState = person
+      ? {
+          ...before,
+          openInitiatives: { ...before.openInitiatives, [person]: localName },
+        }
+      : { ...before, openInitiative: localName };
     await this.#writeJson(this.#localStatePath(), state);
   }
 
@@ -1095,7 +1140,7 @@ export class FilesystemRepository implements AtelierRepository {
     await this.#beforeWrite();
     const { id } = await this.#here();
     await this.#files.write(
-      join(this.#pagesDir(id), `${page.slug}.md`),
+      this.#pageFile(id, page.slug),
       formatMarkdownPage(page),
     );
   }
@@ -1103,7 +1148,7 @@ export class FilesystemRepository implements AtelierRepository {
   async deletePage(slug: string): Promise<void> {
     await this.#beforeWrite();
     const { id } = await this.#here();
-    await this.#files.remove(join(this.#pagesDir(id), `${slug}.md`));
+    await this.#files.remove(this.#pageFile(id, slug));
   }
 
   async listCollectionNames(): Promise<readonly string[]> {
@@ -1303,17 +1348,17 @@ export class FilesystemRepository implements AtelierRepository {
   }
 
   async getSharedRoleSettings(): Promise<
-    Readonly<Record<string, Partial<RoleSettings>>>
+    Readonly<Record<string, SavedRoleSettings>>
   > {
     return this.readTogether(() => this.#readSharedRoleSettings());
   }
 
   async #readSharedRoleSettings(): Promise<
-    Readonly<Record<string, Partial<RoleSettings>>>
+    Readonly<Record<string, SavedRoleSettings>>
   > {
     const dir = await this.#sharedRoleSettingsDir();
     const names = await this.#files.list(dir);
-    const settings: Record<string, Partial<RoleSettings>> = {};
+    const settings: Record<string, SavedRoleSettings> = {};
     for (const name of names) {
       if (!name.endsWith(".json")) continue;
       settings[name.slice(0, -5)] = readSharedSettings(
@@ -1325,7 +1370,7 @@ export class FilesystemRepository implements AtelierRepository {
 
   async saveSharedRoleSettings(
     roleId: string,
-    settings: Partial<RoleSettings>,
+    settings: SavedRoleSettings,
   ): Promise<void> {
     const path = join(await this.#sharedRoleSettingsDir(), `${roleId}.json`);
     // Keep what a newer version saved and this one does not know.
@@ -1355,13 +1400,27 @@ export class FilesystemRepository implements AtelierRepository {
     roleId: string,
     settings: PersonalSettings,
   ): Promise<void> {
+    await this.#changePersonal((own) => ({ ...own, [roleId]: settings }));
+  }
+
+  async renamePersonalRoleSettings(from: string, to: string): Promise<void> {
+    await this.#changePersonal(({ [from]: old, ...own }) =>
+      old === undefined
+        ? own
+        : { ...own, [to]: { ...(old as object), ...(own[to] as object) } },
+    );
+  }
+
+  async #changePersonal(
+    change: (own: Record<string, unknown>) => Record<string, unknown>,
+  ): Promise<void> {
     const { localName } = await this.#here();
     const all = await this.#readPersonal();
     const before = findLocalName(localName, Object.keys(all)) ?? localName;
-    const { [before]: own, ...others } = all;
+    const { [before]: own = {}, ...others } = all;
     await this.#writeJson(this.#agentsPath("personal.json"), {
       ...others,
-      [localName]: { ...own, [roleId]: settings },
+      [localName]: change(own),
     });
   }
 
@@ -1441,7 +1500,6 @@ export class FilesystemRepository implements AtelierRepository {
     await this.checkVersions();
     // Fails if there is none, before anything else is read.
     await this.#here();
-    const openInitiativeId = await this.getOpenInitiativeId();
     const [
       initiatives,
       refusedInitiatives,
@@ -1542,7 +1600,6 @@ export class FilesystemRepository implements AtelierRepository {
 
     return {
       initiative,
-      openInitiativeId: openInitiativeId ?? initiative.id,
       initiatives,
       refusedInitiatives,
       playbooks,

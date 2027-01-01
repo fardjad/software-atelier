@@ -1,4 +1,10 @@
-import type { Page, PageType, PhaseId } from "../../model/index.ts";
+import {
+  type ActorRef,
+  authoredBy,
+  type Page,
+  type PageType,
+  type PhaseId,
+} from "../../model/index.ts";
 
 export interface PageInput {
   readonly slug: string;
@@ -17,6 +23,7 @@ export interface PageInput {
 export function preparePage(
   input: PageInput,
   existing: Page | undefined,
+  actor: ActorRef | undefined,
 ): Page {
   const nextParent =
     input.parentSlug === null
@@ -43,5 +50,6 @@ export function preparePage(
         : {}),
     body: input.body,
     updatedAt: new Date().toISOString(),
+    ...authoredBy(actor, existing),
   };
 }

@@ -30,5 +30,5 @@
   "signalId": "sig-b693bce8",
   "resolutionNote": "Answered in Support for agents on Windows: Atelier can download a pinned PortableGit archive for x64/ARM64, verify its SHA-256, extract it to a persistent cache, and pass its bin\\bash.exe as Pi's shellPath. Noted that Pi needs no change, 32-bit has no current PortableGit with Bash, and Atelier's own git calls would also need the portable git.exe if Git is not installed.",
   "resolvedAt": "2026-12-29T01:05:16.938Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

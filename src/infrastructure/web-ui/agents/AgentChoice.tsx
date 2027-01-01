@@ -1,16 +1,19 @@
 import { type ReactNode, useState } from "react";
 import {
   autoRoleFor,
+  commandNameOf,
+  type ExternalAgentState,
   type ExternalAgentStatus,
+  findRoleId,
   isAble,
   isTaskClaimable,
+  mayGetWork,
+  type Sending,
   type Task,
 } from "../../../model/index.ts";
-import {
-  type ClientSnapshot,
-  chooseTaskAgent,
-  isStaticReadOnlyMode,
-} from "../api.ts";
+import { mayDo } from "../access/may-do.ts";
+import { type ClientSnapshot, chooseTaskAgent } from "../api.ts";
+import { externalAgentLabel, isOwnAgent } from "./external-agent-names.ts";
 import { groupRoles } from "./role-groups.ts";
 
 /**
@@ -28,7 +31,7 @@ export const STATUS_LABEL: Readonly<Record<ExternalAgentStatus, string>> = {
   away: "not there",
 };
 
-/** Whom Auto picks now, and what an external agent needs for this. */
+/** Whom Auto picks now, if somebody is there, and the role that this needs. */
 function resolveAuto(
   { catalog, running, external }: NonNullable<ClientSnapshot["agents"]>,
   rule: AutoRule,
@@ -38,7 +41,10 @@ function resolveAuto(
       ? "self-dev"
       : "workspace";
   const there = external.filter(
-    (a) => a.status !== "away" && (!a.target || a.target === target),
+    (a) =>
+      a.status !== "away" &&
+      (!a.target || a.target === target) &&
+      isOwnAgent(a),
   );
   let builtIn: string | undefined;
   let role: string | null = null;
@@ -50,13 +56,13 @@ function resolveAuto(
     role = builtIn;
     if (lastExternal) return { name: lastExternal.name, role };
   } else if ("role" in rule && rule.role) {
-    role = builtIn = rule.role;
+    role = builtIn = findRoleId(catalog.roles, rule.role) ?? rule.role;
   }
   const name =
     builtIn && running.includes(builtIn)
       ? catalog.roles.find((a) => a.id === builtIn)?.name
       : there.find((a) => isAble(a, role))?.name;
-  return { name: name ?? "an external agent", role };
+  return { name: name ?? "nobody is there", role };
 }
 
 /** Chooses the agent for a task. An empty value means Auto. */
@@ -67,6 +73,7 @@ export function AgentChoice({
   auto: rule,
   compact = false,
   label = "Agent",
+  sending,
 }: {
   readonly snapshot: ClientSnapshot;
   readonly value: string;
@@ -75,19 +82,30 @@ export function AgentChoice({
   readonly auto?: AutoRule;
   readonly compact?: boolean;
   readonly label?: string;
+  /** Who sent this already. Without it, you send it now. */
+  readonly sending?: Sending;
 }) {
   const { agents } = snapshot;
-  if (!agents || isStaticReadOnlyMode()) return null;
+  if (!agents || !mayDo("send-work")) return null;
   const { catalog, running, external } = agents;
   const auto = rule && resolveAuto(agents, rule);
-  const own = external.find((a) => a.id === value);
+  const chosen = external.find((a) => a.id === value);
+  // The agent of somebody else gets your work only if they share it.
+  const mayGet = (agent: ExternalAgentState) =>
+    agent.shared ||
+    (agent.owner && sending?.sender
+      ? mayGetWork(agent, sending, { isChosen: true })
+      : isOwnAgent(agent));
+  const offered = external.filter((a) => mayGet(a) || a === chosen);
   const builtIn = catalog.roles.find((a) => a.id === value);
-  const note = own
-    ? own.status === "away"
-      ? `${own.name} is not there. This waits until it listens.`
-      : auto && !isAble(own, auto.role)
-        ? `${own.name} does not have the role for this (${auto.role}).`
-        : null
+  const note = chosen
+    ? !mayGet(chosen)
+      ? `${externalAgentLabel(chosen)} is private, so it does not get this.`
+      : chosen.status === "away"
+        ? `${chosen.name} is not there. This waits until it listens.`
+        : auto && !isAble(chosen, auto.role)
+          ? `${chosen.name} does not have the role for this (${auto.role}).`
+          : null
     : builtIn && !running.includes(value)
       ? `The ${builtIn.name} does not run. This waits until it does.`
       : null;
@@ -115,17 +133,19 @@ export function AgentChoice({
             ))}{" "}
           </optgroup>
         ))}
-        {external.length > 0 && (
+        {offered.length > 0 && (
           <optgroup label="External agents">
-            {external.map((a) => (
+            {offered.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.name} ({STATUS_LABEL[a.status]}
-                {a.target ? `, only ${a.target}` : ""})
+                {externalAgentLabel(a)}: {STATUS_LABEL[a.status]}
+                {a.target ? `, only ${a.target}` : ""}
               </option>
             ))}
           </optgroup>
         )}
-        {value && !own && !builtIn && <option value={value}>{value}</option>}
+        {value && !chosen && !builtIn && (
+          <option value={value}>{commandNameOf(value)}</option>
+        )}
       </select>
       {note && (
         <span
@@ -189,6 +209,7 @@ export function TaskAgentChoice({
         {...(label ? { label } : {})}
         snapshot={snapshot}
         value={task.chosenAgent ?? ""}
+        sending={task}
         onChange={(agent) => {
           setError(null);
           chooseTaskAgent(signal.id, task.id, agent).catch((err) =>
@@ -222,5 +243,10 @@ export const agentNameOf = (
 ): string | undefined =>
   id &&
   (snapshot?.agents?.catalog.roles.find((a) => a.id === id)?.name ??
-    snapshot?.agents?.external.find((a) => a.id === id)?.name ??
-    id);
+    externalNameOf(snapshot, id));
+
+const externalNameOf = (snapshot: ClientSnapshot | undefined, id: string) => {
+  const agent = snapshot?.agents?.external.find((a) => a.id === id);
+  if (!agent) return commandNameOf(id);
+  return isOwnAgent(agent) ? agent.name : externalAgentLabel(agent);
+};

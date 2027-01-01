@@ -114,11 +114,14 @@ test("an extension only runs while it is on, and the rules of Atelier still appl
     return finishCall(request.taskIds);
   });
   const web = await setUpAgents();
-  await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
-    model: "a/model",
-    min: 0,
-    max: 1,
-  }));
+  await web.user.manageRoles.changeSharedSettings(
+    ["hyperagentic.editor"],
+    () => ({
+      model: "a/model",
+      min: 0,
+      max: 1,
+    }),
+  );
   const hint = "[full output: rtk recall 36365b69]";
   const logged = rows(1000).with(499, hint).join("\n");
   await Promise.all([
@@ -139,7 +142,10 @@ test("an extension only runs while it is on, and the rules of Atelier still appl
     { extensions: () => listExtensions(piDir).map((e) => e.name) },
   );
   const turnOn = (...extensionsOn: readonly string[]) =>
-    web.user.manageRoles.savePersonalSettings("editor", { extensionsOn });
+    web.user.manageRoles.changeRoleTools(["hyperagentic.editor"], (tools) => ({
+      ...tools,
+      extensionsOn,
+    }));
   /** Sends a task, waits for the results of its calls, and lets `then` happen before it ends. */
   const task = async (
     next: readonly ToolCall[],

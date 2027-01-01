@@ -27,10 +27,10 @@
     "urlPath": "/initiatives/software-atelier/pages/solution-delivery-cost-and-outcomes",
     "targetExcerpt": "DORA extension with Software Atelier and let Hyperagentic plans refer to its measures"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T16:51:23.954Z",
   "signalId": "sig-e0ca06ad",
   "resolutionNote": "Only partly: an extension can attach to one Playbook and share its pages and records, but it can't call or require another extension, and it can't add a section to the Impact screen. I propose a separate extension next to Hyperagentic that attaches with `extendsPlaybookId: hyperagentic`; see [Where would the DORA extension live?](page:solution-delivery-cost-and-outcomes), where I also corrected my claim that it would work with any Playbook today, so reply here if you'd rather build it inside Hyperagentic.",
   "resolvedAt": "2026-12-29T16:52:12.977Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

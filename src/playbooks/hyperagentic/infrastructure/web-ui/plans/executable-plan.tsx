@@ -22,8 +22,9 @@ import {
   cancelSignal,
   contributorUrl,
   handledBy,
-  isStaticReadOnlyMode,
   MarkdownViewer,
+  mayDo,
+  SavedBy,
   TaskWaitNotice,
 } from "../../../../../client.ts";
 import { awaitedRecords } from "../../../../../model/index.ts";
@@ -56,6 +57,13 @@ import {
   StepRequirements,
   StepResult,
 } from "./plan-results.tsx";
+
+/** What was done to a step with this status, before the name of who did it. */
+const STEP_DID: Partial<Record<PlanStepStatus, string>> = {
+  done: "Finished",
+  blocked: "Blocked",
+  "on-hold": "Put on hold",
+};
 
 const PLAN_STEP_BADGE: Record<
   PlanStepStatus,
@@ -124,7 +132,8 @@ export function ExecutablePlanBlock({
   const [planAgent, setPlanAgent] = useState("");
   const [stepAgents, setStepAgents] = useState<Record<string, string>>({});
   const [maxRounds, setMaxRounds] = useState(3);
-  const readOnly = isStaticReadOnlyMode();
+  const canWrite = mayDo("write");
+  const canSend = mayDo("send-work");
 
   if (!plan) {
     return (
@@ -278,7 +287,7 @@ export function ExecutablePlanBlock({
           </div>
 
           <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
-            {!readOnly && doneSteps > 0 && (
+            {canWrite && doneSteps > 0 && (
               <button
                 type="button"
                 disabled={archiving}
@@ -291,7 +300,7 @@ export function ExecutablePlanBlock({
                 {archiving ? "Archiving…" : `Archive ${doneSteps} done`}
               </button>
             )}
-            {!readOnly && actionableSteps.length > 0 && (
+            {canSend && actionableSteps.length > 0 && (
               <AgentChoice
                 label="All steps"
                 snapshot={snapshot}
@@ -302,7 +311,7 @@ export function ExecutablePlanBlock({
                 }}
               />
             )}
-            {!readOnly && actionableSteps.some(isReview) && (
+            {canSend && actionableSteps.some(isReview) && (
               <label
                 className="at-text-support inline-flex items-center gap-1.5 text-xs"
                 title="If a review fails and names the steps to correct, its findings go back to their agents, and the review runs again. After this many rounds, the plan stops and you decide. Each round can cost money."
@@ -325,7 +334,7 @@ export function ExecutablePlanBlock({
             {actionableSteps.length > 0 ? (
               <button
                 type="button"
-                disabled={readOnly || launching}
+                disabled={!canSend || launching}
                 onClick={() => void runSteps()}
                 data-atelier-component="execute-plan-btn"
                 className="at-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
@@ -416,7 +425,7 @@ export function ExecutablePlanBlock({
               Mark a step as done yourself, put it on hold, or send it to an
               agent.
             </p>
-            {!readOnly && grillingNotice && (
+            {canSend && grillingNotice && (
               <p
                 className="mt-2 border px-3 py-2 text-xs"
                 style={{
@@ -429,7 +438,7 @@ export function ExecutablePlanBlock({
                 {grillingNotice}
               </p>
             )}
-            {!readOnly && lacksReview(plan.steps) && (
+            {canSend && lacksReview(plan.steps) && (
               <p
                 className="mt-2 border px-3 py-2 text-xs"
                 style={{
@@ -474,7 +483,7 @@ export function ExecutablePlanBlock({
                 >
                   <button
                     type="button"
-                    disabled={readOnly || busyId === step.id}
+                    disabled={!canWrite || busyId === step.id}
                     onClick={() => void toggleStep(step)}
                     aria-label={
                       isDone
@@ -580,13 +589,13 @@ export function ExecutablePlanBlock({
                             <TaskWaitNotice
                               snapshot={snapshot}
                               task={task}
-                              readOnly={readOnly}
+                              readOnly={!canSend}
                             />
                           </span>
                         )}
                       </div>
 
-                      {!readOnly && !isDone && (
+                      {canWrite && !isDone && (
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -716,6 +725,13 @@ export function ExecutablePlanBlock({
                       step={step}
                       steps={[...plan.steps, ...archivedSteps]}
                     />
+                    <SavedBy
+                      className="mt-1"
+                      names={{
+                        [STEP_DID[status] ?? "Last changed"]: step.changedBy,
+                        "Being worked on": task?.claimedBy,
+                      }}
+                    />
                     {step.result && <StepResult result={step.result} />}
                     {status === "waiting" &&
                       awaitedRecords(step).map((ref) => (
@@ -735,7 +751,11 @@ export function ExecutablePlanBlock({
         </div>
       )}
 
-      <BuildReportBlock plan={plan} report={report} />
+      <BuildReportBlock
+        plan={plan}
+        report={report}
+        savedBy={snapshot.records.report?.[0]?.updatedBy}
+      />
 
       {/* Completed History Archive */}
       {archivedSteps.length > 0 && (
@@ -758,7 +778,7 @@ export function ExecutablePlanBlock({
               <Archive className="at-text-muted h-3.5 w-3.5" />
               <span>Archived steps ({archivedSteps.length})</span>
             </button>
-            {!readOnly && (
+            {canWrite && (
               <button
                 type="button"
                 disabled={archiving || neededCount === archivedSteps.length}
@@ -771,7 +791,7 @@ export function ExecutablePlanBlock({
               </button>
             )}
           </div>
-          {!readOnly && neededCount > 0 && (
+          {canWrite && neededCount > 0 && (
             <p className="at-text-muted mt-2 text-[11px]">
               {neededCount === 1
                 ? "1 step stays when you delete them, because it shows that the work for a page is done."
@@ -806,6 +826,10 @@ export function ExecutablePlanBlock({
                         />
                       </div>
                     )}
+                    <SavedBy
+                      className="mt-0.5"
+                      names={{ Finished: step.changedBy }}
+                    />
                   </div>
                   {step.completedAt && (
                     <span className="at-text-muted shrink-0 font-mono text-[10px]">

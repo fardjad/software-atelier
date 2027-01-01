@@ -1,7 +1,7 @@
 import {
   ImpactTiles,
   impactTilesOf,
-  isStaticReadOnlyMode,
+  mayDo,
   type PlaybookClient,
 } from "software-atelier/client";
 
@@ -41,7 +41,7 @@ const client: PlaybookClient = {
             <p className="at-text-support text-sm">{page.summary}</p>
           </button>
         ))}
-        {!isStaticReadOnlyMode() && (
+        {mayDo("write") && (
           <button
             type="button"
             className="at-btn-primary px-3 py-1.5 text-xs"

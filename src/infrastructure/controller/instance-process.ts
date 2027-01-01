@@ -12,6 +12,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { account } from "../adapters/account.ts";
 import {
   getEmbeddedAssets,
   INSTANCE_ARGUMENT,
@@ -24,7 +25,7 @@ import {
   serverMark,
   signalAll,
 } from "../shared/commands.ts";
-import { withoutModelVariables } from "../shared/model-variables.ts";
+import { withoutKeyVariables } from "../shared/model-variables.ts";
 import { createPeer } from "../shared/peer.ts";
 import { BUN_OPTIONS } from "./bun-options.ts";
 import type { StartInstance } from "./controller.ts";
@@ -52,11 +53,19 @@ function unpackPi(home: string): Readonly<Record<string, string>> {
 const KEPT_ERRORS = 2_000;
 const SWEEP_MS = 250;
 
-/** The folder where the user keeps skills and MCP servers for Pi. */
-export const piDir = (
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): string =>
-  env.PI_CODING_AGENT_DIR ?? join(env.HOME ?? homedir(), ".pi", "agent");
+/**
+ * The folder where the user keeps skills and MCP servers for Pi. Outside of a terminal, an agent
+ * can have started the controller and chosen its variables, so the folder comes from the account.
+ */
+export function piDir(
+  env: Readonly<Record<string, string | undefined>>,
+  inTerminal: boolean,
+): string {
+  const home = account()?.home;
+  return !inTerminal && home
+    ? join(home, ".pi", "agent")
+    : (env.PI_CODING_AGENT_DIR ?? join(env.HOME ?? homedir(), ".pi", "agent"));
+}
 
 export function createStartInstance(
   options: {
@@ -65,9 +74,13 @@ export function createStartInstance(
     /** An instance that does not shut down in this time is ended. */
     readonly quitMs?: number;
     readonly env?: Readonly<Record<string, string | undefined>>;
+    readonly piFolder?: string;
+    readonly privateDirs?: readonly string[];
+    readonly workspaceDir?: string;
   } = {},
 ): StartInstance {
   const { retryDelayMs, quitMs = 5_000, env = process.env } = options;
+  const { piFolder = piDir(env, true), privateDirs = [] } = options;
   return (setup, events) => {
     const home = mkdtempSync(join(tmpdir(), "atelier-instance-"));
     const mark = crypto.randomUUID();
@@ -80,7 +93,9 @@ export function createStartInstance(
           ? {
               ...setup,
               home,
-              piDir: piDir(env),
+              piDir: piFolder,
+              privateDirs,
+              workspaceDir: options.workspaceDir ?? join(setup.cwd, ".atelier"),
               ...(retryDelayMs ? { retryDelayMs } : {}),
             }
           : events.answer(name, input),
@@ -90,7 +105,7 @@ export function createStartInstance(
     const child = Bun.spawn([...command()], {
       cwd: setup.cwd,
       env: {
-        ...withoutModelVariables(env),
+        ...withoutKeyVariables(env),
         [MARK_VARIABLE]: mark,
         // Settings and logins that the user has for Pi are not for this process.
         PI_CODING_AGENT_DIR: join(home, "pi"),

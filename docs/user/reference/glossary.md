@@ -282,7 +282,8 @@ The setup for one kind of work, such as the editor in Hyperagentic. It has syste
 
 - A role does not run. Its instances do.
 - An external agent can take one or more roles, but it brings its own model and tools.
-- A role gives no rights. Its instructions say what it should do.
+- Its permissions come from lists of its own, never from whoever runs the controller. Nothing that a change in Git adds to them counts before an admin allows it.
+- Its id starts with the id of the Playbook or the extension that brings it, such as `hyperagentic.editor`. A role of Core has no such prefix.
 - It is not a skill.
 
 #### Routing
@@ -336,7 +337,7 @@ A list of structured records that a Playbook defines, such as decisions. Core sa
 
 ## Sign-in
 
-These words belong to Core as well. The login is not built yet.
+These words belong to Core as well. [How signing in works](../explanation/signing-in.md) explains how they fit together.
 
 #### Admin
 

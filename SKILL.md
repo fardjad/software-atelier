@@ -32,7 +32,10 @@ Commands print short text with the ids and revisions that your next command need
 
 Commands work through the web app of the workspace, so it has to run. The user usually has it running. A command finds it by itself.
 
-- If a command says that it cannot connect, the web app does not run, or a sandbox blocks the connection. Do not start a second web app for a workspace that has one. If none runs, start `atelier serve --workspace <path>` in a process of its own, and tell the user.
+- If a command says that it cannot connect, the web app does not run, or a sandbox blocks the connection. Do not start a second web app for a workspace that has one. If none runs, ask the user whether you may start it. If they allow it, run `atelier serve --workspace <path>` in the background. It opens a link in their browser that signs them in, and you never see that link.
+- If a command says that you have no key, run `atelier auth request --workspace <path>`. It prints a code and waits. Show the code to the user, who types it at `/allow` in the browser. Ask the user before `auth request-from`, `export`, and `controller`. Never run `auth login`, `auth logout`, or `recovery`.
+- If a command says that your key does not allow something, tell the user which permission is missing. Do not look for another way.
+- If you work on a task and send more work, such as a grilling, add `--task <task-id>` with the task that you work on.
 - Run `atelier` on its own, without a pipe, a redirection, a heredoc, or a substitution, and not together with other commands. A sandbox rule that lets `atelier` through does not match such a call. Pass long input with `--json <path>`.
 - After you change `server.ts` of an extension, or something that it imports, every command stops until the web app was restarted. This includes `finish`. Restart the web app if you started it, and else ask the user.
 - If a command says that the web app or the command runs older code, restart what it names. It changed nothing.
@@ -40,8 +43,11 @@ Commands work through the web app of the workspace, so it has to run. The user u
 - If a command says that the connection broke, it may have saved. Read what it was about before you run it again.
 
 ```bash
-# Start the web app for a workspace
-atelier serve --workspace /path/to/repo/.atelier --port 4173
+# Start the web app for a workspace, after the user allowed it
+atelier serve --workspace /path/to/repo/.atelier
+
+# Get a key, which the user allows in the browser
+atelier auth request --workspace /path/to/repo/.atelier
 
 # Wait for the next signal, and print it as JSON
 atelier listen --agent claude-code --initiative <id> --workspace /path/to/repo/.atelier --once
@@ -120,7 +126,7 @@ atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 - `role tools` lists the names with their state. Read it first, because a name that matches nothing changes nothing.
 - Names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`. A `*` matches anything, and `all` stands for all roles.
 - What you disable applies before what you enable. The change is shared with the project and applies from the next task on.
-- Do not start a controller, choose models, or enter keys yourself. The user does that in the browser, under Agents.
+- Start a controller only if the user asks you to. It prints a code, which an admin types in the browser. Do not choose models, or enter keys yourself. The user does that in the browser, under Agents.
 
 ## Avoiding lost edits
 
@@ -130,7 +136,7 @@ atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 
 - `atelier search <query>` finds pages, records, comments, iterations, and the documentation in `docs/`.
 - `atelier validate --strict` finds broken links, cycles, wrong Mermaid syntax, and what the rules of the Playbook do not allow, such as an accepted decision without a page. Each issue says whose rule it was.
-- If a command stops and prints instructions for an upgrade, the data of the workspace is older than Atelier. Every command stops there until the upgrade is done, and nothing was changed. Tell the user, and follow the instructions if they agree. They start with a copy of the workspace. If it says that the workspace is newer, ask the user to update Atelier. Never change the versions in `.atelier/workspace.json`, in an initiative, or in `.atelier/.local/versions.json` just to get past this.
+- If a command stops and prints instructions for an upgrade, the data of the workspace is older than Atelier. Every command stops there until the upgrade is done, and nothing was changed. Tell the user, and follow the instructions if they agree. They start with a copy of the workspace. If a sandbox keeps you from writing in `.atelier/`, ask the user to allow it until the upgrade is done. If it says that the workspace is newer, ask the user to update Atelier. Never change the versions in `.atelier/workspace.json`, in an initiative, or in `.atelier/.local/versions.json` just to get past this.
 - Extensions of a project are in `.atelier/extensions/<folder>/`. Each one gets a command, `atelier <id>`.
 
 ## Documentation and references
@@ -141,6 +147,8 @@ atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 - `docs/user/how-to/upgrade-a-workspace.md` (what the user does when Atelier asks for an upgrade)
 - `docs/user/explanation/architecture.md` (what Core, the embedded Playbook, and extensions each do)
 - `docs/user/how-to/extend-atelier.md` (the layout of `.atelier/extensions/<id>/`, its command and routes, and what it can add to the browser)
+- `docs/user/how-to/sign-in.md`, `connect-your-agent.md`, and `recover-access.md` in the same folder (keys for browsers and agents)
+- `docs/user/how-to/manage-keys-and-people.md` (keys, people, and what they may do)
 - `docs/user/how-to/run-agents.md` (how the user starts and uses built-in agents, and what instructions cannot prevent)
 - `docs/user/how-to/export-static-site.md` (a website that shows an initiative and cannot change it, with `atelier export`)
 - `references/grilling.md`, `references/domain-modeling.md`, `references/architecture-lens.md`, `references/plan-report-contract.md`, `references/unslop.md`

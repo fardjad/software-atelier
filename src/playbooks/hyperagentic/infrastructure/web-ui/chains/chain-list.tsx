@@ -5,7 +5,7 @@ import {
   type ClientSnapshot,
   contributorUrl,
   InitiativeLink,
-  isStaticReadOnlyMode,
+  mayDo,
   type SidebarViewRenderProps,
   upsertRecord,
   WithAgentChoice,
@@ -135,7 +135,6 @@ function ChainRow({
   readonly onReload: () => void;
   readonly onCloseIteration?: (() => void) | undefined;
 }) {
-  const readOnly = isStaticReadOnlyMode();
   const modelId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -204,7 +203,7 @@ function ChainRow({
         </span>
       );
     }
-    if (readOnly) return gapText(chain);
+    if (!mayDo("send-work")) return gapText(chain);
     if (task) {
       return (
         <InitiativeLink
@@ -255,7 +254,7 @@ function ChainRow({
     model: (
       <>
         <PageLinks pages={models} />
-        {!noWork && !readOnly && (
+        {!noWork && mayDo("write") && (
           <select
             id={modelId}
             aria-label={`Model for ${problem.title}`}

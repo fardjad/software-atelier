@@ -1,12 +1,13 @@
+import { roleIdOf } from "../decisions/index.ts";
 import { PLAN_ROLES, reviewerRole } from "./roles.ts";
 import type { ExecutablePlan, PlanStep } from "./schemas.ts";
 
 const CHANGES_CODE = new Set(
-  PLAN_ROLES.filter((r) => r.editsProjectFiles).map((r) => r.id),
+  PLAN_ROLES.filter((r) => r.editsProjectFiles).map(roleIdOf),
 );
 
 export const isReview = (step: Pick<PlanStep, "role">): boolean =>
-  step.role === reviewerRole.id;
+  step.role === roleIdOf(reviewerRole);
 
 /** What whoever writes a plan has to know about several reviews. */
 export const REVIEW_ORDER_RULE =

@@ -2,6 +2,9 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
 import type { ConsoleMessage } from "../../protocol/agents.ts";
+import { NOT_THERE } from "../../protocol/hub-codes.ts";
+import { connect as connectWithKey } from "../access/session.ts";
+import { retryAfter } from "../socket.ts";
 import { findAddresses } from "./addresses.ts";
 import { agentsSocketUrl } from "./source.ts";
 
@@ -107,7 +110,7 @@ export function TerminalScreen({
       send({ type: "size", cols: term.cols, rows: term.rows });
 
     const connect = () => {
-      const next = new WebSocket(
+      const next = connectWithKey(
         agentsSocketUrl(`console/${encodeURIComponent(instanceId)}`),
       );
       ws = next;
@@ -117,10 +120,14 @@ export function TerminalScreen({
         sendSize();
       };
       next.onmessage = (event) => term.write(event.data);
-      next.onclose = () => {
+      next.onclose = ({ code }) => {
         if (closed) return;
         setConnected(false);
-        retry = setTimeout(connect, RETRY_MS);
+        const wait = retryAfter(code);
+        // An instance that starts again has its console back soon.
+        if (wait !== null) {
+          retry = setTimeout(connect, code === NOT_THERE ? RETRY_MS : wait);
+        }
       };
     };
     connect();

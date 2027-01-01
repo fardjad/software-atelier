@@ -23,10 +23,10 @@
     "urlPath": "/initiatives/software-atelier/pages/align-the-glossary",
     "targetExcerpt": "What Extending Atelier holds in the code CHEAP You decided that this area is for terms that only authors of a Playbook or an extension need. It groups by reader, and the other areas group by subject. An alignment policy, for example, decides page states, which are in Workspace, and today model/dependencies.ts and model/playbook.ts import each other. I recommend that code sits with its subject, and"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T06:26:42.559Z",
   "signalId": "sig-fcb6ff03",
   "resolutionNote": "I rewrote the question [What Extending Atelier holds in the code](/initiatives/software-atelier/pages/align-the-glossary) with examples: the alignment policy, the two files that need each other today, and the folders for both answers. Read it there and pick an answer, or comment on the part that is still unclear.",
   "resolvedAt": "2026-12-29T06:27:15.116Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

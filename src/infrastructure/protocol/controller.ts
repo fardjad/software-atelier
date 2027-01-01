@@ -1,5 +1,6 @@
 /** What the web app, the controller, and its instances tell each other. */
 import type {
+  ActorRef,
   EffectiveSettings,
   JsonSchema,
   Role,
@@ -75,6 +76,8 @@ export interface UsageEntry {
   /** When it ended, as an ISO time. */
   readonly at: string;
   readonly roleId: string;
+  /** The role with the key of its controller. The web app adds it. */
+  readonly actor?: ActorRef;
   readonly instanceId: string;
   /** Missing for a request without a task, such as making the context shorter. */
   readonly groupId?: string;
@@ -98,6 +101,8 @@ export interface ControllerSetup {
   readonly cwd: string;
   readonly roles: readonly Role[];
   readonly settings: Readonly<Record<string, EffectiveSettings>>;
+  /** Whether an admin trusts the project. Null if nobody answered yet. */
+  readonly trusted: boolean | null;
   /** Extensions of the workspace that can supply keys. */
   readonly keyExtensions: readonly KeyExtension[];
   /** The source of Atelier, for tasks that change Atelier itself. */
@@ -132,6 +137,10 @@ export interface InstanceStart extends InstanceSetup {
   readonly home: string;
   /** The folder where the user keeps skills and MCP servers for Pi. */
   readonly piDir: string;
+  /** Folders that the file tools do not open: where Atelier keeps logins, and links to sign in. */
+  readonly privateDirs: readonly string[];
+  /** The folder of the workspace, which the file tools only change where extensions are. */
+  readonly workspaceDir: string;
   readonly retryDelayMs?: number;
 }
 
@@ -158,6 +167,17 @@ export interface Kept {
   readonly helper?: string;
   /** A new folder. Missing if there is none. */
   readonly dir?: string;
+}
+
+/** Asks for the token of a role, or whether its shell is blocked. */
+export interface RoleCall {
+  readonly roleId: string;
+}
+
+/** With it, the web app knows for which role the controller calls a tool. */
+export interface RoleToken {
+  readonly token: string;
+  readonly expiresAt: string;
 }
 
 /** A request for another role. */
@@ -232,7 +252,11 @@ export interface ToInstance {
   /** Continues what stopped because the key was rejected. */
   readonly resume: null;
   /** Until when it may act. After that, somebody else could have its tasks. */
-  readonly claim: { readonly until: number };
+  readonly claim: {
+    readonly until: number;
+    /** What its commands say that they work on. */
+    readonly taskIds: readonly string[];
+  };
   /** Whether it has to stand still. */
   readonly freeze: { readonly frozen: boolean };
   readonly models: InstanceSetup["models"];

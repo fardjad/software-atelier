@@ -3,14 +3,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { findPage } from "../src/infrastructure/shared/navigation.ts";
-import { createAtelierApp } from "../src/infrastructure/web-server/server.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
-
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -25,10 +22,7 @@ async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-iterations-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-  );
+  const useCases = openAsSam(dir, events);
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const page of (await useCases.readSnapshot.getSnapshot()).pages) {
     await useCases.savePage.deletePage(page.slug);
@@ -79,7 +73,7 @@ test("only the chosen pages go into an iteration, and links still find them", as
   const { useCases, events, dir, plan, slugs } = await setup();
   const { pageStates, initiative } = await useCases.readSnapshot.getSnapshot();
   expect(Object.values(pageStates)).toEqual(["settled", "settled", "settled"]);
-  const app = createAtelierApp({
+  const { app } = await appOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -145,13 +139,7 @@ test("the command keeps the pages that it is told to keep", async () => {
     const child = Bun.spawn(
       [
         ...[process.execPath, "--no-env-file", "--config=/dev/null"],
-        ...[
-          join(import.meta.dir, "../src/bin.ts"),
-          "iteration",
-          "close",
-          ...args,
-        ],
-        ...["--workspace", dir],
+        ...testProgram("iteration", "close", ...args, "--workspace", dir),
       ],
       { stdout: "ignore", stderr: "pipe" },
     );

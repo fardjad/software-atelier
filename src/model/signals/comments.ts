@@ -1,3 +1,4 @@
+import type { ActorRef } from "../access/index.ts";
 import type { PhaseId, RecordRef } from "../workspace/index.ts";
 
 export interface ScreenRegionMetadata {
@@ -55,6 +56,10 @@ export interface Comment {
   readonly phase: PhaseId;
   readonly target: CommentTarget;
   readonly author: "human" | "agent";
+  /** Whoever wrote it. Missing if there was no login then. */
+  readonly actor?: ActorRef;
+  /** Whoever changed the words last. */
+  readonly editedBy?: ActorRef;
   readonly body: string;
   readonly status: "draft" | "queued" | "sent" | "resolved";
   /** The agent that the user chose. Without it, fixed rules decide. */

@@ -3,11 +3,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { runRoleCommand } from "../src/infrastructure/web-server/role-command.ts";
-import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import type { UseCases } from "./support/atelier.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { startWebAppOfSam } from "./support/web-app.ts";
 
 /** What agents found on this machine. Nobody signed in to jira, so its tools are unknown. */
 const KNOWN = {
@@ -31,19 +30,19 @@ describe("tools of a role", () => {
   let useCases: UseCases;
   beforeEach(async () => {
     workspaceDir = mkdtempSync(join(tmpdir(), "atelier-agents-cli-"));
-    useCases = createTestUseCases(
-      new FilesystemRepository(workspaceDir, EMBEDDED_PLAYBOOK_BUNDLES),
-      new InMemoryEventBus(),
-    );
+    useCases = openAsSam(workspaceDir, new InMemoryEventBus());
     await useCases.manageInitiatives.createInitiative({ title: "A" });
     await useCases.manageRoles.changeKnownTools(() => KNOWN);
-    await useCases.manageRoles.changeSharedSettings(["researcher"], () => ({
-      skillsOff: ["git-commit-hygiene"],
-      mcpTools: {
-        confluence: ["search", "get_page", "get_comments"],
-        "error-tracker": ["search_errors"],
-      },
-    }));
+    await useCases.manageRoles.changeSharedSettings(
+      ["hyperagentic.researcher"],
+      () => ({
+        skillsOff: ["git-commit-hygiene"],
+        mcpTools: {
+          confluence: ["search", "get_page", "get_comments"],
+          "error-tracker": ["search_errors"],
+        },
+      }),
+    );
   });
   afterEach(() => rmSync(workspaceDir, { recursive: true, force: true }));
 
@@ -67,7 +66,7 @@ describe("tools of a role", () => {
 
   test("lists what each agent may use, with names that can be changed", async () => {
     const [researcher] = JSON.parse(
-      await run(["tools", "researcher"], {}, true),
+      await run(["tools", "hyperagentic.researcher"], {}, true),
     );
     const state = (name: string) =>
       researcher.tools.find((t: { name: string }) => t.name === name);
@@ -103,36 +102,48 @@ describe("tools of a role", () => {
   });
 
   test("changes several agents, and leaves the others alone", async () => {
-    const before = await saved("reviewer");
-    await run(["set-tools", "assistant,editor"], { disable: "mcp:*" });
+    const before = await saved("hyperagentic.reviewer");
+    await run(["set-tools", "assistant,hyperagentic.editor"], {
+      disable: "mcp:*",
+    });
     expect((await saved("assistant")).mcpTools?.jira).toEqual([]);
-    expect((await saved("editor")).mcpTools?.jira).toEqual([]);
-    expect(await saved("reviewer")).toEqual(before);
+    expect((await saved("hyperagentic.editor")).mcpTools?.jira).toEqual([]);
+    expect(await saved("hyperagentic.reviewer")).toEqual(before);
     await run(["set-tools", "all"], { disable: "skill:test-hygiene" });
-    expect((await saved("reviewer")).skillsOff).toEqual(["test-hygiene"]);
+    expect((await saved("hyperagentic.reviewer")).skillsOff).toEqual([
+      "test-hygiene",
+    ]);
   });
 
   test("an extension is off until it is turned on by name, and only for you", async () => {
     const extensionsOf = async (id: string) =>
       (await useCases.manageRoles.listRoleSettings())[id];
-    expect(await run(["tools", "editor"])).toContain("off  extension:rtk.ts");
-    // It runs code, so a broad pattern does not turn it on.
-    await run(["set-tools", "editor"], { enable: "*" });
-    await run(["set-tools", "editor"], { enable: "*rtk*,skill:*" }).catch(
-      () => {},
+    expect(await run(["tools", "hyperagentic.editor"])).toContain(
+      "off  extension:rtk.ts",
     );
-    expect((await extensionsOf("editor"))?.settings.extensionsOn).toEqual([]);
+    // It runs code, so a broad pattern does not turn it on.
+    await run(["set-tools", "hyperagentic.editor"], { enable: "*" });
+    await run(["set-tools", "hyperagentic.editor"], {
+      enable: "*rtk*,skill:*",
+    }).catch(() => {});
+    expect(
+      (await extensionsOf("hyperagentic.editor"))?.settings.extensionsOn,
+    ).toEqual([]);
 
     expect(
-      await run(["set-tools", "editor"], { enable: "extension:rtk.ts" }),
+      await run(["set-tools", "hyperagentic.editor"], {
+        enable: "extension:rtk.ts",
+      }),
     ).toContain("on   extension:rtk.ts");
-    const editor = await extensionsOf("editor");
+    const editor = await extensionsOf("hyperagentic.editor");
     expect(editor?.personal).toEqual({ extensionsOn: ["rtk.ts"] });
     expect(editor?.shared).not.toHaveProperty("extensionsOn");
-    expect((await extensionsOf("reviewer"))?.settings.extensionsOn).toEqual([]);
+    expect(
+      (await extensionsOf("hyperagentic.reviewer"))?.settings.extensionsOn,
+    ).toEqual([]);
 
-    await run(["set-tools", "editor"], { disable: "*" });
-    expect((await extensionsOf("editor"))?.personal).toEqual({});
+    await run(["set-tools", "hyperagentic.editor"], { disable: "*" });
+    expect((await extensionsOf("hyperagentic.editor"))?.personal).toEqual({});
   });
 
   test("saves nothing if a name is wrong", async () => {
@@ -154,10 +165,7 @@ describe("tools of a role", () => {
 test("the browser and the CLI change the same settings, for one initiative", async () => {
   const dir = mkdtempSync(join(tmpdir(), "atelier-agents-web-"));
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-  );
+  const useCases = openAsSam(dir, events);
   const first = await useCases.manageInitiatives.createInitiative({
     title: "A",
   });
@@ -165,42 +173,55 @@ test("the browser and the CLI change the same settings, for one initiative", asy
     title: "B",
   });
   await useCases.manageRoles.changeKnownTools(() => KNOWN);
-  const { server, close } = await startAtelierServer({
+  const { server, close, fetch } = await startWebAppOfSam({
     useCases,
     events,
     workspaceDir: dir,
     port: 0,
     selfDev: false,
   });
-  const save = (initiative: string, shared: object, personal = {}) =>
+  const put = (initiative: string, part: string, body: object) =>
     fetch(
       new URL(
-        `/api/initiatives/${initiative}/roles/editor/settings`,
+        `/api/initiatives/${initiative}/roles/hyperagentic.editor/${part}`,
         server.url,
       ),
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shared, personal }),
+        body: JSON.stringify(body),
       },
     );
   const editorOf = (initiative: string) =>
     useCases.contentChanges.inInitiative(initiative, async () => {
-      const own = (await useCases.manageRoles.listRoleSettings()).editor;
+      const own = (await useCases.manageRoles.listRoleSettings())[
+        "hyperagentic.editor"
+      ];
       if (!own) throw new Error("No editor");
       return own;
     });
   try {
     const before = (await editorOf(first.id)).shared;
+    const { skillsOff: _skills, mcpTools, ...shared } = before;
     const skillsOff = ["test-hygiene"];
-    const saved = await save(
-      first.id,
-      { ...before, skillsOff },
-      { model: "my/model" },
-    );
-    expect(saved.status).toBe(200);
+    const settings = await put(first.id, "settings", {
+      shared,
+      personal: { model: "my/model" },
+    });
+    expect(settings.status).toBe(200);
+    const extensionsOn = ["probe"];
+    const tools = await put(first.id, "tools", {
+      skillsOff,
+      mcpTools,
+      extensionsOn,
+    });
+    expect(tools.status).toBe(200);
     const own = await editorOf(first.id);
-    expect(own.settings).toMatchObject({ skillsOff, model: "my/model" });
+    expect(own.settings).toMatchObject({
+      skillsOff,
+      extensionsOn,
+      model: "my/model",
+    });
     // Values that nobody changed keep following their default.
     expect(own.origins.max).toBe("default");
     expect((await editorOf(second)).settings).toEqual({
@@ -211,7 +232,7 @@ test("the browser and the CLI change the same settings, for one initiative", asy
       runRoleCommand({
         useCases,
         action: "tools",
-        args: ["editor"],
+        args: ["hyperagentic.editor"],
         enable: undefined,
         disable: undefined,
         json: false,
@@ -219,9 +240,26 @@ test("the browser and the CLI change the same settings, for one initiative", asy
     );
     expect(listed).toContain("off  skill:test-hygiene");
 
-    const wrong = await save(first.id, { ...before, min: 5, max: 1 });
+    const wrong = await put(first.id, "settings", {
+      shared: { ...shared, min: 5, max: 1 },
+      personal: {},
+    });
     expect(wrong.ok).toBe(false);
-    expect((await editorOf(first.id)).settings.skillsOff).toEqual(skillsOff);
+    // The other settings leave the tools as they are.
+    const others = await put(first.id, "settings", {
+      shared,
+      personal: {},
+    });
+    expect(others.ok).toBe(true);
+    const mixed = await put(first.id, "settings", {
+      shared: { ...shared, skillsOff: [] },
+      personal: {},
+    });
+    expect(mixed.ok).toBe(false);
+    expect((await editorOf(first.id)).settings).toMatchObject({
+      skillsOff,
+      extensionsOn,
+    });
   } finally {
     await close();
     rmSync(dir, { recursive: true, force: true });

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { testProgram } from "./support/allowed-extensions.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 test("page patch --section replaces or appends to a section", async () => {
@@ -10,7 +11,7 @@ test("page patch --section replaces or appends to a section", async () => {
     await webAppFor(dir);
     const proc = Bun.spawn(
       [
-        ...[process.execPath, "run", "src/bin.ts", ...args],
+        ...[process.execPath, ...testProgram(...args)],
         ...["--format", "json", "--workspace", dir],
       ],
       { stdout: "pipe", stderr: "pipe" },
@@ -52,7 +53,7 @@ test("Hyperagentic records a measure by its plan id and rejects invalid replacem
     await webAppFor(dir);
     const proc = Bun.spawn(
       [
-        ...[process.execPath, "run", "src/bin.ts", ...args],
+        ...[process.execPath, ...testProgram(...args)],
         ...["--format", "json", "--workspace", dir],
       ],
       { stdout: "pipe", stderr: "pipe" },
@@ -107,7 +108,7 @@ test("page upsert --depends-on '' clears dependencies while omitting it keeps th
     await webAppFor(dir);
     const proc = Bun.spawn(
       [
-        ...[process.execPath, "run", "src/bin.ts", ...args],
+        ...[process.execPath, ...testProgram(...args)],
         ...["--format", "json", "--workspace", dir],
       ],
       { stdout: "pipe", stderr: "pipe" },
@@ -162,7 +163,7 @@ test("reconcile --id '' and other empty list options are refused", async () => {
     await webAppFor(dir);
     const proc = Bun.spawn(
       [
-        ...[process.execPath, "run", "src/bin.ts", ...args],
+        ...[process.execPath, ...testProgram(...args)],
         ...["--format", "json", "--workspace", dir],
       ],
       { stdout: "pipe", stderr: "pipe" },

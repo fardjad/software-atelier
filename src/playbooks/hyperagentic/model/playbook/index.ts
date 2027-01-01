@@ -1,5 +1,5 @@
+export { PLAYBOOK_ID } from "../decisions/index.ts";
 export { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
-export { PLAYBOOK_ID } from "./id.ts";
 export {
   HYPERAGENTIC_ALIGNMENT_POLICY,
   HYPERAGENTIC_ARCHIVE_POLICY,

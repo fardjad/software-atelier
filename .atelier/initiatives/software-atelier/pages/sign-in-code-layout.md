@@ -9,10 +9,10 @@ dependsOn:
 title: "Sign-in: code layout"
 summary: Where the code goes, what each route needs, what is missing today, the
   upgrade, and the boundary checks.
-updatedAt: 2026-12-31T16:30:35.029Z
+updatedAt: 2027-01-01T01:09:02.678Z
 ---
 
-This page says where [sign-in](page:solution-sign-in) goes in the code, so that the plan can follow it. It builds on [keys, people, and permissions](page:sign-in-model) and [parts and flows](page:sign-in-architecture). Nothing here is built yet.
+This page says where [sign-in](page:solution-sign-in) goes in the code, so that the plan can follow it. It builds on [keys, people, and permissions](page:sign-in-model) and [parts and flows](page:sign-in-architecture). All of it is built. Where a sentence says "today", it describes the code before the login.
 
 ## A new area, Access
 
@@ -32,14 +32,14 @@ flowchart LR
 | Folder | Gets |
 | --- | --- |
 | `model/access/` | `ActorRef`, kinds, `Lists`, `may` and `covers`, link and key rules. Pure, so the rules are tested without files |
-| `application/access/` | One folder for each use case: `sign-in`, `manage-keys`, `manage-people`, `authorize`, `prove-web-app`, `change-signing-key` |
+| `application/access/` | One folder for each use case: `sign-in`, `manage-keys`, `manage-people`, `authorize`, `request-access`, `prove-web-app`, `change-signing-key`, `check-actors`, `speak-for-roles`, `read-activity`, `trust-project`, `approve-extensions`, `confirm-additions`, `ask-sso`, and `use-sso` |
 | `adapters/access/` | File registry, password store, JWT, the default `AuthProvider` |
 | `web-server/` | The gate, and the routes for sign-in and keys |
 | `web-ui/access/` | Sign-in screen, Keys and people, permission dialog |
 | `commands/` | `auth login`, `auth request`, `auth request-from`, `auth whoami`, `auth logout`; each command sends its key |
 | `controller/` | Proof check, role tokens, shell check, file tool guard |
 
-The existing `application/agents/manage-keys` handles the names of saved model keys, not access keys. Rename it to `manage-model-keys` to avoid two "manage-keys".
+The existing `application/agents/manage-keys` handles the names of saved model keys, not access keys. So it is now called `manage-model-keys`.
 
 ## One gate, declared needs
 
@@ -55,17 +55,18 @@ interface AccessBundle {                                   // part of PlaybookBu
 }
 interface Role { /* today's fields */ sets?: SetName[] }   // what the role starts with
 interface AuthProvider {                                   // SSO plugin, `auth?:` of an extension's server module
+  issuer: string;                                           // the address of the provider. The same externalId of another one is somebody else
   startSignIn(callbackUrl): Promise<Response>;              // redirects to the identity provider
   finishSignIn(request): Promise<Identity | undefined>;     // undefined refuses
   // `initiatives` has the ids that people see; Core turns them into local names at each request
   rightsOf(externalId, claims): Promise<(Rights & { admin: boolean; keysEndAt?: Time }) | undefined>;
 }
-interface Identity { externalId: string; name: string; claims?: unknown }  // Core stores claims
+interface Identity { externalId: string; name: string; claims?: unknown }  // Core stores claims for each workspace
 ```
 
-**Permissions of a Playbook or extension.** The names in `AccessBundle` are short, and Core adds the namespace. A set names only permissions of its own source. If an extension extends a Playbook and names a set of that Playbook, its permissions are added to that set. Core checks the names when it loads the code. New ones wait in `waiting` of the key registry until an admin confirms who gets them.
+**Permissions of a Playbook or extension.** The names in `AccessBundle` are short, and Core adds the namespace. A set names only permissions of its own source. If an extension extends a Playbook and names a set of that Playbook, its permissions are added to that set. Core checks the names when it loads the code. New ones wait until an admin confirms who gets them. The key registry saves what is confirmed.
 
-**How SSO works.** An extension has `auth` in its server module. Approving the extension lets its code run. An admin then chooses it for the workspace in a separate step, and the registry saves the choice. Core owns two public routes, start and callback, which call it; only the callback skips the `Origin` check, because a provider may send a form to it. After `finishSignIn` returns an identity, Core finds the person by provider and `externalId`, and makes one if there is none. It never matches by name, and gives a taken name a suffix. With SSO on, a link works only for an admin named in Atelier, apart from the one-time link that the callback makes, which never gives admin. Every key of a non-admin without an identity is refused, of any kind, and their queued work waits. An admin chooses or clears the plugin under **Keys and people**; choosing one ends every key that non-admins had before, and clearing or changing it ends every key of non-admins who came through it. Here and above, an admin means one named in Atelier, not one whom only the plugin makes admin. Open connections and listeners are also checked again when a key reaches its end, and regularly while SSO is on. A person's Atelier block list is taken away from what `rightsOf` returns. Core has no code of any provider and no dependency for one. Core then redirects the browser to a one-time `#token=` link. The people whom you made admin in Atelier stay admins whatever the plugin says, and can always use a link. For everybody else the plugin decides: `undefined` is refused. `keysEndAt` applies to browser keys too.
+**How SSO works.** An extension has `auth` in its server module. Approving the extension lets its code run. An admin then chooses it for the workspace in a separate step, and the registry saves the choice. Core owns two public routes, start and callback, which call it; only the callback skips the `Origin` check, because a provider may send a form to it. After `finishSignIn` returns an identity, Core finds the person by provider, `issuer`, and `externalId`, and makes one if there is none. It never matches by name, and gives a taken name a suffix. With SSO on, a link works only for an admin named in Atelier, apart from the one-time link that the callback makes, which never gives admin. Every key of a non-admin without an identity is refused, of any kind, and their queued work waits. Turning SSO off also forgets what admins blocked for the people who came through it. An admin chooses or clears the plugin under **Keys and people**; choosing one ends every key that non-admins had before, and clearing or changing it ends every key of non-admins who came through it. Here and above, an admin means one named in Atelier, not one whom only the plugin makes admin. Open connections and listeners are also checked again when a key reaches its end, and regularly while SSO is on. A person's Atelier block list is taken away from what `rightsOf` returns. Core has no code of any provider and no dependency for one. Core then redirects the browser to a one-time `#token=` link. The people whom you made admin in Atelier stay admins whatever the plugin says, and can always use a link. For everybody else the plugin decides: `undefined` is refused. `keysEndAt` applies to browser keys too.
 
 Today, `serve` counts any HTTP request as `browser`, and `asCommand` marks commands as `cli` (`content-changes.ts`). Both are replaced by the actor from the key: `browser` means a key of kind `user`, `agent` a role, and `cli` everything else. Record rules that read `origin` keep working, but need two things more: `RecordSaveContext` also says whether the actor may `decide`, and whether the author and last editor of a comment, or the one who gave an answer or typed a console message, that an approval links to may. One that names nobody counts as yours, and one that names somebody whom the registry does not know as one of somebody who may not `decide`. The routes for records need `write`, so only the rules for decisions and questions (`model/decisions/approvals.ts`) can refuse a new, changed, or removed approval, confirmation, replacement, or answer of a person or CLI without `decide`. Deleting follows the same rule: `RecordDeleteContext` also says whether the actor may `decide`, and without it nobody deletes an accepted or replaced decision or an answered question. A proposal and an open question need only `write`. Closing an iteration archives records and is not a deletion in this sense. Roles keep their rule of linking to what a person said, and a comment of somebody who may not decide approves nothing, also when a role links to it. A plugin can map a group of the IdP to admins. It says what a person may do now; one that learns this only at sign-in sets `keysEndAt` for CLI and program keys. A controller key, and a link that only an admin can make, count only while `rightsOf` or Atelier says that their maker is an admin, and not while the plugin does not answer. Core, and not the plugin, keeps admin rights off every key that is not a browser key. The registry saves which plugin a workspace uses, so a plugin that is missing or not yet allowed never falls back to Core's rules.
 
@@ -122,11 +123,11 @@ A program can host the web app through two exports of `src/index.ts`: `startAtel
 | Read consoles | `see-output` |
 | Controller calls, such as claim and finish for a role | `controller`; a role needs no `take-work` |
 
-## Not built today, and needed first
+## What was missing before
 
-The design relies on Atelier asking before it runs a new or changed extension. The code has no such check: `workspace-extensions.ts` imports every `.atelier/extensions/*/server.ts`. The plan has to build it, with the approval saved in the registry and the browser bundle built from the allowed code. That bundle, stylesheet included, is separate from `client.js` and given out only with a key. `serve` keeps builds in memory and serves no browser code from project files such as `.atelier/.local/client-cache/`. Core adds the key to `fetch` calls made by code of Playbooks and extensions.
+The design relies on Atelier asking before it runs a new or changed extension. The code has no such check: `workspace-extensions.ts` imports every `.atelier/extensions/*/server.ts`. The plan built it, with the approval saved in the registry and the browser bundle built from the allowed code. That bundle, stylesheet included, is separate from `client.js` and given out only with a key. `serve` keeps builds in memory and serves no browser code from project files such as `.atelier/.local/client-cache/`. Core adds the key to `fetch` calls made by code of Playbooks and extensions.
 
-Also missing: the server listens on `127.0.0.1` only, not `[::1]`; browser code of extensions is served from a project folder that an agent can write.
+Also missing then: the server listens on `127.0.0.1` only, not `[::1]`; browser code of extensions is served from a project folder that an agent can write.
 
 ## Upgrade
 

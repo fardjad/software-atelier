@@ -18,5 +18,5 @@
   "signalId": "sig-b8e2c22c",
   "resolutionNote": "Updated the Delivery cost and outcome measures page to attribute page operations such as editing and grilling to the page, and to show work touching several pages on each affected page as shared while counting it once in aggregations.",
   "resolvedAt": "2026-12-29T18:05:29.804Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

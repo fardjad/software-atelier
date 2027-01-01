@@ -14,10 +14,10 @@
     "selfDev": false,
     "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain"
   },
-  "agent": "implementer",
+  "agent": "hyperagentic.implementer",
   "createdAt": "2026-12-29T16:40:59.972Z",
   "signalId": "sig-0bdcc829",
   "resolutionNote": "Checked `page:solution-code-and-domain` against the completed `plan-small-jobs` work (`jobs-browser-words`, `jobs-iteration-records`, `jobs-plan-checks-context`, `jobs-cli-package`, `jobs-test-folders`, and `report:default`). No update to `page:solution-code-and-domain` is needed: the page already uses the decided terms (`Question`, `Plan`, `One-way door`, `Build report`), the `src/` layout and refactoring remain unplanned as stated, and none of the completed small jobs changed the architectural layout, Core/Playbook boundaries, or open items listed on the page.",
   "resolvedAt": "2026-12-29T16:41:44.451Z",
-  "handledBy": "implementer"
+  "handledBy": "hyperagentic.implementer"
 }

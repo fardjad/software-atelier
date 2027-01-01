@@ -29,7 +29,7 @@
   },
   "createdAt": "2026-12-27T07:56:05.905Z",
   "signalId": "sig-a3669c31",
-  "handledBy": "editor",
+  "handledBy": "hyperagentic.editor",
   "resolutionNote": "You chose a larger fixed value for summarizing older parts, for example 400,000 tokens. The page now says this instead of 150,000. The exact number is still yours to set.",
   "resolvedAt": "2026-12-27T07:59:15.267Z"
 }

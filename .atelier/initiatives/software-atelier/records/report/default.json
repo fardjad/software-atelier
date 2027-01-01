@@ -3,62 +3,63 @@
   "collection": "report",
   "data": {
     "status": "passed",
-    "summary": "This report is about the earlier plan \"Align the code with the domain\", not about the sign-in plan, of which nothing is built yet. All 21 steps of the earlier plan are done, and its seven checks passed at commit 1967cc9. Measures: (1) Hyperagentic concepts named in Core: none apart from the named exceptions of the term check, which passes. (2) Imports that break a rule of layers, areas, programs, use cases, or public entry points: none, `test/architecture.test.ts` passes 16 of 16. (3) Largest file in model/ and application/ of Core and the Playbook: 741 lines (claim-tasks.ts), was 2,495, target under 800 met. (4) Files at the top of the embedded Playbook: none, only its application/, infrastructure/ and model/ folders, was 42; met. The workspace has since been upgraded (core data 7 to 8, Hyperagentic 5 to 6).",
+    "summary": "The sign-in plan is built: all 22 steps are done and all six checks pass. It was carried out outside Atelier, as you asked, and is not committed yet. Measures: (1) Requests without a key that succeed outside the public list: none. `test/gate.test.ts` asks every route and command without a key and with a forged one. (2) Rules on the model pages with a test: each rule was compared with the tests by name, and each one has a test. (3) Keys or link codes under `.atelier/` after a full sign-in run: none, in `test/keys-and-people.test.ts` and in a copy of this workspace after signing in. (4) Open findings of the two final reviews: none.",
     "builtItems": [
-      "Code layout: folders by layer, area, use case and program, for Core and the embedded Playbook; AtelierService replaced by the narrow Atelier interface.",
-      "Generic mechanisms: task origins, series, result fields and awaited records replace Hyperagentic words in Core; measures and assessment are Playbook records.",
-      "Web app discovery: serve takes the next free port, a workspace has one web app, and callers compare their code with it.",
-      "Commands, the listener and export go through the web app; scripts/export-pages.ts gives CI an export.",
-      "Architecture rules in code-organization.md, a shorter AGENTS.md, and a maintainers' how-to for running Atelier while working on it."
+      "Every request needs a key, which one gate checks. Browsers sign in with a link that works once, and the CLI, the listener, and the controller with a code that you type in the browser.",
+      "Keys and people: invite somebody, limit or remove them, and make, limit, and end keys. An admin can do anything.",
+      "Built-in agents get only what the lists of their role allow. What a change in Git adds waits for an admin.",
+      "Work runs only if its sender may send work. External agents belong to somebody and are private unless they are shared.",
+      "Everything that is saved names who did it.",
+      "Extensions run only after an admin allowed their code, and they can add SSO. Core has no code of any provider.",
+      "A public address behind a proxy, a guide for a container, and an export in CI without a key.",
+      "Documentation in all four Diátaxis kinds, with a new tutorial about working with somebody else.",
+      "The data of this workspace is upgraded to Core 10 and Hyperagentic 7."
     ],
     "checkResults": [
       {
-        "checkId": "chk-align-full-suite",
+        "checkId": "chk-access-tests",
         "passed": true,
-        "details": "`bun test` (timeout 580s of the command, tool limit 600s): 768 pass, 0 fail, 72 files, 221s."
+        "details": "`bun test --timeout 60000`: 1063 pass, 0 fail, 92 files, 300s."
       },
       {
-        "checkId": "chk-align-typecheck",
+        "checkId": "chk-access-types",
         "passed": true,
-        "details": "`bun run typecheck` exited 0."
+        "details": "`bun run typecheck`: 0 errors."
       },
       {
-        "checkId": "chk-align-lint",
+        "checkId": "chk-access-lint",
         "passed": true,
         "details": "`bun run check` exited 0."
       },
       {
-        "checkId": "chk-align-architecture",
+        "checkId": "chk-access-layers",
         "passed": true,
-        "details": "`bun test test/architecture.test.ts`: 16 pass, 0 fail."
+        "details": "`bun test test/architecture.test.ts`: 17 pass, 0 fail."
       },
       {
-        "checkId": "chk-align-binary",
+        "checkId": "chk-access-binary",
         "passed": true,
-        "details": "`bun run check:binary` exited 0, 9 'Passed' lines."
+        "details": "`bun run check:binary` exited 0, 11 'Passed' lines."
       },
       {
-        "checkId": "chk-align-upgrade",
+        "checkId": "chk-access-export",
         "passed": true,
-        "details": "On a temporary copy of the project: the new `serve` printed the upgrade prompt, a script that follows it was run, and `validate --strict` was valid: 10 pages, 557 records, 9 Mermaid blocks, 0 errors, 0 warnings. Page, signal (470) and iteration counts match the live workspace; 6 records are new (measures and assessment). Drift: the 2 items that drifted before."
-      },
-      {
-        "checkId": "chk-align-export",
-        "passed": true,
-        "details": "`bun run export:pages` in the upgraded copy, with its web app running, exported to dist/pages."
+        "details": "`scripts/export-pages.ts` exported an upgraded copy of this workspace without a key. `validate --strict` was valid there: 16 pages, 720 records, 0 errors, 0 warnings."
       }
     ],
     "blockers": [],
     "deviations": [
-      "The review of commands, listener and export failed once on two gaps (the listener ended for another copy of the same version; a fix in a file imported by a broken extension went unnoticed). Both were fixed and re-reviewed.",
-      "A failed extension's tsconfig path aliases to a package missing at load time, a failed import() and computed require, and files it reads with fs are not watched. extend-atelier.md says so.",
-      "A claim given again after a lost answer can miss the one-time note about files left by an expired claim.",
-      "Browser routes of an extension folder without server.ts are mounted only when the web app starts.",
-      "The worktree commands in the new maintainers' how-to were not run as written."
+      "SSO: an identity also has an `issuer`, and its claims are kept for each workspace.",
+      "If SSO gives no answer, the web app answers 503, so that nobody loses a key because of an outage.",
+      "A browser key that lasts less than a year makes no key that lasts longer than it does.",
+      "When 100 access requests wait, the oldest one goes, and the new one is not refused.",
+      "Comments are sent only with the words that the sender saw.",
+      "`ATELIER_KEY` always needs `ATELIER_PUBLIC_KEY`, apart from the web app of the same folder.",
+      "The built-in agent was tried with a simulated model, and SSO with a simulated provider, not with real services."
     ],
     "remainingWork": [],
     "machineryImprovements": [],
-    "updatedAt": "2026-12-31T14:37:24.089Z"
+    "updatedAt": "2027-01-01T01:09:39.701Z"
   },
-  "updatedAt": "2026-12-31T14:37:24.089Z"
+  "updatedAt": "2027-01-01T01:09:39.701Z"
 }

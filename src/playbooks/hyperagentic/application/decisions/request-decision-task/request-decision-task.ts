@@ -30,6 +30,7 @@ const inputSchema = z.strictObject({
 
 export const requestDecisionTask: Operation = {
   name: "request-decision-task",
+  permission: "send-work",
   description:
     "Sends a task to apply an accepted decision to the pages that it affects, or with `earlierOnly` only to correct pages that still have an earlier version of it. Use it after you record a decision that the user approved, and leave these pages alone.",
   input: z.toJSONSchema(inputSchema, { io: "input" }) as JsonSchema,

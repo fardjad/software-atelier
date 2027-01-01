@@ -4,13 +4,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
-
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -31,7 +28,7 @@ const done = (id: string, carriesOut: readonly string[] = [], more = {}) =>
 const review = (id: string, dependsOn: readonly string[], more = {}) => ({
   id,
   title: `Review ${id}`,
-  role: "reviewer",
+  role: "hyperagentic.reviewer",
   dependsOn,
   ...more,
 });
@@ -41,11 +38,7 @@ async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-needed-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-    { origin: "browser" },
-  );
+  const useCases = openAsSam(dir, events, { origin: "browser" });
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   const page = (
     slug: string,
@@ -83,7 +76,7 @@ async function setup() {
     );
   }
   await useCases.reconcile.markArtifactsReconciled();
-  const { app } = await createAtelierAppWithExtensions({
+  const { app } = await appOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -223,7 +216,7 @@ describe("a new plan", () => {
     const refused = [
       step("docs", ["slow"], { ...docs, title: "Something else" }),
       step("docs", ["slow"], { ...docs, description: "Another one" }),
-      step("docs", ["slow"], { ...docs, role: "engineer" }),
+      step("docs", ["slow"], { ...docs, role: "hyperagentic.engineer" }),
       step("docs", ["slow"], { ...docs, acceptance: ["Something else"] }),
       // The same text, but for another problem.
       step("docs", ["loud"], docs),
@@ -269,8 +262,10 @@ test("the plan cannot be deleted while a page needs its steps", async () => {
     const child = Bun.spawn(
       [
         ...[process.execPath, "--no-env-file", "--config=/dev/null"],
-        ...[join(import.meta.dir, "../src/bin.ts"), "hyperagentic", "record"],
-        ...["delete", "plan", "--workspace", dir],
+        ...testProgram(
+          ...["hyperagentic", "record", "delete", "plan"],
+          ...["--workspace", dir],
+        ),
       ],
       { stdout: "ignore", stderr: "pipe" },
     );

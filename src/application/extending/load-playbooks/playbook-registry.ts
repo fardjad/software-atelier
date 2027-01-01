@@ -1,18 +1,27 @@
 import {
+  type AccessContribution,
+  type AccessSource,
+  accessOf,
   type CollectionSpec,
   collectionsOf,
+  findPermission,
   type Operation,
   type OwnedOperation,
   type OwnedValidator,
+  type PermissionCatalog,
+  type PermissionName,
   type PlaybookBundle,
+  permissionCatalogOf,
   type RoleCatalog,
   roleCatalogOf,
+  SEND_WORK,
   validatorsOf,
 } from "../../../model/index.ts";
 import { applyChangeSet } from "../../workspace/index.ts";
 import { type Contributor, contributorOf } from "../contributors.ts";
 import {
   contributorIdProblem,
+  helperToolProblem,
   operationNameProblem,
   operationToolName,
   toolNameProblem,
@@ -23,6 +32,18 @@ const CORE = "";
 const ownedBy = (owner: string, operation: Operation): OwnedOperation =>
   owner === CORE ? operation : { ...operation, playbook: owner };
 
+function permissionIn(
+  catalog: PermissionCatalog,
+  name: PermissionName,
+  source: AccessSource,
+): PermissionName {
+  const found = findPermission(catalog, name, source);
+  if (found) return found.name;
+  throw new Error(
+    `There is no permission "${name}". Use one of Core, or one from \`access\` of "${source.id || "Core"}".`,
+  );
+}
+
 /**
  * Core PlaybookRegistry: treats the Embedded Playbook and external/project Extensions
  * identically through `registerPlaybookBundle()`. Core itself never imports any concrete Playbook.
@@ -30,12 +51,22 @@ const ownedBy = (owner: string, operation: Operation): OwnedOperation =>
 export class PlaybookRegistry {
   readonly #bundles = new Map<string, PlaybookBundle>();
   readonly #operations = new Map<string, readonly Operation[]>();
+  readonly #access = new Map<string, AccessContribution>();
+  /** What comes with Atelier. Everything else is from an extension. */
+  readonly #shipped: ReadonlySet<string>;
 
   constructor(initialBundles: readonly PlaybookBundle[] = []) {
+    this.#shipped = new Set(initialBundles.map(({ manifest }) => manifest.id));
     this.registerOperations(CORE, [applyChangeSet]);
     for (const bundle of initialBundles) {
       this.register(bundle);
     }
+  }
+
+  /** Whether a role, which has the id of its Playbook or extension in front, is from outside. */
+  isFromExtension(roleId: string): boolean {
+    const [owner = ""] = roleId.split(".");
+    return owner !== roleId && !this.#shipped.has(owner);
   }
 
   register(bundle: PlaybookBundle): void {
@@ -48,6 +79,11 @@ export class PlaybookRegistry {
     }
     this.#assertNewOperations(bundle.operations ?? [], id, null);
     this.#assertRolesFit(bundle);
+    this.#checkPermissions(
+      bundle.operations ?? [],
+      this.#permissionsWith(bundle),
+      accessOf(bundle),
+    );
     this.#bundles.set(id, bundle);
   }
 
@@ -56,7 +92,74 @@ export class PlaybookRegistry {
     const problem = owner === CORE ? null : contributorIdProblem(owner);
     if (problem) throw new Error(problem);
     this.#assertNewOperations(operations, null, owner);
+    this.#checkPermissions(operations, this.permissions(), { id: owner });
     this.#operations.set(owner, operations);
+  }
+
+  /** Registers the permissions of an extension that has no Playbook of its own. */
+  registerAccess(owner: string, access: AccessContribution): void {
+    const problem = contributorIdProblem(owner);
+    if (problem) throw new Error(problem);
+    if (this.#bundles.get(owner)?.access) {
+      throw new Error(
+        `"${owner}" has \`access\` in its Playbook and next to it. Keep one of them.`,
+      );
+    }
+    permissionCatalogOf([...this.#accessOfAll(owner), { id: owner, access }]);
+    this.#access.set(owner, access);
+  }
+
+  /** The permissions and sets of Core and of everything that is registered. */
+  permissions(): PermissionCatalog {
+    return permissionCatalogOf(this.#accessOfAll());
+  }
+
+  /**
+   * The whole name of a permission that the code of a Playbook or an extension names. It throws
+   * for one that does not exist, because nobody could have that.
+   */
+  permissionOf(owner: string, name: PermissionName): PermissionName {
+    const bundle = this.#bundles.get(owner);
+    return permissionIn(
+      this.permissions(),
+      name,
+      bundle ? accessOf(bundle) : { id: owner },
+    );
+  }
+
+  /** What somebody needs to run an operation. */
+  needOf({ permission = SEND_WORK, playbook }: OwnedOperation): PermissionName {
+    return this.permissionOf(playbook ?? CORE, permission);
+  }
+
+  #checkPermissions(
+    operations: readonly Operation[],
+    catalog: PermissionCatalog,
+    source: AccessSource,
+  ): void {
+    for (const { permission } of operations) {
+      if (permission) permissionIn(catalog, permission, source);
+    }
+  }
+
+  #accessOfAll(without?: string) {
+    return [
+      ...this.list().map(accessOf),
+      ...Array.from(this.#access, ([id, access]) => ({ id, access })),
+    ]
+      .filter(({ id }) => id !== without)
+      .map((source) => ({
+        ...source,
+        fromExtension: !this.#shipped.has(source.id),
+      }));
+  }
+
+  /** Throws if the permissions of a Playbook do not fit the ones that it is used with. */
+  #permissionsWith(bundle: PlaybookBundle): PermissionCatalog {
+    return permissionCatalogOf([
+      ...this.#accessOfAll(bundle.manifest.id),
+      accessOf(bundle),
+    ]);
   }
 
   /** The operations of Core. */
@@ -128,7 +231,14 @@ export class PlaybookRegistry {
   #assertRolesFit(bundle: PlaybookBundle): void {
     const { id, extendsPlaybookId } = bundle.manifest;
     const others = this.list().filter((b) => b.manifest.id !== id);
-    roleCatalogOf([...others, bundle], extendsPlaybookId ?? id);
+    const { roles } = roleCatalogOf(
+      [...others, bundle],
+      extendsPlaybookId ?? id,
+    );
+    for (const role of roles) {
+      const problem = helperToolProblem(role);
+      if (problem) throw new Error(problem);
+    }
   }
 
   /** Registering the same owner again replaces its operations, so those do not count as taken. */

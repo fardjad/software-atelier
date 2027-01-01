@@ -61,6 +61,7 @@ function chainsText({ data }: OperationResult): string {
 
 export const listChains: Operation = {
   name: "list-chains",
+  permission: "read",
   description:
     "Lists the chain of each problem: its discussion, its model, the steps of the plan, and what is missing first.",
   input: z.toJSONSchema(z.strictObject({}), { io: "input" }) as JsonSchema,

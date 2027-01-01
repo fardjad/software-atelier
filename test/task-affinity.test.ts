@@ -14,7 +14,7 @@ async function openWorkspace() {
   const [init] = await web.user.manageInitiatives.listInitiatives();
   if (!init) throw new Error("missing initiative");
   await web.user.manageInstances.setActiveAgents(localNameOf(init), {
-    roles: [{ id: "engineer" }, { id: "reviewer" }],
+    roles: [{ id: "hyperagentic.engineer" }, { id: "hyperagentic.reviewer" }],
     instances: ["engineer-1", "engineer-2", "engineer-3"],
   });
   return { useCases: web.user, initiativeId: init.id };
@@ -32,7 +32,7 @@ test("stepTask and asNewTask preserve contextGroup and dependsOn", () => {
         title: "Step A",
         description: "",
         status: "done",
-        role: "engineer",
+        role: "hyperagentic.engineer",
         contextGroup: "grp-1",
       },
       {
@@ -40,7 +40,7 @@ test("stepTask and asNewTask preserve contextGroup and dependsOn", () => {
         title: "Step B",
         description: "",
         status: "pending",
-        role: "engineer",
+        role: "hyperagentic.engineer",
         contextGroup: "grp-1",
         dependsOn: ["step-a"],
       },
@@ -76,7 +76,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
           title: "S1",
           description: "",
           status: "done",
-          role: "engineer",
+          role: "hyperagentic.engineer",
           contextGroup: "cg-a",
         },
         {
@@ -84,7 +84,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
           title: "S2",
           description: "",
           status: "pending",
-          role: "engineer",
+          role: "hyperagentic.engineer",
           contextGroup: "cg-a",
           dependsOn: ["s1"],
         },
@@ -93,7 +93,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
           title: "S3",
           description: "",
           status: "pending",
-          role: "engineer",
+          role: "hyperagentic.engineer",
           contextGroup: "cg-b",
         },
         {
@@ -101,7 +101,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
           title: "Rev",
           description: "",
           status: "pending",
-          role: "reviewer",
+          role: "hyperagentic.reviewer",
         },
       ],
       checks: [],
@@ -142,7 +142,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
     60_000,
     undefined,
     {
-      agent: "engineer",
+      agent: "hyperagentic.engineer",
       instance: "engineer-1",
       initiativeId,
       affinity: { series: "exe-1", contextGroup: "cg-a", afterOriginId: "s1" },
@@ -150,7 +150,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
   );
   expect(claimed?.tasks).toHaveLength(1);
   expect(claimed?.tasks[0]?.origin?.id).toBe("s2");
-  expect(claimed?.tasks[0]?.effectiveRole).toBe("engineer");
+  expect(claimed?.tasks[0]?.effectiveRole).toBe("hyperagentic.engineer");
   expect(claimed?.tasks[0]?.contextGroup).toBe("cg-a");
   expect(claimed?.tasks[0]?.dependsOn).toEqual(["s1"]);
 
@@ -160,7 +160,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
     60_000,
     undefined,
     {
-      agent: "engineer",
+      agent: "hyperagentic.engineer",
       instance: "engineer-1",
       initiativeId,
       affinity: { series: "exe-other", contextGroup: "cg-b" },
@@ -168,7 +168,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
   );
   expect(miss).toBeNull();
 
-  // Reassigned review task still delivers effectiveRole: "reviewer"
+  // Reassigned review task still delivers effectiveRole: "hyperagentic.reviewer"
   await useCases.sendSignal.send({
     signalTarget: "workspace",
     tasks: [
@@ -177,7 +177,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
         phase: "plan",
         message: "Review",
         origin: { kind: "plan-step", id: "rev" },
-        chosenAgent: "engineer",
+        chosenAgent: "hyperagentic.engineer",
         series: "exe-1",
         contextGroup: "cg-a",
       },
@@ -199,7 +199,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
     60_000,
     undefined,
     {
-      agent: "engineer",
+      agent: "hyperagentic.engineer",
       instance: "engineer-2",
       initiativeId,
     },
@@ -217,7 +217,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
 
   expect(
     await useCases.claimTasks.claimNext(undefined, 60_000, undefined, {
-      agent: "engineer",
+      agent: "hyperagentic.engineer",
       instance: "engineer-1",
       initiativeId,
       affinity: { series: "exe-1", contextGroup: "cg-a" },
@@ -228,11 +228,11 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
     60_000,
     undefined,
     {
-      agent: "engineer",
+      agent: "hyperagentic.engineer",
       instance: "engineer-3",
       initiativeId,
     },
   );
   expect(revClaim2?.tasks[0]?.origin?.id).toBe("rev");
-  expect(revClaim2?.tasks[0]?.effectiveRole).toBe("reviewer");
+  expect(revClaim2?.tasks[0]?.effectiveRole).toBe("hyperagentic.reviewer");
 });

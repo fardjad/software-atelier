@@ -11,17 +11,15 @@ import {
   describeOperation,
   describePhases,
 } from "../../application/extending/index.ts";
+import type { Need } from "../../model/index.ts";
 import type { EventBus } from "../adapters/events/event-bus.ts";
-import {
-  type LoadedWorkspaceExtension,
+import type {
+  LoadedWorkspaceExtension,
+  PlaybookServerContext,
   reportExtensionFailure,
 } from "../adapters/extensions/workspace-extensions.ts";
-import {
-  type AtelierInputs,
-  atelierFor,
-  resolveUseCases,
-  type UseCases,
-} from "../shared/atelier.ts";
+import { atelierFor, type UseCases } from "../shared/atelier.ts";
+import { addDefaultNeeds, needs } from "./needs.ts";
 
 /** The revision that a page or record must still have. */
 export function ifMatch(c: Context): { readonly ifRevision?: string } {
@@ -42,7 +40,7 @@ function addContributorRoutes(
 ): void {
   const operations = allOperationsOf(contributor);
 
-  router.get("/records/:collection", async (c) => {
+  router.get("/records/:collection", needs("read"), async (c) => {
     const { id: collection } = collectionIn(
       contributor,
       c.req.param("collection"),
@@ -54,7 +52,7 @@ function addContributorRoutes(
     return c.json({ collection, records });
   });
 
-  router.get("/records/:collection/:id", async (c) => {
+  router.get("/records/:collection/:id", needs("read"), async (c) => {
     const spec = collectionIn(contributor, c.req.param("collection"));
     const record = await useCases.readContent.getRecord(
       spec.id,
@@ -65,7 +63,7 @@ function addContributorRoutes(
       : c.json({ error: "There is no such record." }, 404);
   });
 
-  router.post("/records/:collection", async (c) => {
+  router.post("/records/:collection", needs("write"), async (c) => {
     const spec = collectionIn(contributor, c.req.param("collection"));
     const body = (await c.req.json()) as Body;
     return c.json(
@@ -78,7 +76,7 @@ function addContributorRoutes(
     );
   });
 
-  router.put("/records/:collection/:id", async (c) => {
+  router.put("/records/:collection/:id", needs("write"), async (c) => {
     const spec = collectionIn(contributor, c.req.param("collection"));
     return c.json(
       await useCases.saveRecord.upsertRecord(
@@ -90,7 +88,7 @@ function addContributorRoutes(
     );
   });
 
-  router.delete("/records/:collection/:id", async (c) => {
+  router.delete("/records/:collection/:id", needs("write"), async (c) => {
     const spec = collectionIn(contributor, c.req.param("collection"));
     const result = await useCases.saveRecord.deleteRecord(
       spec.id,
@@ -99,21 +97,28 @@ function addContributorRoutes(
     return c.json({ ok: true, ...result });
   });
 
-  router.get("/operations", (c) =>
+  router.get("/operations", needs("read"), (c) =>
     c.json({ operations: operations.map(describeOperation) }),
   );
 
-  router.post("/operations/:name", async (c) => {
+  // Each one has a route of its own, because each one needs something else.
+  for (const operation of operations) {
+    const need = useCases.loadPlaybooks.registry.needOf({
+      ...operation,
+      playbook: contributor.id,
+    });
+    router.post(`/operations/${operation.name}`, needs(need), async (c) => {
+      const result = await useCases.runOperation.runOperation(
+        operation.name,
+        await c.req.json(),
+      );
+      const ok = result.conflicts.length === 0;
+      return c.json({ ok, ...result }, ok ? 200 : 409);
+    });
+  }
+  router.post("/operations/:name", needs("read"), (c) => {
     const name = c.req.param("name");
-    if (!operations.some((o) => o.name === name)) {
-      return c.json({ error: `There is no operation "${name}" here.` }, 404);
-    }
-    const result = await useCases.runOperation.runOperation(
-      name,
-      await c.req.json(),
-    );
-    const ok = result.conflicts.length === 0;
-    return c.json({ ok, ...result }, ok ? 200 : 409);
+    return c.json({ error: `There is no operation "${name}" here.` }, 404);
   });
 }
 
@@ -130,14 +135,14 @@ function addMetadataRoutes(
     return next;
   };
 
-  router.get("/templates", async (c) => {
+  router.get("/templates", needs("read"), async (c) => {
     const next = await current();
     return next
       ? c.json({ templates: next.templates })
       : c.json({ error: "There is no such Playbook or extension." }, 404);
   });
 
-  router.get("/phases", async (c) => {
+  router.get("/phases", needs("read"), async (c) => {
     const next = await current();
     return next
       ? c.json({ phases: describePhases(next.phases) })
@@ -155,20 +160,23 @@ export const contributorPath = ({
 }: Pick<Contributor, "kind" | "id">): string =>
   `${kind === "playbook" ? "playbooks" : "extensions"}/${id}`;
 
+/** The own routes of each Playbook and extension, by path. Its code declares them only once. */
+export type OwnRouters = Map<string, Hono>;
+
 /**
  * Gives each Playbook and extension a router of its own, and nothing else of the app. The routes
  * for its records, operations, page templates, and phases are from Core.
  */
-export async function mountContributorRoutes(
-  input: {
-    readonly app: Hono;
-    readonly events: EventBus;
-    readonly extensions: readonly LoadedWorkspaceExtension[];
-    readonly reportFailure?: typeof reportExtensionFailure;
-  } & ({ readonly useCases: UseCases } | AtelierInputs),
-): Promise<readonly string[]> {
-  const { app, events } = input;
-  const useCases = resolveUseCases(input);
+export async function mountContributorRoutes(input: {
+  readonly app: Hono;
+  readonly useCases: UseCases;
+  readonly events: EventBus;
+  readonly extensions: readonly LoadedWorkspaceExtension[];
+  readonly reportFailure: typeof reportExtensionFailure;
+  /** Keeps them for the next app. */
+  readonly ownRouters: OwnRouters;
+}): Promise<readonly string[]> {
+  const { app, events, useCases, ownRouters } = input;
   const atelier = atelierFor(useCases);
   const mounted: string[] = [];
   for (const contributor of await useCases.listContributions.listContributors()) {
@@ -188,22 +196,50 @@ export async function mountContributorRoutes(
       await next();
     });
     addContributorRoutes(router, useCases, contributor);
-    try {
-      const own = new Hono();
-      const context = { router: own, id, basePath, atelier, events };
-      if (module?.registerRoutes) await module.registerRoutes(context);
-      else await bundle?.registerServerRoutes?.(context);
-      checkOwnRoutes(id, own);
-      router.route("/", own);
-    } catch (err) {
-      if (!module) throw err;
-      (input.reportFailure ?? reportExtensionFailure)(id, err);
+    let own = ownRouters.get(basePath);
+    if (!own) {
+      own = new Hono();
+      ownRouters.set(basePath, own);
+      try {
+        const context: PlaybookServerContext = {
+          router: own,
+          id,
+          basePath,
+          atelier,
+          events,
+          needs: (need, options) => needs(ownNeed(useCases, id, need), options),
+        };
+        if (module?.registerRoutes) await module.registerRoutes(context);
+        else await bundle?.registerServerRoutes?.(context);
+        checkOwnRoutes(id, own);
+        addDefaultNeeds(own);
+      } catch (err) {
+        if (!module) throw err;
+        own = new Hono();
+        ownRouters.set(basePath, own);
+        input.reportFailure(id, err);
+      }
     }
+    router.route("/", own);
     app.route(basePath, router);
     mounted.push(basePath);
   }
   return mounted;
 }
+
+/** What a route of a Playbook or an extension means with a need, with the whole name. */
+function ownNeed(useCases: UseCases, id: string, need: Need): Need {
+  if (need === "public") {
+    throw new Error(
+      `A route of "${id}" cannot be public. Only routes of Atelier work without a key.`,
+    );
+  }
+  return KINDS_OF_KEYS.includes(need)
+    ? need
+    : useCases.loadPlaybooks.registry.permissionOf(id, need);
+}
+
+const KINDS_OF_KEYS: readonly Need[] = ["admin", "person", "controller"];
 
 /** Core has these, so a route of a Playbook there would never be reached. */
 function checkOwnRoutes(id: string, router: Hono): void {

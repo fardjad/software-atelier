@@ -3,7 +3,10 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createKeySuppliers } from "../src/infrastructure/adapters/key-suppliers.ts";
-import type { SecretStore } from "../src/infrastructure/adapters/secret-store.ts";
+import {
+  MissingSecretStoreError,
+  type SecretStore,
+} from "../src/infrastructure/adapters/secret-store.ts";
 import {
   createModelAccesses,
   readRetention,
@@ -86,7 +89,6 @@ function memoryStore() {
 
 const noSuppliers = {
   names: () => [],
-  version: async () => "",
   supply: async () => ({ key: "" }),
 };
 
@@ -181,14 +183,14 @@ describe("access to models", () => {
     const eu = startService(["key-1", "key-2"]);
     const { saved, store } = memoryStore();
     const { access } = openAccess({ store });
-    await access.open(["editor"]);
-    expect(access.problem("editor")).toContain("no key");
+    await access.open(["hyperagentic.editor"]);
+    expect(access.problem("hyperagentic.editor")).toContain("no key");
     await access.save({ address: eu.address, source: "key", key: "key-1" });
-    expect(await access.keyFor("editor")).toEqual({
+    expect(await access.keyFor("hyperagentic.editor")).toEqual({
       address: eu.address,
       key: "key-1",
     });
-    expect(access.modelsFor("editor")?.map((m) => m.id)).toEqual([
+    expect(access.modelsFor("hyperagentic.editor")?.map((m) => m.id)).toEqual([
       "a/model",
       "b/model",
     ]);
@@ -201,17 +203,47 @@ describe("access to models", () => {
     expect(JSON.stringify(access.state())).not.toContain("key-1");
     // A new key applies to the next request.
     await access.save({ address: eu.address, source: "key", key: "key-2" });
-    expect((await access.keyFor("editor")).key).toBe("key-2");
+    expect((await access.keyFor("hyperagentic.editor")).key).toBe("key-2");
     // It is still there after a restart.
     const again = openAccess({ store }).access;
-    await again.open(["editor"]);
-    expect((await again.keyFor("editor")).key).toBe("key-2");
+    await again.open(["hyperagentic.editor"]);
+    expect((await again.keyFor("hyperagentic.editor")).key).toBe("key-2");
     expect([...saved.keys()]).toEqual(["models"]);
 
     const elsewhere = startService([]);
     await access.save({ address: elsewhere.address, source: "key" });
     expect(elsewhere.asked).toEqual([]);
-    expect(access.problem("editor")).toContain("no key");
+    expect(access.problem("hyperagentic.editor")).toContain("no key");
+  });
+
+  test("a role keeps its key from before roles had namespaces", async () => {
+    const service = startService(["own"]);
+    const { saved, store } = memoryStore();
+    const before = openAccess({ store }).access;
+    await before.open([]);
+    await before.save({
+      address: service.address,
+      source: "key",
+      key: "own",
+      roleId: "editor",
+    });
+
+    const roles = ["assistant", "hyperagentic.editor"];
+    const { access, log } = openAccess({ store });
+    await access.open(roles);
+    expect(await access.keyFor("hyperagentic.editor")).toEqual({
+      address: service.address,
+      key: "own",
+    });
+    expect([...saved.keys()]).toEqual(["models/hyperagentic.editor"]);
+    expect(log).toEqual([]);
+  });
+
+  test("a key stays where it is if two roles could have had it", async () => {
+    const { saved, store } = memoryStore();
+    saved.set("models/editor", "{}");
+    await openAccess({ store }).access.open(["rfc.editor", "notes.editor"]);
+    expect([...saved.keys()]).toEqual(["models/editor"]);
   });
 
   test("an agent with its own access does not depend on the shared key", async () => {
@@ -227,23 +259,23 @@ describe("access to models", () => {
       key: "shared",
     });
     await access.save({
-      roleId: "architect",
+      roleId: "hyperagentic.architect",
       address: own.address,
       source: "key",
       key: "own",
     });
-    expect(await access.reject("editor", "shared")).toBe(false);
-    expect(access.problem("editor")).toContain("rejected");
-    expect(access.problem("architect")).toBeUndefined();
-    expect(await access.keyFor("architect")).toEqual({
+    expect(await access.reject("hyperagentic.editor", "shared")).toBe(false);
+    expect(access.problem("hyperagentic.editor")).toContain("rejected");
+    expect(access.problem("hyperagentic.architect")).toBeUndefined();
+    expect(await access.keyFor("hyperagentic.architect")).toEqual({
       address: own.address,
       key: "own",
     });
-    expect(access.modelsFor("architect")?.map((m) => m.id)).toEqual([
-      "c/model",
-    ]);
-    await access.dropOwn("architect");
-    expect(access.problem("architect")).toContain("rejected");
+    expect(
+      access.modelsFor("hyperagentic.architect")?.map((m) => m.id),
+    ).toEqual(["c/model"]);
+    await access.dropOwn("hyperagentic.architect");
+    expect(access.problem("hyperagentic.architect")).toContain("rejected");
     expect([...saved.keys()]).toEqual(["models"]);
   });
 
@@ -278,10 +310,10 @@ describe("access to models", () => {
     const service = startService(["env-key"]);
     const broken: SecretStore = {
       get: async () => {
-        throw new Error("No password store");
+        throw new MissingSecretStoreError();
       },
       set: async () => {
-        throw new Error("No password store");
+        throw new MissingSecretStoreError();
       },
       delete: async () => {},
     };
@@ -293,15 +325,28 @@ describe("access to models", () => {
       },
     });
     await access.open([]);
-    expect((await access.keyFor("editor")).key).toBe("env-key");
+    expect((await access.keyFor("hyperagentic.editor")).key).toBe("env-key");
     expect(log.join()).not.toContain("env-key");
     const without = openAccess({
       store: broken,
       env: { OPENROUTER_API_KEY: "from-the-terminal" },
     });
     await without.access.open([]);
-    expect(without.access.problem("editor")).toContain("no key");
+    expect(without.access.problem("hyperagentic.editor")).toContain("no key");
     expect(without.log.join()).toContain(KEY_VARIABLE);
+  });
+
+  test("a password store that does not open gives the variable no say", async () => {
+    const locked = async () => {
+      throw new Error("Your password store does not open.");
+    };
+    const { access, log } = openAccess({
+      store: { get: locked, set: locked, delete: locked },
+      env: { [KEY_VARIABLE]: "env-key" },
+    });
+    await access.open(["hyperagentic.editor"]);
+    expect(access.problem("hyperagentic.editor")).toContain("no key");
+    expect(log.join()).toContain("does not open");
   });
 
   test("an extension supplies keys only while you allow its code", async () => {
@@ -328,36 +373,60 @@ export const modelKeys = {
 ${extra}`,
       );
     await write();
-    const suppliers = createKeySuppliers("ws-1", () => [
-      { name: "company", module },
-    ]);
+    let allowed = "";
+    const asked: string[] = [];
+    const allow = () => {
+      allowed = asked.at(-1) ?? "";
+    };
+    /** In a controller of its own. */
+    const connect = () =>
+      createKeySuppliers({
+        initiativeId: "ws-1",
+        extensions: () => [{ name: "company", module }],
+        isAllowed: async ({ folder, digest }) => {
+          expect(folder).toBe("company");
+          asked.push(digest);
+          return digest === allowed;
+        },
+      });
+    const suppliers = connect();
     const { store } = memoryStore();
     const { access, log } = openAccess({ store, suppliers });
     await access.open([]);
-    expect(await Bun.file(trace).exists()).toBe(false);
     await access.save({ address: service.address, source: "company" });
+    expect(access.problem("hyperagentic.editor")).toContain("Allow it again");
+    expect(await Bun.file(trace).exists()).toBe(false);
+    allow();
+    await access.refresh([]);
     expect(access.state().sharedAccess.status).toBe("works");
-    expect((await access.keyFor("editor")).key).toBe("ext-1");
+    expect((await access.keyFor("hyperagentic.editor")).key).toBe("ext-1");
     // The same key is used again until the service rejects it.
-    expect((await access.keyFor("editor")).key).toBe("ext-1");
-    expect(await access.reject("editor", "ext-1")).toBe(true);
-    expect((await access.keyFor("editor")).key).toBe("ext-2");
+    expect((await access.keyFor("hyperagentic.editor")).key).toBe("ext-1");
+    expect(await access.reject("hyperagentic.editor", "ext-1")).toBe(true);
+    expect((await access.keyFor("hyperagentic.editor")).key).toBe("ext-2");
     expect(await Bun.file(trace).text()).toBe(
-      "loaded\ncheck false\neditor false\neditor true\n",
+      "loaded\ncheck false\nhyperagentic.editor false\nhyperagentic.editor true\n",
     );
 
-    expect(await access.reject("editor", "ext-2")).toBe(false);
-    expect(access.problem("editor")).toContain("could not supply a key");
+    expect(await access.reject("hyperagentic.editor", "ext-2")).toBe(false);
+    expect(access.problem("hyperagentic.editor")).toContain(
+      "could not supply a key",
+    );
     expect(JSON.stringify([access.state(), log])).not.toContain("secret-login");
 
     await write("// changed");
     await Bun.write(trace, "");
     const later = openAccess({ store, suppliers }).access;
     await later.open([]);
-    expect(later.problem("editor")).toContain("Allow it again");
+    expect(later.problem("hyperagentic.editor")).toContain("Allow it again");
     expect(await Bun.file(trace).text()).toBe("");
-    await later.save({ address: service.address, source: "company" });
-    expect(later.problem("editor")).toBeUndefined();
+    // The code from before is still in memory, so this controller cannot use the new one.
+    allow();
+    await later.refresh([]);
+    expect(later.problem("hyperagentic.editor")).toContain(
+      "Restart the controller",
+    );
+    expect(await Bun.file(trace).text()).toBe("");
   });
 
   test("tasks wait for access, and continue with a new key", async () => {
@@ -440,7 +509,7 @@ ${extra}`,
     );
     // The external agent does not get it meanwhile.
     expect(await user.claimTasks.claimNext()).toBeNull();
-    await user.manageRoles.savePersonalSettings("editor", {
+    await user.manageRoles.savePersonalSettings("hyperagentic.editor", {
       model: "other/model",
     });
     const editor = await instance();

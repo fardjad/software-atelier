@@ -14,8 +14,8 @@ import {
   type BlockRenderProps,
   deleteRecord,
   emitSignal,
-  isStaticReadOnlyMode,
   MarkdownViewer,
+  mayDo,
   type SidebarViewRenderProps,
   type SidebarViewSpec,
   upsertRecord,
@@ -52,7 +52,7 @@ function SourcesView({
   const [editContent, setEditContent] = useDraft("edit-source-content", "");
   const [savingEdit, setSavingEdit] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const readOnly = isStaticReadOnlyMode();
+  const readOnly = !mayDo("write");
 
   const readFiles = async (files: FileList | File[]) => {
     const loaded = await Promise.all(

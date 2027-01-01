@@ -26,10 +26,10 @@
     "urlPath": "/initiatives/software-atelier/pages/code-and-domain-should-align",
     "targetExcerpt": "model and application are not split into areas"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T05:52:27.321Z",
   "signalId": "sig-229073e9",
-  "handledBy": "architect",
+  "handledBy": "hyperagentic.architect",
   "resolutionNote": "You chose to split `infrastructure` by program, and I recorded that as the accepted decision \"Infrastructure is split by program\". I also added the current infrastructure problems to \"Code and domain should align\", added the proposal to \"Layers first, then areas\", and sent a task to bring the pages in line with the decision.",
   "resolvedAt": "2026-12-29T05:54:23.071Z"
 }

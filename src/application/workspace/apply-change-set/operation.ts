@@ -103,6 +103,7 @@ function newIssues(
 
 export const applyChangeSet: Operation = {
   name: "apply-change-set",
+  permission: "write",
   description:
     "Edits several pages and records together. If one revision is no longer current or one edit is not possible, nothing is saved.",
   input: z.toJSONSchema(changeSetSchema, { io: "input" }) as JsonSchema,

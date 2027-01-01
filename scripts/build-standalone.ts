@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildClient } from "../src/infrastructure/adapters/build-client.ts";
+import { compileProgram } from "./compile-program.ts";
 import { writeStandaloneEntries } from "./standalone-entries.ts";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -138,27 +139,13 @@ async function main(): Promise<void> {
     try {
       const binOut = join(stageDir, target.binaryName);
       console.log(`Compiling ${target.bunTarget}...`);
-      await runChecked(
-        [
-          process.execPath,
-          "build",
-          "--compile",
-          "--minify",
-          "--no-compile-autoload-dotenv",
-          "--no-compile-autoload-bunfig",
-          `--target=${target.bunTarget}`,
-          "--outfile",
-          binOut,
-          "--root",
-          root,
-          ...entries,
-        ],
+      await compileProgram({
         repoRoot,
-      );
-
-      if (target.os !== "windows") {
-        await chmod(binOut, 0o755);
-      }
+        root,
+        entries,
+        out: binOut,
+        target: target.bunTarget,
+      });
 
       if (skipArchive) {
         const destBin = join(

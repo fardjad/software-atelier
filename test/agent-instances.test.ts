@@ -18,6 +18,7 @@ import {
   until,
 } from "./support/agent-harness.ts";
 import { finishCall } from "./support/model-service.ts";
+import { signInTo } from "./support/signed-in.ts";
 
 afterEach(cleanUpAgents);
 
@@ -143,10 +144,13 @@ describe("instances", () => {
       const { project, user, comment, connect, taskOf, watch } =
         await setUpAgents();
       await Bun.write(join(project, "long.txt"), "x".repeat(45_000));
-      await user.manageRoles.changeSharedSettings(["editor"], () => ({
-        model: "large/model",
-        costLimit: null,
-      }));
+      await user.manageRoles.changeSharedSettings(
+        ["hyperagentic.editor"],
+        () => ({
+          model: "large/model",
+          costLimit: null,
+        }),
+      );
       const sent = await comment("Shorten the goals");
       const tab = await watch();
       connect(SLOWER, accessTo(service.address), await realInstances());
@@ -415,14 +419,22 @@ describe("instances", () => {
         await setUpAgents();
       await git(project, "init", "-q");
       const tab = await watch();
-      const first = await comment("Break it", "goals", "implementer");
+      const first = await comment(
+        "Break it",
+        "goals",
+        "hyperagentic.implementer",
+      );
       connect(SLOWER, accessTo(service.address), await realInstances());
       const pids = [
         await pidIn(project, "background.pid"),
         await pidIn(project, "shell.pid"),
       ];
       expect(pids.every(alive)).toBe(true);
-      const second = await comment("Repair it", "other", "implementer");
+      const second = await comment(
+        "Repair it",
+        "other",
+        "hyperagentic.implementer",
+      );
       tab.act({ type: "interrupt", instanceId: "implementer-1" });
       await until("second", async () => (await taskOf(second))?.finishedAt);
       expect(pids.some(alive)).toBe(false);
@@ -458,10 +470,22 @@ describe("instances", () => {
             )
           : finishCall(taskIds, "done", last),
       );
-      const { project, url, initiativeId, localName, user, comment, taskOf } =
-        await setUpAgents();
+      const {
+        project,
+        dir,
+        url,
+        initiativeId,
+        localName,
+        user,
+        comment,
+        taskOf,
+      } = await setUpAgents();
       await git(project, "init", "-q");
-      const sent = await comment("Break it", "goals", "implementer");
+      const sent = await comment(
+        "Break it",
+        "goals",
+        "hyperagentic.implementer",
+      );
       const controllerTmp = await mkdtemp(
         join(tmpdir(), "atelier-controller-tmp-"),
       );
@@ -473,6 +497,7 @@ describe("instances", () => {
           url(),
           initiativeId,
           service.address,
+          (await signInTo(dir)).controller.token,
         ],
         {
           stdout: "ignore",
@@ -491,12 +516,12 @@ describe("instances", () => {
       // You chose the implementer, so only a new instance of it gets the task.
       const next = "implementer-9";
       await user.manageInstances.setActiveAgents(localName, {
-        roles: [{ id: "implementer" }],
+        roles: [{ id: "hyperagentic.implementer" }],
         instances: [next],
       });
       const mine = await until("the task", () =>
         user.claimTasks.claimNext(undefined, undefined, undefined, {
-          agent: "implementer",
+          agent: "hyperagentic.implementer",
           instance: next,
           initiativeId,
         }),
@@ -519,7 +544,7 @@ describe("instances", () => {
       );
       const { project, comment, connect, stopWeb, startWeb, taskOf } =
         await setUpAgents();
-      const sent = await comment("Count", "goals", "implementer");
+      const sent = await comment("Count", "goals", "hyperagentic.implementer");
       const { controller } = connect(
         SLOWER,
         accessTo(service.address),

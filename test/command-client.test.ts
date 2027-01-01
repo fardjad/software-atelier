@@ -4,15 +4,13 @@ import { mkdir, mkdtemp, readdir, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";
 import { captureAtelierCode } from "../src/infrastructure/shared/code-version.ts";
 import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { until } from "./support/agent-harness.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { allowExtensions, testProgram } from "./support/allowed-extensions.ts";
+import { openAsSam, signInTo } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
-
-const BIN = join(import.meta.dir, "../src/bin.ts");
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
@@ -31,7 +29,7 @@ function program(
   options: { cwd?: string; env?: Record<string, string> } = {},
 ) {
   const child = Bun.spawn(
-    [process.execPath, "--no-env-file", "--config=/dev/null", BIN, ...args],
+    [process.execPath, ...BUN_OPTIONS, ...testProgram(...args)],
     {
       cwd: options.cwd ?? join(import.meta.dir, ".."),
       env: { ...process.env, ...options.env },
@@ -63,11 +61,7 @@ const command = (dir: string, ...args: readonly string[]) =>
   run([...args, "--workspace", dir]);
 
 function open(dir: string, origin: "browser" | "cli" = "cli") {
-  return createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-    { origin },
-  );
+  return openAsSam(dir, new InMemoryEventBus(), { origin });
 }
 
 async function workspace() {
@@ -185,6 +179,48 @@ describe("without a web app", () => {
     expect(await open(dir).manageInitiatives.listInitiatives()).toHaveLength(1);
   });
 
+  test("no command runs the code of an extension", async () => {
+    const dir = join(await temporaryFolder(), ".atelier");
+    const ran = join(dir, "..", "ran");
+    await Bun.write(
+      join(dir, "extensions", "rfc", "server.ts"),
+      `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(ran)}, "");
+export const playbookBundle = { manifest: { id: "rfc", name: "RFC", dataVersion: 3, phases: [{ id: "draft", name: "Draft", order: 1 }], pageTypes: [] } };`,
+    );
+
+    const refused = await command(
+      dir,
+      ...["init", "--title", "A", "--playbook", "rfc"],
+    );
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain("atelier serve");
+    expect(refused.err).toContain("create the initiative there");
+    expect(await open(dir).manageInitiatives.listInitiatives()).toEqual([]);
+
+    const created = await command(dir, "init", "--title", "A");
+    expect([created.code, created.err]).toEqual([0, ""]);
+    expect((await command(dir, "recovery", "activate")).code).toBe(0);
+
+    // Nobody knows the version of this Playbook without its code, so only that of Core counts.
+    const [initiative] = await open(dir).manageInitiatives.listInitiatives();
+    const file = join(
+      dir,
+      ...["initiatives", initiative?.id ?? "", "initiative.json"],
+    );
+    await Bun.write(
+      file,
+      JSON.stringify({ ...(await Bun.file(file).json()), playbookId: "rfc" }),
+    );
+    for (const args of [["outline"], ["--skill"]]) {
+      const { err, code } = await command(dir, ...args);
+      expect([args, code]).toEqual([args, 1]);
+      expect(err).toContain("Cannot connect to the web app");
+    }
+    expect((await command(dir, "recovery", "activate")).code).toBe(0);
+    expect(await Bun.file(ran).exists()).toBe(false);
+  }, 30_000);
+
   test("a command prints the upgrade prompt or the read error itself", async () => {
     const { dir, id } = await workspace();
     await Bun.write(join(dir, "workspace.json"), '{"coreDataVersion": 2}');
@@ -216,12 +252,20 @@ async function fakeWebApp(
   answer: (server: Bun.Server<unknown>) => Response | Promise<Response> = () =>
     Response.json({ stdout: "ran\n", stderr: "", failed: false }),
 ) {
+  const { access } = await signInTo(dir);
   let commands = 0;
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
-    fetch: (request, self) => {
-      if (request.method === "GET") return Response.json(status);
+    fetch: async (request, self) => {
+      if (request.method === "GET") {
+        const address = self.url.origin;
+        const nonce = new URL(request.url).searchParams.get("nonce") ?? "";
+        const proof = await access.proveWebApp.prove({ nonce, address }, [
+          address,
+        ]);
+        return Response.json({ ...status, proof: { address, ...proof } });
+      }
       commands++;
       return answer(self);
     },
@@ -348,13 +392,13 @@ test("a command reads the file of `--json` from its own folder, and the web app 
   );
 
   // Sent as it is, a path stays text, also one that the web app could read.
-  const status = (await (
-    await fetch(`${web.server.url.origin}/api/web-app`)
-  ).json()) as { commandSession: string };
+  const status = (await (await web.fetch("/api/web-app")).json()) as {
+    commandSession: string;
+  };
   const before = await contentOf(dir);
   const send = async (session: string, argv: readonly string[]) =>
     (await (
-      await fetch(`${web.server.url.origin}/api/command`, {
+      await web.fetch("/api/command", {
         method: "POST",
         body: JSON.stringify({ session, argv, workspace: dir }),
       })
@@ -411,7 +455,8 @@ test("a command cannot accept a decision or answer a question as the user", asyn
 }, 20_000);
 
 test("`--initiative` is checked as before", async () => {
-  const { dir, id, useCases } = await workspace();
+  const { dir, id } = await workspace();
+  const useCases = open(dir, "browser");
   await useCases.comments.addComment({
     phase: "discuss",
     target: { kind: "page", id: "spec", label: "Spec" },
@@ -438,12 +483,23 @@ const EXTENSION = `export const operations = [{
 describe("an extension", () => {
   test.each([
     ["was changed", "extensions/words/server.js", `${EXTENSION}\n// 2`],
-    ["was added", "extensions/more/server.js", "export const operations = [];"],
+    [
+      "imports something that changed",
+      "extensions/words/helper.js",
+      "export const more = 2;",
+    ],
   ])(
     "that %s stops every command until the web app restarts",
     async (_, file, text) => {
       const { dir, useCases } = await workspace();
-      await Bun.write(join(dir, "extensions/words/server.js"), EXTENSION);
+      await Bun.write(
+        join(dir, "extensions/words/helper.js"),
+        "export const more = 1;",
+      );
+      await Bun.write(
+        join(dir, "extensions/words/server.js"),
+        `import "./helper.js";\n${EXTENSION}`,
+      );
       await useCases.sendSignal.send({
         tasks: [{ action: "comment", message: "Fix this" }],
       });
@@ -503,7 +559,18 @@ describe("an extension", () => {
       join(dir, "extensions/broken/server.js"),
       'throw new Error("a part is missing");',
     );
-    const server = program(["serve", "--port", "0", "--workspace", dir]);
+    await allowExtensions(dir);
+    const server = Bun.spawn(
+      [
+        process.execPath,
+        ...testProgram("serve", "--port", "0", "--workspace", dir),
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+    cleanups.push(async () => {
+      server.kill("SIGKILL");
+      await server.exited;
+    });
     await until("the web app", () => Bun.file(webAppAddressFile(dir)).exists());
     const listed = await command(dir, "outline");
     expect(listed.code).toBe(0);

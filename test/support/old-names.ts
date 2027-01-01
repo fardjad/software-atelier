@@ -71,7 +71,8 @@ export const OLD_NAMES: readonly OldName[] = [
       /\/api\/(config|snapshot)\b|(?<!\.atelier\/)\bworkspace\.json\b(?! +# version)/g,
     keep: [
       {
-        files: /\/(filesystem-repository|command-client\.test)\.ts$/,
+        files:
+          /\/(filesystem-repository|command-client\.test|who-did-what\.test)\.ts$/,
         text: /"workspace\.json"/g,
         why: "The file with the version of the data, and what the one of an initiative was called",
       },
@@ -157,8 +158,22 @@ export const OLD_NAMES: readonly OldName[] = [
       },
       {
         files:
-          /^src\/infrastructure\/(controller|listener|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|local|hub|atelier-tools|usage-log|run-history|saved-outputs|command-route|export-route|listen-route)|web-ui\/(agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents)\.md$/,
+          /^src\/infrastructure\/(controller|listener|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|own-addresses|hub|gate|needs|socket-gate|sign-in-routes|key-routes|web-app-proof|atelier-tools|usage-log|run-history|saved-outputs|command-route|export-route|listen-route)|web-ui\/(access\/session|agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents|reach-atelier-from-other-machines|extend-atelier|explanation\/(signing-in|architecture)|permissions-and-keys)\.md$/,
         why: "A request to a web server or a model",
+      },
+      {
+        files: /^src\/(model|application)\/access\//,
+        text: /\brequests?\b/g,
+        why: "A request to a web server, and what a CLI sends to get a key",
+      },
+      {
+        files:
+          /^src\/infrastructure\/(commands\/auth|composition|web-ui\/access)\/|core-commands\.ts$|\/cli\.md$/,
+        why: "The command with which a CLI asks for a key",
+      },
+      {
+        text: /\bauth request\b|\baccess requests?\b|\brequest access\b/g,
+        why: "What a CLI sends to get a key",
       },
       {
         text: /\b(pull|every) requests?\b|\brejects requests\b|\brequest (json|decision|animation|init|failed|initiative)\b|\bget key request\b/g,

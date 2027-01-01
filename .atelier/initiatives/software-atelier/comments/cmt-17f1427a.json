@@ -31,5 +31,5 @@
   "signalId": "sig-a3669c31",
   "resolutionNote": "Updated \"Improvements for the built-in agents\". The zero data retention row is replaced by a note that you use OpenRouter's guardrails in your account, so Atelier sends no such setting and refuses no model. Marked the other three proposals as agreed: a cheaper agent records simple answers, the Instances tab shows an agent without a model with a link to its settings, and the model list also shows the large-request price, scores, and data retention.",
   "resolvedAt": "2026-12-27T07:58:34.331Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

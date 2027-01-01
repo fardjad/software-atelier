@@ -13,6 +13,8 @@ export const listenRequestSchema = z.object({
   agent: z.string(),
   name: z.string().optional(),
   roles: z.array(z.string()).optional(),
+  /** Whether other people may send it work. */
+  shared: z.boolean().optional(),
   initiative: z.string().optional(),
   /** Of the initiative that the listener found before. */
   localName: z.string().optional(),

@@ -89,6 +89,10 @@ const reportOf = (grilling: Grilling): string => {
     : "List in `found` what was wrong or missing, also if you corrected it, and put the questions in `questions` instead of saving them yourself. If you found nothing, leave both empty. Atelier sends the next round.";
 };
 
+/** Where a grilling keeps the agent of its next round. */
+export const agentFieldOf = (grilling: Grilling): "agent" | "freshAgent" =>
+  nextPart(grilling) === "fresh" ? "freshAgent" : "agent";
+
 export function roundTask(
   grilling: Grilling,
   records: CollectionRecordsMap,
@@ -96,7 +100,7 @@ export function roundTask(
   const { page, title, phase, note, rounds } = grilling;
   const scope = nextScope(grilling);
   const part = nextPart(grilling);
-  const agent = part === "fresh" ? grilling.freshAgent : grilling.agent;
+  const agent = grilling[agentFieldOf(grilling)];
   const last = rounds.at(-1);
   const answers = (last?.questions ?? []).flatMap((id) => {
     const data = records.questions?.find((r) => r.id === id)?.data;

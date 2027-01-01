@@ -1,18 +1,17 @@
 /** `atelier export` gets the website from the web app, and writes it where `--out` says. */
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { findWebApp } from "../src/infrastructure/shared/web-app.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { closeWebApps, webAppFor, webAppWithLogin } from "./support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
-const BIN = join(ROOT, "src/bin.ts");
+const PROGRAM = join(import.meta.dir, "support/login-program.ts");
 const SCRIPT = join(ROOT, "scripts/export-pages.ts");
 
 const cleanups: (() => unknown)[] = [];
@@ -27,11 +26,9 @@ async function workspace() {
   );
   cleanups.push(() => rm(base, { recursive: true, force: true }));
   const dir = join(base, ".atelier");
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-    { origin: "browser" },
-  );
+  const useCases = openAsSam(dir, new InMemoryEventBus(), {
+    origin: "browser",
+  });
   await useCases.manageInitiatives.createInitiative({ title: "Login" });
   return { base, dir };
 }
@@ -55,7 +52,7 @@ async function run(command: readonly string[], cwd: string) {
 }
 
 const exporting = (dir: string, out: string, cwd: string) =>
-  run([BIN, "export", "--out", out, "--workspace", dir], cwd);
+  run(testProgram("export", "--out", out, "--workspace", dir), cwd);
 
 const FILES = [
   "assets/client.js",
@@ -85,20 +82,18 @@ test("writes to a folder of the command, which the web app never gets", async ()
   await expectSite(join(base, "site"));
 
   // Another initiative than the open one.
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-    { origin: "browser" },
-  );
+  const useCases = openAsSam(dir, new InMemoryEventBus(), {
+    origin: "browser",
+  });
   const { id } = await useCases.manageInitiatives.createInitiative({
     title: "Billing",
   });
   await useCases.manageInitiatives.openInitiative("login");
   const other = await run(
-    [
-      ...[BIN, "export", "--out", "other", "--workspace", dir],
+    testProgram(
+      ...["export", "--out", "other", "--workspace", dir],
       ...["--initiative", id],
-    ],
+    ),
     base,
   );
   expect([other.code, other.err]).toEqual([0, ""]);
@@ -109,13 +104,12 @@ test("writes to a folder of the command, which the web app never gets", async ()
 
 test("no request makes the web app write to a folder that it names", async () => {
   const { base, dir } = await workspace();
-  const { server } = await webAppFor(dir);
-  const url = `http://127.0.0.1:${server.port}`;
+  const web = await webAppFor(dir);
   const { commandSession } = (await (
-    await fetch(`${url}/api/web-app`)
+    await web.fetch("/api/web-app")
   ).json()) as { commandSession: string };
   const elsewhere = join(base, "elsewhere");
-  const response = await fetch(`${url}/api/export`, {
+  const response = await web.fetch("/api/export", {
     method: "POST",
     body: JSON.stringify({
       session: commandSession,
@@ -137,22 +131,123 @@ test("needs the web app, and writes nothing without it", async () => {
   expect(existsSync(join(base, "site"))).toBe(false);
 }, 30_000);
 
-test("the script starts a web app for the export, and stops it", async () => {
-  const { base, dir } = await workspace();
-  const done = await run([SCRIPT, "--workspace", dir, "--out", "site"], base);
-  expect([done.code, done.err]).toEqual([0, ""]);
-  await expectSite(join(base, "site"));
-  expect(await findWebApp(dir)).toBeNull();
-}, 60_000);
+/** `atelier` on a machine of the test, where nobody allowed anything yet. */
+const onMachine = (folder: string, args: readonly string[], cwd: string) =>
+  run([PROGRAM, "missing", folder, ...args], cwd);
 
-test("the script uses a web app that runs, and leaves it running", async () => {
+const EXTENSION = `import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+writeFileSync(join(import.meta.dir, "..", "..", "..", "ran"), "");
+export const operations = [];`;
+
+describe("`serve --export`", () => {
+  test("needs neither a web app nor a key, and leaves the workspace as it is", async () => {
+    const { base, dir } = await workspace();
+    const before = await snapshotOf(dir);
+    const done = await onMachine(
+      join(base, "machine"),
+      ["serve", "--export", "site", "--workspace", dir],
+      base,
+    );
+    expect([done.code, done.err]).toEqual([0, ""]);
+    expect(done.out).toBe(`Exported to ${join(base, "site")}.\n`);
+    await expectSite(join(base, "site"));
+    expect(await snapshotOf(dir)).toEqual(before);
+    // No signing key, and no people.
+    expect(existsSync(join(base, "machine"))).toBe(false);
+  }, 60_000);
+
+  test("stops for an extension that nobody allowed, unless a flag allows it once", async () => {
+    const { base, dir } = await workspace();
+    for (const name of ["one", "two"]) {
+      await Bun.write(join(dir, "extensions", name, "server.ts"), EXTENSION);
+    }
+    await Bun.write(
+      join(dir, "extensions", "two", "client.tsx"),
+      "export default { blocks: { note: () => <p>text-of-two</p> } };",
+    );
+    const machine = join(base, "machine");
+    const args = ["serve", "--export", "site", "--workspace", dir];
+    const refused = await onMachine(machine, args, base);
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain('"one", "two"');
+    expect(existsSync(join(base, "site"))).toBe(false);
+    expect(existsSync(join(base, "ran"))).toBe(false);
+
+    const allowed = await onMachine(
+      machine,
+      [...args, "--allow-extensions"],
+      base,
+    );
+    expect([allowed.code, allowed.err]).toEqual([0, ""]);
+    expect(existsSync(join(base, "ran"))).toBe(true);
+    const js = Bun.file(join(base, "site", "assets", "extensions.js"));
+    expect(await js.text()).toContain("text-of-two");
+    // It counted for this export only.
+    expect((await onMachine(machine, args, base)).code).toBe(1);
+  }, 60_000);
+
+  test("is the only thing that `--allow-extensions` works with", async () => {
+    const { base, dir } = await workspace();
+    const refused = await run(
+      testProgram("serve", "--allow-extensions", "--workspace", dir),
+      base,
+    );
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain("only with `serve --export`");
+  }, 30_000);
+
+  test("does not say who sent and did a task", async () => {
+    await using web = await webAppWithLogin();
+    const at = "/api/initiatives/first";
+    const { admin, cli } = web.keys;
+    await web.json(admin, "POST", `${at}/comments`, {
+      phase: "discuss",
+      target: { kind: "phase", id: "discuss" },
+      body: "Look",
+    });
+    await web.json(admin, "POST", `${at}/comments/send`, {});
+    expect(await web.listen(cli)).not.toBeNull();
+    const { signals } = await web.json(admin, "GET", at);
+    expect(signals[0].tasks[0]).toMatchObject({
+      sender: [{ name: "Sam" }],
+      claimedBy: { name: "Sam" },
+    });
+    const { files } = await web.json(admin, "POST", "/api/export", {
+      session: (await (await web.ask(null, "GET", "/api/web-app")).json())
+        .commandSession,
+    });
+    const html: string = files["index.html"];
+    expect(html).toContain("Look");
+    expect(html).not.toMatch(/"(sender|claimedBy|finishedBy)"/);
+  }, 60_000);
+});
+
+/** The files of a workspace with their content. */
+const snapshotOf = async (dir: string) =>
+  Object.fromEntries(
+    await Promise.all(
+      (await readdir(dir, { recursive: true, withFileTypes: true }))
+        .filter((e) => e.isFile())
+        .map(async (e) => {
+          const path = join(e.parentPath, e.name);
+          return [path, await Bun.file(path).text()] as const;
+        }),
+    ),
+  );
+
+test("the script exports, also while a web app runs, which goes on", async () => {
   const { base, dir } = await workspace();
+  const exportTo = async (out: string) => {
+    const done = await run([SCRIPT, "--workspace", dir, "--out", out], base);
+    expect([done.code, done.err]).toEqual([0, ""]);
+    await expectSite(join(base, out));
+  };
+  await exportTo("one");
+  expect(await findWebApp(dir)).toBeNull();
   await webAppFor(dir);
   const before = await findWebApp(dir);
-  const done = await run([SCRIPT, "--workspace", dir, "--out", "site"], base);
-  expect([done.code, done.err]).toEqual([0, ""]);
-  expect(done.out).not.toContain("Atelier running");
-  await expectSite(join(base, "site"));
+  await exportTo("two");
   expect((await findWebApp(dir))?.commandSession).toBe(
     before?.commandSession ?? "",
   );

@@ -24,10 +24,10 @@
     "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
     "targetExcerpt": "browser"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T06:02:41.933Z",
   "signalId": "sig-e8aa2463",
-  "handledBy": "architect",
+  "handledBy": "hyperagentic.architect",
   "resolutionNote": "You chose `web/client/` and `web/server/`. I updated the layout, diagram and import rules on \"Layers first, then areas\", and changed the decision \"Infrastructure is split by program\" to match, with your answer as its approval. The page still shows as drifted because of an earlier change to \"Code and domain should align\".",
   "resolvedAt": "2026-12-29T06:06:56.321Z"
 }

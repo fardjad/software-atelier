@@ -10,10 +10,10 @@ dependsOn:
 title: "Sign-in: keys, people, and permissions"
 summary: The models, the permission rule, the permissions of Core, what each
   kind of key can never do, and rules that must always hold.
-updatedAt: 2026-12-31T16:46:17.121Z
+updatedAt: 2027-01-01T01:08:45.949Z
 ---
 
-This is the model behind [How you and the CLI sign in](page:solution-sign-in): who asks, what they may do, and what must always be true. [Parts and flows](page:sign-in-architecture) shows the processes, and [code layout](page:sign-in-code-layout) where each part goes. Nothing here is built yet.
+This is the model behind [How you and the CLI sign in](page:solution-sign-in): who asks, what they may do, and what must always be true. [Parts and flows](page:sign-in-architecture) shows the processes, and [code layout](page:sign-in-code-layout) where each part goes. All of it is built, in `src/model/access/`.
 
 ## Aggregates
 
@@ -73,7 +73,7 @@ A role uses `covers` alone, on [the lists that count](page:sign-in-model-role-li
 
 ## Permissions of Core
 
-The design names most of these but never lists them. You chose that [changing content is a permission of its own](/initiatives/software-atelier/views/decisions#record-changing-pages-and-records-is-a-permission-of-its-own); the rest of this list is a proposal.
+You chose that [changing content is a permission of its own](/initiatives/software-atelier/views/decisions#record-changing-pages-and-records-is-a-permission-of-its-own).
 
 | Permission | Allows | Read and comment | Decide and send work |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ Ann may read, comment, decide, send work, and see what agents print. She blocked
 
 ## Rules that must always hold
 
-Each one should become a test.
+Each one has a test, most of them in `test/access.test.ts`, `test/gate.test.ts`, and `test/attacks.test.ts`.
 
 1. A request without a working key of this workspace changes nothing and reads nothing, apart from the public routes.
 2. A key never does more than its person, except for the browser key of an admin (rule 3). A permission that an admin blocks for themselves is refused for their CLI and program keys.

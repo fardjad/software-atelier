@@ -25,5 +25,5 @@
   "signalId": "sig-d41a9260",
   "resolutionNote": "Added individual agent cover pages with instances, queued and finished tasks, and a settings link. Agent URLs survive refresh; typecheck, navigation test, and Biome passed, and the web app answers on port 4173. The UI was not manually tested in a browser. Modern Web Guidance informed the navigation and accessibility approach.",
   "resolvedAt": "2026-12-27T16:41:33.785Z",
-  "handledBy": "implementer"
+  "handledBy": "hyperagentic.implementer"
 }

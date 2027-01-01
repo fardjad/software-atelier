@@ -21,6 +21,7 @@ import {
 } from "../../../model/index.ts";
 import { allDependencies } from "../origin-overview.ts";
 import { delivered, readRecords } from "../records.ts";
+import type { Senders } from "../senders.ts";
 import {
   claimRanOut,
   closeTask,
@@ -32,6 +33,7 @@ import {
   nowIso,
   sameRecord,
   signalGone,
+  workIn,
 } from "../signal-rules.ts";
 import type { FinishChanges } from "./ports/changes.ts";
 import type { FinishHost } from "./ports/host.ts";
@@ -79,6 +81,13 @@ export interface FinishOutcome {
   readonly remaining: readonly string[];
 }
 
+const HOW_FINISHED = {
+  done: "Finished",
+  failed: "Gave up",
+  skipped: "Skipped",
+  waiting: "Asked about",
+} as const satisfies Record<FinishInput["result"], string>;
+
 export class FinishTasks {
   readonly #store: FinishStore;
   readonly #host: FinishHost;
@@ -86,8 +95,10 @@ export class FinishTasks {
   readonly #places: FinishPlaces;
   readonly #settlement: Settlement;
   readonly #changes: FinishChanges | undefined;
+  readonly #senders: Senders;
 
   constructor(ports: {
+    readonly senders: Senders;
     readonly store: FinishStore;
     readonly host: FinishHost;
     readonly routing: FinishRouting;
@@ -101,6 +112,7 @@ export class FinishTasks {
     this.#places = ports.places;
     this.#settlement = ports.settlement;
     this.#changes = ports.changes;
+    this.#senders = ports.senders;
   }
 
   /** Saves a result for one or more tasks. Each origin accepts its own result fields. */
@@ -134,6 +146,7 @@ export class FinishTasks {
         if (!signal || !task) {
           throw new Error(signalGone(`The signal with the task "${taskId}"`));
         }
+        await this.#senders.checkHolder(signal, claimId);
         if (task.claimId !== claimId) {
           throw new Error(
             `Claim "${claimId}" does not hold task "${taskId}" (task is ${task.status}). Another agent may have it. Nothing was changed.`,
@@ -217,7 +230,11 @@ export class FinishTasks {
       await this.#store.afterChange(() =>
         detected?.keep(open.map((o) => o.task.id)),
       );
-      this.#host.notify("signal-updated");
+      const own = open.map((o) => o.task);
+      this.#host.notify(
+        "signal-updated",
+        own.length > 0 ? `${HOW_FINISHED[result]} ${workIn(own)}` : undefined,
+      );
       return {
         finished: isAnswered ? [] : open.map((o) => o.task.id),
         withdrawn,
@@ -245,6 +262,7 @@ export class FinishTasks {
         await this.#store.listSignals(),
       );
       const signal = await this.#findFor(signals, signalId, claimId);
+      if (claimId) await this.#senders.checkHolder(signal, claimId);
       const tasks = signal.tasks;
       const routing = await this.#routing.of(signals);
       const rest: Task[] = [];
@@ -255,7 +273,7 @@ export class FinishTasks {
             ? t.status === "running" && t.claimId === claimId
             : // Without a claim, this can only mean the work of an agent of the user.
               t.status === "running"
-              ? !t.instance
+              ? !t.instance && this.#senders.isHeldByCaller(t)
               : t.status === "ready" &&
                 !t.answerPending &&
                 !assignment.active &&
@@ -293,7 +311,10 @@ export class FinishTasks {
       }
       await this.#settlement.afterChanges(signals);
       await this.#store.saveSignals(signals);
-      this.#host.notify("signal-updated");
+      this.#host.notify(
+        "signal-updated",
+        rest.length > 0 ? `Finished ${workIn(rest)}` : undefined,
+      );
       return findSignal(signals, signalId);
     });
   }

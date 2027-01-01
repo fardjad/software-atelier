@@ -661,7 +661,12 @@ describe("page states", () => {
     await plan([step("a", ["slow", "loud"]), step("n", ["notes"])]);
     expect(await states()).toMatchObject({ notes: "settled" });
     // A review of this work belongs to it.
-    const review = { id: "r", title: "R", role: "reviewer", dependsOn: ["n"] };
+    const review = {
+      id: "r",
+      title: "R",
+      role: "hyperagentic.reviewer",
+      dependsOn: ["n"],
+    };
     await plan([step("a", ["slow", "loud"]), step("n", ["notes"]), review]);
     expect(await states()).toMatchObject({ notes: "aligned" });
     await plan([step("n", ["notes"])]);

@@ -23,6 +23,7 @@ import {
 import type { Claimant, InstanceClaimant } from "../claimant.ts";
 import { contextText } from "../origin-overview.ts";
 import { delivered, existingRecords, readRecords } from "../records.ts";
+import type { Senders } from "../senders.ts";
 import {
   closeTask,
   expiredEdits,
@@ -84,8 +85,10 @@ export class ClaimTasks {
   readonly #files: ClaimProjectFiles;
   readonly #lifecycle: ClaimLifecycle;
   readonly #context: ClaimContext;
+  readonly #senders: Senders;
 
   constructor(ports: {
+    readonly senders: Senders;
     readonly store: ClaimStore;
     readonly host: ClaimHost;
     readonly routing: ClaimRouting;
@@ -99,6 +102,7 @@ export class ClaimTasks {
     this.#files = ports.files;
     this.#lifecycle = ports.lifecycle;
     this.#context = ports.context;
+    this.#senders = ports.senders;
   }
 
   /**
@@ -221,6 +225,7 @@ export class ClaimTasks {
             answerPending: _answerPending,
             keepsPlace: _keepsPlace,
             agent: _agent,
+            claimedBy: _claimedBy,
             instance: _instance,
             editsProjectFiles: _editsProjectFiles,
             leavesProjectFiles: _leavesProjectFiles,
@@ -236,6 +241,7 @@ export class ClaimTasks {
             ...rest,
             ...claim,
             ...(by ? { agent: by.agent } : {}),
+            ...(by?.actor ? { claimedBy: by.actor } : {}),
             ...(by && "instance" in by ? { instance: by.instance } : {}),
             ...(edits ? { editsProjectFiles: true } : {}),
             ...(leaves ? { leavesProjectFiles: true } : {}),
@@ -251,6 +257,23 @@ export class ClaimTasks {
         signals[idx] = next;
         return { signal: next, tasks: taken, claimId: claim.claimId, expired };
       };
+      /** Ready work whose sender may not send any now. Nobody gets it. */
+      const waiting = new Set<string>();
+      const isAllowed = async ({ initiativeId }: Signal, task: Task) => {
+        if (waiting.has(task.id)) return false;
+        const may = await this.#senders.mayRun(task, initiativeId);
+        // Without an answer it stays ready, and somebody asks again with the next claim.
+        if (may === false) waiting.add(task.id);
+        return may === true;
+      };
+      const saveWaiting = async () => {
+        const next = signals.map((signal) => withWaiting(signal, waiting));
+        if (next.some((s, i) => s !== before[i])) {
+          await this.#store.saveSignals(next);
+          return true;
+        }
+        return false;
+      };
       /** The tasks of a signal that this agent gets now. */
       const choose = async (
         signal: Signal,
@@ -260,7 +283,11 @@ export class ClaimTasks {
         for (const task of signal.tasks) {
           if (only && !only.includes(task.id)) continue;
           if (waitsForAnswer && !waitsForAnswer(task)) continue;
+          // Also if another agent would get it, because that one may never come.
+          if (isUnchecked(signal, task, by) && !(await isAllowed(signal, task)))
+            continue;
           if (!(await routing.mayTake(signal, task, by))) continue;
+          if (!(await isAllowed(signal, task))) continue;
           chosen.push(task);
         }
         if (!by || "external" in by) return new Set(chosen);
@@ -338,12 +365,10 @@ export class ClaimTasks {
           const same = await choose(s, sameAnswer);
           if (same.size > 0) together.push(await take(other, same));
         }
-        await this.#store.saveSignals(signals);
+        await saveWaiting();
         return { work, together };
       }
-      if (signals.some((s, i) => s !== before[i])) {
-        await this.#store.saveSignals(signals);
-      }
+      if (await saveWaiting()) this.#host.notify("signal-updated");
       return null;
     });
     if (claimed) this.#host.notify("signal-updated");
@@ -427,7 +452,7 @@ export class ClaimTasks {
   async startMessage(
     message: string,
     claimForMs: number,
-    by: Pick<InstanceClaimant, "agent" | "instance">,
+    by: Pick<InstanceClaimant, "agent" | "instance" | "actor">,
   ): Promise<ClaimedWork> {
     await this.#host.assertWritable();
     return this.#store.runExclusive(async () => {
@@ -444,28 +469,32 @@ export class ClaimTasks {
         message,
         chosenAgent: by.agent,
       };
+      const signals = await this.#store.listSignals();
+      const initiativeId = await this.#store.currentInitiativeId();
+      const sending = await this.#senders.ofCall(signals, initiativeId);
+      if (sending.waitsForSenderSince) {
+        throw new Error("You may not send work here, so nothing was sent.");
+      }
       const signal = withTasks(
         {
           id,
           signalTarget: "workspace",
-          initiativeId: await this.#store.currentInitiativeId(),
+          initiativeId,
           createdAt: now,
           claimedAt: now,
           tasks: [],
         },
-        createTasks(id, [task]).map((created) => ({
+        createTasks(id, [task], sending).map((created) => ({
           ...created,
           status: "running",
           claimId,
           claimExpiresAt: new Date(Date.now() + claimForMs).toISOString(),
           agent: by.agent,
+          ...(by.actor ? { claimedBy: by.actor } : {}),
           instance: by.instance,
         })),
       );
-      await this.#store.saveSignals([
-        ...(await this.#store.listSignals()),
-        signal,
-      ]);
+      await this.#store.saveSignals([...signals, signal]);
       this.#host.notify("signal-updated");
       return {
         signal,
@@ -488,6 +517,7 @@ export class ClaimTasks {
     return this.#store.runExclusive(async () => {
       const signals = [...(await this.#store.listSignals())];
       const signal = findSignal(signals, signalId);
+      await this.#senders.checkHolder(signal, claimId);
       if (!holdsClaim(signal, claimId)) throw lostClaim(signal, claimId);
       extendClaim(signals, claimId, claimForMs);
       await this.#store.saveSignals(signals);
@@ -526,30 +556,48 @@ export class ClaimTasks {
     return this.#store.runExclusive(async () => {
       const signals = [...(await this.#store.listSignals())];
       const signal = await this.#findFor(signals, signalId, claimId);
+      if (claimId) await this.#senders.checkHolder(signal, claimId);
       if (signal.status === "done") {
         throw new Error(`Signal "${signalId}" is already done`);
       }
       if (claimId !== undefined && !holdsClaim(signal, claimId)) {
         throw lostClaim(signal, claimId);
       }
-      const released = withTasks(
-        signal,
-        signal.tasks.map((task): Task => {
-          if (task.status !== "running") return task;
-          if (
-            claimId === undefined ? task.instance : task.claimId !== claimId
-          ) {
-            return task;
-          }
-          const ready = withoutClaim(task, left);
-          return isLostMessage(ready) ? closeTask(ready, INSTANCE_GONE) : ready;
-        }),
-      );
+      const released = withoutTheClaim(signal, claimId, left);
       signals[signals.indexOf(signal)] = released;
       await this.#store.saveSignals(signals);
       this.#host.notify("signal-updated");
       return released;
     });
+  }
+
+  /**
+   * Returns the work of external agents whose key somebody ended, or whose owner has no access any
+   * more. They cannot finish it, so nobody has to wait until the claim runs out.
+   */
+  async releaseFromEndedKeys(): Promise<void> {
+    const signals = await this.#store.listSignals();
+    for (const signal of signals) {
+      const claims = new Set<string>();
+      for (const { status, claimId, claimedBy, instance } of signal.tasks) {
+        if (status !== "running" || !claimId || !claimedBy || instance)
+          continue;
+        if (await this.#senders.areTrusted([claimedBy])) continue;
+        claims.add(claimId);
+      }
+      for (const claimId of claims) {
+        const left = await this.#files.leftFiles(claimId);
+        await this.#store.runExclusive(async () => {
+          const now = [...(await this.#store.listSignals())];
+          const held = now.find((s) => s.id === signal.id);
+          // The agent can have given it back or finished it in the meantime.
+          if (!held || !holdsClaim(held, claimId)) return;
+          now[now.indexOf(held)] = withoutTheClaim(held, claimId, left);
+          await this.#store.saveSignals(now);
+          this.#host.notify("signal-updated");
+        });
+      }
+    }
   }
 
   async #hasWork(
@@ -563,6 +611,12 @@ export class ClaimTasks {
       if (target && signal.signalTarget !== target) continue;
       for (const task of signal.tasks) {
         if (await routing.mayTake(signal, task, by)) return true;
+        if (
+          isUnchecked(signal, task, by) &&
+          !(await this.#senders.mayRun(task, signal.initiativeId))
+        ) {
+          return true;
+        }
         // Nobody can start this, so somebody has to close it.
         if (await routing.unreachable(signal, task)) return true;
         if (task.status !== "waiting") continue;
@@ -595,7 +649,10 @@ export class ClaimTasks {
         return task && earlierChanges(signals, work.signal, task);
       };
       const comments = work.tasks.some((t) => t.thread)
-        ? await this.#store.listComments()
+        ? await this.#senders.withoutUnsent(
+            await this.#store.listComments(),
+            work.signal.initiativeId,
+          )
         : [];
       const sent = work.tasks.map((t) => t.origin?.id ?? "");
       const withThread = (task: TaskDelivery): TaskDelivery => {
@@ -725,6 +782,28 @@ export class ClaimTasks {
   }
 }
 
+/** Whether nobody knows yet if the sender of a task lost the right to send work. */
+const isUnchecked = (
+  signal: Signal,
+  task: Task,
+  by: Claimant | undefined,
+): boolean =>
+  signal.initiativeId === by?.initiativeId &&
+  task.status === "ready" &&
+  task.waitsForSenderSince === undefined;
+
+/** Marks these tasks as waiting for somebody who may send them. */
+function withWaiting(signal: Signal, ids: ReadonlySet<string>): Signal {
+  const isNew = (t: Task) =>
+    ids.has(t.id) && t.waitsForSenderSince === undefined;
+  if (!signal.tasks.some(isNew)) return signal;
+  const waitsForSenderSince = nowIso();
+  return withTasks(
+    signal,
+    signal.tasks.map((t) => (isNew(t) ? { ...t, waitsForSenderSince } : t)),
+  );
+}
+
 /** What the agent of a task is told about the result fields that it has to report. */
 function toldFields(
   handler: TaskOriginHandler | undefined,
@@ -739,3 +818,21 @@ function toldFields(
     : [];
   return told.length > 0 ? { resultFields: Object.fromEntries(told) } : {};
 }
+
+/** Offers the tasks of a claim again. Without a claim, those of all external agents. */
+const withoutTheClaim = (
+  signal: Signal,
+  claimId: string | undefined,
+  left: Parameters<typeof withoutClaim>[1],
+): Signal =>
+  withTasks(
+    signal,
+    signal.tasks.map((task): Task => {
+      if (task.status !== "running") return task;
+      if (claimId === undefined ? task.instance : task.claimId !== claimId) {
+        return task;
+      }
+      const ready = withoutClaim(task, left);
+      return isLostMessage(ready) ? closeTask(ready, INSTANCE_GONE) : ready;
+    }),
+  );

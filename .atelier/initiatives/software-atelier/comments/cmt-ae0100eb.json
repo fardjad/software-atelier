@@ -29,5 +29,5 @@
   "signalId": "sig-a1b2d10d",
   "resolutionNote": "Rewrote the single-item \"Delivery measurement\" list as a plain paragraph under the page's Delivery measurement heading, and renamed the nested heading from \"Research for item 5.\" to \"Research question:\" while keeping all content intact.",
   "resolvedAt": "2026-12-29T18:58:50.187Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

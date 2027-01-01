@@ -16,7 +16,7 @@
   },
   "createdAt": "2026-12-29T18:44:41.061Z",
   "signalId": "sig-c4b78326",
-  "handledBy": "editor",
+  "handledBy": "hyperagentic.editor",
   "resolutionNote": "Renamed the chain pages to `problem-code-and-domain` (\"Code and domain should align\"), `solution-code-layout` (\"Layers first, then areas\"), `areas-use-cases-and-boundaries` (\"Areas, use cases, and what runs between them\"), and `plan-align-code-with-domain` (\"Plan: align the code with the domain\"). Updated all dependencies, links, chain/grilling records, plan references and carriesOut slugs, 36 decision problem links, and 5 question prompts. The chain still leads to the next unfinished step `align-infra-web`; `validate` passes. Notes: resolved comments keep their old anchors because Atelier cannot move comments, and the finished step `align-test-layout` keeps its historical `model-code-and-domain` text because Atelier protects finished steps from description changes; the plan grilling is marked drifted after the page and plan references changed.",
   "resolvedAt": "2026-12-29T18:51:22.828Z"
 }

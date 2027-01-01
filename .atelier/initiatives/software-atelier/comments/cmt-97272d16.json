@@ -27,5 +27,5 @@
   "signalId": "sig-5d2a9e96",
   "resolutionNote": "Redid the sensitive data check on the current tree and reported it as a comment on the release plan: no secrets, no `.env` files, and no real personal paths in the tracked files, the unpushed commits, or the 248-file npm package set (limits and the benign placeholder-path note are in the comment).",
   "resolvedAt": "2026-12-28T20:50:10.101Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

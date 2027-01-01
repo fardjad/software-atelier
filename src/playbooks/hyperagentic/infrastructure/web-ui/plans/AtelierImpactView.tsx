@@ -5,7 +5,7 @@ import {
   type ClientSnapshot,
   ImpactTiles,
   impactTilesOf,
-  isStaticReadOnlyMode,
+  mayDo,
   PhaseCommentsChart,
   useDraft,
 } from "../../../../../client.ts";
@@ -138,10 +138,12 @@ export function AtelierImpactView({
               and how the work in Atelier goes.
             </p>
           </div>
-          {!isStaticReadOnlyMode() && (
+          {(mayDo("send-work") || mayDo("write")) && (
             <div className="flex flex-wrap items-center gap-2">
-              <CheckMeasuresButton snapshot={snapshot} />
-              {!editing && (
+              {mayDo("send-work") && (
+                <CheckMeasuresButton snapshot={snapshot} />
+              )}
+              {!editing && mayDo("write") && (
                 <button
                   type="button"
                   onClick={() => {
@@ -222,7 +224,16 @@ export function AtelierImpactView({
                 <strong>Edit measures</strong>.
               </p>
             ) : (
-              <MeasureList measures={own} hints={hints} anchors />
+              <MeasureList
+                measures={own}
+                hints={hints}
+                savedBy={
+                  new Map(
+                    (records.measures ?? []).map((r) => [r.id, r.updatedBy]),
+                  )
+                }
+                anchors
+              />
             )}
           </div>
         </>

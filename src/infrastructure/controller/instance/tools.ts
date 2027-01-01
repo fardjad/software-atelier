@@ -5,7 +5,11 @@ import type {
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import type { Role } from "../../../model/index.ts";
+import {
+  HELPER_TOOL_PREFIX,
+  helperToolName,
+  type Role,
+} from "../../../model/index.ts";
 import type {
   AskCall,
   PlaceAnswer,
@@ -142,14 +146,14 @@ const PROJECT_FILES: ToolInfo = {
   },
 };
 
-const HELPER_PREFIX = "atelier_ask_";
-
 /** The tools whose results the controller records itself. */
 export const isRecordedElsewhere = (name: string): boolean =>
-  name === FINISH_TOOL || name === ASK_TOOL || name.startsWith(HELPER_PREFIX);
+  name === FINISH_TOOL ||
+  name === ASK_TOOL ||
+  name.startsWith(HELPER_TOOL_PREFIX);
 
 const helperTool = ({ id, name, answersAgents }: Role): ToolInfo => ({
-  name: `${HELPER_PREFIX}${id}`,
+  name: helperToolName(id),
   label: `Ask the ${name.toLowerCase()}`,
   description: `Sends the ${name.toLowerCase()} a request and waits for a short reply. It looks in its own context, so what it reads does not fill yours. It knows nothing about your task, so say everything that it needs, such as commands, file names, and a timeout of at least 600s (never 120s) for long verification runs. ${answersAgents ?? ""}`,
   input: {

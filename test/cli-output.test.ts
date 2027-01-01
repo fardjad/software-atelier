@@ -8,9 +8,8 @@ import {
   CORE_COMMANDS,
 } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
+import { openAsSam } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const PLAYBOOK = "hyperagentic";
@@ -26,15 +25,12 @@ afterAll(async () => {
 async function workspace() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-output-"));
   dirs.push(dir);
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-  );
+  const useCases = openAsSam(dir, new InMemoryEventBus());
   await useCases.manageInitiatives.createInitiative({ title: "Tickets" });
   const run = async (...args: readonly string[]) => {
     await webAppFor(dir);
     const proc = Bun.spawn(
-      [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
+      [process.execPath, ...testProgram(...args, "--workspace", dir)],
       { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
     );
     const [out, err, code] = await Promise.all([
@@ -154,7 +150,7 @@ test("every command that printed JSON prints all of it with --format json", asyn
   expect((await json("initiative open", "--id", "tickets")).id).toBe("tickets");
   expect((await json("operation list"))[0].name).toBe("apply-change-set");
   await keys(
-    "name description input output",
+    "name description input output permission",
     "operation describe",
     "apply-change-set",
   );
@@ -172,10 +168,19 @@ test("every command that printed JSON prints all of it with --format json", asyn
   covered.add("result get");
   expect(await text("result", "get", "faster")).toContain("faster: Faster");
   await keys("roles auto", "role list");
-  expect((await json("role tools", "editor"))[0].role).toBe("editor");
+  expect((await json("role tools", "hyperagentic.editor"))[0].role).toBe(
+    "hyperagentic.editor",
+  );
   expect(
-    (await json("role set-tools", "editor", "--disable", "skill:*"))[0].role,
-  ).toBe("editor");
+    (
+      await json(
+        "role set-tools",
+        "hyperagentic.editor",
+        "--disable",
+        "skill:*",
+      )
+    )[0].role,
+  ).toBe("hyperagentic.editor");
   await keys("agents", "agent list");
   await keys(
     "ok id number closedAt summary",
@@ -190,7 +195,8 @@ test("every command that printed JSON prints all of it with --format json", asyn
   const second = await run("init", "--title", "No", "--format", "json");
   expect([second.code, second.out]).toEqual([1, ""]);
 
-  // Every command of Core, except the two that run until somebody stops them.
+  // Every command of Core, except the two that run until somebody stops them, and those of `auth`,
+  // which `command-login.test.ts` has.
   const commands = Object.entries(CORE_COMMANDS).flatMap(
     ([command, actions]) =>
       actions.length > 0
@@ -198,7 +204,7 @@ test("every command that printed JSON prints all of it with --format json", asyn
         : [command],
   );
   expect([...covered].sort()).toEqual(
-    commands.filter((c) => c !== "serve" && c !== "controller").sort(),
+    commands.filter((c) => !/^(serve|controller|auth .*)$/.test(c)).sort(),
   );
 
   covered.clear();

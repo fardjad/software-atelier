@@ -330,7 +330,7 @@ ${RECORD_MEASURES_INSTRUCTIONS}
 The chain of a problem: its discussion, a model if it needs one, and the steps of the plan. Atelier shows it, and \`atelier hyperagentic list-chains\` says what is missing first. These links make it:
 ${CHAIN_RULES.map((rule) => `- ${rule}`).join("\n")}
 
-Making a plan: if the work changes how something behaves for users or maintainers, the plan also needs a step for the documentation that describes it, such as \`README.md\` and \`docs/\`. A plan with risky or larger code changes also needs a step with the role \`reviewer\` that depends on the steps it reviews. Nobody reviews the code otherwise. Leave it out for small changes. The plan page then says that there is no review, and the user decides. ${REVIEW_ORDER_RULE} \`atelier validate\` warns about a plan that does it differently.
+Making a plan: if the work changes how something behaves for users or maintainers, the plan also needs a step for the documentation that describes it, such as \`README.md\` and \`docs/\`. A plan with risky or larger code changes also needs a step with the role \`hyperagentic.reviewer\` that depends on the steps it reviews. Nobody reviews the code otherwise. Leave it out for small changes. The plan page then says that there is no review, and the user decides. ${REVIEW_ORDER_RULE} \`atelier validate\` warns about a plan that does it differently.
 
 ${STEP_SIZE_RULE}
 

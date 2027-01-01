@@ -5,6 +5,7 @@ import type {
   PhaseId,
   TextSelectionMetadata,
 } from "../../../model/index.ts";
+import { mayDo } from "../access/may-do.ts";
 import { AgentChoice } from "../agents/AgentChoice.tsx";
 import { type ClientSnapshot, postComment } from "../api.ts";
 import { currentPath } from "../browser-address.ts";
@@ -539,17 +540,19 @@ export function TextSelectionCommenter({
             className="at-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40"
           >
             <ListPlus className="h-3.5 w-3.5" />
-            Add to queue
+            {mayDo("send-work") ? "Add to queue" : "Add comment"}
           </button>
-          <button
-            type="button"
-            disabled={!body.trim() || sending}
-            onClick={() => void submit(true)}
-            className="at-btn-primary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40"
-          >
-            <Send className="h-3.5 w-3.5" />
-            Send now
-          </button>
+          {mayDo("send-work") && (
+            <button
+              type="button"
+              disabled={!body.trim() || sending}
+              onClick={() => void submit(true)}
+              className="at-btn-primary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Send now
+            </button>
+          )}
         </div>
       </div>
     </>

@@ -10,10 +10,10 @@ dependsOn:
 title: Role permissions and the shell
 summary: Which lists of a role count, what waits to be allowed, and when the
   shell is blocked.
-updatedAt: 2026-12-31T15:57:16.433Z
+updatedAt: 2027-01-01T01:08:56.473Z
 ---
 
-Part of [keys, people, and permissions](page:sign-in-model). It covers what a built-in agent may do. Your choices are in [How you and the CLI sign in](page:solution-sign-in).
+Part of [keys, people, and permissions](page:sign-in-model). It covers what a built-in agent may do. All of it is built. Your choices are in [How you and the CLI sign in](page:solution-sign-in).
 
 ## Where the lists are
 

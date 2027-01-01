@@ -10,6 +10,7 @@ import {
   setUpAgents as setUp,
   until,
 } from "./support/agent-harness.ts";
+import { signInTo } from "./support/signed-in.ts";
 
 afterEach(cleanUpAgents);
 
@@ -20,7 +21,7 @@ describe("controller", () => {
     expect(tab.state().connected).toBe(false);
     const sent = await comment("Shorten the goals");
     const editor = await connect().instance();
-    expect(editor.setup.role.id).toBe("editor");
+    expect(editor.setup.role.id).toBe("hyperagentic.editor");
     await until("task", () => editor.taskIds().length === 1);
     expect(editor.prompt()).toContain("Shorten the goals");
     await until("running", () =>
@@ -34,7 +35,7 @@ describe("controller", () => {
     expect(await taskOf(sent)).toMatchObject({
       status: "done",
       summary: "Shortened",
-      agent: "editor",
+      agent: "hyperagentic.editor",
       instance: "editor-1",
     });
     await until("done", () => tab.state().groups[0]?.status === "done");
@@ -46,7 +47,7 @@ describe("controller", () => {
   test("keeps new settings if older ones took longer to read", async () => {
     const { user, watch, webRoles } = await setUp();
     const tab = await watch();
-    const limit = () => tab.state().settings.editor?.costLimit;
+    const limit = () => tab.state().settings["hyperagentic.editor"]?.costLimit;
     const readSettings = webRoles.listRoleSettings.bind(webRoles);
     let slow = 0;
     let ended = false;
@@ -62,13 +63,19 @@ describe("controller", () => {
       },
     );
     try {
-      await user.manageRoles.changeSharedSettings(["editor"], () => ({
-        costLimit: 7,
-      }));
+      await user.manageRoles.changeSharedSettings(
+        ["hyperagentic.editor"],
+        () => ({
+          costLimit: 7,
+        }),
+      );
       await until("the slow read", () => slow > 0);
-      await user.manageRoles.changeSharedSettings(["editor"], () => ({
-        costLimit: 8,
-      }));
+      await user.manageRoles.changeSharedSettings(
+        ["hyperagentic.editor"],
+        () => ({
+          costLimit: 8,
+        }),
+      );
       await until("its end", () => ended);
       await until("the new limit", () => limit() === 8);
       await Bun.sleep(150);
@@ -79,7 +86,7 @@ describe("controller", () => {
   });
 
   test("refuses a second controller, also while the web app is away", async () => {
-    const { user, connect, stopWeb, startWeb, initiativeId, url } =
+    const { dir, user, connect, stopWeb, startWeb, initiativeId, url } =
       await setUp();
     const first = connect({ activeMs: 5000 });
     const owner = async () =>
@@ -102,7 +109,10 @@ describe("controller", () => {
     await until("connected", () => fourth.app.connected());
 
     const nowhere = linkToApp({
-      url: url(),
+      find: async () => ({
+        url: url(),
+        key: (await signInTo(dir)).controller.token,
+      }),
       initiativeId: `${initiativeId}x`,
       controllerId: "c",
       hear: () => {},
@@ -306,10 +316,11 @@ describe("controller", () => {
   ])(
     "stops if its initiative is %s, and a new one starts without costs",
     async (_, inBrowser) => {
-      const { user, dir, url, watch, initiativeId, localName } = await setUp();
+      const { user, dir, url, fetch, watch, initiativeId, localName } =
+        await setUp();
       await createUsageLog(dir).add(localName, {
         at: new Date().toISOString(),
-        roleId: "editor",
+        roleId: "hyperagentic.editor",
         instanceId: "editor-1",
         model: "a/model",
         input: 1,

@@ -16,6 +16,7 @@ import type { ContinueGrillingContext } from "./ports/context.ts";
 
 export const continueGrilling = define(
   "continue-grilling",
+  { permission: "send-work", saves: ["grillings", "questions"] },
   "Sends the next round of a grilling once all questions of the last one have an answer. The browser does this itself.",
   z.strictObject({ page: pageInput }),
   sentOutput,

@@ -8,10 +8,10 @@ dependsOn:
 title: "Sign-in: parts and flows"
 summary: The processes, where each secret lives, and what happens at sign-in, on
   a request, and when an agent works.
-updatedAt: 2026-12-31T16:39:14.334Z
+updatedAt: 2027-01-01T01:08:48.175Z
 ---
 
-This page shows which processes take part in [How you and the CLI sign in](page:solution-sign-in), where each secret lives, and what happens at runtime. The data is in [keys, people, and permissions](page:sign-in-model), and the code in [code layout](page:sign-in-code-layout). Nothing here is built yet.
+This page shows which processes take part in [How you and the CLI sign in](page:solution-sign-in), where each secret lives, and what happens at runtime. The data is in [keys, people, and permissions](page:sign-in-model), and the code in [code layout](page:sign-in-code-layout). All of it is built.
 
 ## Containers
 
@@ -49,7 +49,7 @@ flowchart LR
 | `.atelier/` | Content, role lists, tasks with their senders, names of actors. No key and no link | `serve`, and anybody who can read the files |
 | Browser `localStorage` | One browser key for each workspace | The web app at that address |
 
-Without a password store, `ATELIER_SIGNING_KEY` holds the signing key, a CLI login is in a file that only your user can read, and environment variables win over it and hold a controller key.
+Without a password store, `ATELIER_SIGNING_KEY` holds the signing key, a CLI login is in a file that only your user can read, and environment variables win over it and hold a controller key. `ATELIER_KEY` always needs `ATELIER_PUBLIC_KEY` next to it, so that the CLI can check the web app before it sends the key. Only the web app of the same folder on this machine is known without it.
 
 ## Checking a request
 
@@ -69,6 +69,8 @@ flowchart TD
 ```
 
 The token is a JWT signed with Ed25519. Its claims are `sub`, `name`, `kind`, `role` (roles only), `jti`, `iat`, and `exp`. A role token also has `initiative` and `controllerKeyId`; it is limited to that initiative and ends with that key, and it is the one token that is not listed in the registry. It carries no permissions, so a change to them counts at the next request. Open WebSockets and waiting `listen` calls are checked again when the registry changes. A browser can't set headers on a WebSocket, so it sends its key as the first message, and nothing else is accepted before it.
+
+If nobody can tell whether a key still counts, because the SSO extension gives no answer, the answer is 503 and not 401 or 403, so the client tries again and keeps its key.
 
 The public routes are Atelier's own web files, the route that swaps a sign-in code for a key, making and fetching an access request, the start and callback routes of SSO, and `GET /api/web-app`.
 
@@ -174,6 +176,8 @@ The web app runs as a command of your Claude session. If it ends with the sessio
 4. Ann tells her own Claude "connect to Atelier at this address", in her copy of the project.
 5. Her Claude asks her, runs `atelier auth request-from` with the address, and tells her a code.
 6. She types the code into the web app and clicks **Allow**. Her agent now has a key that never does more than she may.
+
+The link opens only on your machine unless `serve` was started with the public address, and the dialog with the link says so.
 
 Ann starts no web app: she uses yours. Both of you need Atelier installed, which an agent can do when you ask it.
 

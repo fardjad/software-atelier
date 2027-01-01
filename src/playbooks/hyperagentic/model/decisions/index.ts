@@ -1,5 +1,9 @@
 export { addDecisionEdges } from "./alignment.ts";
-export { checkDecisionSave, checkQuestionSave } from "./approvals.ts";
+export {
+  checkDecisionDelete,
+  checkDecisionSave,
+  checkQuestionSave,
+} from "./approvals.ts";
 export { DECISIONS_COLLECTION, QUESTIONS_COLLECTION } from "./collections.ts";
 export {
   checkNeededFor,
@@ -17,6 +21,7 @@ export {
   pagesWithEarlierVersion,
 } from "./decision-tasks.ts";
 export { groupByTopic, topicOf } from "./decision-topics.ts";
+export { PLAYBOOK_ID, roleIdOf } from "./id.ts";
 export { AWAITED_RECORDS, answerText, withAnswer } from "./questions.ts";
 export { ASK_RESEARCHER } from "./research-guidance.ts";
 export { DECISION_RULE, QUESTION_RULE } from "./rules.ts";

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type {
@@ -6,12 +6,21 @@ import type {
   ClientSnapshot,
   SidebarViewRenderProps,
 } from "../src/client.ts";
+import { describeLists } from "../src/infrastructure/web-ui/access/PermissionEditor.tsx";
+import { ShownOnce } from "../src/infrastructure/web-ui/access/ShownOnce.tsx";
 import { AgentActivityBar } from "../src/infrastructure/web-ui/signals/AgentActivityBar.tsx";
 import { InboxItem } from "../src/infrastructure/web-ui/signals/InboxItem.tsx";
+import {
+  CORE_PERMISSIONS,
+  READ_AND_COMMENT,
+} from "../src/model/access/index.ts";
 import type { InboxEntry, Page, Signal } from "../src/model/index.ts";
 import { HYPERAGENTIC_PLAYBOOK } from "../src/playbooks/hyperagentic/application/playbook/index.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import { HYPERAGENTIC_COLLECTIONS } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
+import { signInBrowser } from "./support/signed-in-browser.ts";
+
+beforeAll(signInBrowser);
 
 function baseSnapshot(overrides: Partial<ClientSnapshot> = {}): ClientSnapshot {
   return {
@@ -329,4 +338,27 @@ test("InboxItem, AgentActivityBar, and PlanBlock label waiting work as Needs you
   expect(planHtml).toContain("1 needs you");
   expect(planHtml).not.toContain("Waiting for you");
   expect(planHtml).not.toContain("waiting for you");
+});
+
+test("what somebody may do names what is blocked", () => {
+  const lists = {
+    allow: [{ set: READ_AND_COMMENT }],
+    block: ["comment", "write"],
+  };
+  expect(describeLists(CORE_PERMISSIONS, lists)).toBe(
+    "Read and comment, but not: Write comments and replies",
+  );
+});
+
+test("a link that only opens on this machine says so", () => {
+  const shown = (link: string) =>
+    renderToStaticMarkup(
+      createElement(ShownOnce, { issued: { link }, onClose: () => {} }),
+    );
+  expect(shown("http://localhost:4173/#token=a")).toContain(
+    "only on the machine where Atelier runs",
+  );
+  expect(shown("https://atelier.test/#token=a")).not.toContain(
+    "only on the machine",
+  );
 });

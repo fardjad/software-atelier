@@ -1,3 +1,4 @@
+import type { ActorRef } from "../access/index.ts";
 import type { CoreSignalAction } from "../workspace/index.ts";
 import type { Task } from "./tasks.ts";
 
@@ -46,4 +47,6 @@ export interface UserMessage {
   readonly id: string;
   readonly text: string;
   readonly at: string;
+  /** Whoever typed it, as the web app saw it. Missing without a login. */
+  readonly by?: ActorRef;
 }

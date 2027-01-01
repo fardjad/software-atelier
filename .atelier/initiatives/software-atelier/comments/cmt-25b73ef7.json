@@ -23,10 +23,10 @@
     "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
     "targetExcerpt": "DIAGRAM"
   },
-  "agent": "architect",
+  "agent": "hyperagentic.architect",
   "createdAt": "2026-12-29T06:10:35.656Z",
   "signalId": "sig-b8d550ac",
-  "handledBy": "architect",
+  "handledBy": "hyperagentic.architect",
   "resolutionNote": "I recorded your answers as two decisions (`server/<type>/` plus `clients/` with web-ui, listener, agents and cli, and the CLI and listener going through the server), marked the old layout decision as replaced, and sent tasks to update [Layers first, then areas](/initiatives/software-atelier/pages/solution-code-and-domain). Going through the server changes behavior, because today both work on the files directly, so please answer the new question there about what a command does when the web app is not running.",
   "resolvedAt": "2026-12-29T06:22:48.622Z"
 }

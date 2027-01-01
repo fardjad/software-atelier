@@ -18,6 +18,8 @@ export interface RecordDeleteContext {
   readonly pages: readonly Page[];
   readonly iterations: readonly Iteration[];
   readonly records: CollectionRecordsMap;
+  /** Whether whoever deletes this may accept what is proposed and answer what agents ask. */
+  readonly mayDecide: boolean;
 }
 
 /** What a coding agent has to change in the stored data of the version before this one. */

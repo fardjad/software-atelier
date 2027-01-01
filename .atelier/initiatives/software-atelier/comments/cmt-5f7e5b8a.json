@@ -27,10 +27,10 @@
       "height": 1628
     }
   },
-  "agent": "engineer",
+  "agent": "hyperagentic.engineer",
   "createdAt": "2026-12-29T17:33:10.107Z",
   "signalId": "sig-9311cc38",
   "resolutionNote": "Diagrams now show at their natural size (the \"Order\" one is about 200 px wide instead of stretched across the column), shrink only if too wide, and zoom out works down to 25%; I checked this in the browser and committed it as 312a92a. Typecheck and lint pass; in the full test run 699 passed and 1 failed only because of my shell's large environment (it passes with a clean one). The diagram is still tall because it is a long top-down chain.",
   "resolvedAt": "2026-12-29T17:37:28.832Z",
-  "handledBy": "engineer"
+  "handledBy": "hyperagentic.engineer"
 }

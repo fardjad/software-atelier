@@ -9,6 +9,7 @@ import type {
   InitiativeSummary,
   Iteration,
   IterationSearchEntry,
+  KeyId,
   Page,
   PageGrouping,
   PageState,
@@ -20,13 +21,16 @@ import type {
 } from "../../../model/index.ts";
 import type { RefusedInitiative } from "../../workspace/index.ts";
 
-/** The snapshot data read by the store before the use case adds impact. */
-export type StoredSnapshot = Omit<InitiativeSnapshot, "impact">;
+/** What the store reads. The use case adds impact, and what is open for whoever asks. */
+export type StoredSnapshot = Omit<
+  InitiativeSnapshot,
+  "impact" | "openInitiativeId"
+>;
 
 export interface InitiativeSnapshot {
   /** The initiative that this shows. */
   readonly initiative: Initiative;
-  /** The initiative that is open for everyone who does not name one. */
+  /** The one that is open for whoever asks, which commands use that do not name one. */
   readonly openInitiativeId: string;
   readonly initiatives: readonly InitiativeSummary[];
   readonly refusedInitiatives: readonly RefusedInitiative[];
@@ -70,4 +74,13 @@ export interface InitiativeSnapshot {
   readonly taskHoldups?: Readonly<Record<string, string>>;
   /** Roles with no available agent, by task id. */
   readonly taskMissingRoles?: Readonly<Record<string, string>>;
+  /** What goes to an agent only if somebody chooses to send it. Missing without a login. */
+  readonly unsent?: Unsent;
+}
+
+export interface Unsent {
+  /** The ids of queued comments that are not only from whoever asks. */
+  readonly comments: readonly string[];
+  /** The names of the keys behind these comments and behind tasks that wait for a sender. */
+  readonly keyNames: Readonly<Record<KeyId, string>>;
 }

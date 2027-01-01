@@ -11,12 +11,17 @@ import {
   type Disk,
   journalPath,
 } from "../src/infrastructure/adapters/persistence/unfinished-change.ts";
-import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { buildStaticSite } from "../src/infrastructure/web-server/static-export.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { MANY, manyPage } from "./support/many-pages.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { asSam } from "./support/signed-in.ts";
+import {
+  closeWebApps,
+  startWebAppOfSam,
+  webAppFor,
+} from "./support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const dirs: string[] = [];
@@ -35,7 +40,7 @@ function open(dir: string, disk: Disk = DISK) {
     disk,
   );
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(repo, events);
+  const useCases = asSam(dir, createTestUseCases(repo, events));
   return { repo, events, useCases };
 }
 
@@ -70,7 +75,7 @@ async function workspace(): Promise<string> {
       await useCases.savePage.upsertPage(page(slug, "Old."));
     }
     const found = await repo.findInitiative("a");
-    await useCases.manageKeys.changeSavedKeys(found?.localName ?? "", {
+    await useCases.manageModelKeys.changeSavedKeys(found?.localName ?? "", {
       add: ["a/key"],
     });
     await useCases.manageInitiatives.createInitiative({ title: "Other" });
@@ -105,7 +110,7 @@ const run = (action: string, dir: string, stop: number | "journal" | "" = "") =>
 
 async function cli(dir: string, ...args: readonly string[]) {
   await webAppFor(dir);
-  const result = await spawn(["src/bin.ts", ...args, "--workspace", dir]);
+  const result = await spawn(testProgram(...args, "--workspace", dir));
   expect([result.code, result.err]).toEqual([0, ""]);
   return result.out;
 }
@@ -363,7 +368,7 @@ describe("a killed process", () => {
   test("is repaired by a web app that keeps running", async () => {
     const dir = await workspace();
     const { useCases, events } = open(dir);
-    const web = await startAtelierServer({
+    const web = await startWebAppOfSam({
       useCases,
       events,
       workspaceDir: dir,
@@ -373,7 +378,7 @@ describe("a killed process", () => {
     });
     try {
       const snapshot = async () => {
-        const response = await fetch(
+        const response = await web.fetch(
           `http://localhost:${web.server.port}/api/initiatives/a`,
         );
         expect(response.status).toBe(200);
@@ -407,7 +412,9 @@ describe("a killed process", () => {
       expect(listed).not.toContain('"id": "a"');
       expectFinished(dir, journal);
       expect(existsSync(join(dir, "initiatives", "a"))).toBe(false);
-      expect(await open(dir).useCases.manageKeys.listKeysOfDeleted()).toEqual({
+      expect(
+        await open(dir).useCases.manageModelKeys.listKeysOfDeleted(),
+      ).toEqual({
         [found?.localName ?? ""]: ["a/key"],
       });
     }

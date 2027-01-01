@@ -4,9 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
+import type { ExtensionsAnswer } from "../src/infrastructure/protocol/extensions.ts";
+import { keyMessage } from "../src/infrastructure/protocol/hub-codes.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { allowExtensions } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { asSam, signInTo } from "./support/signed-in.ts";
+import { startWebAppOfSam } from "./support/web-app.ts";
 
 async function startWorkspace() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-live-"));
@@ -18,7 +22,7 @@ async function startWorkspace() {
   };
   const { events, useCases } = open();
   await useCases.manageInitiatives.createInitiative({ title: "A" });
-  const { server, close } = await startAtelierServer({
+  const { server, close, fetch } = await startWebAppOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -29,7 +33,8 @@ async function startWorkspace() {
     dir,
     events,
     url: server.url,
-    agent: open().useCases,
+    fetch,
+    agent: asSam(dir, open().useCases, "command"),
     stop: async () => {
       await close();
       await rm(dir, { recursive: true, force: true });
@@ -38,7 +43,7 @@ async function startWorkspace() {
 }
 
 test("the server announces changes written by another process, and reading causes none", async () => {
-  const { agent, events, url, stop } = await startWorkspace();
+  const { agent, events, url, fetch, stop } = await startWorkspace();
   let announced = 0;
   events.subscribe(() => announced++);
   const announcedAfter = async (fn: () => Promise<unknown>) => {
@@ -50,6 +55,8 @@ test("the server announces changes written by another process, and reading cause
   };
 
   try {
+    // The first request of a key saves when it was last used, which the page about keys shows.
+    await fetch(new URL("/api/initiatives/a", url));
     // Refreshing the browser must not trigger another refresh.
     expect(
       await announcedAfter(() => fetch(new URL("/api/initiatives/a", url))),
@@ -75,8 +82,8 @@ test("the server announces changes written by another process, and reading cause
   }
 }, 20_000);
 
-test("editing a client extension rebuilds it, and a broken edit keeps the last build", async () => {
-  const { dir, events, url, stop } = await startWorkspace();
+test("the browser gets an edited extension once it is allowed, and a broken edit keeps the last build", async () => {
+  const { dir, events, url, fetch, stop } = await startWorkspace();
   let reloads = 0;
   events.subscribe((ev) => {
     if (ev.type === "hmr-reload") reloads++;
@@ -87,26 +94,47 @@ test("editing a client extension rebuilds it, and a broken edit keeps the last b
       extension,
       `export default { blocks: { demo: () => <p>${label}</p> } };`,
     );
+  /** As the browser does it. */
+  const allow = async () => {
+    const { waiting } = (await (
+      await fetch(new URL("/api/extensions", url))
+    ).json()) as ExtensionsAnswer;
+    expect(waiting.map((w) => w.name)).toEqual(["demo"]);
+    const allowed = await fetch(new URL("/api/extensions/demo/allow", url), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ digest: waiting[0]?.digest }),
+    });
+    expect(allowed.status).toBe(200);
+  };
   const reloaded = async (count: number) => {
     const deadline = Date.now() + 15_000;
     while (reloads < count && Date.now() < deadline) await Bun.sleep(50);
     expect(reloads).toBe(count);
   };
   const servedClient = async () =>
-    (await fetch(new URL("/assets/client.js", url))).text();
+    (await fetch(new URL("/assets/extensions.js", url))).text();
 
   try {
     await mkdir(join(dir, "extensions/demo"), { recursive: true });
     await save("first-label");
+    await Bun.sleep(1000);
+    expect(reloads).toBe(0);
+    expect(await servedClient()).not.toContain("first-label");
+    await allow();
     await reloaded(1);
     expect(await servedClient()).toContain("first-label");
 
     await Bun.write(extension, "export default {{{");
+    await allowExtensions(dir);
     await Bun.sleep(1500);
     expect(reloads).toBe(1);
     expect(await servedClient()).toContain("first-label");
 
     await save("second-label");
+    await Bun.sleep(1000);
+    expect(await servedClient()).toContain("first-label");
+    await allow();
     await reloaded(2);
     expect(await servedClient()).toContain("second-label");
   } finally {
@@ -115,17 +143,21 @@ test("editing a client extension rebuilds it, and a broken edit keeps the last b
 }, 40_000);
 
 test("tells every open tab about a change, but no other website", async () => {
-  const { url, events, stop } = await startWorkspace();
+  const { dir, url, events, fetch, stop } = await startWorkspace();
+  const { admin } = await signInTo(dir);
   const socketUrl = new URL("/api/events", url).href.replace("http", "ws");
   const open = async (origin: string) => {
     const messages: { readonly type: string }[] = [];
     const ws = new WebSocket(socketUrl, {
       headers: { origin },
     } as unknown as string[]);
-    ws.onmessage = (m) => messages.push(JSON.parse(String(m.data)));
-    await new Promise((done) => {
-      ws.onopen = done;
-      ws.onclose = done;
+    await new Promise<void>((done) => {
+      ws.onopen = () => ws.send(keyMessage(admin.token));
+      ws.onmessage = (m) => {
+        messages.push(JSON.parse(String(m.data)));
+        done();
+      };
+      ws.onclose = () => done();
     });
     return { ws, messages };
   };

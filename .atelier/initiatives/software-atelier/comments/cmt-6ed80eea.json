@@ -16,7 +16,7 @@
   },
   "createdAt": "2026-12-28T20:07:02.392Z",
   "signalId": "sig-16b7fe07",
-  "handledBy": "editor",
+  "handledBy": "hyperagentic.editor",
   "resolutionNote": "Asked whether to publish 0.3.0 now; you answered \"Wait\". Nothing was pushed or published, and `package.json` stays at 0.2.0 with 59 local commits.",
   "resolvedAt": "2026-12-28T20:07:33.264Z"
 }

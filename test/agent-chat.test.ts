@@ -70,7 +70,7 @@ describe("typing to an agent", () => {
       await type("What did you do?");
       expect(await message("What did you do?")).toMatchObject({
         status: "done",
-        agent: "editor",
+        agent: "hyperagentic.editor",
         summary: "You said: What did you do?",
       });
       await until("idle", () => !controller.state().instances[0]?.groupId);
@@ -216,7 +216,7 @@ describe("typing to an agent", () => {
         );
       const other = await user.contentChanges.inInitiative(initiativeId, () =>
         user.claimTasks.startMessage("Rebuild everything", 60_000, {
-          agent: "implementer",
+          agent: "hyperagentic.implementer",
           instance: "implementer-1",
         }),
       );
@@ -346,7 +346,7 @@ describe("typing to an agent", () => {
     });
     const id = waiting.waitsFor?.id ?? "";
     const answerOnPage = () =>
-      fetch(
+      editor.fetch(
         `${editor.url()}/api/initiatives/${editor.initiativeId}/playbooks/hyperagentic/questions/${id}/answer`,
         {
           method: "POST",
@@ -528,7 +528,10 @@ describe("what agents cost", () => {
   ) => {
     const service = modelService(answer);
     const web = await setUpAgents();
-    await web.user.manageRoles.changeSharedSettings(["editor"], () => settings);
+    await web.user.manageRoles.changeSharedSettings(
+      ["hyperagentic.editor"],
+      () => settings,
+    );
     const { controller } = web.connect(
       SLOWER,
       accessTo(service.address),
@@ -563,7 +566,7 @@ describe("what agents cost", () => {
         output: 300,
       });
       expect(usage.total.cost).toBeGreaterThan(0);
-      expect(usage.roles.editor).toEqual(usage.total);
+      expect(usage.roles["hyperagentic.editor"]).toEqual(usage.total);
       expect(usage.today).toBeCloseTo(usage.total.cost);
       const group = await until("the task", () =>
         web.tab.state().groups.find((g) => g.status === "done"),
@@ -623,18 +626,24 @@ describe("what agents cost", () => {
         web.controller.state().instances.some((i) => i.atLimit !== undefined);
       const first = await web.comment("Shorten");
       await until("the limit", isAtLimit);
-      await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
-        costLimit: 1,
-      }));
+      await web.user.manageRoles.changeSharedSettings(
+        ["hyperagentic.editor"],
+        () => ({
+          costLimit: 1,
+        }),
+      );
       await until("done", async () => (await web.taskOf(first))?.finishedAt);
 
       // Not the first limit again, because the tab can still show that one.
-      await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
-        costLimit: 0.002,
-      }));
+      await web.user.manageRoles.changeSharedSettings(
+        ["hyperagentic.editor"],
+        () => ({
+          costLimit: 0.002,
+        }),
+      );
       await until("setup", async () => {
         const { settings } = web.tab.state();
-        return settings.editor?.costLimit === 0.002;
+        return settings["hyperagentic.editor"]?.costLimit === 0.002;
       });
       const console = await web.openConsole("editor-1");
       await console.type("/clear");
@@ -704,9 +713,12 @@ describe("what agents cost", () => {
     "requests of two instances start the same, so that both can use the cache",
     async () => {
       const web = await start();
-      await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
-        max: 2,
-      }));
+      await web.user.manageRoles.changeSharedSettings(
+        ["hyperagentic.editor"],
+        () => ({
+          max: 2,
+        }),
+      );
       const sent = [
         await web.comment("Shorten", "one"),
         await web.comment("Shorten more", "two"),

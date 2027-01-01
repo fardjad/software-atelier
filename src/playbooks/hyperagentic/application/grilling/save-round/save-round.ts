@@ -24,6 +24,7 @@ import type { SaveRoundContext } from "./ports/context.ts";
 
 export const saveGrillingRound = define(
   "save-grilling-round",
+  { permission: "write", saves: ["grillings", "questions"] },
   "Saves what a round of a grilling found, and asks the user its questions. Then it sends the next round, unless it waits for answers or the grilling is finished.",
   z.strictObject({
     page: pageInput,
@@ -117,7 +118,12 @@ export const saveGrillingRound = define(
       })) as unknown as readonly Question[],
     );
     if (conflicts.length > 0) return { checked: [], conflicts };
-    const sent = goesOn && (await ctx.sendTask(roundTask(grilling, records)));
+    const sent =
+      goesOn &&
+      (await ctx.sendTask(
+        roundTask(grilling, records),
+        roundTask(before, records).origin,
+      ));
     return {
       checked: ["The page is being grilled"],
       conflicts: [],

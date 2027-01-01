@@ -1,7 +1,12 @@
 /** The agents that the user runs. Atelier knows only what their listeners say. */
 import { Pencil, X } from "lucide-react";
 import { useState } from "react";
-import type { ExternalAgentState } from "../../../model/index.ts";
+import {
+  commandNameOf,
+  type ExternalAgentState,
+} from "../../../model/index.ts";
+import { isYours } from "../access/may-do.ts";
+import { useIsAdmin } from "../access/session.ts";
 import {
   type ClientSnapshot,
   changeExternalAgent,
@@ -10,7 +15,9 @@ import {
 } from "../api.ts";
 import { STATUS_LABEL } from "./AgentChoice.tsx";
 import { ConnectAgent } from "./ConnectAgent.tsx";
+import { externalAgentLabel } from "./external-agent-names.ts";
 import { RoleChoice } from "./RoleChoice.tsx";
+import { SharedChoice } from "./SharedChoice.tsx";
 
 export function ExternalAgents({
   snapshot,
@@ -20,6 +27,7 @@ export function ExternalAgents({
   const [error, setError] = useState<string | null>(null);
   const [edited, setEdited] = useState<string | null>(null);
   const readOnly = isStaticReadOnlyMode();
+  const isAdmin = useIsAdmin();
   const agents = snapshot.agents?.external ?? [];
   const workOf = (id: string) => {
     for (const signal of snapshot.signals) {
@@ -52,12 +60,16 @@ export function ExternalAgents({
                 </li>
               );
             }
+            const isOwn = !a.owner || isYours(a.owner);
             const work = a.status === "working" ? workOf(a.id) : undefined;
             return (
               <li key={a.id} className="flex items-center gap-3 px-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{a.name}</p>
+                  <p className="text-sm font-semibold">
+                    {externalAgentLabel(a)}
+                  </p>
                   <p className="at-text-support truncate text-xs">
+                    {a.owner && (a.shared ? "Shared · " : "Private · ")}
                     {a.roles ? `Roles: ${a.roles.join(", ")}` : "All roles"}
                     {a.target ? ` · Only ${a.target} signals` : ""}
                     {work ? ` · ${work}` : ""}
@@ -76,10 +88,10 @@ export function ExternalAgents({
                 >
                   {STATUS_LABEL[a.status]}
                 </span>
-                {!readOnly && (
+                {!readOnly && isOwn && (
                   <button
                     type="button"
-                    title="Change its name and roles"
+                    title={`Change its name and roles${a.owner ? ", and who can send it work" : ""}`}
                     aria-label={`Change ${a.name}`}
                     className="at-text-muted shrink-0 p-0.5 hover:opacity-70"
                     onClick={() => setEdited(a.id)}
@@ -87,7 +99,7 @@ export function ExternalAgents({
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                 )}
-                {a.status === "away" && (
+                {!readOnly && a.status === "away" && (isOwn || isAdmin) && (
                   <button
                     type="button"
                     title="Remove it from this list. It comes back when it listens again."
@@ -131,6 +143,7 @@ function EditAgent({
 }) {
   const [name, setName] = useState(agent.name);
   const [roles, setRoles] = useState<readonly string[]>(agent.roles ?? []);
+  const [shared, setShared] = useState(agent.shared ?? false);
   const [error, setError] = useState<string | null>(null);
   return (
     <form
@@ -139,8 +152,9 @@ function EditAgent({
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
-        changeExternalAgent(agent.id, { name, roles }).then(onClose, (err) =>
-          setError(err instanceof Error ? err.message : String(err)),
+        changeExternalAgent(agent.id, { name, roles, shared }).then(
+          onClose,
+          (err) => setError(err instanceof Error ? err.message : String(err)),
         );
       }}
     >
@@ -153,10 +167,11 @@ function EditAgent({
         />
       </label>
       <RoleChoice snapshot={snapshot} value={roles} onChange={setRoles} />
+      {agent.owner && <SharedChoice value={shared} onChange={setShared} />}
       <p className="at-text-support text-xs">
         This applies at once, and the agent does not have to connect again. In
         commands it is still called{" "}
-        <code className="font-mono">{agent.id}</code>.
+        <code className="font-mono">{commandNameOf(agent.id)}</code>.
       </p>
       {error && (
         <p role="alert" style={{ color: "var(--danger-text)" }}>

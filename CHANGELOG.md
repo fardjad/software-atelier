@@ -1,5 +1,59 @@
 # Changelog
 
+## Unreleased
+
+### Upgrade your workspace
+
+The data of Core (version 10) and of the embedded Playbook (version 7) changed. Stop everything that uses the workspace, start `atelier serve`, and give the printed prompt to your coding agent. See [Upgrade a workspace](docs/user/how-to/upgrade-a-workspace.md).
+
+- **Roles have the id of their Playbook in front.** `editor` is now `hyperagentic.editor`, and a role of an extension starts with the id of the extension. Two extensions can now have a role with the same short name. The assistant stays `assistant`. Use the new ids with `listen --role`, `role tools`, and `role set-tools`, and start your own agents with a new prompt from the page Agents if they list roles. Your own models and the keys of single roles move by themselves.
+- **For extensions:** keep the short `id` in `roles`. Atelier puts the id of the extension in front. What Atelier gives to an extension, such as `roleId` for a key, has the whole id.
+- **For extensions with code for the browser:** each `client.tsx` is now built on its own, into `extensions.js` and no longer into `client.js`, also by `buildClient` and in an export. It cannot use `await` at the top level of a file any more. `react-dom` is shared with Atelier, as `react` already was.
+- **For extensions:** an import works only if its path is written as plain text or leads to a file in the folder of the extension. Macros of Bun are refused, and a missing package is no longer downloaded.
+- **For extensions:** a route and an operation can say what somebody needs for them, with `needs` and `permission`, and which collections they save as part of their own work, with `saves`. Read [Say what a route needs](docs/user/how-to/extend-atelier.md#say-what-a-route-needs).
+- **For Playbooks:** `checkRecordSave` and `checkRecordDelete` get `mayDecide`, which says whether somebody may accept and answer. `checkRecordSave` also gets `saidByDecider`, for words that a record links to.
+- **For library callers:** `createAtelierApp` and `mountContributorRoutes` are gone. Use `createAtelierAppWithExtensions` or `startAtelierServer`.
+- **For library callers:** `createAtelierAppWithExtensions` needs `address`, the address that people open in their browser.
+- **For library callers:** `clientModules` of `discoverWorkspaceExtensions` is gone. Use `clientModule` of its `entries`. The options `standaloneExtensions` and `extensionFailures` of the web app are gone. Atelier finds both itself.
+
+### Login
+
+- **Everybody signs in.** `atelier serve` prints a link that works once and makes you the admin of the workspace on this machine. Your browser stays signed in. No option turns the login off. Read [How signing in works](docs/user/explanation/signing-in.md), and after an update [Sign in after an upgrade from 0.4.0](docs/user/how-to/upgrade-a-workspace.md#sign-in-after-an-upgrade-from-040).
+- **Commands, listeners, and controllers need a key.** `atelier auth request` prints a code, which you type at `/allow` in the browser. The controller asks for one of its own in the same way. In each workspace, and so in each Git worktree, this happens once.
+- **You can invite other people**, and choose what each person, key, and role may do, and in which initiatives. See [Manage keys and people](docs/user/how-to/manage-keys-and-people.md).
+- **Tasks, comments, and decisions show who did what**, and each agent belongs to the person whose key it uses. Others can send it work only if it is shared.
+- **Built-in agents have permissions.** The shell of a role is blocked if the key of your command line may do more than the role. See [What a role may do](docs/user/reference/built-in-agents.md#what-a-role-may-do).
+- **For library callers:** `startAtelierServer` and `createAtelierAppWithExtensions` return `signInLinks`. They keep keys and people in the account of the user who runs them.
+
+### Security
+
+- **A command sends nothing to a web app that cannot prove that it is yours.** Before, it trusted whatever answered at the saved address.
+
+- **An extension runs only after you allowed it.** After the upgrade, open the browser and choose **Allow** for each extension of your workspace. Atelier asks again when the code of an extension, a file that it imports, or one of its packages changes. This also replaces the question for an extension that supplies a model key. See [Allow an extension](docs/user/how-to/extend-atelier.md#allow-an-extension).
+- **Commands no longer run the code of extensions.** Only the web app does, and the controller for an extension that supplies a model key. Before, a command that found no web app, `init`, and `recovery activate` ran the extensions of the workspace that they were called for.
+- **You trust a project in the browser only.** The controller no longer asks in its terminal, where an agent could answer. Atelier asks once more for each project after the upgrade, because it now saves your answer for the workspace and not for the folder. You can delete `~/.config/atelier/trusted-projects.json`.
+- **Agents cannot edit the files of the workspace with their file tools**, except in `extensions/`. They use the tools of Atelier for pages and records.
+- **`PI_CODING_AGENT_DIR` only counts if you start the controller in a terminal**, and `ATELIER_MODEL_KEY` only on a machine without a password store. Before, a locked password store was enough.
+- **The rules for sandboxed agents are narrower.** If you let `atelier` through the sandbox of your agent, replace your rule with the ones in [Let `atelier` through a sandbox](docs/user/how-to/run-agents.md#let-atelier-through-a-sandbox). The agent now asks before `serve`, `controller`, `export`, and `auth request-from`, and may not run `recovery`, `auth login`, or `auth logout`. Remove rules for `bun run atelier` and `bunx software-atelier`.
+
+### Other changes
+
+- **For extensions:** `mayDo` in `software-atelier` says whether somebody may do something. Use it instead of `isStaticReadOnlyMode` to decide whether to show a button.
+- **For extensions:** an extension can add permissions of its own, with `access`. Read [Add a permission of your own](docs/user/how-to/extend-atelier.md#add-a-permission-of-your-own).
+- **For extensions:** an extension can sign people in with the accounts that they have elsewhere (SSO), with `auth`. Read [Sign people in with SSO](docs/user/how-to/extend-atelier.md#sign-people-in-with-sso-serverts).
+- **For extensions:** `saveChosenAgent` of a task origin says that somebody chose another agent for its task, and `settledBy` of an awaited record says who replied. Read [Say in the inbox what a task needs](docs/user/how-to/extend-atelier.md#say-in-the-inbox-what-a-task-needs).
+- **For extensions:** a collection can say what somebody did with `whatHappened`, and the browser code can show names with `SavedBy` and `subjectOf`.
+- `serve --export <dir>` writes the website of an initiative without a web app or a key, for CI. Replace a script that starts `serve` in the background for `atelier export` with it. See [Publish with GitHub Pages](docs/user/how-to/export-static-site.md#publish-with-github-pages).
+- `drift --without-web-app` lists the drift of a copy of a workspace.
+- `serve --public-address` and `--listen-address` make Atelier available to other machines through a proxy with `https`. See [Reach Atelier from other machines](docs/user/how-to/reach-atelier-from-other-machines.md).
+- An exported website no longer says who sent a task and whose agent did it.
+- `--agent` works with every command, and says which agent runs it.
+- A grilling goes on with the agent that you choose for one of its rounds.
+- An answer keeps the question and the names of the chosen options as they were when somebody answered. Renaming an option later does not change what a decision quotes.
+- An exported website no longer shows buttons in the sidebar that change something, or fields to answer a question.
+- `serve` also listens on `[::1]`, so `localhost` works in programs that try this address first. A port that another program has on one of the two addresses counts as taken.
+- The standalone program finds every package that an extension imports. Before, it missed those whose `package.json` names another file than `index.js`.
+
 ## 0.4.0
 
 Version 0.4.0 makes commands, the listener, and `export` work through the web app, and divides the code of Core and the embedded Playbook by layer and area.

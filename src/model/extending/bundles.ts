@@ -1,4 +1,13 @@
 import {
+  type AccessBundle,
+  type AccessSource,
+  CORE_PERMISSIONS,
+  EDIT,
+  extendPermissions,
+  findSet,
+  type PermissionCatalog,
+} from "../access/index.ts";
+import {
   CORE_ROLES,
   extendRoleCatalog,
   type RoleCatalog,
@@ -38,15 +47,51 @@ export function roleCatalogOf(
   playbookId: string,
 ): RoleCatalog {
   const own = bundlesFor(bundles, playbookId);
-  const catalog = own.reduce(
-    (all, { roles }) => extendRoleCatalog(all, roles ?? {}),
-    CORE_ROLES,
-  );
-  return {
-    ...catalog,
-    roles: catalog.roles.map((role) => {
-      const from = own.find((b) => b.roles?.roles?.includes(role));
-      return from ? { ...role, playbook: from.manifest.id } : role;
-    }),
-  };
+  const permissions = permissionCatalogOf(own.map(accessOf));
+  return own.reduce((all, bundle) => {
+    const source = accessOf(bundle);
+    const roles = bundle.roles?.roles?.map((role) => ({
+      ...role,
+      sets: (role.sets ?? [EDIT]).map((name) => {
+        const set = findSet(permissions, name, source);
+        if (set) return set.name;
+        throw new Error(
+          `The role "${role.id}" names the unknown permission set "${name}".`,
+        );
+      }),
+    }));
+    return extendRoleCatalog(
+      all,
+      { ...bundle.roles, ...(roles ? { roles } : {}) },
+      source.id,
+    );
+  }, CORE_ROLES);
 }
+
+/** What a Playbook or an extension adds to the permissions, with its name. */
+export type AccessOfSource = AccessSource & AccessBundle;
+
+export const accessOf = ({
+  manifest,
+  access,
+}: PlaybookBundle): AccessOfSource => ({
+  id: manifest.id,
+  extendsId: manifest.extendsPlaybookId,
+  ...(access ? { access } : {}),
+});
+
+/**
+ * All permissions and sets, with those of Core. Whatever extends a Playbook comes after it, because
+ * it can add to its sets.
+ */
+export const permissionCatalogOf = (
+  sources: readonly AccessOfSource[],
+): PermissionCatalog =>
+  [
+    ...sources.filter((s) => !s.extendsId),
+    ...sources.filter((s) => s.extendsId),
+  ].reduce(
+    (all, { access, ...source }) =>
+      extendPermissions(all, access ?? {}, source),
+    CORE_PERMISSIONS,
+  );

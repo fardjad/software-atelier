@@ -15,7 +15,16 @@ const WORKSPACE_COMMANDS = {
   "initiative create": true,
   "initiative open": true,
   "recovery activate": true,
+  "auth login": true,
+  "auth request": true,
+  "auth request-from": true,
+  "auth whoami": true,
+  "auth logout": true,
 } as const;
+
+/** Whether a command is about the workspace, or finds its initiative itself. */
+export const isWorkspaceCommand = (name: string): boolean =>
+  Object.hasOwn(WORKSPACE_COMMANDS, name);
 
 /** Where an option is in the arguments after the command. */
 export interface OptionPlace {
@@ -83,14 +92,29 @@ export function parseCommand(
   };
 }
 
+/** Which one `initiative open` means. What may see it and what opens it have to agree on this. */
+export const initiativeToOpen = (
+  args: readonly string[],
+  values: Values,
+): string | undefined => values.id ?? args[0];
+
 export function checkCommandScope(name: string, values: Values): void {
   if (values.format && values.format !== "json" && values.format !== "text") {
     throw new Error("--format must be json or text.");
   }
+  const isExport = name === "serve" && values.export !== undefined;
   if (
     values.initiative !== undefined &&
-    Object.hasOwn(WORKSPACE_COMMANDS, name)
+    isWorkspaceCommand(name) &&
+    !isExport
   ) {
     throw new Error(`"${name}" does not take --initiative.`);
+  }
+  // Otherwise it could seem to allow them for a web app, which keeps running.
+  if (values["allow-extensions"] && !isExport) {
+    throw new Error("--allow-extensions works only with `serve --export`.");
+  }
+  if (isExport && !values.export) {
+    throw new Error("Required: --export <dir>");
   }
 }

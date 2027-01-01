@@ -30,6 +30,7 @@ export {
 } from "./read-signals/read-signals.ts";
 export { readRecords } from "./records.ts";
 export { SendSignal } from "./send-signal/send-signal.ts";
+export { Senders } from "./senders.ts";
 export { expiredEdits, holdsClaim, MAX_LISTED_FILES } from "./signal-rules.ts";
 export { artifactOf, describeTask, nameOf, touches } from "./tasks.ts";
 export { threadOf } from "./threads.ts";

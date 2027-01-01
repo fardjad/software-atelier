@@ -13,6 +13,7 @@ import {
 } from "../../application/extending/index.ts";
 import {
   computeRecordRevision,
+  type Need,
   type Operation,
   type OperationResult,
   operationText,
@@ -33,6 +34,7 @@ import {
   onCommandLine,
   templatesText,
 } from "./cli-text.ts";
+import { needOfContributorCommand } from "./needs.ts";
 
 export interface ContributorCommandInput {
   readonly useCases: UseCases;
@@ -66,6 +68,20 @@ const pretty = (value: unknown): CommandOutput => ({
 const short = (value: unknown): CommandOutput => ({
   text: JSON.stringify(value),
 });
+
+/** What a command of a Playbook or an extension needs. Anything unknown only gets a message. */
+export function needOfContributor(
+  { loadPlaybooks: { registry } }: Pick<UseCases, "loadPlaybooks">,
+  contributor: Contributor,
+  [first = "", second]: readonly string[],
+  help: boolean,
+): Need {
+  if (help) return "read";
+  const operation = allOperationsOf(contributor).find((o) => o.name === first);
+  return operation
+    ? registry.needOf({ ...operation, playbook: contributor.id })
+    : (needOfContributorCommand(`${first} ${second}`) ?? "read");
+}
 
 /** Null if there is no such command. */
 export async function runContributorCommand(

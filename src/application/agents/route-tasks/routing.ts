@@ -2,12 +2,15 @@
 
 import {
   type ActiveAgents,
+  type ActorId,
   autoRoleFor,
+  commandNameOf,
   type ExternalAgent,
   externalAgentStatus,
   isAble,
   isTaskClaimable,
   isTaskFinal,
+  mayGetWork,
   type RoleCatalog,
   type Signal,
   type Task,
@@ -38,6 +41,8 @@ export interface Assignment {
   readonly external?: string;
   /** The user chose this agent, and it is not there. The task waits for it. */
   readonly away?: string;
+  /** The user chose this private agent, and the work is not only from its owner. */
+  readonly refused?: true;
   /** Whether the task has the project files for itself from the start. */
   readonly editsProjectFiles: boolean;
   /** Whether the role for the work requires a fresh context. */
@@ -49,6 +54,7 @@ export interface Assignment {
 
 export interface Holdup {
   readonly kind:
+    | "sender"
     | "agent"
     | "model"
     | "dependency"
@@ -75,6 +81,7 @@ export class TaskRouting {
   readonly #signals: readonly Signal[];
   readonly #active: Readonly<Record<string, ActiveAgents>>;
   readonly #external: readonly ExternalAgent[];
+  readonly #login: { readonly self: ActorId | undefined } | undefined;
   readonly #now: number;
   readonly #load: (signal: Signal) => Promise<InitiativeRules | null>;
   readonly #rules = new Map<string, Promise<InitiativeRules | null>>();
@@ -84,6 +91,8 @@ export class TaskRouting {
     /** The ids of those on the current branch. */
     readonly active: Readonly<Record<string, ActiveAgents>>;
     readonly external?: readonly ExternalAgent[];
+    /** Set with a login. Then an agent gets only the work that it may get. */
+    readonly login?: { readonly self: ActorId | undefined };
     readonly load: (signal: Signal) => Promise<InitiativeRules | null>;
     readonly now?: number;
   }) {
@@ -91,6 +100,7 @@ export class TaskRouting {
     this.#now = input.now ?? Date.now();
     this.#load = input.load;
     this.#external = input.external ?? [];
+    this.#login = input.login;
     this.#active = Object.fromEntries(
       Object.entries(input.active).filter(
         ([, entry]) => Date.parse(entry.expiresAt) > this.#now,
@@ -131,6 +141,16 @@ export class TaskRouting {
 
     const chosen = asked ?? task.chosenAgent;
     if (chosen && !catalog.roles.some((a) => a.id === chosen)) {
+      const agent = this.#agentIn(signal, chosen);
+      if (agent && !this.#mayGet(agent, task, true)) {
+        return {
+          ...none,
+          needs,
+          external: chosen,
+          refused: true,
+          away: `somebody to choose another agent, because ${agent.name} is private to ${agent.owner?.name}`,
+        };
+      }
       return {
         ...none,
         needs,
@@ -138,11 +158,11 @@ export class TaskRouting {
         ...(this.#isThere(chosen, signal)
           ? {}
           : {
-              away: `${this.#agentIn(signal, chosen)?.name ?? chosen}, which is not listening${this.#isThere(chosen, signal, true) ? " for this kind of signal" : ""}`,
+              away: `${agent?.name ?? commandNameOf(chosen)}, which is not listening${this.#isThere(chosen, signal, true) ? " for this kind of signal" : ""}`,
             }),
       };
     }
-    const last = chosen ? undefined : this.#lastInThread(signal, task);
+    const last = chosen ? undefined : this.#lastForThread(signal, task);
     if (last && !needs && !running.has(last) && this.#isThere(last, signal)) {
       return { ...none, external: last };
     }
@@ -183,8 +203,26 @@ export class TaskRouting {
     if (!task.answerPending || !task.agent) return undefined;
     const isThere = task.instance
       ? this.activeIn(signal)?.instances.includes(task.instance)
-      : this.#isThere(task.agent, signal);
+      : this.#isThere(task.agent, signal) && !this.refusesAnswer(signal, task);
     return isThere ? task.agent : undefined;
+  }
+
+  /** Whether the agent that asked is private, and somebody other than its owner answered. */
+  refusesAnswer(signal: Signal, task: Task): boolean {
+    if (!task.agent || task.instance) return false;
+    const agent = this.#agentIn(signal, task.agent);
+    return agent !== undefined && !this.#mayGet(agent, task, true);
+  }
+
+  #mayGet(
+    agent: Pick<ExternalAgent, "owner" | "shared">,
+    task: Task,
+    isChosen: boolean,
+  ): boolean {
+    return (
+      !this.#login ||
+      mayGetWork(agent, task, { isChosen, self: this.#login.self })
+    );
   }
 
   /** The external agent with this id in the initiative of a signal. */
@@ -202,6 +240,13 @@ export class TaskRouting {
       (anyTarget || !agent.target || agent.target === signal.signalTarget) &&
       externalAgentStatus(agent, this.#signals, this.#now) !== "away"
     );
+  }
+
+  /** The agent that handled the thread last, unless it is of somebody else. */
+  #lastForThread(signal: Signal, task: Task): string | undefined {
+    const last = this.#lastInThread(signal, task);
+    const agent = last && this.#agentIn(signal, last);
+    return agent && !this.#mayGet(agent, task, false) ? undefined : last;
   }
 
   /** The agent that handled the thread last. It knows it best, even if its context is gone. */
@@ -232,7 +277,9 @@ export class TaskRouting {
     by: Claimant | undefined,
     visited: ReadonlySet<string> = new Set(),
   ): Promise<boolean> {
-    if (!isTaskClaimable(task, this.#now)) return false;
+    if (!isTaskClaimable(task, this.#now) || task.waitsForSenderSince) {
+      return false;
+    }
     const external = by && "external" in by ? by : undefined;
     const instance = by && !("external" in by) ? by : undefined;
     if (by && signal.initiativeId !== by.initiativeId) return false;
@@ -251,9 +298,14 @@ export class TaskRouting {
         return false;
     } else if (assignment.active) {
       return false;
+    } else if (assignment.refused) {
+      return false;
     } else if (assignment.external) {
       if (assignment.external !== by?.agent) return false;
     } else if (assignment.away || !isAble(external ?? {}, assignment.role)) {
+      return false;
+    } else if (external && !this.#mayGet(ownerOf(external), task, false)) {
+      // Nobody chose an agent, so only those of the sender get it.
       return false;
     }
     if (!by && !this.anyActive) return true;
@@ -268,9 +320,12 @@ export class TaskRouting {
     by: Holder | Claimant = {},
     visited: ReadonlySet<string> = new Set(),
   ): Promise<Holdup | null> {
+    if (task.waitsForSenderSince) {
+      return { kind: "sender", reason: "Waits for somebody who may send it" };
+    }
     const entry = this.activeIn(signal);
     const { away, external } = assignment;
-    if (away && !(external && external === by.agent)) {
+    if (away && (assignment.refused || !external || external !== by.agent)) {
       return { kind: "agent", reason: `Waits for ${away}` };
     }
     const missing = entry?.roles.find(
@@ -374,7 +429,11 @@ export class TaskRouting {
    */
   async reasonToWait(signal: Signal, task: Task): Promise<WaitReason | null> {
     const assignment = await this.assign(signal, task);
-    if (assignment.active || assignment.away) {
+    if (
+      assignment.active ||
+      assignment.away ||
+      task.waitsForSenderSince !== undefined
+    ) {
       const holdup = await this.holdup(signal, task, assignment, {
         instance: task.instance,
       });
@@ -384,10 +443,17 @@ export class TaskRouting {
       (a) =>
         a.initiativeId === signal.initiativeId && this.#isThere(a.id, signal),
     );
-    const able = there.filter((a) =>
-      assignment.external
-        ? a.id === assignment.external
-        : isAble(a, assignment.role),
+    const own = assignment.external
+      ? there.filter((a) => a.id === assignment.external)
+      : there.filter((a) => this.#mayGet(a, task, false));
+    if (own.length === 0 && there.length > 0 && this.#login) {
+      return {
+        reason:
+          "Waits for somebody to choose an agent, because the sender has none here",
+      };
+    }
+    const able = own.filter(
+      (a) => assignment.external || isAble(a, assignment.role),
     );
     if (able.length === 0) {
       if (assignment.role && (there.length > 0 || this.activeIn(signal))) {
@@ -475,6 +541,10 @@ export class TaskRouting {
     return known;
   }
 }
+
+/** The key says whose agent asks. */
+const ownerOf = ({ actor }: ExternalClaimant): Pick<ExternalAgent, "owner"> =>
+  actor ? { owner: actor } : {};
 
 const isSame = (by: Holder | Claimant, task: Task): boolean =>
   "instance" in by && by.instance

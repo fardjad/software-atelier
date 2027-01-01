@@ -24,6 +24,11 @@ export interface SendLifecycle {
     origin: TaskOrigin | undefined,
     result: TaskResult,
   ): Promise<void>;
+  /** Tells the origin of a task that somebody chose another agent, or Auto. */
+  saveChoice(
+    origin: TaskOrigin | undefined,
+    agent: string | undefined,
+  ): Promise<void>;
   /** Why nobody needs a result for this origin any more, or null if somebody does. */
   withdrawnReason(origin: TaskOrigin | undefined): Promise<string | null>;
 }

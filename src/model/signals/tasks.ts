@@ -1,3 +1,4 @@
+import type { ActorRef, Time } from "../access/index.ts";
 import type {
   CollectionRecord,
   CollectionRecordsMap,
@@ -83,8 +84,22 @@ export interface NewTask {
   readonly autoRule?: string;
 }
 
+/** Who sent a task. Only the web app says so, and never what a client sends. */
+export interface Sending {
+  /**
+   * Whoever sent it. If an agent sent it while it worked on another task, these are the agent and
+   * the senders of that task, and all of them have to be allowed to send work. Missing while the
+   * login is off.
+   */
+  readonly sender?: readonly ActorRef[];
+  /** Sent before there was a login, so it counts as yours. Only an upgrade and follow-ups set it. */
+  readonly beforeLogin?: true;
+  /** Set while a sender may not send work. No agent gets the task until somebody sends it again. */
+  readonly waitsForSenderSince?: Time;
+}
+
 /** One thing that an agent is asked to do, and what came of it. */
-export interface Task extends NewTask {
+export interface Task extends NewTask, Sending {
   readonly id: string;
   /** Which Playbook or extension the action is from. Only in results, and never saved. */
   readonly playbook?: string;
@@ -92,6 +107,8 @@ export interface Task extends NewTask {
   /** The current claim, or the last one if the task is no longer running. */
   readonly claimId?: string;
   readonly claimExpiresAt?: string;
+  /** Whose key claimed it. For a built-in agent, this is the key of its controller. */
+  readonly claimedBy?: ActorRef;
   /** The agent that has or had this task. It can be another one than `chosenAgent`. */
   readonly agent?: string;
   /** Which instance of a built-in agent. External agents have none. */
@@ -128,6 +145,8 @@ export interface Task extends NewTask {
   /** Time spent waiting for a person, which is not the time an agent needed. */
   readonly waitedMs?: number;
   readonly finishedAt?: string;
+  /** Who finished or withdrew it. Missing if Atelier closed it by itself. */
+  readonly finishedBy?: ActorRef;
   /** Project files that its agent had changed when it ended early. Nobody reverts them. */
   readonly leftFiles?: readonly string[];
   /** Set once the next agent that edits the project knows about them. */
@@ -276,6 +295,22 @@ export interface TaskOriginHandler {
     },
   ) => Promise<void>;
   /**
+   * Saves that somebody chose another agent for its task, so that the next task of this origin goes
+   * there too. Without an agent, Auto chooses. Like `saveResult`, this is no change of its own.
+   */
+  readonly saveChosenAgent?: (
+    originId: string,
+    agent: string | undefined,
+    ctx: {
+      readonly records: CollectionRecordsMap;
+      readonly upsertRecord: (
+        collection: string,
+        id: string,
+        data: Readonly<Record<string, unknown>>,
+      ) => Promise<void>;
+    },
+  ) => Promise<void>;
+  /**
    * How the inbox shows that a task of an origin is done. It is asked after `saveResult`. Null
    * means that there is no entry, and undefined means the usual one. A task that was not done
    * always has the usual one.
@@ -395,14 +430,22 @@ export function asNewTask(task: NewTask): NewTask {
   };
 }
 
-/** Gives new tasks their ids. They are ready then. */
+/** Who a task that follows this one is from, whether they still may send work or not. */
+export const sendingAfter = ({ sender, beforeLogin }: Sending): Sending => ({
+  ...(sender ? { sender } : {}),
+  ...(beforeLogin ? { beforeLogin } : {}),
+});
+
+/** Gives new tasks their ids and their sender. They are ready then. */
 export function createTasks(
   signalId: string,
   tasks: readonly NewTask[],
+  sending: Sending = {},
 ): readonly Task[] {
   return tasks.map((task, i) => ({
     id: `${signalId}.${i + 1}`,
     ...asNewTask(task),
+    ...sending,
     status: "ready",
   }));
 }

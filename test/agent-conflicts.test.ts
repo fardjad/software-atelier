@@ -46,7 +46,7 @@ async function start() {
   const accept = async (apply = true) => {
     const revision = (await user.readContent.getRecord("decisions", "dec-a"))
       ?.revision;
-    const res = await fetch(
+    const res = await web.fetch(
       `${web.url()}/api/initiatives/${initiativeId}/playbooks/hyperagentic/decisions/dec-a/accept`,
       {
         method: "POST",
@@ -287,12 +287,19 @@ describe("a decision that changes", () => {
 
   test("an agent that recorded it requests the task, which starts afterwards", async () => {
     const web = await start();
-    await web.user.manageRoles.changeSharedSettings(["architect"], () => ({
-      model: "a/model",
-    }));
+    await web.user.manageRoles.changeSharedSettings(
+      ["hyperagentic.architect"],
+      () => ({
+        model: "a/model",
+      }),
+    );
     const { instances } = web.connect();
-    const sent = await web.comment("Use 15 minutes", "goals", "architect");
-    const architect = await until("architect", () =>
+    const sent = await web.comment(
+      "Use 15 minutes",
+      "goals",
+      "hyperagentic.architect",
+    );
+    const architect = await until("hyperagentic.architect", () =>
       instances.find((i) => i.taskIds()[0]),
     );
     const request = () =>
@@ -321,7 +328,7 @@ describe("a decision that changes", () => {
     );
     await architect.finish("done", "Recorded it");
     architect.settle();
-    const editor = await until("editor", () =>
+    const editor = await until("hyperagentic.editor", () =>
       instances.find((i) => i !== architect && i.taskIds()[0]),
     );
     expect(editor.prompt()).toContain("incorporate-decision");

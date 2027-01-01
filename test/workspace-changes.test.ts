@@ -144,8 +144,8 @@ async function setup() {
     roles: [],
     instances: [],
   });
-  await useCases.manageKeys.changeSavedKeys(localName, { add: ["a/key"] });
-  await useCases.manageRoles.savePersonalSettings("architect", {});
+  await useCases.manageModelKeys.changeSavedKeys(localName, { add: ["a/key"] });
+  await useCases.manageRoles.savePersonalSettings("hyperagentic.architect", {});
   const agents = join(dir, ".local", "agents");
   const local = [
     join(agents, "runs", localName, "run-1.json"),

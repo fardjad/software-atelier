@@ -1,3 +1,4 @@
+import type { ActorRef } from "../access/index.ts";
 import type { CollectionRecord } from "../workspace/index.ts";
 import type { TaskOriginHandler } from "./tasks.ts";
 
@@ -24,6 +25,8 @@ export interface AwaitedRecordSupport {
   readonly collection?: string;
   /** When the record needs no further reply. */
   readonly isSettled: (record: CollectionRecord) => boolean;
+  /** Who settled it, if the record says so. An agent that asked then works for them too. */
+  readonly settledBy?: (record: CollectionRecord) => ActorRef | undefined;
   /** What an agent asks, as the data of a new record of this collection. */
   readonly create?: (
     userRequest: UserRequest,

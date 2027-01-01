@@ -10,7 +10,7 @@ dependsOn:
 title: Person, key, and sign-in link
 summary: What the key registry holds, how a key and a link live and end, and the
   storage port.
-updatedAt: 2026-12-31T17:05:26.817Z
+updatedAt: 2027-01-01T01:08:54.854Z
 ---
 
 Part of [keys, people, and permissions](page:sign-in-model). The behavior and your choices are in [How you and the CLI sign in](page:solution-sign-in).
@@ -21,7 +21,7 @@ The registry is one per user of a machine. It is not in the workspace.
 
 ```ts
 interface Registry {
-  signingKey?: { from: "store" | "variable"; fingerprint: Fingerprint };  // the current one. If serve finds another, it stops until the flag accepts it
+  signingKey?: { from: "store" | "variable"; publicKey: string };       // the current one. If serve finds another, it stops until the flag accepts it
   self?: ActorId;                              // you: the first printed link ever used
   people: Record<ActorId, Person>;
   keys: Record<KeyId, Key>;
@@ -30,42 +30,44 @@ interface Registry {
   workspaces: Record<WorkspaceKey, {           // the resolved folder path and the random id in .atelier/.local/. Another id is another entry, and the old one stays
     trust?: { trusted: boolean; by?: ActorId }; // whether an admin trusts the project; no answer means ask
     admins: ActorId[];
-    ssoPlugin?: string;                        // chosen under Keys and people
-    printedLinkPerson?: ActorId;                // whom a link of serve signs in: the first one who used one
+    sso?: { extension: string; people: Record<ActorId, { claims?: unknown }> };  // chosen under Keys and people. Claims are kept for each workspace
     rights: Record<ActorId, Rights>;            // also of admins, whose browser key ignores them
     allowed: AllowedRoleState;                  // see Role permissions
     extensions: Record<string, { digest: string; allowedBy?: ActorId }>;  // what is allowed
-    waiting: WaitingPermission[];               // new permissions that need a second confirmation
+    confirmed: Addition[];                      // what extensions add and an admin confirmed. The rest waits
   }>;
 }
-interface Person { id: ActorId; name: string; identities?: { provider: string; externalId: string; claims?: unknown }[] }  // names are unique; SSO never matches by name
+interface Person { id: ActorId; name: string; identities?: { provider: string; issuer: string; externalId: string }[] }  // names are unique; SSO never matches by name
 interface Lists  { allow: "everything" | Grant[]; block: PermissionName[] }
 type Grant = { set: SetName } | { permission: PermissionName };
 type InitiativeId = string;                     // here: the local name, as in .atelier/.local/initiatives/. Only its time of creation counts (`findLocalName`), the id can change
 interface Rights { lists: Lists; initiatives?: InitiativeId[]; endsAt?: Time }
+interface Limits { lists: Lists; initiatives?: InitiativeId[] }
+type Maker = KeyId | "serve" | "sso";           // "sso": the one-time link after a sign-in with the SSO extension
 interface Key {
-  id: KeyId; person?: ActorId;                  // a controller key has a person who made it
+  id: KeyId; name: string; person: ActorId;     // for a controller key, who made it
   kind: "user" | "cli" | "client" | "controller";
-  workspace: WorkspaceKey; signingKey: Fingerprint;
-  lists?: Lists; initiatives?: InitiativeId[];  // none for a controller key
-  madeBy: KeyId | "serve";
+  workspace: WorkspaceKey; signingKey: string;
+  limits?: Limits;                              // none for a controller key
+  madeBy: Maker;
   createdAt: Time; expiresAt: Time; lastUsedAt?: Time;
   endedAt?: Time; endedBy?: "person" | "admin" | "logout" | "replaced" | "signing-key";
   addresses?: string[];                          // browser keys only
 }
 interface SignInLink {
   codeHash: CodeHash; workspace: WorkspaceKey; for: ActorId | NewPerson;
-  lists: Lists; initiatives?: InitiativeId[];
-  endsAt?: Time;                                 // access of a new person
-  keyExpiresAt: Time;
-  madeBy: KeyId | "serve"; expiresAt: Time;
+  rights?: Rights;                               // what a new person may do here
+  limits: Limits;                                // of the browser key
+  keyExpiresAt?: Time;                           // only if somebody chose it
+  needsAdmin?: boolean;                          // counts only while its maker is an admin
+  madeBy: Maker; expiresAt: Time;
 }
 interface NewPerson { name: string }
 interface AccessRequest {                        // auth request, or the controller
   kind: "cli" | "controller"; codeHash: CodeHash; workspace: WorkspaceKey;
   pollHash: string;                              // only the command that asked can fetch the key
   expiresAt: Time;
-  allowed?: { by: KeyId; lists: Lists; initiatives?: InitiativeId[] };  // the browser key that allowed it, and what it left
+  allowed?: { by: KeyId; name: string; limits?: Limits; keyExpiresAt: Time };  // the browser key that allowed it, and what it left
 }
 ```
 
@@ -90,9 +92,11 @@ stateDiagram-v2
   E --> [*]
 ```
 
-A link lasts 10 minutes for yourself and one day for an invitation. A key ends after one year unless you choose another date. A role token ends with the controller key.
+A link lasts 10 minutes for yourself and one day for an invitation. A key ends after one year unless you choose another date. A role token ends with the controller key. A browser key that lasts less than a year makes no key or link that lasts longer than it does.
 
 An ended key remembers how it ended, because a task it sent waits after `person`, `admin`, or `signing-key`, and not after `logout` or `replaced` (see [senders](page:sign-in-model-sender)). It is never removed from the registry, because work that follows a finished task takes its sender, and one web app does not see the tasks of the others.
+
+Somebody has at most one open invitation: a new one replaces it. When a person is removed, their links go too. At most 100 access requests wait, and the oldest one makes room for another, so nobody can keep others out by asking often.
 
 ## Invariants
 

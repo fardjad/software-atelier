@@ -5,11 +5,13 @@ import {
   type ClientSnapshot,
   contributorUrl,
   InitiativeLink,
-  isStaticReadOnlyMode,
   MarkdownViewer,
+  mayDo,
   reconcileArtifacts,
+  SavedBy,
   type SidebarViewRenderProps,
   type SidebarViewSpec,
+  subjectOf,
   WithAgentChoice,
 } from "../../../../../client.ts";
 import {
@@ -50,12 +52,13 @@ function DecisionApproval({
     replaced: "replaced this",
     "no-work": "decided against work",
   }[action];
+  const who = subjectOf(approval.by);
   const label = {
-    comment: `You ${what} in a comment`,
-    question: `You ${what} by answering a question`,
-    message: `You ${what} in a message`,
-    quote: `You ${what} in a message`,
-    button: `You ${what} in the browser`,
+    comment: `${who} ${what} in a comment`,
+    question: `${who} ${what} by answering a question`,
+    message: `${who} ${what} in a message`,
+    quote: `${who} ${what} in a message`,
+    button: `${who} ${what} in the browser`,
   }[approval.kind];
   return (
     <div
@@ -76,7 +79,7 @@ function DecisionApproval({
           className="ml-1 underline"
           path={`/agents/tasks/${encodeURIComponent(approval.id.split(".")[0] ?? "")}`}
         >
-          Show what you said
+          Show the message
         </InitiativeLink>
       )}
       {reported && (
@@ -86,7 +89,8 @@ function DecisionApproval({
       )}
       {approval.confirmedAt && approval.kind !== "button" && (
         <span className="block" style={{ color: "var(--positive-text)" }}>
-          You confirmed this on {approval.confirmedAt.slice(0, 10)}.
+          {subjectOf(approval.confirmedBy)} confirmed this on{" "}
+          {approval.confirmedAt.slice(0, 10)}.
         </span>
       )}
     </div>
@@ -422,7 +426,7 @@ function DecisionsView({
 }: SidebarViewRenderProps) {
   const [check, setCheck] = useState<DecisionFilter | null>(null);
   const [cost, setCost] = useState<Decision["reversalCost"] | null>(null);
-  const readOnly = isStaticReadOnlyMode();
+  const canDecide = mayDo("decide");
   const revisions = new Map(records.map((r) => [r.id, r.revision]));
   const [search, setSearch] = useState("");
   const [topic, setTopic] = useState<string | null>(null);
@@ -695,6 +699,10 @@ function DecisionsView({
                         />
                       </div>
                     )}
+                    <SavedBy
+                      className="mt-1"
+                      names={{ Proposed: dec.proposedBy }}
+                    />
                     <DecisionProblems decision={dec} snapshot={snapshot} />
                     {dec.affectsNoPage ? (
                       <p className="at-text-muted mt-2 text-[11px]">
@@ -750,10 +758,10 @@ function DecisionsView({
                         className="mt-2 text-[11px]"
                         style={{ color: "var(--warn-text)" }}
                       >
-                        Nothing shows that you approved this.
+                        Nothing shows that anybody approved this.
                       </p>
                     )}
-                    {!readOnly &&
+                    {canDecide &&
                       ["reported", "missing"].includes(
                         checkNeededFor(dec) ?? "",
                       ) && (
@@ -780,7 +788,7 @@ function DecisionsView({
                             )
                             .join(", ")}
                         </p>
-                        {!readOnly && (
+                        {mayDo("write") && (
                           <ConfirmDecisionButton
                             label="Still right"
                             onConfirm={() =>
@@ -793,7 +801,7 @@ function DecisionsView({
                         )}
                       </div>
                     )}
-                    {dec.status === "proposed" && !readOnly && (
+                    {dec.status === "proposed" && canDecide && (
                       <AcceptDecisionButton
                         id={dec.id}
                         revision={revisions.get(dec.id)}
@@ -803,7 +811,7 @@ function DecisionsView({
                       />
                     )}
                     {dec.status === "accepted" &&
-                      !readOnly &&
+                      mayDo("send-work") &&
                       !isCorrectionOnTheWay(dec) && (
                         <CorrectPagesButton
                           id={dec.id}

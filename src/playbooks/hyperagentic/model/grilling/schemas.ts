@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ActorRef } from "../../../../model/index.ts";
 
 export type GrillingPart = "interview" | "fresh";
 
@@ -45,6 +46,8 @@ export interface GrillingRoundChanges {
 export interface GrillingRound {
   /** `fresh` is a check by an agent that has not seen the page before. */
   readonly by: GrillingPart;
+  /** Who did it. Missing without a login. */
+  readonly actor?: ActorRef;
   readonly summary: string;
   /** What was wrong or missing. Without this and without questions, the round found nothing. */
   readonly found: readonly string[];
@@ -76,6 +79,7 @@ export interface Grilling {
   /** The agent that the user chose for the checks with fresh eyes. */
   readonly freshAgent?: string;
   readonly startedAt: string;
+  readonly startedBy?: ActorRef;
   readonly finishedAt?: string;
   /** When the plan was sent to be executed. Its steps lose the mark of what changed then. */
   readonly executedAt?: string;
@@ -105,6 +109,7 @@ export const grillingSchema = z.object({
   agent: z.string().optional(),
   freshAgent: z.string().optional(),
   startedAt: z.string(),
+  startedBy: z.custom<ActorRef>().optional(),
   finishedAt: z.string().optional(),
   executedAt: z.string().optional(),
   earlierQuestions: z.array(z.string()).optional(),
@@ -126,6 +131,7 @@ export const grillingSchema = z.object({
     .array(
       z.object({
         by: z.enum(["interview", "fresh"]),
+        actor: z.custom<ActorRef>().optional(),
         summary: z.string(),
         found: z.array(z.string()),
         minor: z.array(z.string()).optional(),

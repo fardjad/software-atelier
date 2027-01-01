@@ -1,5 +1,5 @@
 /** The list of all chains, the tasks that close their gaps, and what agents see of them. */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,8 +7,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import {
   buildGroupNodes,
   buildPhaseChildren,
@@ -36,8 +34,12 @@ import {
   type ProblemChain,
 } from "../src/playbooks/hyperagentic/model/chains/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { signInBrowser } from "./support/signed-in-browser.ts";
+import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
+
+beforeAll(signInBrowser);
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -54,11 +56,10 @@ async function setup(
   const dir = await mkdtemp(join(tmpdir(), "atelier-list-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, bundles),
-    events,
-    { playbooks: bundles, origin: "browser" },
-  );
+  const useCases = openAsSam(dir, events, {
+    playbooks: bundles,
+    origin: "browser",
+  });
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const { slug } of (await useCases.readSnapshot.getSnapshot()).pages) {
     await useCases.savePage.deletePage(slug);
@@ -76,7 +77,7 @@ async function setup(
       summary: "",
     });
   await page("slow", "problem-brief", "discover");
-  const { app } = await createAtelierAppWithExtensions({
+  const { app } = await appOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -177,12 +178,10 @@ test("the list, the start page, and the command agree with each other", async ()
   const child = Bun.spawn(
     [
       ...[process.execPath, "--no-env-file", "--config=/dev/null"],
-      ...[
-        join(import.meta.dir, "../src/bin.ts"),
-        "hyperagentic",
-        "list-chains",
-      ],
-      ...["--format", "json", "--workspace", dir],
+      ...testProgram(
+        ...["hyperagentic", "list-chains", "--format", "json"],
+        ...["--workspace", dir],
+      ),
     ],
     { stdout: "pipe", stderr: "pipe" },
   );
@@ -242,7 +241,10 @@ test("a task for a missing discussion turns on its phase, and is sent once", asy
   expect((await closeGap("slow", { gap: "no-step" })).status).toBe(409);
   expect((await closeGap("gone", { gap: "no-step" })).status).toBe(404);
   const send = () =>
-    closeGap("slow", { gap: "no-discussion", chosenAgent: "editor" });
+    closeGap("slow", {
+      gap: "no-discussion",
+      chosenAgent: "hyperagentic.editor",
+    });
   expect((await send()).status).toBe(201);
   expect((await send()).status).toBe(200);
   const { initiative, signals } = await snapshot();
@@ -251,7 +253,7 @@ test("a task for a missing discussion turns on its phase, and is sent once", asy
   expect(tasks).toHaveLength(1);
   expect(tasks[0]).toMatchObject({
     action: "close-gap",
-    chosenAgent: "editor",
+    chosenAgent: "hyperagentic.editor",
   });
   expect(tasks[0]?.message).toContain("`dependsOn` has to contain `slow`");
   expect(await show()).toContain("Sent to an agent");

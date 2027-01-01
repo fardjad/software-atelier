@@ -23,10 +23,10 @@
     "urlPath": "/initiatives/software-atelier/pages/plan-code-and-domain",
     "targetExcerpt": "Moved `src/testing/` to `test/support/`, moved 6 single-file tests next to their source files, moved spanning tests to `test/` (with `src/atelier.test.ts` as `test/architecture.test.ts`), updated all config/doc/script references, and added the layer and `model/` I/O check to `test/architecture.test.ts`. All 700 other tests, `bun run check`, `bun run typecheck`, `npm pack --dry-run`, and the tempor"
   },
-  "agent": "engineer",
+  "agent": "hyperagentic.engineer",
   "createdAt": "2026-12-29T18:33:54.574Z",
   "signalId": "sig-8369e260",
   "resolutionNote": "Step 2, \"Move shared test helpers and spanning tests to test/\", is now done in the [plan](/initiatives/software-atelier/pages/plan-code-and-domain). The failing test printed the whole shell environment, which got cut off in a large shell; it now prints only the lines it checks, and all 701 tests pass, as do typecheck, check, the pack listing and a temporary layer violation. I also removed the \"was not done\" notes on the later steps and made three local commits, not pushed: the uncommitted work of the last plan (with the AGENTS.md and docs index changes), the glossary step, and this step; other `.atelier` changes stay uncommitted. The build report still says blocked. Before you run step 3, note that the web app and controller run from this project, not from a separate worktree as the plan requires.",
   "resolvedAt": "2026-12-29T18:38:28.682Z",
-  "handledBy": "engineer"
+  "handledBy": "hyperagentic.engineer"
 }

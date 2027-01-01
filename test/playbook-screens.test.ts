@@ -6,12 +6,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSnapshot, PlaybookClient } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { buildStandaloneExtensions } from "../src/infrastructure/adapters/extensions/standalone-extension-builder.ts";
+import { buildExtensions } from "../src/infrastructure/adapters/extensions/browser-bundle.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createLiveClientAssets } from "../src/infrastructure/web-server/client-assets.ts";
 import { buildStaticSite } from "../src/infrastructure/web-server/static-export.ts";
 import { MissingScreen } from "../src/infrastructure/web-ui/extending/MissingScreen.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import {
+  allowExtensions,
+  testApprovals,
+} from "./support/allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 import {
   showScreens,
@@ -54,12 +58,10 @@ test("the guide has the files of the example as they are tested here", async () 
 });
 
 test("the example shows its three screens", async () => {
-  const css = (name: string) =>
-    Bun.file(Bun.resolveSync(`tailwindcss/${name}.css`, ROOT)).text();
-  const built = await buildStandaloneExtensions({
+  const built = await buildExtensions({
     workspaceDir: dir,
-    tailwindThemeCss: await css("theme"),
-    tailwindUtilitiesCss: await css("utilities"),
+    approvals: await allowExtensions(dir),
+    clientJs: "",
   });
   await showWithExtension(built?.js ?? "", dir);
   const snapshot =
@@ -77,14 +79,18 @@ const TEXTS = ["Did the meetings help?", "New page"];
 
 test("the web app and an export have the code of the example", async () => {
   const live = await createLiveClientAssets(
-    { workspaceDir: dir, selfDev: false },
+    { workspaceDir: dir, selfDev: false, approvals: testApprovals(dir) },
     new InMemoryEventBus(),
   );
   live.close();
-  const site = await buildStaticSite({ useCases, workspaceDir: dir });
+  const site = await buildStaticSite({
+    useCases,
+    workspaceDir: dir,
+    approvals: testApprovals(dir),
+  });
   const codes = [
-    await Bun.file(join(live.assets.dir, "client.js")).text(),
-    site["assets/client.js"],
+    (await live.assets.extensions())?.js,
+    site["assets/extensions.js"],
   ];
   for (const code of codes) {
     for (const text of TEXTS) expect(code).toContain(text);
@@ -97,8 +103,13 @@ test("the web app and an export have the code of the example", async () => {
 test("an export stops if the code of an extension cannot be built", async () => {
   const broken = join(dir, "extensions/broken/client.tsx");
   await Bun.write(broken, 'import "./nowhere.ts";');
+  await allowExtensions(dir);
   await expect(
-    buildStaticSite({ useCases, workspaceDir: dir }),
+    buildStaticSite({
+      useCases,
+      workspaceDir: dir,
+      approvals: testApprovals(dir),
+    }),
   ).rejects.toThrow();
   await rm(join(dir, "extensions/broken"), { recursive: true });
 }, 30_000);

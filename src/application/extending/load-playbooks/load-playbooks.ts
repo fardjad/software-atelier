@@ -1,5 +1,6 @@
 /** Loads Playbooks and extensions, and says what the Playbook of an initiative brings. */
 import type {
+  AccessContribution,
   CollectionSpec,
   Operation,
   PlaybookBundle,
@@ -30,6 +31,10 @@ export class LoadPlaybooks {
 
   registerOperations(owner: string, operations: readonly Operation[]): void {
     this.registry.registerOperations(owner, operations);
+  }
+
+  registerAccess(owner: string, access: AccessContribution): void {
+    this.registry.registerAccess(owner, access);
   }
 
   async has(playbookId: string | undefined): Promise<boolean> {

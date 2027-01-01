@@ -29,5 +29,5 @@
   "signalId": "sig-2bc0fa8c",
   "resolutionNote": "Filled the problem brief with the user's comment on editing AGENTS.md (with highlighting and comments) and managing skills, MCP servers, and Pi plugins, grounded in repo evidence with file and line citations. `atelier validate` passes.",
   "resolvedAt": "2026-12-29T17:19:07.134Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

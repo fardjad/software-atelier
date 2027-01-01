@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
-import { isBuiltin } from "node:module";
-import { dirname, extname, isAbsolute, join } from "node:path";
-import { discoverWorkspaceExtensions } from "../adapters/extensions/workspace-extensions.ts";
+import { dirname, isAbsolute } from "node:path";
+import {
+  type DiscoveredWorkspaceExtension,
+  discoverWorkspaceExtensions,
+} from "../adapters/extensions/discover.ts";
+import { importsIn, resolveImport } from "../adapters/extensions/imports.ts";
 import type { WebAppCode } from "../protocol/web-app.ts";
 import {
   type AtelierCode,
@@ -9,63 +11,21 @@ import {
   sourceFolder,
 } from "../shared/code-version.ts";
 
-const LOADERS: Readonly<Record<string, "ts" | "tsx" | "js" | "jsx">> = {
-  ".ts": "ts",
-  ".mts": "ts",
-  ".cts": "ts",
-  ".tsx": "tsx",
-  // Bun allows JSX in `.js`, but not in `.mjs` and `.cjs`.
-  ".js": "jsx",
-  ".mjs": "js",
-  ".cjs": "js",
-  ".jsx": "jsx",
-};
-
 const isEnvFile = (path: string) =>
   /(^|[\\/])\.env[^\\/]*(?:[\\/]|$)/.test(path);
 
-/** Whether a package of this name is installed here, or is the one that the folder is part of. */
-function hasPackage(name: string, folder: string): boolean {
-  for (let at = folder; ; at = dirname(at)) {
-    if (existsSync(join(at, "node_modules", name))) return true;
-    try {
-      const own = JSON.parse(readFileSync(join(at, "package.json"), "utf8"));
-      if (own?.name === name) return true;
-    } catch {
-      // No package here, or one that cannot be read.
-    }
-    if (dirname(at) === at) return false;
-  }
-}
-
-/** The file that an import names, or undefined if there is none now. */
-function resolveImport(specifier: string, folder: string): string | undefined {
-  // `#name` is an import that the package declares for itself.
-  if (!/^[.#]/.test(specifier) && !isAbsolute(specifier)) {
-    // Asking Bun for a package that is not there can make it look for it online.
-    const name = specifier
-      .split("/")
-      .slice(0, specifier.startsWith("@") ? 2 : 1)
-      .join("/");
-    if (!hasPackage(name, folder)) return undefined;
-  }
-  try {
-    return Bun.resolveSync(specifier, folder);
-  } catch {
-    return undefined;
-  }
-}
-
 /** Bun's cache exposes interpreted modules, including dynamic imports from a compiled executable. */
 export function trackWebAppCode(workspace: string, core: AtelierCode) {
-  // Only server code is read at startup. The rest of an extension is read again while running.
-  const inventory = () =>
-    discoverWorkspaceExtensions(workspace).entries.flatMap(
+  /** The server modules that the web app imported, or tried to. */
+  const imported: DiscoveredWorkspaceExtension[] = [];
+  /** Whether an extension has gone, or has another file as its server module now. */
+  const isGone = () => {
+    const { entries } = discoverWorkspaceExtensions(workspace);
+    return imported.some(
       ({ folder, serverModule }) =>
-        serverModule ? [{ folder, serverModule }] : [],
+        entries.find((e) => e.folder === folder)?.serverModule !== serverModule,
     );
-  const initialEntries = inventory();
-  const initialInventory = JSON.stringify(initialEntries);
+  };
   const external = new Map<string, string>();
   const seen = new Set<string>();
   const loadedCore: Record<string, string> = {};
@@ -96,21 +56,11 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
     if (!isAbsolute(path) || traced.has(path) || isEnvFile(path)) return;
     traced.add(path);
     record(path);
-    const loader = LOADERS[extname(path)];
-    if (!loader || core.files[core.keyOf(path)] !== undefined) return;
-    let imports: Bun.Import[];
-    try {
-      imports = new Bun.Transpiler({ loader }).scanImports(
-        readFileSync(path, "utf8"),
-      );
-    } catch {
-      // Its own mistake is here, so its hash shows the fix.
-      return;
-    }
-    for (const { kind, path: specifier } of imports) {
+    if (core.files[core.keyOf(path)] !== undefined) return;
+    // A file with a mistake has no imports here. Its own hash shows the fix.
+    for (const { kind, path: specifier } of importsIn(path)) {
       // What a module imports while it runs is in the cache once it did.
-      if (kind === "dynamic-import" || isBuiltin(specifier)) continue;
-      if (specifier === "bun" || specifier.startsWith("bun:")) continue;
+      if (kind === "dynamic-import") continue;
       const folder = dirname(path);
       const found = resolveImport(specifier, folder);
       if (found === undefined) missing.push({ specifier, folder });
@@ -120,8 +70,6 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
 
   // In an interpreted process, Bun lists imports but omits the entry script (also for runCli).
   if (!compiled) record(Bun.main);
-  // A module with a syntax error might never enter the import cache, nor what it imports.
-  for (const { serverModule } of initialEntries) trace(serverModule);
   const captureImports = () => {
     for (const path of Object.keys(require.cache)) record(path);
   };
@@ -130,7 +78,7 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
   function status(): WebAppCode {
     const files = compiled ? core.files : loadedCore;
     let changed =
-      JSON.stringify(inventory()) !== initialInventory ||
+      isGone() ||
       missing.some((m) => resolveImport(m.specifier, m.folder) !== undefined) ||
       (!compiled && core.changed(Object.keys(files)));
     if (!changed) {
@@ -142,5 +90,12 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
     }
     return { folder: core.folder, version: core.version, files, changed };
   }
-  return { captureImports, status };
+  /** Call it before the server module of an extension is imported. */
+  function addExtension(extension: DiscoveredWorkspaceExtension) {
+    imported.push(extension);
+    // One with a mistake might never enter the import cache, nor what it imports.
+    if (extension.serverModule) trace(extension.serverModule);
+  }
+
+  return { addExtension, captureImports, status };
 }

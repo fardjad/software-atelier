@@ -7,6 +7,7 @@ import {
   MESSAGE_ACTION,
   type NewTask,
   type RecordRef,
+  type Sending,
   type Signal,
   type SignalTarget,
   type Task,
@@ -49,6 +50,13 @@ export const expiredEdits = (signals: readonly Signal[], now: number) =>
     ),
   );
 
+/** Names tasks in the list of who changed what. */
+export function workIn(tasks: readonly Pick<Task, "target">[]): string {
+  if (tasks.length > 1) return `${tasks.length} tasks`;
+  const target = tasks[0]?.target;
+  return target ? `the task about "${target.label ?? target.id}"` : "a task";
+}
+
 export const signalGone = (what: string): string =>
   `${what} is not there. Its initiative was deleted, or it is on another branch. Nothing was saved. Stop here.`;
 
@@ -67,7 +75,8 @@ export function findSignalOf(
   const signal = findSignal(signals, id);
   if (signal.initiativeId !== initiativeId) {
     throw new Error(
-      `Signal "${id}" belongs to the initiative "${signal.initiativeId}", not to this one. Nothing was changed.`,
+      // Whoever asks may not be able to see the other one, so this does not name it.
+      `Signal "${id}" does not belong to this initiative. Name its own one with \`--initiative\`. Nothing was changed.`,
     );
   }
   return signal;
@@ -107,6 +116,7 @@ export function newSignal(
     readonly tasks: readonly NewTask[];
   },
   initiativeId: string,
+  sending?: Sending,
 ): Signal {
   const id = makeId("sig");
   return withTasks({
@@ -114,7 +124,7 @@ export function newSignal(
     signalTarget: input.signalTarget ?? "workspace",
     initiativeId,
     createdAt: nowIso(),
-    tasks: createTasks(id, input.tasks),
+    tasks: createTasks(id, input.tasks, sending),
   });
 }
 

@@ -5,22 +5,18 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import { PhaseOutline } from "../src/infrastructure/web-ui/components/PhaseOutline.tsx";
 import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { appOfSam } from "./support/web-app.ts";
 
 test("the sidebar Impact badge combines recorded results and calculated activity", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-impact-badge-"));
   try {
-    const useCases = createTestUseCases(
-      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-      new InMemoryEventBus(),
-      { origin: "browser" },
-    );
+    const useCases = openAsSam(dir, new InMemoryEventBus(), {
+      origin: "browser",
+    });
     await useCases.manageInitiatives.createInitiative({ title: "Payments" });
     await useCases.saveRecord.upsertRecord(
       "measures",
@@ -82,11 +78,7 @@ test("the Impact editor replaces measures and refuses to overwrite a newer resul
   const dir = await mkdtemp(join(tmpdir(), "atelier-measure-editor-"));
   try {
     const events = new InMemoryEventBus();
-    const useCases = createTestUseCases(
-      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-      events,
-      { origin: "browser" },
-    );
+    const useCases = openAsSam(dir, events, { origin: "browser" });
     await useCases.manageInitiatives.createInitiative({ title: "Payments" });
     const assessment = await useCases.saveRecord.upsertRecord("assessment", {
       summary: "Early results",
@@ -104,7 +96,7 @@ test("the Impact editor replaces measures and refuses to overwrite a newer resul
       observed: "1",
       status: "at-risk",
     };
-    const { app } = await createAtelierAppWithExtensions({
+    const { app } = await appOfSam({
       useCases,
       events,
       workspaceDir: dir,

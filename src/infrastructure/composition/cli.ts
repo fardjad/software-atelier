@@ -1,4 +1,5 @@
 /** Reads the command line and starts only the program that this invocation needs. */
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   isCoreCommand,
@@ -7,13 +8,6 @@ import {
 import type { PlaybookBundle, SignalTarget } from "../../model/index.ts";
 import { GitChangeTracker } from "../adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../adapters/events/in-memory-event-bus.ts";
-import {
-  extensionFailureText,
-  loadWorkspaceExtensions,
-  registerExtensionPlaybooks,
-  reportExtensionFailure,
-} from "../adapters/extensions/workspace-extensions.ts";
-import { activateIfAlone } from "../adapters/handoff/cutover.ts";
 import { FilesystemRepository } from "../adapters/persistence/filesystem-repository.ts";
 import { MermaidDiagramValidator } from "../adapters/validation/mermaid-diagram-validator.ts";
 import { printVersion, skillText } from "../shared/about.ts";
@@ -26,8 +20,10 @@ import {
   parseClaimForMs,
   resolveWorkspaceDir,
 } from "../shared/command-line.ts";
+import type { Connection } from "../shared/connection.ts";
+import { connectionFinder } from "../shared/find-connection.ts";
+import type { Machine } from "../shared/machine.ts";
 import { resultOptionsOf } from "../shared/result-fields.ts";
-import { findWebApp } from "../shared/web-app.ts";
 import { helpText } from "./help.ts";
 
 /** The commands that work on the files. All others go through the web app. */
@@ -38,6 +34,8 @@ const ON_THE_FILES: ReadonlySet<string> = new Set([
 
 export interface RunCliOptions {
   readonly playbooks?: readonly PlaybookBundle[];
+  /** Only a program for trying Atelier out has it. */
+  readonly machine?: Machine;
 }
 
 /** Runs a command as a program. If it fails, only the message is shown, and the exit code is 1. */
@@ -76,18 +74,13 @@ export async function runCli(
       return;
     }
     const workspaceDir = resolveWorkspaceDir(workspace);
-    const webApp = await findWebApp(workspaceDir);
-    if (webApp) {
-      const { runRemoteCommand } = await import("../commands/remote.ts");
-      return runRemoteCommand(webApp, argv, workspace);
-    }
-    const { checkWithoutWebApp, noWebApp } = await import(
-      "../commands/without-web-app.ts"
-    );
-    await checkWithoutWebApp(workspaceDir, playbooks);
-    throw noWebApp(workspaceDir);
+    const connection = await connect(workspaceDir, playbooks, options.machine);
+    if (!connection.webApp) throw connection.problem;
+    const { runRemoteCommand } = await import("../commands/remote.ts");
+    return runRemoteCommand(connection, argv, workspace);
   }
 
+  if (command === "auth") checkAuthAction(rest);
   const parsed = parseCommand(command, rest, playbooks, true);
   const { name, args, values } = parsed;
   if (isCoreCommand(command) && values.help) return help();
@@ -108,21 +101,30 @@ export async function runCli(
       ...(values.port === undefined
         ? {}
         : { url: `http://localhost:${values.port}` }),
+      ...(options.machine ? { machine: options.machine } : {}),
     });
     return;
   }
   checkCommandScope(name, values);
+
+  if (command === "auth") {
+    const { runAuth } = await import("../commands/auth/auth.ts");
+    await runAuth({ ...parsed, workspaceDir, machine: options.machine });
+    return;
+  }
 
   // It waits for the web app, which all other commands need at once.
   if (name === "listen") {
     const { runListener } = await import("../listener/listen.ts");
     await runListener({
       workspaceDir,
+      findConnection: connectionFinder(workspaceDir, options.machine),
       workspaceFlag: values.workspace,
       initiativeId: values.initiative,
       agentId: values.agent,
       name: values.name,
       roles: values.role,
+      shared: Boolean(values.shared),
       target: values.target as SignalTarget | undefined,
       once: Boolean(values.once),
       claimForMs: parseClaimForMs(values["claim-for"]),
@@ -133,22 +135,19 @@ export async function runCli(
     throw new Error("Required: --out <dir>");
   }
 
-  if (!ON_THE_FILES.has(name)) {
-    const webApp = await findWebApp(workspaceDir);
-    if (webApp) {
+  const readsCopy = name === "drift" && values["without-web-app"];
+  if (!ON_THE_FILES.has(name) && !readsCopy) {
+    const connection = await connect(workspaceDir, playbooks, options.machine);
+    if (connection.webApp) {
       if (name === "export") {
         const { runExport } = await import("../commands/export.ts");
-        return runExport(webApp, values);
+        return runExport(connection, values);
       }
       const { runRemoteCommand } = await import("../commands/remote.ts");
-      return runRemoteCommand(webApp, argv, values.workspace, parsed.json);
+      return runRemoteCommand(connection, argv, values.workspace, parsed.json);
     }
-    const { checkWithoutWebApp, noWebApp } = await import(
-      "../commands/without-web-app.ts"
-    );
-    const { isNew } = await checkWithoutWebApp(workspaceDir, playbooks);
     // Before there is a workspace, `init` creates it without a web app.
-    if (name !== "init" || !isNew) throw noWebApp(workspaceDir);
+    if (name !== "init" || !connection.isNew) throw connection.problem;
   }
 
   const repo = new FilesystemRepository(workspaceDir, playbooks);
@@ -160,56 +159,66 @@ export async function runCli(
     changes: new GitChangeTracker(workspaceDir, repo),
   });
 
-  const extensionFailures: string[] = [];
-  const extensions = await loadWorkspaceExtensions(
-    workspaceDir,
-    (folder, error) => {
-      reportExtensionFailure(folder, error);
-      extensionFailures.push(extensionFailureText(folder, error));
-    },
-  );
-  registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
-  await useCases.checkVersions.checkVersions();
+  const { machine } = options;
+  if (readsCopy) {
+    const { driftOfCopy } = await import("./drift-of-copy.ts");
+    return driftOfCopy({ useCases, workspaceDir, command: parsed, machine });
+  }
+  if (name === "serve" && values.export !== undefined) {
+    const { exportSite } = await import("./export-site.ts");
+    const outDir = resolve(values.export);
+    return exportSite({ useCases, workspaceDir, outDir, values, machine });
+  }
 
-  if (name === "serve") {
-    const port = values.port === undefined ? undefined : Number(values.port);
-    const selfDev = Boolean(values["self-dev"]);
-    // A web app that reloads itself starts while programs from before the change still run.
-    if (!selfDev && !process.execArgv.includes("--watch")) {
-      const hint = await activateIfAlone(workspaceDir);
-      if (hint) console.log(`[atelier] ${hint}`);
-    }
-    const { startAtelierServer } = await import("../web-server/server.ts");
-    const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
-    const { promise: stopped, resolve: stop } = Promise.withResolvers<void>();
-    for (const signal of signals) process.on(signal, stop);
-    try {
-      const { server, close } = await startAtelierServer({
-        useCases,
-        events,
-        workspaceDir,
-        ...(port === undefined ? {} : { port }),
-        selfDev,
-        extensions,
-        extensionFailures,
-      });
-      try {
-        console.log(
-          `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,
-        );
-        await stopped;
-      } finally {
-        await close();
-      }
-    } finally {
-      for (const signal of signals) process.off(signal, stop);
-    }
+  // Only the web app runs the code of extensions.
+  if (name !== "serve") {
+    await useCases.checkVersions.checkVersions();
+    const { runLocalCommand } = await import("../commands/local.ts");
+    const run = () =>
+      runLocalCommand(name, { useCases, repo, workspaceDir, values });
+    if (values.initiative === undefined) await run();
+    else await useCases.contentChanges.inInitiative(values.initiative, run);
     return;
   }
 
-  const { runLocalCommand } = await import("../commands/local.ts");
-  const run = () =>
-    runLocalCommand(name, { useCases, repo, workspaceDir, values });
-  if (values.initiative === undefined) await run();
-  else await useCases.contentChanges.inInitiative(values.initiative, run);
+  const { serve } = await import("./serve.ts");
+  await serve({
+    useCases,
+    events,
+    workspaceDir,
+    values,
+    ...(machine ? { machine } : {}),
+  });
+}
+
+/** The web app that a command is for. Without one, what is wrong. */
+async function connect(
+  workspaceDir: string,
+  playbooks: readonly PlaybookBundle[],
+  machine: Machine | undefined,
+): Promise<
+  | Connection
+  | { readonly webApp: null; readonly isNew: boolean; readonly problem: Error }
+> {
+  const connection = await connectionFinder(workspaceDir, machine)();
+  if (connection.webApp) return connection;
+  const { checkWithoutWebApp, noWebApp } = await import(
+    "../commands/without-web-app.ts"
+  );
+  const { isNew } = connection.isElsewhere
+    ? { isNew: false }
+    : await checkWithoutWebApp(workspaceDir, playbooks);
+  return {
+    webApp: null,
+    isNew,
+    problem: noWebApp(workspaceDir, connection.help),
+  };
+}
+
+/** The rules of a sandbox see only how a command starts, so the action has to come first. */
+function checkAuthAction([first = ""]: readonly string[]): void {
+  if (!first.startsWith("-") || first === "--help" || first === "-h") return;
+  throw new Error(
+    "Put the action directly after `auth`, and the options after it, as in: atelier auth request --workspace .atelier",
+  );
 }

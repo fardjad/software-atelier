@@ -5,7 +5,7 @@
 import type { DataUpgrade } from "../../../model/index.ts";
 
 /** The version of the data that Core stores. It does not change with every release. */
-export const CORE_DATA_VERSION = 8;
+export const CORE_DATA_VERSION = 10;
 
 /**
  * `git` is about the files in Git, and `local` about the files in `.local/` that all initiatives
@@ -111,7 +111,7 @@ export const CORE_UPGRADES: readonly CoreUpgrade[] = [
 - Ids: each extension has one id for its command, its routes, and messages. It is the id of its Playbook, the \`id\` that \`server.ts\` exports, or the name of its folder. If \`id\` and the id of the Playbook differ, remove \`id\`. The id cannot be the name of a command of Atelier, such as \`page\`. An operation cannot be called \`record\`, \`template\`, or \`phase\`, and a route of an extension cannot start with \`records\`, \`operations\`, \`templates\`, or \`phases\`.
 - Routes: every route for the content of an initiative names it, and the header \`X-Atelier-Initiative\` is gone. \`/api/ext/<id>/…\` is now \`/api/initiatives/<initiative>/playbooks/<id>/…\` for a Playbook, and \`/api/initiatives/<initiative>/extensions/<id>/…\` for an extension that has none of its own or that sets \`extendsPlaybookId\`. \`/api/records/<collection>\` is \`records/<collection>\` below the route of the Playbook. \`/api/snapshot\` and \`/api/config\` are \`/api/initiatives/<initiative>\`, \`/api/comments/flush\` is \`/api/initiatives/<initiative>/comments/send\`, and \`/api/role-settings/<role>\` is \`/api/initiatives/<initiative>/roles/<role>/settings\`. Others keep their name after \`/api/initiatives/<initiative>\`, such as \`/pages\` and \`/signals\`.
 - In a phase of a Playbook, \`frontPage\` is now \`cover\`, and its type \`PhaseFrontPageSpec\` is \`PhaseCoverSpec\`.
-- In \`server.ts\`, \`export const namespace\` is now \`export const id\`. What \`registerRoutes\` gets as \`namespace\` is now \`id\` as well. \`mountNamespacedExtensionRoutes\` and \`registerWorkspaceServerExtensions\` are now \`mountContributorRoutes\`, and \`validateExtensionNamespace\` is gone.
+- In \`server.ts\`, \`export const namespace\` is now \`export const id\`. What \`registerRoutes\` gets as \`namespace\` is now \`id\` as well. \`mountNamespacedExtensionRoutes\` and \`registerWorkspaceServerExtensions\` are gone, and \`validateExtensionNamespace\` is gone.
 - In the browser, \`extensionApiUrl("<id>", path)\` is now \`contributorUrl({ playbook: "<id>" }, path)\`, or \`{ extension: "<id>" }\` for an extension without a Playbook of its own, also if its \`playbook.yaml\` has \`extendsPlaybookId\`. \`listRecords\`, \`upsertRecord\`, and \`deleteRecord\` get the same first argument. \`fetch\` does not add the initiative to other addresses any more, so use \`contributorUrl\` for each route of an extension.
 - Commands in the texts and in the scripts of an extension: \`atelier --help\` lists the new ones, and \`atelier <id> --help\` those of the extension.`,
   },
@@ -179,5 +179,33 @@ export const CORE_UPGRADES: readonly CoreUpgrade[] = [
 - Server routes: \`AtelierService\` is removed. Destructure \`atelier\`, not \`service\`, from \`PlaybookServerContext\`. Use \`atelier.getSnapshot()\` to list pages or records, and \`atelier.runOperation("apply-change-set", ...)\` to save a page. For methods outside the new interface, use the public commands, routes, or operations instead.
 - Libraries and storage: call \`createAtelier(repo, events, options)\` from \`software-atelier\`. The app and server factories now take \`repo\` and \`events\` instead of \`service\`; pass Playbook bundles in \`atelierOptions.playbooks\`. \`FilesystemRepository\` implements the storage ports; \`WorkspaceRepository\` is no longer exported. \`FilesystemRepository.getSnapshot()\` no longer includes impact; use \`Atelier.getSnapshot()\` for it.
 - Imports: take \`Atelier\` and \`InitiativeSnapshot\` as types from \`software-atelier/application\` and \`recordAnchor\` from \`software-atelier/model\`.`,
+  },
+  {
+    to: 9,
+    git: `
+- The name of a role now starts with the id of the Playbook or the extension that brings it, such as \`translations.translator\` for the role \`translator\` of the extension \`translations\`. The role \`assistant\` is of Core and stays. A Playbook has instructions of its own for its roles. For each role that an extension in \`extensions/\` brings, change the name in these files and fields, and nowhere else:
+  - In \`initiatives/<id>/roles/\`, rename the file, such as \`translator.json\` to \`translations.translator.json\`.
+  - In \`initiatives/<id>/comments/\`, change \`agent\` and \`handledBy\`, also in replies.
+  - In records in which a Playbook saves the name of a role, such as \`role\` of a plan step, change it as well.
+- Do not change \`updatedAt\` of a record.`,
+    local: `
+- For the same roles of extensions: change \`agent\` and \`chosenAgent\` of the tasks in \`.local/signals.json\`, also in their \`thread\`, \`roles\` in \`.local/agents/external.json\`, also in \`before\`, and \`roleId\` in \`.local/agents/usage/*.jsonl\` and in every \`.local/agents/runs/*/run-*.json\`.
+- Leave \`.local/agents/personal.json\` as it is. Atelier renames the roles there itself, together with the model keys in the password store.`,
+    extensions: `
+- Roles: Atelier puts the id of the Playbook or the extension in front of the \`id\` of each role, as in \`translations.translator\`. Leave \`id\` short in \`roles\`, and it cannot contain a dot any more. In \`auto\`, in \`needs\` of a task origin, and in \`chosenAgent\` of a task, the short name still works. It means the role of the extension itself first, and then the one of the Playbook.
+- What Atelier gives to an extension has the whole name, such as \`role\` of a saved record, \`roles\` in a validator, and \`roleId\` in \`getKey\` of \`modelKeys\`. Compare with that.
+- Two extensions can now have a role with the same \`id\`.
+- \`extendRoleCatalog\` gets the id of the Playbook or the extension as its third argument.
+- \`createAtelierApp\` and \`mountContributorRoutes\` are gone. Use \`createAtelierAppWithExtensions\` or \`startAtelierServer\`, which add the routes of every Playbook and extension.
+- Routes and operations can say what somebody needs for them: \`router.post("/path", needs("write"), handler)\` with \`needs\` from what \`registerRoutes\` gets, and \`permission: "write"\` in an operation. Without that, a route to read needs \`read\`, and everything else needs \`send-work\`. Look at each route and operation, and add what fits.`,
+  },
+  {
+    to: 10,
+    local: `
+- From this version on, people sign in, and a task without a sender waits until somebody sends it again. In \`.local/signals.json\`, add \`"beforeLogin": true\` to every task in \`tasks\` that has no \`sender\`, also to finished ones, because work can still follow from them. Atelier then treats it as sent by the admin of this machine. Change nothing else, and never add a \`sender\`.`,
+    extensions: `
+- The web app always asks who somebody is, so the permissions of routes and operations count from now on. In the code for the browser, show a button only if \`mayDo("<permission>")\` from \`software-atelier\` allows it.
+- A role that names no \`sets\` starts with the permission set "Edit". It can then change pages and records, and cannot send work, accept a decision, or close a problem. If a role needs more or less, name its sets in \`sets\`, and tell the user.
+- A program that starts the web app with \`startAtelierServer\` or \`createAtelierAppWithExtensions\` gets \`signInLinks\` from it. Show the user a link that it makes, because nobody gets in without one.`,
   },
 ];

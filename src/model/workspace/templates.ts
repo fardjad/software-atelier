@@ -1,3 +1,4 @@
+import { type ActorRef, authoredBy } from "../access/index.ts";
 import type { Page, PageState, PhaseId } from "./initiative.ts";
 import type { SignalAction } from "./signal-actions.ts";
 
@@ -126,6 +127,7 @@ export function startingPage(
   tpl: PageTemplate,
   existing: ReadonlySet<string>,
   updatedAt: string,
+  actor?: ActorRef,
 ): Page {
   const dependsOn = tpl.defaultDependsOn?.filter((slug) => existing.has(slug));
   return {
@@ -139,6 +141,7 @@ export function startingPage(
     summary: tpl.defaultSummary,
     body: tpl.initialBody,
     updatedAt,
+    ...authoredBy(actor, null),
   };
 }
 

@@ -13,10 +13,14 @@ import {
   type ClientSnapshot,
   contributorUrl,
   emitSignal,
+  SavedBy,
   useWarnBeforeLeaving,
   WithAgentChoice,
 } from "../../../../../client.ts";
-import type { CollectionRecordsMap } from "../../../../../model/index.ts";
+import type {
+  ActorRef,
+  CollectionRecordsMap,
+} from "../../../../../model/index.ts";
 import {
   CHECK_MEASURES_ACTION,
   type ImpactOutcome,
@@ -238,11 +242,14 @@ export function CheckMeasuresButton({
 export function MeasureList({
   measures,
   hints,
+  savedBy,
   anchors = false,
 }: {
   readonly measures: readonly RecordedMeasure[];
   /** What is known about a measure besides its result, by its id. */
   readonly hints?: ReadonlyMap<string, MeasureHint> | undefined;
+  /** Who saved the result of a measure last, by its id. */
+  readonly savedBy?: ReadonlyMap<string, ActorRef | undefined>;
   readonly anchors?: boolean;
 }) {
   return (
@@ -310,6 +317,7 @@ export function MeasureList({
             {m.evidence && (
               <div className="at-text-muted mt-1 text-[11px]">{m.evidence}</div>
             )}
+            <SavedBy className="mt-1" names={{ Saved: savedBy?.get(m.id) }} />
           </div>
         );
       })}

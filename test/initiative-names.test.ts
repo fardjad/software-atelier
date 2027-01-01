@@ -3,7 +3,6 @@ import { cp, mkdtemp, readdir, realpath, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import type { SecretStore } from "../src/infrastructure/adapters/secret-store.ts";
 import {
   openProjectKeys,
@@ -12,14 +11,20 @@ import {
 import { createRunHistory } from "../src/infrastructure/web-server/run-history.ts";
 import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import {
+  externalAgentIdOf,
   type Initiative,
   initiativeIdFrom,
   initiativeIdProblem,
   localNameOf,
   type TaskStatus,
 } from "../src/model/index.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
+import {
+  actorOfSam,
+  fetchAsSam,
+  openAsSam,
+  signInTo,
+} from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -34,24 +39,22 @@ async function folder() {
   return join(root, ".atelier");
 }
 
-function open(dir: string) {
+function open(dir: string, origin: "browser" | "cli" = "browser") {
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-  );
+  const useCases = openAsSam(dir, events, { origin });
   return { useCases, events };
 }
 
 async function serve(dir: string) {
   const { server } = await webAppFor(dir);
-  return `http://localhost:${server.port}`;
+  const { controller } = await signInTo(dir);
+  return { url: `http://localhost:${server.port}`, key: controller.token };
 }
 
 function start(dir: string, ...args: readonly string[]) {
   const proc = Bun.spawn(
     [
-      ...[process.execPath, "src/bin.ts", ...args],
+      ...[process.execPath, ...testProgram(...args)],
       ...["--format", "json", "--workspace", dir],
     ],
     { stdout: "pipe", stderr: "pipe" },
@@ -78,7 +81,7 @@ const initiativesIn = (dir: string) =>
   readdir(join(dir, "initiatives")).catch(() => [] as string[]);
 
 const USAGE = {
-  roleId: "editor",
+  roleId: "hyperagentic.editor",
   instanceId: "editor-1",
   model: "m",
   input: 1,
@@ -95,6 +98,7 @@ const USAGE = {
 async function use(dir: string, initiative: Initiative) {
   const { useCases } = open(dir);
   const name = localNameOf(initiative);
+  const sam = await actorOfSam(dir, "browser");
   await useCases.contentChanges.inInitiative(initiative.id, async () => {
     await useCases.savePage.upsertPage({
       slug: "spec",
@@ -120,7 +124,12 @@ async function use(dir: string, initiative: Initiative) {
         undefined,
         undefined,
         undefined,
-        { external: true, agent: "t", initiativeId: initiative.id },
+        {
+          external: true,
+          agent: "t",
+          initiativeId: initiative.id,
+          actor: sam,
+        },
       );
       await useCases.finishTasks.finish({
         taskIds: (work?.tasks ?? []).map((t) => t.id),
@@ -132,13 +141,14 @@ async function use(dir: string, initiative: Initiative) {
           : {}),
       });
     }
-    await useCases.manageRoles.savePersonalSettings("editor", {
+    await useCases.manageRoles.savePersonalSettings("hyperagentic.editor", {
       model: "mine",
     });
   });
   await useCases.manageExternalAgents.announceExternalAgent({
     id: "claude-code",
     name: "Claude Code",
+    owner: sam,
     initiativeId: initiative.id,
   });
   await createUsageLog(dir).add(name, {
@@ -167,8 +177,9 @@ async function localDataOf(dir: string, initiative: Initiative) {
       agents: (await useCases.manageExternalAgents.listExternalAgents()).filter(
         mine,
       ).length,
-      model: (await useCases.manageRoles.listRoleSettings()).editor?.personal
-        .model,
+      model: (await useCases.manageRoles.listRoleSettings())[
+        "hyperagentic.editor"
+      ]?.personal.model,
       cost: (await createUsageLog(dir).read(name)).total.cost,
       runs: (await createRunHistory(dir).read(name, "run-1"))?.length ?? 0,
     };
@@ -241,9 +252,9 @@ describe("the id of an initiative", () => {
     expect(again.stderr).toContain('"payments"');
     expect(again.stderr).toContain("--id");
 
-    const url = `${await serve(dir)}/api/initiatives`;
+    const url = `${(await serve(dir)).url}/api/initiatives`;
     const post = async (body: object) => {
-      const res = await fetch(url, {
+      const res = await fetchAsSam(dir, url, {
         method: "POST",
         body: JSON.stringify(body),
       });
@@ -276,14 +287,14 @@ describe("the id of an initiative", () => {
 describe("a workspace without an initiative", () => {
   test("stays empty until the user creates one", async () => {
     const dir = await folder();
-    const url = await serve(dir);
+    const { url } = await serve(dir);
     const listener = start(
       dir,
       ...["listen", "--agent", "t", "--initiative", "payments", "--once"],
     );
     const heard = new Response(listener.stdout).text();
 
-    const shown = await fetch(`${url}/api/initiatives/payments`);
+    const shown = await fetchAsSam(dir, `${url}/api/initiatives/payments`);
     expect(shown.status).toBe(404);
     expect(await shown.json()).toMatchObject({ initiativeNotFound: true });
     const results = await Promise.all(
@@ -301,17 +312,20 @@ describe("a workspace without an initiative", () => {
     expect(JSON.parse(list.stdout)).toEqual({ initiatives: [] });
     expect((await cli(dir, "playbook", "list")).code).toBe(0);
     expect(
-      (await (await fetch(`${url}/api/initiatives`)).json()).playbooks,
+      (await (await fetchAsSam(dir, `${url}/api/initiatives`)).json())
+        .playbooks,
     ).not.toBeEmpty();
     expect(await initiativesIn(dir)).toEqual([]);
 
-    const created = await fetch(`${url}/api/initiatives`, {
+    const created = await fetchAsSam(dir, `${url}/api/initiatives`, {
       method: "POST",
       body: JSON.stringify({ title: "Payments", id: "payments" }),
     });
     expect(created.status).toBe(201);
     expect(await initiativesIn(dir)).toEqual(["payments"]);
-    expect((await fetch(`${url}/api/initiatives/payments`)).status).toBe(200);
+    expect(
+      (await fetchAsSam(dir, `${url}/api/initiatives/payments`)).status,
+    ).toBe(200);
     // The listener waited for it.
     const { useCases } = open(dir);
     await useCases.sendSignal.send({ tasks: [{ action: "x", message: "Go" }] });
@@ -340,14 +354,15 @@ test("two initiatives have separate settings", async () => {
   });
   await useCases.contentChanges.inInitiative(a.id, async () => {
     await useCases.manageInitiatives.updateInitiative({ goal: "Only for A" });
-    await useCases.manageRoles.savePersonalSettings("editor", {
+    await useCases.manageRoles.savePersonalSettings("hyperagentic.editor", {
       model: "mine",
     });
   });
   await useCases.contentChanges.inInitiative(b.id, async () => {
     expect((await useCases.manageInitiatives.getInitiative()).goal).toBe("");
     expect(
-      (await useCases.manageRoles.listRoleSettings()).editor?.personal,
+      (await useCases.manageRoles.listRoleSettings())["hyperagentic.editor"]
+        ?.personal,
     ).toEqual({});
   });
 });
@@ -421,9 +436,12 @@ describe("the data of an initiative on this machine", () => {
     });
     expect(await localDataOf(dir, second)).toEqual(NOTHING);
     await use(dir, second);
-    await open(dir).useCases.manageRoles.savePersonalSettings("editor", {
-      model: "other",
-    });
+    await open(dir).useCases.manageRoles.savePersonalSettings(
+      "hyperagentic.editor",
+      {
+        model: "other",
+      },
+    );
     // Back on the first branch, and then on the second one again.
     await rename(
       join(dir, "initiatives", first.id),
@@ -475,11 +493,15 @@ describe("the data of an initiative on this machine", () => {
       };
       const listener = listen(first.id);
       const second = other && listen(other.id);
+      const { actorId } = await actorOfSam(dir);
       const heard = async (id: string) => {
         for (let i = 0; i < 200; i++) {
           const agents =
             await open(dir).useCases.manageExternalAgents.listExternalAgents();
-          if (agents.some((a) => a.id === `for-${id}`)) return;
+          if (
+            agents.some((a) => a.id === externalAgentIdOf(`for-${id}`, actorId))
+          )
+            return;
           await Bun.sleep(50);
         }
         throw new Error("The listener did not start");
@@ -498,7 +520,11 @@ describe("the data of an initiative on this machine", () => {
         const work = JSON.parse(await second.out);
         expect(work.tasks[0].message).toBe("For B");
         // Only one agent at a time may change files of the project.
-        await there.finishTasks.finishSignal(work.id, "Did it", work.claimId);
+        await open(dir, "cli").useCases.finishTasks.finishSignal(
+          work.id,
+          "Did it",
+          work.claimId,
+        );
         const { signals } = await there.readSnapshot.getSnapshot();
         expect(signals.every((s) => s.initiativeId === other.id)).toBe(true);
       } else {
@@ -551,8 +577,10 @@ describe("a copied folder", () => {
     ]);
     expect(listed.refusedInitiatives[0].id).toBe("copy");
     expect(listed.refusedInitiatives[0].reason).toContain("createdAt");
-    const url = await serve(dir);
-    const snapshot = await (await fetch(`${url}/api/initiatives`)).json();
+    const { url } = await serve(dir);
+    const snapshot = await (
+      await fetchAsSam(dir, `${url}/api/initiatives`)
+    ).json();
     expect(snapshot.refusedInitiatives).toHaveLength(1);
     const outline = await cli(dir, "outline", "--initiative", "copy");
     expect(outline.code).toBe(1);
@@ -588,9 +616,17 @@ describe("keys and logins", () => {
     };
     return { saved, store };
   }
-  const keysOf = async (store: SecretStore, url: string, id: string) =>
-    openProjectKeys({ store, list: savedKeysOf(url, id), log: () => {} });
-  const ALL = ["models", "models/editor", `mcp/${"a".repeat(16)}`];
+  const keysOf = async (
+    store: SecretStore,
+    web: Awaited<ReturnType<typeof serve>>,
+    id: string,
+  ) =>
+    openProjectKeys({
+      store,
+      list: savedKeysOf(web, id),
+      log: () => {},
+    });
+  const ALL = ["models", "models/hyperagentic.editor", `mcp/${"a".repeat(16)}`];
   const save = async (keys: SecretStore | null, value: string) => {
     for (const name of ALL) await keys?.set(name, value);
   };
@@ -601,15 +637,15 @@ describe("keys and logins", () => {
   test("are removed with their initiative, also those that nothing uses", async () => {
     const dir = await folder();
     const { saved, store } = memoryStore();
-    const url = await serve(dir);
+    const web = await serve(dir);
     const { useCases } = open(dir);
     await useCases.manageInitiatives.createInitiative({ title: "Payments" });
-    await save(await keysOf(store, url, "payments"), "first");
+    await save(await keysOf(store, web, "payments"), "first");
     expect(saved.size).toBe(3);
     await useCases.manageInitiatives.deleteInitiative("payments");
     await Bun.sleep(2);
     await useCases.manageInitiatives.createInitiative({ title: "Payments" });
-    const next = await keysOf(store, url, "payments");
+    const next = await keysOf(store, web, "payments");
     expect(saved.size).toBe(0);
     expect(await values(next)).toEqual(NONE);
   });
@@ -617,18 +653,18 @@ describe("keys and logins", () => {
   test("are not shared by two branches, and stay if the id changes", async () => {
     const dir = await folder();
     const { saved, store } = memoryStore();
-    const url = await serve(dir);
+    const web = await serve(dir);
     await open(dir).useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
-    await save(await keysOf(store, url, "payments"), "first");
+    await save(await keysOf(store, web, "payments"), "first");
     const { leave, back } = branch(dir, "payments");
     await leave();
     await Bun.sleep(2);
     await open(dir).useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
-    const second = await keysOf(store, url, "payments");
+    const second = await keysOf(store, web, "payments");
     expect(await values(second)).toEqual(NONE);
     await save(second, "second");
     await rename(
@@ -636,10 +672,10 @@ describe("keys and logins", () => {
       join(dir, "initiatives", "checkout"),
     );
     await back();
-    expect(await values(await keysOf(store, url, "payments"))).toEqual(
+    expect(await values(await keysOf(store, web, "payments"))).toEqual(
       ALL.map(() => "first"),
     );
-    expect(await values(await keysOf(store, url, "checkout"))).toEqual(
+    expect(await values(await keysOf(store, web, "checkout"))).toEqual(
       ALL.map(() => "second"),
     );
     expect(saved.size).toBe(6);
@@ -648,31 +684,31 @@ describe("keys and logins", () => {
   test("are not shared by two projects, and a copied project leaves those of the original", async () => {
     const dir = await folder();
     const { saved, store } = memoryStore();
-    const url = await serve(dir);
+    const web = await serve(dir);
     await open(dir).useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
-    await save(await keysOf(store, url, "payments"), "original");
+    await save(await keysOf(store, web, "payments"), "original");
 
     const other = await folder();
     await open(other).useCases.manageInitiatives.createInitiative({
       title: "Payments",
     });
-    const otherUrl = await serve(other);
-    expect(await values(await keysOf(store, otherUrl, "payments"))).toEqual(
+    const otherWeb = await serve(other);
+    expect(await values(await keysOf(store, otherWeb, "payments"))).toEqual(
       NONE,
     );
 
     const copy = join(await folder(), "..", "copy");
     await cp(dir, copy, { recursive: true });
-    const copyUrl = await serve(copy);
-    const copied = await keysOf(store, copyUrl, "payments");
+    const copyWeb = await serve(copy);
+    const copied = await keysOf(store, copyWeb, "payments");
     expect(await values(copied)).toEqual(NONE);
     await copied?.set("models", "copy");
     await open(copy).useCases.manageInitiatives.deleteInitiative("payments");
-    expect(await keysOf(store, copyUrl, "payments")).toBeNull();
+    expect(await keysOf(store, copyWeb, "payments")).toBeNull();
     expect(saved.size).toBe(3);
-    expect(await values(await keysOf(store, url, "payments"))).toEqual(
+    expect(await values(await keysOf(store, web, "payments"))).toEqual(
       ALL.map(() => "original"),
     );
   });

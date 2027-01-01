@@ -1,7 +1,6 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import type { Hono } from "hono";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Hono, MiddlewareHandler } from "hono";
 import YAML from "yaml";
 import {
   contributorIdProblem,
@@ -9,12 +8,25 @@ import {
 } from "../../../application/extending/index.ts";
 import type { Atelier } from "../../../application/index.ts";
 import type {
+  AccessBundle,
+  AuthBundle,
   ModelKeySupplier,
+  Need,
   Operation,
   Playbook,
   PlaybookBundle,
 } from "../../../model/index.ts";
+import {
+  type ExtensionApprovals,
+  extensionApprovals,
+} from "../../shared/extension-approvals.ts";
 import type { EventBus } from "../events/event-bus.ts";
+import {
+  type DiscoveredWorkspaceExtension,
+  discoverWorkspaceExtensions,
+} from "./discover.ts";
+import type { ExtensionCode } from "./extension-code.ts";
+import { importAllowed } from "./run-allowed-code.ts";
 
 /**
  * Storage-agnostic context passed to Playbook and Extension server modules.
@@ -26,6 +38,21 @@ export interface PlaybookServerContext {
    * Playbook, and at `extensions/<id>/` for an extension that has none of its own.
    */
   readonly router: Hono;
+  /**
+   * Says what somebody needs for a route, as in `router.post(path, needs("write"), handler)`: a
+   * permission of Core, a short name from your `access`, `admin`, or `person` for the browser of a
+   * person. Without it, a route to read needs `read`, and any other one `send-work`.
+   */
+  readonly needs: (
+    need: Need,
+    options?: {
+      /**
+       * The collections that the route writes as part of its own work, and `phases` for the
+       * enabled phases. Then it can save them also for somebody without `write`.
+       */
+      readonly saves?: readonly string[];
+    },
+  ) => MiddlewareHandler;
   readonly id: string;
   /** Such as `/api/initiatives/:initiative/playbooks/<id>`. */
   readonly basePath: string;
@@ -33,7 +60,7 @@ export interface PlaybookServerContext {
   readonly events: EventBus;
 }
 
-export interface WorkspaceServerExtension {
+export interface WorkspaceServerExtension extends AccessBundle, AuthBundle {
   readonly id?: string;
   readonly playbookBundle?: PlaybookBundle;
   /** Operations that work with every Playbook. Others belong in the PlaybookBundle. */
@@ -41,69 +68,6 @@ export interface WorkspaceServerExtension {
   /** Supplies the key with which the built-in agents reach the models. */
   readonly modelKeys?: ModelKeySupplier;
   registerRoutes?(ctx: PlaybookServerContext): void | Promise<void>;
-}
-
-export interface DiscoveredWorkspaceExtension {
-  /** The name of its folder. */
-  readonly folder: string;
-  readonly dir: string;
-  readonly serverModule: string | null;
-  readonly clientModule: string | null;
-}
-
-export interface DiscoveredWorkspaceExtensions {
-  readonly extensionsDir: string;
-  readonly entries: readonly DiscoveredWorkspaceExtension[];
-  readonly clientModules: readonly string[];
-}
-
-function findEntrypoint(
-  dir: string,
-  basename: "server" | "client",
-): string | null {
-  for (const ext of [".tsx", ".ts", ".jsx", ".js"]) {
-    const candidate = join(dir, `${basename}${ext}`);
-    if (existsSync(candidate) && statSync(candidate).isFile()) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
-/**
- * Discovers unified project-local Playbooks and Extensions under `<workspaceDir>/extensions/<folder>/`.
- */
-export function discoverWorkspaceExtensions(
-  workspaceDir: string,
-): DiscoveredWorkspaceExtensions {
-  const extensionsDir = resolve(workspaceDir, "extensions");
-  if (!existsSync(extensionsDir) || !statSync(extensionsDir).isDirectory()) {
-    return {
-      extensionsDir,
-      entries: [],
-      clientModules: [],
-    };
-  }
-
-  const entries: DiscoveredWorkspaceExtension[] = [];
-  const clientModules: string[] = [];
-
-  for (const entry of readdirSync(extensionsDir).sort()) {
-    if (entry.startsWith(".")) continue;
-    const extDir = join(extensionsDir, entry);
-    if (!statSync(extDir).isDirectory()) continue;
-    const serverModule = findEntrypoint(extDir, "server");
-    const clientModule = findEntrypoint(extDir, "client");
-    entries.push({
-      folder: entry,
-      dir: extDir,
-      serverModule,
-      clientModule,
-    });
-    if (clientModule) clientModules.push(clientModule);
-  }
-
-  return { extensionsDir, entries, clientModules };
 }
 
 export interface LoadedWorkspaceExtension {
@@ -115,35 +79,61 @@ export interface LoadedWorkspaceExtension {
 }
 
 /**
- * Imports the server module of every workspace extension. One that cannot be imported is
- * reported and skipped, so it does not affect the others.
+ * Imports the server module of every workspace extension that somebody allowed in the browser. One
+ * that cannot be imported is reported and skipped, so it does not affect the others.
  */
 export async function loadWorkspaceExtensions(
   workspaceDir: string,
   report = reportExtensionFailure,
 ): Promise<readonly LoadedWorkspaceExtension[]> {
-  const loaded = new Map<string, LoadedWorkspaceExtension>();
+  return loadAllowedExtensions(
+    workspaceDir,
+    extensionApprovals(workspaceDir),
+    report,
+  );
+}
+
+/** Only a test and a trial program ask others than the account of the user. */
+export async function loadAllowedExtensions(
+  workspaceDir: string,
+  approvals: ExtensionApprovals,
+  report = reportExtensionFailure,
+): Promise<readonly LoadedWorkspaceExtension[]> {
+  const loaded: LoadedWorkspaceExtension[] = [];
   for (const ext of discoverWorkspaceExtensions(workspaceDir).entries) {
-    if (!ext.serverModule) continue;
     try {
-      const module = await importServerModule(ext.serverModule);
-      const id = extensionId(ext, module);
-      if (loaded.has(id)) {
-        throw new Error(`Another extension already has the id "${id}".`);
-      }
-      loaded.set(id, { id, path: ext.serverModule, module });
+      const next = await loadExtension(ext, approvals, loaded);
+      if (next) loaded.push(next);
     } catch (err) {
       report(ext.folder, err);
     }
   }
-  return [...loaded.values()];
+  return loaded;
 }
 
+/** Null if the extension has no server module. */
+export async function loadExtension(
+  ext: DiscoveredWorkspaceExtension,
+  approvals: ExtensionApprovals,
+  others: readonly LoadedWorkspaceExtension[],
+): Promise<LoadedWorkspaceExtension | null> {
+  if (!ext.serverModule) return null;
+  const module = await importServerModule(await approvals.require(ext));
+  const id = extensionId(ext, module);
+  if (others.some((other) => other.id === id)) {
+    throw new Error(`Another extension already has the id "${id}".`);
+  }
+  return { id, path: ext.serverModule, module };
+}
+
+/** `code` has to be what somebody allowed. */
 async function importServerModule(
-  path: string,
+  code: ExtensionCode,
 ): Promise<Partial<WorkspaceServerExtension>> {
-  const mod = (await import(
-    pathToFileURL(path).href
+  if (!code.serverEntry) return {};
+  const mod = (await importAllowed(
+    code.serverEntry,
+    code,
   )) as Partial<WorkspaceServerExtension> & {
     default?: Partial<WorkspaceServerExtension>;
   };
@@ -170,24 +160,25 @@ export interface ClientExtension {
   readonly id: string;
   /** The Playbook that it is, or that it adds something to. */
   readonly playbookId?: string;
-  /** The path of its client module. */
-  readonly path: string;
+  readonly extension: DiscoveredWorkspaceExtension;
+  /** What somebody allowed. A bundle has nothing else of the extension. */
+  readonly code: ExtensionCode;
 }
 
 /**
- * The extensions that show something in the browser. One whose server module cannot be loaded is
- * left out, because its id is not known then. The server says what is wrong with it.
+ * The allowed extensions that show something in the browser. One whose server module cannot be
+ * loaded is left out, because its id is not known then. The server says what is wrong with it.
  */
 export async function listClientExtensions(
   workspaceDir: string,
+  approvals = extensionApprovals(workspaceDir),
 ): Promise<readonly ClientExtension[]> {
   const found: ClientExtension[] = [];
   for (const ext of discoverWorkspaceExtensions(workspaceDir).entries) {
     if (!ext.clientModule) continue;
     try {
-      const module = ext.serverModule
-        ? await importServerModule(ext.serverModule)
-        : {};
+      const code = await approvals.require(ext);
+      const module = await importServerModule(code);
       const id = extensionId(ext, module);
       if (found.some((e) => e.id === id)) continue;
       const playbook = module.playbookBundle?.manifest ?? playbookInFile(ext);
@@ -195,24 +186,13 @@ export async function listClientExtensions(
       found.push({
         id,
         ...(playbookId ? { playbookId } : {}),
-        path: ext.clientModule,
+        extension: ext,
+        code,
       });
     } catch {}
   }
   return found;
 }
-
-/** The code that hands each client module to the browser, with the id of its extension. */
-export const clientRegistrations = (
-  extensions: readonly ClientExtension[],
-  specifierOf: (path: string) => string,
-): string =>
-  extensions
-    .map(
-      ({ path, ...from }, i) =>
-        `import * as ext${i} from ${JSON.stringify(specifierOf(path))};\nregisterPlaybookClient(${JSON.stringify(from)}, ext${i}.default ?? ext${i});`,
-    )
-    .join("\n");
 
 function extensionId(
   ext: DiscoveredWorkspaceExtension,
@@ -236,13 +216,15 @@ function extensionId(
 export function registerExtensionPlaybooks(
   playbooks: Pick<
     LoadPlaybooks,
-    "registerPlaybookBundle" | "registerOperations"
+    "registerPlaybookBundle" | "registerOperations" | "registerAccess"
   >,
   extensions: readonly LoadedWorkspaceExtension[],
   report = reportExtensionFailure,
 ): void {
   for (const { id, module } of extensions) {
     try {
+      // Its operations can name its permissions.
+      if (module.access) playbooks.registerAccess(id, module.access);
       // Without either of them, it still gets a command and routes.
       if (module.operations || !module.playbookBundle) {
         playbooks.registerOperations(id, module.operations ?? []);

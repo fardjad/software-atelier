@@ -1,8 +1,5 @@
 import { ArrowRight, CheckCircle2, Circle, Inbox, Plus } from "lucide-react";
-import {
-  isStaticReadOnlyMode,
-  type PlaybookViewsSpec,
-} from "../../../../../client.ts";
+import { mayDo, type PlaybookViewsSpec } from "../../../../../client.ts";
 import { evaluatePhaseCompletion } from "../../../../../model/index.ts";
 
 export const PhaseCover: NonNullable<PlaybookViewsSpec["phaseCover"]> = ({
@@ -31,7 +28,7 @@ export const PhaseCover: NonNullable<PlaybookViewsSpec["phaseCover"]> = ({
             <h2 className="mt-0.5 text-lg font-bold">{phase.label}</h2>
             <p className="at-text-support mt-1.5 text-sm">{phase.cover.goal}</p>
           </div>
-          {!isStaticReadOnlyMode() && (
+          {mayDo("write") && (
             <button
               type="button"
               onClick={onNewPage}

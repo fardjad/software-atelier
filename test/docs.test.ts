@@ -6,10 +6,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { $, Glob } from "bun";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { testProgram } from "./support/allowed-extensions.ts";
 import { glossaryPage, type Term } from "./support/glossary-page.ts";
+import { openAsSam } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -84,7 +83,7 @@ test("the Playbook with records in the extension guide works", async () => {
     // The guide says that the web app has to run, so it does.
     await webAppFor(dir);
     const run = (command: string) =>
-      $`${{ raw: command.replace(/^atelier/, `${process.execPath} src/bin.ts`) }}`
+      $`${{ raw: command.replace(/^atelier/, `${process.execPath} ${testProgram().join(" ")}`) }}`
         .cwd(ROOT)
         .env({ ...process.env, ATELIER_WORKSPACE: dir })
         .quiet()
@@ -128,7 +127,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
     await webAppFor(dir);
     const run = async (command: string) => {
       const { exitCode, stdout, stderr } =
-        await $`${{ raw: command.replace(/^atelier/, `${process.execPath} --no-env-file --config=/dev/null src/bin.ts`) }}`
+        await $`${{ raw: command.replace(/^atelier/, `${process.execPath} --no-env-file --config=/dev/null ${testProgram().join(" ")}`) }}`
           .cwd(ROOT)
           .env({ ...process.env, ATELIER_WORKSPACE: dir })
           .quiet()
@@ -161,11 +160,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
     await nextIs("1 decision to accept");
     // What the user clicks, and what the agent does with the step.
     const events = new InMemoryEventBus();
-    const useCases = createTestUseCases(
-      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-      events,
-      { origin: "browser" },
-    );
+    const useCases = openAsSam(dir, events, { origin: "browser" });
     const [decision] =
       (await useCases.readSnapshot.getSnapshot()).records.decisions ?? [];
     if (!decision) throw new Error("No decision");

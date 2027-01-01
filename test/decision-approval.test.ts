@@ -3,15 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import {
   checkNeededFor,
   type Decision,
 } from "../src/playbooks/hyperagentic/model/decisions/index.ts";
-
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { appOfSam } from "./support/web-app.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -29,15 +26,12 @@ async function setup() {
   dirs.push(dir);
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli") =>
-    createTestUseCases(
-      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-      events,
-      { origin },
-    );
+    openAsSam(dir, events, { origin });
   const agent = open("cli");
+  const user = open("browser");
   const { id } = await agent.manageInitiatives.createInitiative({ title: "A" });
-  const { app } = await createAtelierAppWithExtensions({
-    useCases: open("browser"),
+  const { app } = await appOfSam({
+    useCases: user,
     events,
     workspaceDir: dir,
     port: 0,
@@ -57,7 +51,7 @@ async function setup() {
   const save = async (data: object) =>
     (await agent.saveRecord.upsertRecord("decisions", { ...data }, "d")).data;
   const comment = (body: string, author: "human" | "agent" = "human") =>
-    agent.comments.addComment({
+    (author === "human" ? user : agent).comments.addComment({
       phase: "discuss",
       target: { kind: "page", id: "p", label: "P" },
       body,

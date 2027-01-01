@@ -4,10 +4,38 @@ An extension adds something to Atelier: a Playbook with its own phases and recor
 
 There are two ways to write one:
 
-- A folder in `.atelier/extensions/` of a project. Atelier loads it when it starts. The next sections are about this.
+- A folder in `.atelier/extensions/` of a project. Atelier loads it once you [allow it](#allow-an-extension). The next sections are about this.
 - An npm package, if you want to use it in several projects. See [Share an extension as a package](#share-an-extension-as-a-package).
 
 An extension runs with your rights, on the server and in the browser. Only use one that you trust.
+
+## Allow an extension
+
+An extension can come from somebody else, for example with a `git pull`. So Atelier runs no code of an extension before you allow it, and asks again when its code changes:
+
+1. Start `atelier serve`, and open the address in your browser. The terminal also says which extensions wait.
+2. Choose **Show** in the message at the bottom. It names the folder of the extension, where its code runs, and the packages and files from elsewhere that it uses.
+3. Look at the code, and choose **Allow**.
+
+A new extension works at once, without a restart. If the web app already runs older server code of it, the message tells you to restart `atelier serve`. Only the browser can allow an extension. No command can, so an agent cannot do it for you with one.
+
+Your answer covers all code that can run:
+
+- every file in the folder of the extension, apart from hidden files, and `.md`, `.txt`, `.yaml`, and `.yml` files, that no code imports
+- every file that the code imports, also from outside the folder
+- every npm package that it imports, with all of its files, and the packages that those import
+
+So Atelier also asks again after you update such a package. It does not ask about a `playbook.yaml` or a template, because Atelier only reads these.
+
+When the extension runs, Atelier checks each file again before Bun loads it. If a file changed, or the extension imports one that you were not asked about, the import fails. For this, an extension has to follow three rules:
+
+- Write the path of an import as plain text. `import("./" + name)` works only for files in the folder of the extension.
+- Install every package that you import. Bun does not download one that is missing.
+- Do not use [macros](https://bun.sh/docs/bundler/macros), because they run while Bun builds the code.
+
+Atelier cannot check what code reads and runs in other ways, such as text that it passes to `eval`, a worker, or a program that it starts. Look for this when you decide.
+
+What you allow is saved on your machine, for this workspace, and not in the project. Everybody who works on the project decides for their own machine, and a second clone or a Git worktree asks again.
 
 ## The folder of an extension
 
@@ -49,7 +77,7 @@ Results name the Playbook or the extension as well. Roles, page templates, pages
 
 Core gives an extension neither its own [Hono](https://hono.dev/) app nor the paths of files in the workspace. It creates a router for each one and mounts it at the address in the table above, so a route always belongs to one initiative.
 
-`registerRoutes` gets `{ router, id, basePath, atelier, events }`. `atelier` reads and changes the initiative in the address:
+`registerRoutes` gets `{ router, needs, id, basePath, atelier, events }`. `atelier` reads and changes the initiative in the address:
 
 ```ts
 import type { PlaybookServerContext } from "software-atelier";
@@ -74,7 +102,73 @@ If the folder is called `reviews`, the address is `/api/initiatives/<initiative>
 
 Import `Atelier` and `InitiativeSnapshot` as types from `software-atelier/application`. `Atelier` reads snapshots and individual records, saves and deletes records, updates the initiative, runs operations, and reads or sends signals. Use `runExclusive` when a write depends on an earlier read. For page edits, run `apply-change-set` with the revisions you read from the snapshot.
 
+### Say what a route needs
+
+Each person, key, and role has [permissions](../reference/permissions-and-keys.md#permissions). `needs` says which one a route takes. Put it between the path and the handler:
+
+```ts
+router.post("/reviews/:id/close", needs("write"), async (c) => {
+  // Runs only for somebody who may change pages and records.
+});
+```
+
+| Use                                                      | For a route that                                       |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| `read`                                                   | only shows something                                   |
+| `comment`                                                | writes a comment or a reply                            |
+| `write`                                                  | changes pages, records, or the initiative              |
+| `decide`                                                 | accepts what is proposed, or answers what agents ask   |
+| `send-work`                                              | gives work to agents                                   |
+| `see-output`                                             | shows what agents print                                |
+| `take-work`                                              | takes tasks or finishes them                           |
+| a short name from `access` of your Playbook or extension | does something that only your extension knows          |
+| `person`                                                 | a person may use in a browser, and no command or agent |
+| `admin`                                                  | an admin may use in a browser                          |
+
+Without `needs`, a route with `get` needs `read`, and any other route needs `send-work`. A name that does not exist stops the routes of the extension from loading, and the message says which one.
+
+`needs` checks who may start the route. What the route then saves through `atelier` is checked again: pages, records, and the initiative take `write`, and the daily limit for agents takes an admin. So a route that only needs `read` cannot change a record for somebody who only has `read`.
+
+Some routes have to save something as part of their own work, also for somebody without `write`. For example, whoever may answer a question does not have to be able to edit all questions. Name the collections in `saves`:
+
+```ts
+router.post(
+  "/reviews/:id/answer",
+  needs("decide", { saves: ["reviews"] }),
+  async (c) => {
+    // Can save records of `reviews`, and nothing else.
+  },
+);
+```
+
+Use `phases` in the list if the route turns on phases of the initiative. Only name what the route itself writes, because everybody who has the permission can then change it through this route.
+
 ## Operations (`server.ts`)
+
+An operation says the same with `permission`, such as `permission: "write"`. It has to be a permission of Atelier or of the same extension. Without it, the operation needs `send-work`. An operation can also have `saves`, as in [Say what a route needs](#say-what-a-route-needs). It counts only together with `permission`. If a route or another operation runs the operation, the `saves` of both count.
+
+### Add a permission of your own
+
+If none of the permissions of Atelier fits, export `access` from `server.ts`. A `PlaybookBundle` has it as a field:
+
+```ts
+import type { AccessContribution } from "software-atelier/model";
+
+export const access: AccessContribution = {
+  permissions: [
+    { name: "publish", description: "Publish pages on the website" },
+  ],
+  sets: [{ name: "edit", title: "Edit", permissions: ["publish"] }],
+};
+```
+
+- Use short names. Atelier puts the id of your extension in front, so the permission above is `reviews.publish`. In `needs` and `permission`, the short name is enough.
+- A set can only name your own permissions. If it has the name of a set of Atelier or of the Playbook that you extend, as `edit` here, your permissions are added to that set. Otherwise it is a new one.
+- If you rename or split a permission, write its old names in `replaces`. Whoever had one of them gets the new one.
+
+Nobody has a new permission at first, also not with a set that you add it to. An admin sees who would get it, and [confirms it](manage-keys-and-people.md#say-who-gets-the-permissions-of-an-extension).
+
+In the browser, `mayDo` says whether the person may do something, so that you can leave out a button that would not work. It takes the whole name, such as `mayDo("reviews.publish")`, and is always false in an exported website. The web app checks the route in any case.
 
 Operations run in the web app, also if a command starts them. They have the folder and the environment of `atelier serve`, and what they print appears in its terminal. A relative path in their input means the folder of the web app.
 
@@ -131,7 +225,7 @@ If the id of the extension is `reviews`, agents find it with `atelier reviews --
 - Return problems the agent can solve as `conflicts`, and save nothing in that case. Throw an error for invalid input.
 - The result can be anything, so the CLI prints it as JSON. To print short text instead, give the operation a `text` function, which gets a result without conflicts and returns a string. `operationText` from `software-atelier/model` writes the usual form, with one line for each field. Atelier shows the first lines of a long text, and all of it with `--no-limit`. Conflicts then go to the error output. Scripts add `--format json`.
 - `applyChangeSet` checks every edit before it writes anything. Use one call for everything that belongs together. With crash recovery active, Atelier collects workspace writes until the operation returns. If the operation throws, it discards those writes, including edits from earlier calls to `applyChangeSet`. If disk writes fail while committing an operation that returned, Atelier preserves the prepared multi-file change for recovery. Any effects outside the workspace are the operation's responsibility.
-- `sendTask` asks an agent for more work. If an operation saves pages for such a task, pass the `origin` of the task and the ids from `saved` to `noteSaved`. Atelier adds them to the `changed` list of the unfinished task with that origin, so it knows which pages the work reached, also when an external agent ran the operation. Without such a task, nothing is recorded. With crash recovery active, the list is saved together with the pages: if the operation throws, neither is kept.
+- `sendTask` asks an agent for more work. It is from whoever runs the operation. If your operation goes on with work of the same origin by itself, and nobody asked for the next step, pass that origin as the second argument. The new task is then from whoever sent the one before, if the caller has it. If an operation saves pages for such a task, pass the `origin` of the task and the ids from `saved` to `noteSaved`. Atelier adds them to the `changed` list of the unfinished task with that origin, so it knows which pages the work reached, also when an external agent ran the operation. Without such a task, nothing is recorded. With crash recovery active, the list is saved together with the pages: if the operation throws, neither is kept.
 - `noteAligned` does the same for pages that the operation reconciled, also without saving them. Pass each page with the fingerprint of what you reconciled it with, which is the `contentHash` of that record in `drift.nodes`. It is kept as `aligned` in the task. `listTasks` returns the tasks of the initiative, also finished ones, and `reconciled` in a drift reason is the fingerprint that the page has now. Together, they show what stopped work left behind.
 - A name can be used only once across Core, Playbooks, and extensions. It cannot be `record`, `template`, or `phase`, because the command has these already.
 
@@ -191,6 +285,8 @@ A record drifts when something that it builds on changes, and Reconcile confirms
 
 Agents see each record as one line in the lists that they read, with the title from `summarize`. To show more, such as the owner of an action, give the collection a `line` function that returns that text. Atelier adds the id and the revision.
 
+Atelier keeps a list of what was done with each key. It says "Created" or "Changed" for a record. If something else fits better, such as "Finished", give the collection a `whatHappened` function. It gets the data after and before the change and returns the word, or `undefined` for the usual one. The names in `createdBy` and `updatedBy` of a record come from Atelier. In code for the browser, show them with `SavedBy` from `software-atelier/client`.
+
 Core does the rest. It saves each record in a file of its own, and adds commands, routes, search, and drift. Commands work through the web app, so keep `atelier serve` running for these:
 
 ```bash
@@ -199,7 +295,28 @@ atelier incidents record upsert actions --initiative outage-in-may --json '{"tit
 atelier incidents record get actions add-an-alert --initiative outage-in-may
 ```
 
-`validate` gets what somebody wants to save, and returns what Atelier saves. If it throws an error, nothing is saved, and the user or the agent sees the text. The type `PlaybookBundle` describes everything else that a Playbook can define, such as `alignment` and `archive` for the states of pages and for iterations, `validators`, `roles`, `checkRecordSave`, and `checkRecordDelete`. If `checkRecordDelete` throws an error, the record is not deleted, and the user or the agent sees the text. The embedded Playbook in [`src/playbooks/hyperagentic/`](https://github.com/fardjad/software-atelier/tree/main/src/playbooks/hyperagentic) uses all of it.
+`validate` gets what somebody wants to save, and returns what Atelier saves. If it throws an error, nothing is saved, and the user or the agent sees the text. The type `PlaybookBundle` describes everything else that a Playbook can define, such as `alignment` and `archive` for the states of pages and for iterations, `validators`, `roles`, `checkRecordSave`, and `checkRecordDelete`. If `checkRecordDelete` throws an error, the record is not deleted, and the user or the agent sees the text. Both of these checks get `mayDecide`. If it is false, whoever saves or deletes the record may not accept what is proposed or answer what agents ask, so refuse a change that does. `checkRecordSave` also gets `actor`, who saves, and `saidByDecider`. If a record links to what somebody said, call it with the `actor` of the comment or the `by` that you saved, and refuse the link if it returns false. The embedded Playbook in [`src/playbooks/hyperagentic/`](https://github.com/fardjad/software-atelier/tree/main/src/playbooks/hyperagentic) uses all of it.
+
+### Add roles for the built-in agents
+
+`roles` of the `PlaybookBundle` has two parts. Its `roles` are the roles that you add, and its `auto` says which role gets an action with **Auto**:
+
+```ts
+roles: {
+  roles: [
+    {
+      id: "investigator",
+      name: "Investigator",
+      work: "Finds out what happened",
+      editsProjectFiles: false,
+      systemInstructions: "Read the logs, and write down what you find. Change nothing.",
+    },
+  ],
+  auto: { investigate: "investigator" },
+},
+```
+
+Atelier puts the id of your Playbook or extension in front, so this role is `incidents.investigator` in commands, in settings, and in saved records. Keep `id` short, and without a dot. In `auto`, in `needs` of a task origin, and in `chosenAgent` of a task that your code sends, the short name is enough. It means your own role first, and then one of the Playbook that you extend. If you compare a saved role, or get a `roleId`, it is the whole id.
 
 ### Group pages that belong together
 
@@ -267,6 +384,8 @@ const interviews: TaskOriginHandler = {
 - Return `null` for no entry, and `undefined` for the usual one.
 - A task that failed or was skipped always has the usual entry.
 
+If your records keep which agent does the work, also add `saveChosenAgent`. Atelier calls it when somebody chooses another agent for a task that waits, with the id of the origin, the agent, and `records` and `upsertRecord`. Without an agent, **Auto** chooses. Otherwise, your next task goes to the agent of before, which may no longer accept it.
+
 ### Let agents wait for a record
 
 A task can wait for a record of your Playbook. Add an entry for each such collection to `awaitedRecords` of the `PlaybookBundle`. It says when a record is settled, and, if built-in agents can ask the user about it, how the record is made, read, and saved with a reply:
@@ -296,6 +415,8 @@ const asks: AwaitedRecordSupport = {
 - A built-in agent asks for a `UserRequest`: a title, a text, and optional options. The user replies with a `UserReply`: the positions of the selected options and free text.
 - `create` saves a new record for a `UserRequest`; `read` turns a record back into a `UserRequest`; `reply` saves a `UserReply`; and `replyText` writes the reply in the words of the user.
 - `isSettled` is required for every awaited collection. A collection with only `isSettled` can be used to wait for existing records. To let a built-in agent ask the user, provide all four methods above as well.
+
+- `settledBy` is for a record that says who replied. The agent then also works for that person. Without it, that is whoever saved the reply in the browser.
 
 To mark pages in the sidebar, return their slugs from `pagesWaitingForUser` in the `views` of `client.tsx`.
 
@@ -350,7 +471,82 @@ export const modelKeys: ModelKeySupplier = {
 
 `roleId` is empty when Atelier checks the shared access. `rejected` is true if the service refused the previous key. Atelier uses a key until it is rejected or about to expire. `expiresAt` is an ISO date and can be missing.
 
-The controller only calls `getKey` after you chose the extension under **Agents > Connections** and allowed it. If a file in the folder of the extension changes, you have to allow it again. This covers `getKey` only: the web app still loads `server.ts` when it starts, like that of every extension, so do not log in at the top level of the file. Atelier does not show the text of errors from `getKey`, because it could contain a login.
+The controller only calls `getKey` after you [allowed the extension](#allow-an-extension) and chose it under **Agents > Connections**. If its code changes, the roles that use it wait until you allow it again. If the controller already loaded the older code, it also has to be restarted. The web app loads the same `server.ts` when it starts, so do not log in at the top level of the file. Atelier does not show the text of errors from `getKey`, because it could contain a login.
+
+## Sign people in with SSO (`server.ts`)
+
+SSO means that people sign in with an account that they have already, for example at their company. Atelier has no code for any provider. An extension adds it with `auth`, and an admin then [chooses the extension](use-sso.md). Your code says who somebody is and what they may do. Atelier gives them keys, and checks each request as for everybody else.
+
+`provider` in this example stands for your own code, or for a package for your provider:
+
+```ts
+import type { AuthProvider } from "software-atelier";
+import { provider } from "./provider.ts";
+
+const COOKIE = "acme-state";
+
+export const auth: AuthProvider = {
+  title: "Acme",
+  issuer: "https://login.acme.example",
+
+  async startSignIn(callbackUrl) {
+    const state = crypto.randomUUID();
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: provider.address(callbackUrl, state),
+        "Set-Cookie": `${COOKIE}=${state}; Path=/api/sso; Max-Age=600; HttpOnly; SameSite=Lax`,
+      },
+    });
+  },
+
+  async finishSignIn(request) {
+    const answer = new URL(request.url).searchParams;
+    const cookies = request.headers.get("Cookie") ?? "";
+    const started = new RegExp(`${COOKIE}=([\\w-]+)`).exec(cookies)?.[1];
+    if (!started || answer.get("state") !== started) return undefined;
+    const user = await provider.userOf(answer.get("code"));
+    return { externalId: user.id, name: user.name };
+  },
+
+  async rightsOf(externalId) {
+    const user = await provider.find(externalId);
+    if (!user?.isActive) return undefined;
+    return {
+      lists: { allow: [{ set: "read-and-comment" }], block: [] },
+      admin: user.groups.includes("atelier-admins"),
+    };
+  },
+};
+```
+
+This is what happens when somebody signs in:
+
+1. They choose **Sign in with Acme**. Atelier calls `startSignIn` and sends the browser where your answer says.
+2. The provider sends the browser back to `callbackUrl`, which is `/api/sso/callback` of the web app. Tell your provider that this address is allowed. With [a public address](reach-atelier-from-other-machines.md), it starts with that one.
+3. Atelier calls `finishSignIn` with that request, and then `rightsOf`. If one of them returns `undefined`, the person does not get in, and Atelier saves nothing about them.
+4. Otherwise Atelier finds the person by `issuer` and `externalId`, or adds a new one. The browser asks once more, "This signs you in as Ann", and gets its key.
+
+`issuer` is the address of your provider. The same `externalId` at two providers is two people, also if two workspaces use an extension with the same id. If your extension can ask different providers, such as one server for each company, return the address of the one that it asks. After a change, everybody is a new person.
+
+What `finishSignIn` has to do:
+
+- **Check that this browser started the sign-in**, as with the cookie above. Without that, somebody could make another person sign in with the wrong account.
+- **Return an `externalId` that never changes and that nobody else gets later.** An email address or a user name can move to another person, who would then get their access.
+- **Add what `rightsOf` needs later as `claims`**, if your provider says it only at the sign-in. Atelier saves it as JSON of at most 64 KB on the machine of the web app, so do not put a secret there.
+
+If your provider sends a form instead of an address with parameters, `request` is a `POST`. The cookie then needs `SameSite=None; Secure`, which works only with `https`.
+
+What `rightsOf` returns:
+
+| Field         | Meaning                                                                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `lists`       | What they may do. `allow` is `"everything"`, or a list of `{ set }` and `{ permission }`. `block` takes single permissions away           |
+| `initiatives` | The ids of the initiatives that they can open, as in the address of the browser. Without it, all of them, also later ones                 |
+| `admin`       | Whether they are an admin in their browser. A command line or a program never is. An admin can run code on the machine of the web app     |
+| `keysEndAt`   | When all of their keys end, as an ISO date. Set it if you know only from the sign-in what they may do, so that they have to sign in again |
+
+Atelier calls `rightsOf` again and again while somebody works, also for their command line and for work that they sent. It keeps an answer for 30 seconds, so a change at your provider counts after about that time, and at the latest after a minute. Answer within 5 seconds. **Throw an error if you do not know**, for example because the provider is down. The person then waits, and goes on by themselves later. `undefined` means no, and stops their keys and their work.
 
 ## Upgrades of the data of a Playbook
 
@@ -447,7 +643,7 @@ The second one is `client.tsx`, with the three screens:
 import {
   ImpactTiles,
   impactTilesOf,
-  isStaticReadOnlyMode,
+  mayDo,
   type PlaybookClient,
 } from "software-atelier/client";
 
@@ -487,7 +683,7 @@ const client: PlaybookClient = {
             <p className="at-text-support text-sm">{page.summary}</p>
           </button>
         ))}
-        {!isStaticReadOnlyMode() && (
+        {mayDo("write") && (
           <button
             type="button"
             className="at-btn-primary px-3 py-1.5 text-xs"
@@ -579,11 +775,13 @@ const extension: WorkspaceClientExtension = {
 export default extension;
 ```
 
-`atelier export` includes the code of your extension as well.
+`atelier export` includes the code of your extension as well, if you allowed it.
 
-Your code can import `react`, `react/jsx-runtime`, `software-atelier/client`, and `software-atelier/model`, and everything that these export. This also works in the standalone program, which has no npm packages.
+Your code can import `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`, `software-atelier/client`, and `software-atelier/model`, and everything that these export. This also works in the standalone program, which has no npm packages. Your extension shares these with Atelier, so a package that needs React uses the same one.
 
-While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`, something that it imports, or adding a `server.ts`. Until then, every command that needs the web app stops and says so. This counts too if the extension failed to load: fix the mistake, and restart. To notice the fix, Atelier follows the imports as they are written. So in an extension that failed to load, it misses a change of a file that the extension only reads with `fs`, of one that it names in `import()` or in a computed `require`, and of one behind a path alias of `tsconfig.json`. Restart the web app yourself then. A change of `playbook.yaml` or of the templates needs no restart. A running `atelier listen` loads no extensions, so it needs no restart either. It waits while the web app runs older code than the extensions on disk. Work of an initiative whose Playbook failed to load is held back until the web app was restarted with the fix.
+Each extension is built on its own, and an error in one does not stop the others. `client.tsx` and what it imports cannot use `await` at the top level of a file.
+
+While you write an extension, Atelier asks you to allow it after each change of its code. Once you do, it builds the code for the browser and reloads open browser tabs. Until then, and if the build fails, the last version that worked stays in place. The terminal shows why a build failed. After you changed `server.ts` or something that it imports, also restart the server. Until then, every command that needs the web app stops and says so. This counts too if the extension failed to load: fix the mistake, and restart. To notice the fix, Atelier follows the imports as they are written. So in an extension that failed to load, it misses a change of a file that the extension only reads with `fs`, of one that it names in `import()` or in a computed `require`, and of one behind a path alias of `tsconfig.json`. Restart the web app yourself then. A change of `playbook.yaml` or of the templates needs no restart. A running `atelier listen` loads no extensions, so it needs no restart either. It waits while the web app runs older code than the extensions on disk. Work of an initiative whose Playbook failed to load is held back until the web app was restarted with the fix.
 
 ## Share an extension as a package
 
@@ -626,4 +824,8 @@ You can import these:
 | `software-atelier/cli`         | `startCli(argv, { playbooks })` and `runCli`, the program without any Playbook                                                                                                                    |
 | `software-atelier/skill`       | The file `SKILL.md`                                                                                                                                                                               |
 
-Use `createAtelier(repo, events, { playbooks })` if a library caller needs the same interface as a route. Pass your adapters, such as a `FilesystemRepository` and an `InMemoryEventBus`. To host the web app, pass `repo` and `events` to `startAtelierServer` or `createAtelierAppWithExtensions`, and pass your bundles in `atelierOptions.playbooks`.
+Use `createAtelier(repo, events, { playbooks })` if a library caller needs the same interface as a route. It works on the files directly and needs no login, so use it only in programs that may do everything you may. Pass your adapters, such as a `FilesystemRepository` and an `InMemoryEventBus`. To host the web app, pass `repo` and `events` to `startAtelierServer` or `createAtelierAppWithExtensions`, and pass your bundles in `atelierOptions.playbooks`.
+
+`createAtelierAppWithExtensions` also needs `address`, the address that people open in their browser, such as `http://localhost:4173`. Both give you `signInLinks`, which makes links to sign in with. Print one that `signInLinks.first()` returns, because nobody gets in without a link. It returns null if your browser is signed in already.
+
+These also run only the extensions that somebody allowed in the browser, and `loadWorkspaceExtensions` returns only those. `buildClient` writes them to `extensions.js` and `extensions.css` beside `client.js` if you pass `workspaceDir`, and leaves out the others.

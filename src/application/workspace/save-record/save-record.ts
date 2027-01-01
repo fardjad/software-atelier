@@ -8,6 +8,7 @@ import {
 import { recordSaved } from "../dependencies.ts";
 import { RecordIdError } from "../errors.ts";
 import { prepareRecord } from "../prepare-record.ts";
+import { recordDeleted, recordHappened } from "../what-happened.ts";
 import type { RecordCheck } from "./ports/check.ts";
 import type { RecordContent } from "./ports/content.ts";
 import type { RecordHost } from "./ports/host.ts";
@@ -69,13 +70,17 @@ export class SaveRecord {
       const record = prepareRecord(snap, collection, id, data, {
         playbooks: this.#playbooks,
         check: this.#check,
-        host: this.#host,
+        author: await this.#host.author(),
       });
       await this.#store.saveRecord(collection, record);
       await recordSaved(this.#store, this.#playbooks, snap, [
         recordArtifactId(collection, id),
       ]);
-      this.#host.notify("workspace-updated");
+      const before = snap.records[collection]?.find((r) => r.id === id);
+      this.#host.notify(
+        "workspace-updated",
+        recordHappened(spec, record, before),
+      );
       return { ...record, revision: computeRecordRevision(record) };
     });
   }
@@ -87,6 +92,7 @@ export class SaveRecord {
     return this.#host.changeSource(async () => {
       const existing = await this.#store.getRecord(collection, id);
       if (!existing) return { deleted: false };
+      const { mayDecide } = await this.#host.author();
       const { playbook, pages, iterations, records } =
         await this.#content.snapshot();
       this.#playbooks.activeBundle(playbook.id)?.checkRecordDelete?.({
@@ -95,9 +101,13 @@ export class SaveRecord {
         pages,
         iterations,
         records,
+        mayDecide,
       });
       await this.#store.deleteRecord(collection, id);
-      this.#host.notify("workspace-updated");
+      const spec = this.#playbooks
+        .activeCollections(playbook.id)
+        .find((c) => c.id === collection);
+      this.#host.notify("workspace-updated", recordDeleted(spec, existing));
       return { deleted: true };
     });
   }

@@ -14,7 +14,7 @@ import {
   type BlockRenderProps,
   emitSignal,
   HoverTip,
-  isStaticReadOnlyMode,
+  mayDo,
   RevisionConflict,
   savePage,
   useDraft,
@@ -271,7 +271,8 @@ export function HyperagenticGrillingTreeBlock({
 }: BlockRenderProps & {
   readonly renderQuestions?: (questions: readonly Question[]) => ReactNode;
 }) {
-  const readOnly = isStaticReadOnlyMode();
+  const canWrite = mayDo("write");
+  const canSend = mayDo("send-work");
   const tree = useMemo(() => parseGrillingTree(page.body), [page.body]);
   const allFlat = useMemo(() => flattenNodes(tree), [tree]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
@@ -450,12 +451,12 @@ export function HyperagenticGrillingTreeBlock({
               <HoverTip
                 heading={badge.label}
                 body={
-                  !readOnly && node.lineIndex !== undefined
+                  canWrite && node.lineIndex !== undefined
                     ? `${badge.description} Click to change it.`
                     : badge.description
                 }
               >
-                {!readOnly && node.lineIndex !== undefined ? (
+                {canWrite && node.lineIndex !== undefined ? (
                   <button
                     type="button"
                     disabled={busy}
@@ -489,7 +490,7 @@ export function HyperagenticGrillingTreeBlock({
               </HoverTip>
 
               {statusMenuNodeId === node.id &&
-                !readOnly &&
+                canWrite &&
                 node.lineIndex !== undefined && (
                   // biome-ignore lint/a11y/useKeyWithClickEvents: menu stops propagation to parent card
                   <div
@@ -666,7 +667,7 @@ export function HyperagenticGrillingTreeBlock({
                 </p>
               )}
             </div>
-            {!readOnly && (
+            {canSend && (
               <div className="flex shrink-0 items-center gap-1.5">
                 <HoverTip
                   heading="Grill this branch"
@@ -689,7 +690,7 @@ export function HyperagenticGrillingTreeBlock({
             )}
           </div>
 
-          {!readOnly && (
+          {canSend && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();

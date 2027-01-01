@@ -1,6 +1,7 @@
 import type { Task } from "../../../model/index.ts";
+import { mayDo } from "../access/may-do.ts";
 import { TaskAgentChoice } from "../agents/AgentChoice.tsx";
-import { type ClientSnapshot, isStaticReadOnlyMode } from "../api.ts";
+import type { ClientSnapshot } from "../api.ts";
 import { InitiativeLink } from "../components/AtelierLink.tsx";
 
 /** Explains a wait and offers the actions available in the workspace. */
@@ -28,7 +29,7 @@ export function TaskWaitNotice({
   const text = role
     ? `This needs ${/^[aeiou]/.test(role) ? "an" : "a"} ${role}, and no agent with this role is there.`
     : (message ?? reason);
-  const interactive = !readOnly && !isStaticReadOnlyMode();
+  const interactive = !readOnly && mayDo("send-work");
 
   if (!text && !(interactive && task)) return null;
   return (

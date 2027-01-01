@@ -18,5 +18,5 @@
   "signalId": "sig-e22c0e97",
   "resolutionNote": "Added page `release-0-3-0` to the last archived iteration (`iter-24cbc168`, #10, now \"Iteration #10 (3 pages)\"), recorded its measure `meas-release-0-3-0-20261228` in the iteration artifacts, and removed the page from the active Plan phase. Drift stays at 0; validation has only the expected warning for this still-open comment, which resolves on completion.",
   "resolvedAt": "2026-12-28T23:08:14.449Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

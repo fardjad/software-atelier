@@ -14,7 +14,7 @@ import {
 
 /** How a coding agent upgrades the data of this Playbook. Entries for older versions stay. */
 
-export const HYPERAGENTIC_DATA_VERSION = 6;
+export const HYPERAGENTIC_DATA_VERSION = 7;
 
 export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
   {
@@ -57,5 +57,20 @@ ${assessmentRecordUpgrade}
 ${archivedAssessmentUpgrade}`,
     local: `
 ${decisionLockUpgrade}`,
+  },
+  {
+    to: 7,
+    git: `
+- The roles of this Playbook now start with its id: \`architect\`, \`researcher\`, \`editor\`, \`engineer\`, \`implementer\`, and \`reviewer\` are \`hyperagentic.architect\`, \`hyperagentic.researcher\`, \`hyperagentic.editor\`, \`hyperagentic.engineer\`, \`hyperagentic.implementer\`, and \`hyperagentic.reviewer\`. \`assistant\` stays, because it is a role of Core. Change only the fields and files below. The same words also appear in texts, in the ids of instances such as \`editor-1\`, and as ids of the options of a question, and all of those stay.
+  - In \`initiatives/<id>/roles/\`, rename the files, such as \`editor.json\` to \`hyperagentic.editor.json\`.
+  - In \`initiatives/<id>/records/plan/\`, change \`role\` of each step, in \`steps\` and in \`archivedSteps\`.
+  - In \`initiatives/<id>/comments/\`, change \`agent\` and \`handledBy\`, also in replies.
+  - In \`initiatives/<id>/records/grillings/\`, change \`agent\` and \`freshAgent\`.
+- Do not change \`updatedAt\` of a record.`,
+    local: `
+- In \`.local/signals.json\`, in the signals with the \`initiativeId\` of the initiative, change the same names in \`agent\` and \`chosenAgent\` of each task, and in \`agent\` of its \`thread\`.
+- In \`.local/agents/external.json\`, in the agents with the \`initiativeId\` of the initiative, change the same names in \`roles\`, also in \`before\`.
+- In \`.local/agents/usage/<id>.jsonl\` and in every \`.local/agents/runs/<id>/run-*.json\`, change \`roleId\`.
+- Leave \`.local/agents/personal.json\` as it is. Atelier renames the roles there itself, together with the model keys in the password store.`,
   },
 ];

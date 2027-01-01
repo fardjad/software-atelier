@@ -18,5 +18,5 @@
   "signalId": "sig-76f18131",
   "resolutionNote": "Switched the researcher role of this initiative from mistralai/mistral-5-nano to deepseek/deepseek-v4.1-flash-1214 (`.atelier/initiatives/software-atelier/roles/researcher.json`) and gave the comparison script the same default (`scripts/compare-agent-models.ts`). Commented on page release-0-3-0 with the details and the one remaining place where Mistral Nano still appears: the saved older comparison output in `scripts/measurements/agent-models.json`.",
   "resolvedAt": "2026-12-28T20:40:57.764Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

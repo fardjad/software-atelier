@@ -18,5 +18,5 @@
   "signalId": "sig-472bc748",
   "resolutionNote": "Renamed the chain's pages to `problem-improving-windows-support` and `solution-improving-windows-support`, removed the old pages and chain record, moved the chain record and decision links to the new problem slug, updated cross-page links, and reconciled the Discussions page drift. Existing comments that were anchored to the old slugs still carry the old target/slugs because Atelier has no operation to move comments.",
   "resolvedAt": "2026-12-29T18:39:37.518Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

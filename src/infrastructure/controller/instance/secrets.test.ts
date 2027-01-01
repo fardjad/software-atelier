@@ -1,13 +1,28 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { protectSecrets } from "./secrets.ts";
+import { protectFiles } from "./secrets.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "atelier-secrets-"));
 afterAll(() => rm(folder, { recursive: true, force: true }));
+
+type Handler = (event: unknown, ctx: unknown) => unknown;
+
+function handlersOf(privateDirs: readonly string[]) {
+  const handlers = new Map<string, Handler>();
+  protectFiles({ privateDirs, workspaceDir: join(folder, ".atelier") })({
+    on: (name: string, fn: Handler) => handlers.set(name, fn),
+  } as unknown as ExtensionAPI);
+  return handlers;
+}
+function guard(privateDirs: readonly string[]): Handler {
+  const onCall = handlersOf(privateDirs).get("tool_call");
+  if (!onCall) throw new Error("missing tool_call handler");
+  return onCall;
+}
 
 test("blocks percent-encoded file:// URLs and symlinks to .env", async () => {
   const envFile = join(folder, ".env");
@@ -15,13 +30,7 @@ test("blocks percent-encoded file:// URLs and symlinks to .env", async () => {
   await writeFile(envFile, "SECRET=1\n");
   await symlink(envFile, linkFile);
 
-  const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
-  protectSecrets({
-    on: (name: string, fn: (event: unknown, ctx: unknown) => unknown) =>
-      handlers.set(name, fn),
-  } as unknown as ExtensionAPI);
-  const onCall = handlers.get("tool_call");
-  if (!onCall) throw new Error("missing tool_call handler");
+  const onCall = guard([]);
 
   const baseUrl = pathToFileURL(folder).href;
   for (const path of [
@@ -46,4 +55,43 @@ test("blocks percent-encoded file:// URLs and symlinks to .env", async () => {
     { cwd: folder },
   );
   expect(allowed).toBeUndefined();
+});
+
+test("keeps out of the logins, and only reads in the workspace", async () => {
+  const logins = join(folder, "config");
+  await mkdir(logins);
+  await mkdir(join(folder, ".atelier/extensions"), { recursive: true });
+  await symlink(logins, join(folder, "shortcut"));
+  await symlink(join(folder, ".atelier"), join(folder, "notes"));
+  const onCall = guard([logins]);
+  const isBlocked = (toolName: string, path: string) =>
+    onCall({ toolName, input: { path } }, { cwd: folder }) !== undefined;
+
+  for (const tool of ["read", "write", "edit", "grep", "ls"]) {
+    expect(isBlocked(tool, "config/logins.json")).toBe(true);
+    expect(isBlocked(tool, "shortcut/new.json")).toBe(true);
+    expect(isBlocked(tool, "sub/../config")).toBe(true);
+    expect(isBlocked(tool, "@config/access.json")).toBe(true);
+    expect(isBlocked(tool, "configuration.md")).toBe(false);
+  }
+  const role = "initiatives/first/roles/hyperagentic.editor.json";
+  for (const tool of ["write", "edit"]) {
+    expect(isBlocked(tool, `.atelier/${role}`)).toBe(true);
+    expect(isBlocked(tool, `notes/${role}`)).toBe(true);
+    expect(isBlocked(tool, ".atelier/extensions/../.local/x")).toBe(true);
+    expect(isBlocked(tool, ".atelier/extensions/mine/server.ts")).toBe(false);
+    expect(isBlocked(tool, "src/index.ts")).toBe(false);
+  }
+  expect(isBlocked("read", `.atelier/${role}`)).toBe(false);
+});
+
+test("a search through a folder above leaves the logins out", async () => {
+  const onResult = handlersOf([join(folder, "config")]).get("tool_result");
+  const text = ["config/logins.json:1: key", "readme.md:1: key"].join("\n");
+  expect(
+    onResult?.(
+      { toolName: "grep", input: {}, content: [{ type: "text", text }] },
+      { cwd: folder },
+    ),
+  ).toEqual({ content: [{ type: "text", text: "readme.md:1: key" }] });
 });

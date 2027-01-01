@@ -30,5 +30,5 @@
   "signalId": "sig-d0cdd61a",
   "resolutionNote": "Updated \"Portable Git for Windows\" on Support for agents on Windows: Git stays optional, the app should run without it with fewer features (no detected changes/diffs, no changed-file list when the web app is away, no Git baseline for warm context reuse), and the portable copy is only for the bash tool and Atelier's own calls when present. Noted that `changed-files.ts` still needs to handle a missing `git` instead of reporting an error. Left open the broader policy for all platforms and whether portable Git is still downloaded on Windows.",
   "resolvedAt": "2026-12-29T01:09:31.572Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

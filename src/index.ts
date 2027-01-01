@@ -18,6 +18,8 @@ export {
   type DiscoveredWorkspaceExtension,
   type DiscoveredWorkspaceExtensions,
   discoverWorkspaceExtensions,
+} from "./infrastructure/adapters/extensions/discover.ts";
+export {
   type LoadedWorkspaceExtension,
   loadWorkspaceExtensions,
   type PlaybookServerContext,
@@ -35,9 +37,7 @@ export type {
   AtelierEvents,
   AtelierRepository,
 } from "./infrastructure/shared/atelier-adapters.ts";
-export { mountContributorRoutes } from "./infrastructure/web-server/contributor-routes.ts";
 export {
-  createAtelierApp,
   createAtelierAppWithExtensions,
   type ServerOptions,
   startAtelierServer,

@@ -5,6 +5,7 @@ import {
   type ModelAccess,
   type Role,
 } from "../../protocol/agents.ts";
+import { AdminOnly } from "../access/AdminOnly.tsx";
 import { useDraft } from "../drafts.ts";
 import { agentsSource } from "./source.ts";
 
@@ -22,42 +23,44 @@ export function ModelAccessSection({ state }: { readonly state: AgentsState }) {
         Saved in the password store of your system, for this initiative only. A
         new key applies right away, also to instances that are working.
       </p>
-      <div className="at-surface border">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-[var(--bg-subtle)] px-4 py-2 text-sm">
-          <span className="mr-auto">
-            <span className="font-semibold">Shared access</span>
-            <span className="at-text-support block text-xs">
-              {own.length === 0
-                ? "All agents use it"
-                : own.length === state.roles.length
-                  ? "No agent uses it, because all have their own"
-                  : `All agents use it except ${own.map((a) => a.name).join(", ")}`}
+      <AdminOnly>
+        <div className="at-surface border">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-[var(--bg-subtle)] px-4 py-2 text-sm">
+            <span className="mr-auto">
+              <span className="font-semibold">Shared access</span>
+              <span className="at-text-support block text-xs">
+                {own.length === 0
+                  ? "All agents use it"
+                  : own.length === state.roles.length
+                    ? "No agent uses it, because all have their own"
+                    : `All agents use it except ${own.map((a) => a.name).join(", ")}`}
+              </span>
             </span>
-          </span>
-          <AccessStatus access={state.sharedAccess} />
-          <button
-            type="button"
-            aria-label="Check the shared access again"
-            className="at-btn-secondary px-2 py-0.5 text-xs"
-            onClick={() => agentsSource.act({ type: "check-model-access" })}
-          >
-            Check again
-          </button>
+            <AccessStatus access={state.sharedAccess} />
+            <button
+              type="button"
+              aria-label="Check the shared access again"
+              className="at-btn-secondary px-2 py-0.5 text-xs"
+              onClick={() => agentsSource.act({ type: "check-model-access" })}
+            >
+              Check again
+            </button>
+          </div>
+          <AccessForm
+            saved={state.sharedAccess}
+            extensions={state.keyExtensions}
+          />
         </div>
-        <AccessForm
-          saved={state.sharedAccess}
-          extensions={state.keyExtensions}
-        />
-      </div>
-      <h4 className="mt-4 text-sm font-semibold">Access for each role</h4>
-      <p className="at-text-support mb-2 text-xs">
-        Give a role its own key if it needs other limits or models.
-      </p>
-      <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
-        {state.roles.map((a) => (
-          <AgentAccessRow key={a.id} agent={a} state={state} />
-        ))}
-      </ul>
+        <h4 className="mt-4 text-sm font-semibold">Access for each role</h4>
+        <p className="at-text-support mb-2 text-xs">
+          Give a role its own key if it needs other limits or models.
+        </p>
+        <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
+          {state.roles.map((a) => (
+            <AgentAccessRow key={a.id} agent={a} state={state} />
+          ))}
+        </ul>
+      </AdminOnly>
     </section>
   );
 }
@@ -186,13 +189,8 @@ function AccessForm({
   const [key, setKey] = useState("");
   const known = ADDRESSES.some((a) => a.address === address);
   const [custom, setCustom] = useState(!known);
-  /** Saving allows the extension to run, and it can need this again after it changed. */
-  const allows = source !== "key";
   const changed =
-    address !== saved.address ||
-    source !== saved.source ||
-    key !== "" ||
-    (allows && saved.status !== "works");
+    address !== saved.address || source !== saved.source || key !== "";
   // A saved key stays with the address that it was entered for.
   const hasKey = saved.hasKey && address === saved.address;
   return (
@@ -273,9 +271,9 @@ function AccessForm({
       ) : (
         <p className="at-text-support text-xs">
           The extension supplies a key when a role needs one, and a new one if
-          it expires or is rejected. If you allow it, its code runs on your
-          machine and can use your logins. Atelier asks you again when the code
-          changes.
+          it expires or is rejected. For that, its code runs on your machine and
+          can use your logins. If the code changes, roles that need a new key
+          wait until somebody allows the extension again.
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -284,7 +282,7 @@ function AccessForm({
           disabled={!changed}
           className="at-btn-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
         >
-          {allows ? "Allow and save" : "Save"}
+          Save
         </button>
       </div>
     </form>

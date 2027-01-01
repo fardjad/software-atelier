@@ -6,7 +6,7 @@ import {
   leaveFiles,
   ManageExternalAgents,
   ManageInstances,
-  ManageKeys,
+  ManageModelKeys,
   ManageRoles,
   RouteTasks,
 } from "../../application/agents/index.ts";
@@ -28,6 +28,7 @@ import {
   FinishTasks,
   ManageInbox,
   ReadSignals,
+  Senders,
   SendSignal,
   Settlement,
 } from "../../application/signals/index.ts";
@@ -37,6 +38,7 @@ import {
   CloseIteration,
   ContentChanges,
   ManageInitiatives,
+  PHASES,
   parseChangeSet,
   ReadContent,
   Reconcile,
@@ -83,7 +85,7 @@ export interface UseCases {
   readonly holdProjectFiles: HoldProjectFiles;
   readonly manageInstances: ManageInstances;
   readonly manageExternalAgents: ManageExternalAgents;
-  readonly manageKeys: ManageKeys;
+  readonly manageModelKeys: ManageModelKeys;
   readonly finishTasks: FinishTasks;
   readonly sendSignal: SendSignal;
   readonly claimTasks: ClaimTasks;
@@ -114,7 +116,9 @@ export function createUseCases(
     origin: options.origin ?? "cli",
   });
 
-  const notify = (reason: string) => contentChanges.notify(reason);
+  const notify = (reason: string, happened?: string) =>
+    contentChanges.notify(reason, happened);
+  const actor = () => contentChanges.actor();
   const inInitiative = <T>(id: string, fn: () => Promise<T>) =>
     contentChanges.inInitiative(id, fn);
   const change = <T>(fn: () => Promise<T>) => contentChanges.change(fn);
@@ -148,15 +152,20 @@ export function createUseCases(
     },
     diagrams: options.diagramValidator,
   });
+  const reaches = {
+    reaches: (localName: string) => contentChanges.reaches(localName),
+    reachesAll: () => contentChanges.reachesAll(),
+    person: () => contentChanges.person(),
+  };
   const manageInitiatives = new ManageInitiatives({
     store: repo,
-    host: { change, notify },
+    host: { change, notify, actor, ...reaches },
     playbooks: loadPlaybooks,
     lifecycle,
   });
   const savePage = new SavePage({
     store: repo,
-    host: { change, notify },
+    host: { change, notify, actor },
     playbooks: loadPlaybooks,
   });
   const saveRecord = new SaveRecord({
@@ -176,13 +185,13 @@ export function createUseCases(
   });
   const reconcile = new Reconcile({
     store: repo,
-    host: { change, notify },
+    host: { change, notify, actor },
     playbooks: loadPlaybooks,
   });
   const closeIteration = new CloseIteration({
     store: repo,
     content,
-    host: { changeSource, notify },
+    host: { changeSource, notify, actor },
     playbooks: loadPlaybooks,
     records: saveRecord,
   });
@@ -197,7 +206,12 @@ export function createUseCases(
   const roles = () => manageRoles.listRoles();
   const routeTasks = new RouteTasks({
     store: repo,
-    host: { inInitiative, currentPlaybook, roles },
+    host: {
+      login: () => contentChanges.login(),
+      inInitiative,
+      currentPlaybook,
+      roles,
+    },
   });
   const holdProjectFiles = new HoldProjectFiles({
     store: repo,
@@ -213,13 +227,16 @@ export function createUseCases(
   const manageExternalAgents = new ManageExternalAgents({
     store: repo,
     host: {
+      hasLogin: () => contentChanges.login() !== undefined,
+      actor,
+      may: (need) => contentChanges.may(need),
       notify,
       roles,
       allRoles: () => registry.allRoles(),
       requireInitiative: (id) => manageInitiatives.requireInitiative(id),
     },
   });
-  const manageKeys = new ManageKeys(repo);
+  const manageModelKeys = new ManageModelKeys(repo);
   const readSignals = new ReadSignals({
     store: repo,
     playbook: { currentPlaybook },
@@ -238,9 +255,17 @@ export function createUseCases(
       await saveRecord.upsertRecord(collection, data, id);
     },
   };
-  const settlement = new Settlement(repo, finishHost, routeTasks);
+  const senders = new Senders({
+    login: () => contentChanges.login(),
+    actor,
+    workingOn: () => contentChanges.workingOn(),
+    mayIn: (initiative, need) => contentChanges.mayIn(initiative, need),
+    findInitiative: (id) => manageInitiatives.findInitiative(id),
+  });
+  const settlement = new Settlement(repo, finishHost, routeTasks, senders);
   const finishTasks = new FinishTasks({
     store: repo,
+    senders,
     host: finishHost,
     routing: routeTasks,
     places: { freePlaces: freeKeptPlaces, leave: leaveFiles },
@@ -249,22 +274,27 @@ export function createUseCases(
   });
   const sendSignal = new SendSignal({
     store: repo,
+    senders,
     host: {
       notify,
       change,
       inInitiative,
       currentPlaybook,
+      roles,
       assertWritable,
     },
     lifecycle: settlement,
     agents: {
       of: (signals) => routeTasks.of(signals),
+      findAgent: (name, sending) => routeTasks.findAgent(name, sending),
+      checkChoice: (id, sending) => routeTasks.checkChoice(id, sending),
       leftFiles: (claimId) => holdProjectFiles.leftFiles(claimId),
     },
     queue: readSignals,
   });
   const claimTasks = new ClaimTasks({
     store: repo,
+    senders,
     host: {
       notify,
       inInitiative,
@@ -282,15 +312,21 @@ export function createUseCases(
   });
   const comments = new Comments({
     store: repo,
+    senders,
     host: {
       notify,
       change,
       changeSource,
+      actor,
+      may: (need) => contentChanges.may(need),
       getPage,
       send: (input) => sendSignal.send(input),
     },
   });
-  const manageInbox = new ManageInbox({ store: repo, host: { notify } });
+  const manageInbox = new ManageInbox({
+    store: repo,
+    host: { notify, person: () => contentChanges.person() },
+  });
   const askUser = new AskUser({
     store: repo,
     host: {
@@ -307,6 +343,8 @@ export function createUseCases(
   });
   const readSnapshot = new ReadSnapshot({
     store: repo,
+    initiatives: manageInitiatives,
+    person: () => contentChanges.person(),
     impact: (snapshot) => readImpact(snapshot, activityForImpact),
     agents: {
       holdups: () => routeTasks.holdups(),
@@ -317,9 +355,17 @@ export function createUseCases(
       activeBundle: (id) => loadPlaybooks.activeBundle(id),
       roles: (id) => registry.roles(id),
     },
+    senders: {
+      login: () => contentChanges.login(),
+      queuedByOthers: (all) => comments.queuedByOthers(all),
+    },
   });
   const runOperation = new RunOperation({
-    host: { change },
+    host: {
+      change,
+      withSaves: (saves, fn) => contentChanges.withSaves(saves, fn),
+      checkSaveOf: (ids) => contentChanges.checkSaveOf(ids),
+    },
     claims: claimTasks,
     operations: listContributions,
     content: {
@@ -328,7 +374,7 @@ export function createUseCases(
       reconcileWith: (alignments) => reconcile.reconcileWith(alignments),
     },
     signals: {
-      sendTask: (task) => sendSignal.emitOnce(task),
+      sendTask: (task, follows) => sendSignal.emitOnce(task, follows),
       listTasks: () => readSignals.listTasks(),
       noteSaved: (origin, ids) => finishTasks.noteSaved(origin, ids),
       noteAligned: (origin, aligned) =>
@@ -357,7 +403,7 @@ export function createUseCases(
     holdProjectFiles,
     manageInstances,
     manageExternalAgents,
-    manageKeys,
+    manageModelKeys,
     finishTasks,
     sendSignal,
     claimTasks,
@@ -394,14 +440,28 @@ export function atelierFor({
   store,
   sendSignal,
   readSignals,
+  contentChanges,
 }: UseCases): Atelier {
   return {
     getSnapshot: readSnapshot.getSnapshot.bind(readSnapshot),
     getRecord: readContent.getRecord.bind(readContent),
-    upsertRecord: saveRecord.upsertRecord.bind(saveRecord),
-    deleteRecord: saveRecord.deleteRecord.bind(saveRecord),
-    updateInitiative:
-      manageInitiatives.updateInitiative.bind(manageInitiatives),
+    upsertRecord: async (collection, ...rest) => {
+      contentChanges.checkSave([collection]);
+      return saveRecord.upsertRecord(collection, ...rest);
+    },
+    deleteRecord: async (collection, id) => {
+      contentChanges.checkSave([collection]);
+      return saveRecord.deleteRecord(collection, id);
+    },
+    updateInitiative: async (patch) => {
+      if (patch.agentLimitPerDay !== undefined) contentChanges.checkAdmin();
+      contentChanges.checkSave(
+        Object.keys(patch).map((key) =>
+          key === "enabledPhases" ? PHASES : null,
+        ),
+      );
+      return manageInitiatives.updateInitiative(patch);
+    },
     runOperation: runOperation.runOperation.bind(runOperation),
     runExclusive: store.runExclusive.bind(store),
     emitSignal: sendSignal.send.bind(sendSignal),

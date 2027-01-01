@@ -18,5 +18,5 @@
   "signalId": "sig-82729a50",
   "resolutionNote": "Wrote the problem brief on \"Code and domain should align\" with problem statement, affected roles and failure modes, and evidence from the repo (glossary areas vs. code layout, Core leaks of measures/questions/decisions, embedded Playbook shape, and boundary checks). The chain now shows the problem as described and the next gap as discussion.",
   "resolvedAt": "2026-12-29T05:32:41.689Z",
-  "handledBy": "editor"
+  "handledBy": "hyperagentic.editor"
 }

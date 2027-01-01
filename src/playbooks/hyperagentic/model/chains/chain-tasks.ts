@@ -69,7 +69,7 @@ function messageOf(
       const plan = hasPage
         ? "Add them to the plan, and leave its other steps, its title, its intent, its checks, and its measures as they are. Read the plan again right before you save it, because other agents can change it too."
         : "There is no page of the plan. Create one in the phase `plan` with the type `executable-plan`, and write the plan anew. The record can still have the title, the intent, the checks, and the measures of the last plan. Replace all of them, and give the measures new ids, because results that were recorded for an old id would count for the new plan.";
-      return `Plan the work for ${about}. Write the steps that carry out its accepted decisions${chain.models.length > 0 ? ` and its model (${listOf(chain.models.map((p) => p.slug))})` : ""}. Each step needs a new id, a role, what has to be true when it is done, and \`carriesOut: ["${slug}"]\`, because this field makes it part of the chain. ${plan} A plan with risky or larger code changes also needs a step with the role \`reviewer\` after them. ${REVIEW_ORDER_RULE} ${STEP_SIZE_RULE}`;
+      return `Plan the work for ${about}. Write the steps that carry out its accepted decisions${chain.models.length > 0 ? ` and its model (${listOf(chain.models.map((p) => p.slug))})` : ""}. Each step needs a new id, a role, what has to be true when it is done, and \`carriesOut: ["${slug}"]\`, because this field makes it part of the chain. ${plan} A plan with risky or larger code changes also needs a step with the role \`hyperagentic.reviewer\` after them. ${REVIEW_ORDER_RULE} ${STEP_SIZE_RULE}`;
     }
     case "step-not-done": {
       if (!noWork) return null;

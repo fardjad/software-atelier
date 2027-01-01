@@ -35,7 +35,7 @@ import {
 import type { McpServer } from "../../protocol/agents.ts";
 import { getErrorMessage } from "../../shared/errors.ts";
 import { readServers } from "../../shared/mcp-servers.ts";
-import { withoutModelVariables } from "../../shared/model-variables.ts";
+import { withoutKeyVariables } from "../../shared/model-variables.ts";
 import type { SecretStore } from "../secret-store.ts";
 import { readConfigValue } from "./config-value.ts";
 import type { McpConnections, McpEvents } from "./connections.ts";
@@ -103,7 +103,7 @@ export function createMcpConnections(
   } & McpEvents,
 ): McpConnections {
   const { cwd, piDir, store, onChange, onLogin, log } = options;
-  const env = withoutModelVariables(options.env ?? process.env);
+  const env = withoutKeyVariables(options.env ?? process.env);
   const servers = new Map<string, Server>();
   /** They outlive the list of servers, because that is read again on each reload. */
   const logins = new Map<string, Login>();

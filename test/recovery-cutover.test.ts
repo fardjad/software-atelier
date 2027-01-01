@@ -5,12 +5,11 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
+import { commandNameOf } from "../src/model/index.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
-
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { machineFolder } from "./support/allowed-extensions.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import { appOfSam } from "./support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const dirs: string[] = [];
@@ -28,6 +27,7 @@ afterEach(async () => {
  */
 const program = `
 import { startCli } from ${JSON.stringify(join(ROOT, "src", "cli.ts"))};
+import { trialMachine } from ${JSON.stringify(join(ROOT, "scripts", "trial-machine.ts"))};
 import { EMBEDDED_PLAYBOOK_BUNDLES } from ${JSON.stringify(join(ROOT, "src", "playbooks", "index.ts"))};
 
 if (process.argv[2] === "controller") {
@@ -35,7 +35,10 @@ if (process.argv[2] === "controller") {
   console.log(child.exitCode + " " + child.stderr.toString());
   process.exit(0);
 }
-await startCli(Bun.argv.slice(2), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES });
+await startCli(Bun.argv.slice(2), {
+  playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
+  machine: trialMachine(${JSON.stringify(machineFolder)}),
+});
 `;
 
 /** A project whose workspace an earlier version used, and a plan with two steps. */
@@ -55,17 +58,13 @@ async function setup() {
   const dir = join(project, ".atelier");
 
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-    { origin: "browser" },
-  );
+  const useCases = openAsSam(dir, events, { origin: "browser" });
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   const marker = join(dir, ".local", "recovery.json");
   // A new workspace has recovery from the start, and one from before has not.
   expect(existsSync(marker)).toBe(true);
   await rm(marker);
-  const { app } = await createAtelierAppWithExtensions({
+  const { app } = await appOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -177,7 +176,7 @@ async function freePort() {
 }
 
 const answers = (port: number) =>
-  fetch(`http://localhost:${port}/api/initiatives`).then(
+  fetch(`http://localhost:${port}/api/web-app`).then(
     (r) => r.ok,
     () => false,
   );
@@ -196,15 +195,15 @@ describe.skipIf(process.platform === "win32")("the handoff", () => {
     expect(implementing.tasks).toHaveLength(2);
     const listener = t.start([
       ...["listen", "--agent", "waiting", "--initiative", "a"],
-      ...["--role", "researcher"],
+      ...["--role", "hyperagentic.researcher"],
     ]);
     await until(async () =>
       (await t.useCases.manageExternalAgents.listExternalAgents()).some(
-        (a) => a.id === "waiting",
+        (a) => commandNameOf(a.id) === "waiting",
       ),
     );
     const message = await t.useCases.claimTasks.startMessage("Look", 60_000, {
-      agent: "implementer",
+      agent: "hyperagentic.implementer",
       instance: "instance-1",
     });
 
@@ -262,7 +261,7 @@ describe.skipIf(process.platform === "win32")("the handoff", () => {
     const web = t.start(["serve", "--port", String(port)], ["--watch"]);
     const listener = t.start([
       ...["listen", "--agent", "waiting", "--initiative", "a"],
-      ...["--role", "researcher"],
+      ...["--role", "hyperagentic.researcher"],
     ]);
     // Of another workspace, so it does not matter.
     const elsewhere = t.start([
@@ -272,7 +271,7 @@ describe.skipIf(process.platform === "win32")("the handoff", () => {
     await until(() => answers(port));
     await until(async () =>
       (await t.useCases.manageExternalAgents.listExternalAgents()).some(
-        (a) => a.id === "waiting",
+        (a) => commandNameOf(a.id) === "waiting",
       ),
     );
 

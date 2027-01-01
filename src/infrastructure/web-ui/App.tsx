@@ -19,6 +19,7 @@ import {
   Sparkles,
   SquareDashedMousePointer,
   Sun,
+  User,
   X,
 } from "lucide-react";
 import {
@@ -42,12 +43,17 @@ import {
   suggestIteration,
   type ValidationReport,
 } from "../../model/index.ts";
+import type { PersonHere } from "../protocol/access.ts";
+import { ACCESS_PAGE } from "../protocol/access.ts";
 import {
   findPage,
   type NavigationState,
   type PhaseViewTarget,
   resolveNavigationState,
 } from "../shared/navigation.ts";
+import { mayDo } from "./access/may-do.ts";
+import { PeopleHere } from "./access/PeopleHere.tsx";
+import { refreshSession, useMe } from "./access/session.ts";
 import { AgentChoice, WithAgentChoice } from "./agents/AgentChoice.tsx";
 import { AgentsView } from "./agents/AgentsView.tsx";
 import {
@@ -99,9 +105,11 @@ import {
 import { CommentItem } from "./signals/CommentItem.tsx";
 import { CommentThread, threadsOf } from "./signals/CommentThread.tsx";
 import { InboxItem } from "./signals/InboxItem.tsx";
+import { isFromOthers, OtherComments } from "./signals/OtherComments.tsx";
 import { RegionCommentOverlay } from "./signals/RegionCommentOverlay.tsx";
 import { SelfDevInspector } from "./signals/SelfDevInspector.tsx";
 import { TextSelectionCommenter } from "./signals/TextSelectionCommenter.tsx";
+import { onlyWaitsForSender, WaitingWork } from "./signals/WaitingWork.tsx";
 import { openSocket } from "./socket.ts";
 import { usePersistedState } from "./ui-storage.ts";
 import { CloseIterationDialog } from "./workspace/CloseIterationDialog.tsx";
@@ -145,6 +153,7 @@ function scrollToAnchor(anchor: string | undefined): void {
 }
 
 export function App() {
+  const me = useMe();
   const [snapshot, setSnapshot] = useState<ClientSnapshot | null>(null);
   const [commentAgent, setCommentAgent] = useState("");
   const [versionsDiffer, setVersionsDiffer] = useState<VersionsDiffer | null>(
@@ -389,6 +398,8 @@ export function App() {
     }
   }, []);
 
+  const [people, setPeople] = useState<readonly PersonHere[]>([]);
+
   const refreshValidation = useCallback(async () => {
     setValidating(true);
     try {
@@ -411,7 +422,13 @@ export function App() {
       const event = JSON.parse(data) as {
         readonly type: string;
         readonly clientVersion?: string | null;
+        readonly people?: readonly PersonHere[];
       };
+      if (event.people) setPeople(event.people);
+      if (event.type === "people-changed") return;
+      if (event.type === "access-changed") {
+        void refreshSession().catch(() => {});
+      }
       if (event.type === "hmr-reload") {
         window.location.reload();
         return;
@@ -624,6 +641,8 @@ export function App() {
   }
 
   const readOnly = isStaticReadOnlyMode();
+  const canWrite = mayDo("write");
+  const canComment = mayDo("comment");
   const enabledPhases = snapshot.initiative.enabledPhases;
   const playbookViews = resolvePlaybookViews(snapshot.playbook.id);
 
@@ -635,13 +654,18 @@ export function App() {
   );
   const selfDevComments = snapshot.comments.filter(isSelfDevComment);
   const queuedWorkspaceComments = workspaceComments.filter(
-    (c) => c.status === "queued" && c.author === "human",
+    (c) =>
+      c.status === "queued" &&
+      c.author === "human" &&
+      !isFromOthers(snapshot, c),
   );
   const queuedCount = queuedWorkspaceComments.length;
   const unreadInbox = snapshot.inbox.filter((i) => !i.read).length;
 
   const activeSignals = snapshot.signals.filter(
-    (s) => s.status === "ready" || s.status === "claimed",
+    (s) =>
+      s.status === "claimed" ||
+      (s.status === "ready" && !onlyWaitsForSender(s)),
   );
   const latestDoneSignal =
     [...snapshot.signals]
@@ -690,7 +714,7 @@ export function App() {
   const settledCount = suggestIteration(snapshot, {}).length;
   const toReconcile = driftToReconcile(snapshot.drift);
   const closeProps =
-    !readOnly && settledCount + snapshot.addablePages.length > 0
+    canWrite && settledCount + snapshot.addablePages.length > 0
       ? { onCloseIteration: () => setClosingIteration(true) }
       : {};
 
@@ -1010,6 +1034,7 @@ export function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <PeopleHere people={people} />
             <button
               type="button"
               onClick={() => {
@@ -1198,6 +1223,7 @@ export function App() {
           : {})}
         onCancelled={() => void load()}
       />
+      <WaitingWork snapshot={snapshot} onChanged={() => void load()} />
 
       {/* Main 3-Pane Resizable Workspace */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -1387,6 +1413,20 @@ export function App() {
             className="at-border-subtle shrink-0 border-t p-2.5"
             data-atelier-component="sidebar-footer"
           >
+            {me && (
+              <a
+                href={ACCESS_PAGE}
+                title={`Keys and people. You are signed in as ${me.name}`}
+                className={`at-btn-secondary mb-1.5 flex items-center gap-1.5 py-1.5 text-xs font-semibold ${
+                  sidebarCollapsed ? "justify-center px-1" : "px-2.5"
+                }`}
+              >
+                <User className="h-3.5 w-3.5 shrink-0" />
+                {!sidebarCollapsed && (
+                  <span className="truncate">{me.name}</span>
+                )}
+              </a>
+            )}
             <div
               className={`flex items-center gap-1.5 ${sidebarCollapsed ? "flex-col" : ""}`}
             >
@@ -1920,7 +1960,7 @@ export function App() {
                   className="min-h-0 flex-1 overflow-y-auto p-4"
                   data-atelier-component="comment-composer"
                 >
-                  {!readOnly && (
+                  {canComment && (
                     <>
                       <div
                         className="flex items-center justify-between gap-2 border px-2.5 py-1.5 text-xs"
@@ -2000,6 +2040,12 @@ export function App() {
                           auto={{ action: "comment" }}
                         />
                       </div>
+                      {!mayDo("send-work") && (
+                        <p className="at-text-support mt-2 text-xs">
+                          An agent gets it once somebody sends it who may send
+                          work.
+                        </p>
+                      )}
                       <div className="mt-2 flex items-center justify-end gap-2">
                         <button
                           type="button"
@@ -2007,22 +2053,24 @@ export function App() {
                           onClick={() => void submitComment(false)}
                           className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
                         >
-                          Add to queue
+                          {mayDo("send-work") ? "Add to queue" : "Add comment"}
                         </button>
-                        <button
-                          type="button"
-                          disabled={!commentBody.trim()}
-                          onClick={() => void submitComment(true)}
-                          className="at-btn-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
-                        >
-                          Send now
-                        </button>
+                        {mayDo("send-work") && (
+                          <button
+                            type="button"
+                            disabled={!commentBody.trim()}
+                            onClick={() => void submitComment(true)}
+                            className="at-btn-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+                          >
+                            Send now
+                          </button>
+                        )}
                       </div>
                     </>
                   )}
 
                   {workspaceComments.length > 0 && (
-                    <div className="at-border-subtle mt-4 space-y-2 border-t pt-3">
+                    <div className="at-border-subtle mt-4 space-y-2 border-t pt-3 first:mt-0 first:border-t-0 first:pt-0">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1">
                           {(["active", "resolved", "all"] as const).map(
@@ -2042,21 +2090,27 @@ export function App() {
                             ),
                           )}
                         </div>
-                        {!readOnly && queuedWorkspaceComments.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void sendQueuedComments("workspace").then(() =>
-                                load(),
-                              )
-                            }
-                            className="at-btn-primary inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold"
-                          >
-                            <Send className="h-3 w-3" />
-                            Send queue ({queuedWorkspaceComments.length})
-                          </button>
-                        )}
+                        {mayDo("send-work") &&
+                          queuedWorkspaceComments.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void sendQueuedComments("workspace").then(() =>
+                                  load(),
+                                )
+                              }
+                              className="at-btn-primary inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-[10px] font-semibold"
+                            >
+                              <Send className="h-3 w-3" />
+                              Send queue ({queuedWorkspaceComments.length})
+                            </button>
+                          )}
                       </div>
+                      <OtherComments
+                        snapshot={snapshot}
+                        comments={workspaceComments}
+                        target="workspace"
+                      />
 
                       <div className="flex items-center gap-1.5">
                         <input
@@ -2094,7 +2148,7 @@ export function App() {
                               key={thread[0]?.id}
                               comments={thread}
                               snapshot={snapshot}
-                              readOnly={readOnly}
+                              readOnly={!canComment}
                             >
                               {(c) => (
                                 <CommentItem
@@ -2112,7 +2166,7 @@ export function App() {
                                   }
                                   onHover={setHoveredCommentId}
                                   onLocate={locateCommentOnPage}
-                                  readOnly={readOnly}
+                                  readOnly={!canComment}
                                   snapshot={snapshot}
                                   onOpenView={openView}
                                 />
@@ -2160,16 +2214,18 @@ export function App() {
                                 Mark all read
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void clearInbox().then(() => load())
-                              }
-                              className="text-[11px] font-medium hover:underline"
-                              style={{ color: "var(--danger-text)" }}
-                            >
-                              Clear all
-                            </button>
+                            {canWrite && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void clearInbox().then(() => load())
+                                }
+                                className="text-[11px] font-medium hover:underline"
+                                style={{ color: "var(--danger-text)" }}
+                              >
+                                Clear all
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -2214,7 +2270,7 @@ export function App() {
                               key={item.id}
                               item={item}
                               snapshot={snapshot}
-                              readOnly={readOnly}
+                              readOnly={!canWrite}
                               onOpenView={openView}
                               onOpenPage={(slug, anchor) =>
                                 navigate(
@@ -2270,7 +2326,7 @@ export function App() {
 
       <TextSelectionCommenter
         disabled={
-          readOnly ||
+          !canComment ||
           regionCaptureOpen ||
           uiFrozen ||
           newInitiativeOpen ||
@@ -2425,7 +2481,7 @@ export function App() {
                   />
                   Check again
                 </button>
-                {!readOnly && activeValidation.issues.length > 0 && (
+                {mayDo("send-work") && activeValidation.issues.length > 0 && (
                   <WithAgentChoice
                     snapshot={snapshot}
                     auto={{ action: "update-page" }}

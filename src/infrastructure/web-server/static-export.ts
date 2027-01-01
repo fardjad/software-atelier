@@ -1,63 +1,52 @@
-import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { buildClient } from "../adapters/build-client.ts";
+import type { Signal } from "../../model/index.ts";
 import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
-import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
-import { buildStandaloneExtensions } from "../adapters/extensions/standalone-extension-builder.ts";
-import { discoverWorkspaceExtensions } from "../adapters/extensions/workspace-extensions.ts";
-import { hasClient, prebuiltAssetsDir } from "../adapters/prebuilt-client.ts";
+import { buildExtensions } from "../adapters/extensions/browser-bundle.ts";
 import type { ExportedFile } from "../protocol/export.ts";
 import type { UseCases } from "../shared/atelier.ts";
+import {
+  type ExtensionApprovals,
+  extensionApprovals,
+} from "../shared/extension-approvals.ts";
+import { clientFiles } from "./client-assets.ts";
 
 type Files = Partial<Record<ExportedFile, string>>;
 
 /**
- * The files of the browser, with the code of the extensions. It fails if that cannot be built,
- * because the website would then miss parts without saying so.
+ * The files of the browser, with the code of the extensions that somebody allowed. It fails if
+ * that cannot be built, because the website would then miss parts without saying so.
  */
-async function buildAssets(workspaceDir: string): Promise<Files> {
-  const files: Files = {};
-  const embedded = getEmbeddedAssets();
-  if (embedded) {
-    const text = (content: string | Blob) => new Response(content).text();
-    files["assets/client.js"] = await text(embedded.clientJs);
-    files["assets/client.js.map"] = await text(embedded.clientSourceMap);
-    files["assets/styles.css"] = await text(embedded.stylesCss);
-    const extensions = await buildStandaloneExtensions({
-      workspaceDir,
-      tailwindThemeCss: embedded.tailwindThemeCss,
-      tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
-      production: true,
-    });
-    if (extensions?.js) files["assets/extensions.js"] = extensions.js;
-    if (extensions?.css) files["assets/extensions.css"] = extensions.css;
-    return files;
-  }
-
-  const copyFrom = async (dir: string) => {
-    for (const name of ["client.js", "client.js.map", "styles.css"] as const) {
-      const path = join(dir, name);
-      if (existsSync(path))
-        files[`assets/${name}`] = await Bun.file(path).text();
-    }
+async function buildAssets(
+  workspaceDir: string,
+  approvals: ExtensionApprovals,
+): Promise<Files> {
+  const own = await clientFiles(true);
+  const extensions = await buildExtensions({
+    workspaceDir,
+    approvals,
+    clientJs: own["client.js"] ?? "",
+    production: true,
+  });
+  return {
+    ...Object.fromEntries(
+      Object.entries(own).map(([name, text]) => [`assets/${name}`, text]),
+    ),
+    ...(extensions && {
+      "assets/extensions.js": extensions.js,
+      "assets/extensions.css": extensions.css,
+    }),
   };
-  const { clientModules } = discoverWorkspaceExtensions(workspaceDir);
-  if (clientModules.length === 0 && hasClient(prebuiltAssetsDir)) {
-    await copyFrom(prebuiltAssetsDir);
-  } else {
-    const dir = await mkdtemp(join(tmpdir(), "atelier-export-"));
-    try {
-      await buildClient({ workspaceDir, outDir: dir, production: true });
-      await copyFrom(dir);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  }
-  // The code of the extensions is in client.js then.
-  return files;
 }
+
+/**
+ * Names on pages, records, and comments are in the files that people share anyway. Who sent and did
+ * a task is only on this machine, so it does not go out.
+ */
+const withoutPeople = (signal: Signal): Signal => ({
+  ...signal,
+  tasks: signal.tasks.map(
+    ({ sender: _sent, claimedBy: _has, finishedBy: _did, ...task }) => task,
+  ),
+});
 
 /**
  * The files of a website that shows the initiative and cannot change it. It writes only to a
@@ -66,15 +55,22 @@ async function buildAssets(workspaceDir: string): Promise<Files> {
 export async function buildStaticSite(options: {
   readonly useCases: UseCases;
   readonly workspaceDir: string;
+  /** What is allowed on this machine, unless the web app was started with something else. */
+  readonly approvals?: ExtensionApprovals;
 }): Promise<Files> {
-  const { useCases, workspaceDir } = options;
+  const {
+    useCases,
+    workspaceDir,
+    approvals = extensionApprovals(workspaceDir),
+  } = options;
   const live = await useCases.readSnapshot.getSnapshot();
-  const { validation } = live;
+  const { validation, signals } = live;
   const issues = validation.issues.filter(
     (issue) => issue.foundBy !== "core" || issue.code !== "unfinished-change",
   );
   const snapshot = {
     ...live,
+    signals: signals.map(withoutPeople),
     validation: {
       ...validation,
       issues,
@@ -85,7 +81,7 @@ export async function buildStaticSite(options: {
       },
     },
   };
-  const files = await buildAssets(workspaceDir);
+  const files = await buildAssets(workspaceDir, approvals);
   const data = JSON.stringify({
     readOnly: true,
     snapshot,

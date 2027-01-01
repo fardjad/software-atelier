@@ -12,11 +12,15 @@ import {
   findWebApp,
   webAppAddressFile,
 } from "../src/infrastructure/shared/web-app.ts";
-import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { bindWebApp } from "../src/infrastructure/web-server/web-app-registration.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { until } from "./support/agent-harness.ts";
+import {
+  allowExtensions,
+  machineFolder,
+} from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { startWebAppOfSam } from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -41,7 +45,7 @@ async function prepareWebApp(workspaceDir: string, playbookId?: string) {
     ...(playbookId ? { playbookId } : {}),
   });
   const open = async () => {
-    const web = await startAtelierServer({
+    const web = await startWebAppOfSam({
       workspaceDir,
       events,
       useCases,
@@ -110,7 +114,7 @@ test("reserves one web app per workspace and ignores old or copied addresses", a
   });
 });
 
-test("reports changes to an extension, its imported package, and the extension list", async () => {
+test("reports changes to an extension and its imported package", async () => {
   const dir = await temporaryFolder();
   const extension = join(dir, "extensions", "extension-a");
   const entry = join(extension, "server.js");
@@ -129,8 +133,9 @@ test("reports changes to an extension, its imported package, and the extension l
     '{"name":"example-package","main":"index.js"}',
   );
   await Bun.write(dependency, 'export const value = "old";');
+  await allowExtensions(dir);
   const { open, initiative } = await prepareWebApp(dir);
-  const { server } = await open();
+  const { server, fetch } = await open();
   const status = async () => (await findWebApp(dir))?.code;
   const caller = captureAtelierCode();
   expect(await status()).toMatchObject({ changed: false });
@@ -149,11 +154,13 @@ test("reports changes to an extension, its imported package, and the extension l
     changedPackage && compareWebAppCode(changedPackage, caller).older,
   ).toBe("web-app");
   await Bun.write(dependency, 'export const value = "old";');
-  // Without server code, everything of an extension is read again while the web app runs.
+  // One that nobody allowed yet is no code of the web app.
   const another = join(dir, "extensions", "another-extension");
   await Bun.write(join(another, "playbook.yaml"), "name: Another");
   expect(await status()).toMatchObject({ changed: false });
   await Bun.write(join(another, "server.js"), "export const operations = [];");
+  expect(await status()).toMatchObject({ changed: false });
+  await rm(entry);
   expect(await status()).toMatchObject({ changed: true });
 });
 
@@ -201,6 +208,7 @@ test.each([
   }
   const path = join(extension, file);
   if (before !== undefined) await Bun.write(path, before);
+  await allowExtensions(dir);
   const { open } = await prepareWebApp(dir);
   await open();
   const changed = async () => (await findWebApp(dir))?.code.changed;
@@ -223,8 +231,13 @@ test("runCli tracks a supplied Playbook dependency and its entry script", async 
     'export const bundle = { manifest: { id: "sample", name: "Sample", description: "", version: "1.0.0", phases: [], templates: [] } };';
   const launch = `
     import { runCli } from ${JSON.stringify(join(import.meta.dir, "../src/cli.ts"))};
+    import { trialMachine } from ${JSON.stringify(join(import.meta.dir, "../scripts/trial-machine.ts"))};
     import { bundle } from "./playbook.ts";
-    await runCli(["serve", "--workspace", ${JSON.stringify(dir)}, "--port", "0"], { playbooks: [bundle] });
+    await runCli(["serve", "--workspace", ${JSON.stringify(dir)}, "--port", "0"], {
+      playbooks: [bundle],
+      // Otherwise it would make keys in the account of whoever runs the test, and open their browser.
+      machine: trialMachine(${JSON.stringify(machineFolder)}),
+    });
   `;
   await Bun.write(dependency, playbook);
   await Bun.write(entry, launch);
@@ -276,7 +289,7 @@ test("an open web app reads the current declarative phases and templates", async
   ).text();
   await Bun.write(manifest, yaml);
   const { initiative, open } = await prepareWebApp(dir, "meeting-notes");
-  const { server } = await open();
+  const { server, fetch } = await open();
   const base = `${server.url.origin}/api/initiatives/${initiative.id}/playbooks/meeting-notes`;
   const read = async (route: string) => {
     const response = await fetch(`${base}/${route}`);

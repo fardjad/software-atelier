@@ -1,6 +1,8 @@
 import {
+  authoredBy,
   type Initiative,
   type InitiativeSummary,
+  localNameOf,
   normalizeEnabledPhases,
   type PhaseId,
 } from "../../../model/index.ts";
@@ -31,17 +33,29 @@ export class ManageInitiatives {
     this.#lifecycle = ports.lifecycle;
   }
 
-  listInitiatives(): Promise<readonly InitiativeSummary[]> {
-    return this.#store.listInitiatives();
+  /** Those that are there for whoever asks. */
+  async listInitiatives(): Promise<readonly InitiativeSummary[]> {
+    return this.reachable(await this.#store.listInitiatives());
   }
 
-  listRefusedInitiatives(): Promise<readonly RefusedInitiative[]> {
-    return this.#store.listRefusedInitiatives();
+  reachable(
+    initiatives: readonly InitiativeSummary[],
+  ): readonly InitiativeSummary[] {
+    return initiatives.filter((i) => this.#host.reaches(localNameOf(i)));
+  }
+
+  reachesAll(): boolean {
+    return this.#host.reachesAll();
+  }
+
+  /** Nobody knows whose they are, so only those who may see everything see them. */
+  async listRefusedInitiatives(): Promise<readonly RefusedInitiative[]> {
+    return this.#host.reachesAll() ? this.#store.listRefusedInitiatives() : [];
   }
 
   /** Null if the workspace has no initiative. */
   getOpenInitiativeId(): Promise<string | null> {
-    return this.#store.getOpenInitiativeId();
+    return this.#store.getOpenInitiativeId(this.#host.person());
   }
 
   /** Null if it is not here, for example because of another branch. */
@@ -72,33 +86,40 @@ export class ManageInitiatives {
     const title = input.title.trim();
     if (!title) throw new Error("The initiative needs a title.");
     return this.#store.runExclusive(async () => {
-      const [first] = input.onlyFirst ? await this.listInitiatives() : [];
+      const [first] = input.onlyFirst
+        ? await this.#store.listInitiatives()
+        : [];
       if (first) throw new WorkspaceNotEmptyError(first);
       const playbookId = input.playbookId ?? this.#playbooks.newPlaybookId();
+      const actor = this.#host.actor();
       const initiative = await this.#store.createInitiative({
         title,
+        ...(actor ? { actor } : {}),
         goal: input.goal ?? "",
         ...(playbookId ? { playbookId } : {}),
         ...(input.id ? { id: input.id } : {}),
       });
-      this.#host.notify("workspace-updated");
+      this.#host.notify("workspace-updated", `Created "${title}"`);
       return initiative;
     });
   }
 
   async openInitiative(id: string): Promise<Initiative> {
     return this.#store.runExclusive(async () => {
-      await this.#store.openInitiative(id);
+      await this.#store.openInitiative(id, this.#host.person());
       this.#host.notify("workspace-updated");
-      return this.#store.getInitiative();
+      // Another one can be open for everybody else.
+      return this.#store.runInInitiative(id, () => this.#store.getInitiative());
     });
   }
 
   async deleteInitiative(id: string): Promise<void> {
     return this.#store.runExclusive(async () => {
+      const all = await this.#store.listInitiatives();
+      const title = all.find((i) => i.id === id)?.title ?? id;
       await this.#store.deleteInitiative(id);
       await this.#lifecycle.refreshStored();
-      this.#host.notify("workspace-updated");
+      this.#host.notify("workspace-updated", `Deleted "${title}"`);
     });
   }
 
@@ -134,9 +155,13 @@ export class ManageInitiatives {
         ...(patch.goal !== undefined ? { goal: patch.goal } : {}),
         enabledPhases: nextEnabled,
         updatedAt: new Date().toISOString(),
+        ...authoredBy(this.#host.actor(), initiative),
       };
       await this.#store.saveInitiative(updated);
-      this.#host.notify("workspace-updated");
+      this.#host.notify(
+        "workspace-updated",
+        `Changed the settings of "${updated.title}"`,
+      );
       return updated;
     });
   }

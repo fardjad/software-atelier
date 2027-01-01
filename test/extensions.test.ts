@@ -3,15 +3,18 @@ import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { registerExtensionPlaybooks } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
 import {
-  loadWorkspaceExtensions,
-  registerExtensionPlaybooks,
-} from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { createTestUseCases } from "./support/atelier.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+  allowExtensions,
+  loadExtensions,
+  testProgram,
+} from "./support/allowed-extensions.ts";
+import { openAsSam } from "./support/signed-in.ts";
+import {
+  closeWebApps,
+  startWebAppOfSam,
+  webAppFor,
+} from "./support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -53,14 +56,8 @@ async function workspace(extensions: Readonly<Record<string, string>>) {
 
 async function open(dir: string) {
   const events = new InMemoryEventBus();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    events,
-  );
-  registerExtensionPlaybooks(
-    useCases.loadPlaybooks,
-    await loadWorkspaceExtensions(dir),
-  );
+  const useCases = openAsSam(dir, events);
+  registerExtensionPlaybooks(useCases.loadPlaybooks, await loadExtensions(dir));
   return { useCases, events };
 }
 
@@ -68,7 +65,7 @@ async function cli(dir: string, ...args: readonly string[]) {
   await webAppFor(dir);
   const proc = Bun.spawn(
     [
-      ...[process.execPath, "src/bin.ts", ...args],
+      ...[process.execPath, ...testProgram(...args)],
       ...["--format", "json", "--workspace", dir],
     ],
     { stdout: "pipe", stderr: "pipe" },
@@ -140,7 +137,7 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
 
   await rm(join(dir, "extensions", "rfc"), { recursive: true });
   const { useCases, events } = await open(dir);
-  const { server, close } = await startAtelierServer({
+  const { server, close, fetch } = await startWebAppOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -190,10 +187,11 @@ test("a running listener continues once a broken extension is fixed", async () =
   await useCases.comments.sendQueuedComments();
 
   await Bun.write(helper, "export const playbookBundle = ;");
+  await allowExtensions(dir);
   /** Starts the program, and lets the test wait for what it says. */
   const start = (...args: readonly string[]) => {
     const child = Bun.spawn(
-      [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
+      [process.execPath, ...testProgram(...args, "--workspace", dir)],
       { stdout: "pipe", stderr: "pipe" },
     );
     cleanups.push(async () => {
@@ -240,6 +238,7 @@ test("a running listener continues once a broken extension is fixed", async () =
   web.kill();
   await web.exited;
   await listener.waitFor("err", "Waiting for the web app");
+  await allowExtensions(dir);
   await serve();
 
   expect(await listener.child.exited).toBe(0);

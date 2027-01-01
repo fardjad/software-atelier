@@ -31,5 +31,5 @@
   "signalId": "sig-34c101c4",
   "resolutionNote": "I corrected [Code and domain should align](/initiatives/software-atelier/pages/code-and-domain-should-align): it now treats `model`, `application`, and `infrastructure` as the right top level, and describes the missing areas, use cases with ports, deep modules, clean layers, and Playbook layout. Your comment quotes the sentence I replaced, so Atelier no longer finds that text on the page.",
   "resolvedAt": "2026-12-29T05:50:51.483Z",
-  "handledBy": "architect"
+  "handledBy": "hyperagentic.architect"
 }

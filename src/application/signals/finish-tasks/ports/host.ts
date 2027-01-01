@@ -1,7 +1,8 @@
 import type { PlaybookBundle } from "../../../../model/index.ts";
 
 export interface FinishHost {
-  notify(reason: string): void;
+  /** `happened` says what somebody did, for the list of who changed what. */
+  notify(reason: string, happened?: string): void;
   inInitiative<T>(id: string, fn: () => Promise<T>): Promise<T>;
   /** What the Playbook of the current initiative adds to tasks, or null if it is not loaded. */
   currentPlaybook(): Promise<Pick<

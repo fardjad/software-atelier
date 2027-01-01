@@ -11,6 +11,8 @@ export interface FinishRouting {
       readonly external?: string;
       readonly away?: string;
     }>;
+    /** Whether the agent that asked may not get what somebody else replied. */
+    refusesAnswer(signal: Signal, task: Task): boolean;
     /** Why a task can never start, or null if it can. */
     unreachable(signal: Signal, task: Task): Promise<string | null>;
   }>;

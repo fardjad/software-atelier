@@ -36,11 +36,12 @@ The program contains everything that built-in agents need, and starts a copy of 
 | `--format json`     | Print JSON instead of text, for a script. See [Output](#output)                                                                  |
 | `--no-limit`        | Print a list completely                                                                                                          |
 | `--from <n>`        | Start a list at this entry                                                                                                       |
+| `--agent <name>`    | Say which agent runs the command, for example `claude-code`. Atelier shows this name next to yours, as not checked               |
 | `--help`, `-h`      | List all commands. After the id of a Playbook or an extension, list what it adds                                                 |
 | `--skill`           | Print the instructions for agents. With `--workspace`, those of its Playbooks and extensions are included                        |
 | `--version`, `-V`   | Print the version                                                                                                                |
 
-Commands that do not belong to one initiative refuse `--initiative`: `serve`, `init`, `initiative list`, `initiative create`, `initiative open`, and `playbook list`. `finish` and `signal renew` refuse it as well, because the claim says which initiative it is.
+Commands that do not belong to one initiative refuse `--initiative`: `serve` without `--export`, `init`, `initiative list`, `initiative create`, `initiative open`, `playbook list`, and the `auth` commands. `finish` and `signal renew` refuse it as well, because the claim says which initiative it is.
 
 An unknown command fails and points to `atelier --help` and `atelier --skill`.
 
@@ -50,7 +51,9 @@ If the data of the workspace is older than Atelier, every command that opens it 
 
 Commands, including `listen` and `export`, work through the web app of their workspace. Start it with `atelier serve`, and leave it running. A command finds it by itself, also on another port than 4173, and only uses the one of its own workspace. A Git worktree or a second clone has a workspace of its own, so it needs its own web app.
 
-These work without it: `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of the commands of Atelier. `controller` and `listen` wait for the web app.
+These work without it: `serve`, `drift --without-web-app`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of the commands of Atelier. `controller` and `listen` wait for the web app.
+
+A command never runs the code of extensions itself. The web app does, once you [allowed](../how-to/extend-atelier.md#allow-an-extension) them in the browser. So `init` then takes only a Playbook that comes with Atelier or has a `playbook.yaml`. With any other, start the web app first.
 
 Apart from `listen`, which [waits](#browser-and-signals), a command stops, and changes nothing, in these cases:
 
@@ -59,7 +62,7 @@ Apart from `listen`, which [waits](#browser-and-signals), a command stops, and c
 
 If the connection breaks while a command runs, it says that it does not know whether it saved. Read what it was about before you run it again.
 
-A command reads a file that `--json` names itself, relative to its own folder. Operations of extensions run in the web app, with its folder, environment, and terminal. If the web app could not load an extension, each command says which one and why.
+A command reads a file that `--json` names itself, relative to its own folder. Operations of extensions run in the web app, with its folder, environment, and terminal. If the web app could not load an extension, or one waits until you allow it, each command says which one and why.
 
 A command connects to the web app directly, also if `HTTP_PROXY` is set. See [Let `atelier` through a sandbox](../how-to/run-agents.md#let-atelier-through-a-sandbox) for agents that cannot connect.
 
@@ -91,27 +94,42 @@ These work with every Playbook.
 
 ### Browser and signals
 
-| Command                      | What it does                                                                                                                                    | Options                                                                                                |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `serve`                      | Start the web app                                                                                                                               | `--port`, `--self-dev`                                                                                 |
-| `listen`                     | Wait for signals of an initiative, claim them, and print them as JSON                                                                           | `--agent`, `--initiative`, `--name`, `--role`, `--target workspace\|self-dev`, `--once`, `--claim-for` |
-| `finish <task-id>...`        | Save the result of one or more tasks                                                                                                            | `--claim`, `--as done\|failed\|skipped`, `--summary`, `--next`, `--check`, `--about`, `--waits-for`    |
-| `signal finish <signal-id>`  | Mark everything that is left in a signal as done                                                                                                | `--summary`, `--claim`                                                                                 |
-| `signal renew <signal-id>`   | Extend a claim, also one that ran out if no other agent has the work yet                                                                        | `--claim`, `--claim-for`                                                                               |
-| `signal release <signal-id>` | Give a claimed signal back, so that another agent can take it                                                                                   | `--claim`                                                                                              |
-| `result list [<origin-id>]`  | Print one line for each task origin, such as a plan step. With one, only those that it depends on, that depend on it, or that somebody works on |                                                                                                        |
-| `result get <origin-id>`     | Print what came of a task origin, such as a plan step, or what it changed                                                                       | `--changes`, `--file`                                                                                  |
+| Command                      | What it does                                                                                                                                    | Options                                                                                                                                    |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `serve`                      | Start the web app                                                                                                                               | `--port`, `--bootstrap-token`, `--new-signing-key`, `--public-address`, `--listen-address`, `--export`, `--allow-extensions`, `--self-dev` |
+| `listen`                     | Wait for signals of an initiative, claim them, and print them as JSON                                                                           | `--agent`, `--initiative`, `--name`, `--role`, `--target workspace\|self-dev`, `--once`, `--claim-for`                                     |
+| `finish <task-id>...`        | Save the result of one or more tasks                                                                                                            | `--claim`, `--as done\|failed\|skipped`, `--summary`, `--next`, `--check`, `--about`, `--waits-for`                                        |
+| `signal finish <signal-id>`  | Mark everything that is left in a signal as done                                                                                                | `--summary`, `--claim`                                                                                                                     |
+| `signal renew <signal-id>`   | Extend a claim, also one that ran out if no other agent has the work yet                                                                        | `--claim`, `--claim-for`                                                                                                                   |
+| `signal release <signal-id>` | Give a claimed signal back, so that another agent can take it                                                                                   | `--claim`                                                                                                                                  |
+| `result list [<origin-id>]`  | Print one line for each task origin, such as a plan step. With one, only those that it depends on, that depend on it, or that somebody works on |                                                                                                                                            |
+| `result get <origin-id>`     | Print what came of a task origin, such as a plan step, or what it changed                                                                       | `--changes`, `--file`                                                                                                                      |
 
-`serve` is for local use only. It has no login, listens on `127.0.0.1`, and rejects requests from other websites. See [Local use only](../../../SECURITY.md#local-use-only). With `--self-dev`, it builds the browser code from the source of Atelier, and saving a file under `src/` rebuilds it and reloads open tabs.
+`serve` listens on `127.0.0.1` and `[::1]`, and refuses requests from other websites. Everybody signs in. See [Sign in](../how-to/sign-in.md). With `--self-dev`, it builds the browser code from the source of Atelier, and saving a file under `src/` rebuilds it and reloads open tabs.
 
-`serve` prints its browser address. Without `--port`, it tries port 4173, then the next available port. With `--port`, it fails if the requested port is taken. Only one web app can serve a workspace at a time.
+The first time, `serve` prints a link that signs you in as an admin. It works once, in the next 10 minutes. If it does not run in a terminal, for example because an agent started it, it opens the link in your browser and does not print it. Later it gives no link, because your browser is signed in.
+
+- `--bootstrap-token` gives a new link, for example if you lost the key of your browser.
+- `--new-signing-key` makes a new signing key if the old one is lost. All keys in every workspace of your user end. It only works in a terminal.
+
+`serve` prints its browser address. Without `--port`, it tries port 4173, then the next port that is free on both addresses. With `--port`, it fails if the requested port is taken. Only one web app can serve a workspace at a time.
+
+- `--public-address <address>` is where a proxy makes the web app available to other machines. It starts with `https://` and has no path. Atelier then accepts requests to it, and uses it in every link. The port is 4173 unless you give another one.
+- `--listen-address <ip>` is one more address to listen on, for a proxy on another machine. It only works together with `--public-address`.
+
+See [Reach Atelier from other machines](../how-to/reach-atelier-from-other-machines.md).
+
+`serve --export <dir>` starts no web app. It writes the [website of an initiative](../how-to/export-static-site.md) to the folder and stops, without a key. It takes `--initiative`. If the workspace has an extension that nobody allowed on this machine, it stops and names it. `--allow-extensions` runs all of them for this export, and saves no answer.
+
+`serve` needs a home folder for your user, where Atelier keeps what you allowed. In a container whose user the system does not know, it stops and says so. `init`, `serve --export`, and `drift --without-web-app` also work there.
 
 `listen` has these options:
 
 - `--agent` says who listens, for example `claude-code`. The id has lowercase letters, digits, dots, and hyphens, and it cannot be the name of a role.
 - `--initiative` is the initiative whose work the agent gets. If it is not here, because the workspace is still empty or you switched to another branch, the listener says so and waits for it.
 - `--name` is what the browser shows. Without it, that is the id.
-- `--role` is a role that the agent takes, such as `reviewer`. Repeat it for several. Without it, the agent takes all of them.
+- `--role` is a role that the agent takes, such as `hyperagentic.reviewer`. `atelier role list` shows the ids. Repeat it for several. Without it, the agent takes all of them.
+- `--shared` lets other people send the agent work by choosing it. Without it, only you can. If you change this in the web app, your choice there counts until the command says something else than before.
 - `--once` ends the command after one signal.
 - `--claim-for` sets how many minutes a claim lasts. Without it, that is 30. When a claim runs out, the work is offered again.
 
@@ -121,7 +139,7 @@ The listener asks the web app for work, and reads and saves no files itself. Ins
 - The web app runs older code, or `server.ts` of an extension, or something that it imports, changed since the web app loaded it. It goes on after the restart.
 - The web app and the listener come from two different copies of the same version of Atelier, so neither is older. It names both folders, and goes on once both run from the same one.
 
-If the listener itself is older than the web app, it takes no more signals, says to start it again, and ends with exit code 1. An extension that could not be loaded does not make it wait, so that an agent can get the task to fix it. Only the work of an initiative whose Playbook is not loaded is held back, until the web app was restarted with the fix. If the connection breaks while it claims work, it asks again, and gets the same claim.
+If the listener itself is older than the web app, it takes no more signals, says to start it again, and ends with exit code 1. An extension that could not be loaded, or that nobody allowed yet, does not make it wait, so that an agent can get the task to fix it. Only the work of an initiative whose Playbook is not loaded is held back, until the web app was restarted with the fix. If the connection breaks while it claims work, it asks again, and gets the same claim.
 
 `finish` needs either `--as` with a `--summary`, or `--waits-for`:
 
@@ -129,6 +147,34 @@ If the listener itself is older than the web app, it takes no more signals, says
 - `--check <number>=passed|failed|not-run` reports the result of one of the checks of the task. The embedded Playbook adds this option, and a Playbook with [result fields](../how-to/extend-atelier.md#say-more-in-a-result) can add its own. Repeat it for each. You can add a note, such as `--check "2=failed: two tests fail"`. A task with a failed check cannot be done.
 - `--about <origin-id>` names an earlier task origin, such as a step of a plan, that has to be done again, together with `--as failed`.
 - `--waits-for <collection>/<id>` lets the task wait for a record, such as `questions/which-database`. Repeat it for several. The task comes back when all of them are settled.
+
+### Say what you work on
+
+Each task keeps who sent it. An agent that sends more work, for example by starting a grilling, adds `--task <task-id>` with the task that it works on. Repeat it for several. The new task then also carries whoever sent the first one, and runs only while all of them may send work. Without the option, the variable `ATELIER_TASK` counts, with commas between the ids. The shell of a built-in agent has it already. An id that does not exist stops the command.
+
+`listen` prints the option to use in `nextStep.sendMore`. See [Work that waits for a sender](../how-to/send-waiting-work.md#send-or-cancel-work-that-waits-for-a-sender).
+
+### Access of the command line
+
+Commands need a key. An agent and you use the same one in a folder. `init`, `serve`, `recovery`, `drift --without-web-app`, and `--help` need none.
+
+| Command                       | What it does                                                                                                                                         | Options         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `auth request`                | Print a code and wait until you type it at `/allow` in the browser. For the web app of the workspace on this machine                                 |                 |
+| `auth request-from <address>` | The same for a web app elsewhere                                                                                                                     |                 |
+| `auth login <address>`        | Save a key that you made in the browser. It asks for the key, or reads it from its input. Write the public key with `=`, as in `--public-key=<text>` | `--public-key`  |
+| `auth whoami`                 | Print whose key the folder uses, its permissions, its initiatives, and when it ends                                                                  | `--format json` |
+| `auth logout`                 | End the key of the folder, also for all other folders that use it                                                                                    |                 |
+
+The action has to follow `auth` directly, because the rules of a sandbox see only how a command starts. A code works once, for 10 minutes. If this machine has a key for the web app that works, `auth request` only lets the folder use it, and prints no code.
+
+There is one key for each web app, and it works in one workspace. The password store of your system keeps it. Where there is none, it is in `logins.json` in the configuration folder of your user, which only you can read. If a password store is there but does not open, the command stops. The configuration folder is `~/.config/atelier`, or `AppData\Roaming\atelier` on Windows. It comes from your account, and no variable changes it.
+
+A command sends its key, and everything else, only after the web app signed a random text with the signing key that your key is from. Except for a web app on this machine, it only uses `https`.
+
+`ATELIER_KEY`, `ATELIER_ADDRESS`, and `ATELIER_PUBLIC_KEY` win over every saved key, for example [in a container](../how-to/run-in-a-container.md). [Permissions and keys](permissions-and-keys.md#variables) lists all variables, and [what each command needs](permissions-and-keys.md#what-each-command-needs).
+
+`controller` does not use the key of the command line. It asks for one of its own with a code, which only an admin can allow, and saves it in the password store of your system. On a machine without a password store, make a key for a controller in the browser and set it as `ATELIER_CONTROLLER_KEY`. With a password store, `controller` ignores this variable.
 
 ### Initiatives
 
@@ -169,7 +215,7 @@ Pass `--depends-on ""` to `page upsert` to clear its list of dependencies; omitt
 | Command             | What it does                                                                                                                                                 | Options                                                                                                      |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `artifact get <id>` | Print a page or a record with what it builds on, what builds on it, and its comments                                                                         |                                                                                                              |
-| `drift`             | List drifted pages and records                                                                                                                               | `--all`                                                                                                      |
+| `drift`             | List drifted pages and records                                                                                                                               | `--all`, `--without-web-app`                                                                                 |
 | `reconcile`         | Confirm that drifted pages and records were checked and fit                                                                                                  | `--id id1,id2`                                                                                               |
 | `validate`          | Find broken links and placeholders, cycles, wrong Mermaid syntax, comments about something that was deleted, and what the rules of the Playbook do not allow | `--strict`                                                                                                   |
 | `search <query>`    | Search pages, records, comments, iterations, Atelier Impact, and the documentation in `docs/` of the project                                                 | `--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit` |
@@ -177,6 +223,8 @@ Pass `--depends-on ""` to `page upsert` to clear its list of dependencies; omitt
 The id of an artifact is `page:<slug>` or `record:<collection>:<id>`.
 
 Saving a page or a record does not clear its drifted mark. Run `reconcile` after you checked it, or use an operation that does this. Without `--id`, `reconcile` confirms everything, so only do that if you checked everything. Passing an empty `--id` (such as `--id ""`) is refused, as are empty `--phases` and `--kind` lists.
+
+`drift --without-web-app` reads the files itself, and needs no key. Use it for a copy of a workspace, such as the one from before an upgrade. It runs the code of an extension only if somebody allowed the same code on this machine, for any workspace. Otherwise it names the extension, and leaves out what depends on it.
 
 `reconcile` leaves out the records of the collections that the Playbook excludes from it. In the embedded Playbook these are the grillings, of plans and of other pages: only the next round of a grilling, or a new grilling of the page, clears their mark. Without `--id` they stay drifted. If `--id` names one, the command says why and reconciles nothing. The dialog **Reconcile** in the browser leaves them out too, and does not count them.
 
@@ -227,18 +275,18 @@ The `default` record in `assessment` holds the summary, update time and optional
 
 [How built-in agents behave](built-in-agents.md) explains what the settings mean.
 
-| Command                          | What it does                                                        | Options                  |
-| -------------------------------- | ------------------------------------------------------------------- | ------------------------ |
-| `controller`                     | Run the built-in agents of one initiative until you press Ctrl+C    | `--initiative`, `--port` |
-| `role list`                      | List the roles                                                      |                          |
-| `role tools [<role>,...\|all]`   | List the skills, MCP servers, tools, and extensions of Pi of roles  |                          |
-| `role set-tools <role>,...\|all` | Turn them on or off                                                 | `--disable`, `--enable`  |
-| `agent list`                     | List your own agents that listen or have listened, with their roles |                          |
+| Command                          | What it does                                                                                | Options                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------ |
+| `controller`                     | Run the built-in agents of one initiative until you press Ctrl+C                            | `--initiative`, `--port` |
+| `role list`                      | List the roles                                                                              |                          |
+| `role tools [<role>,...\|all]`   | List the skills, MCP servers, tools, and extensions of Pi of roles                          |                          |
+| `role set-tools <role>,...\|all` | Turn them on or off                                                                         | `--disable`, `--enable`  |
+| `agent list`                     | List the external agents that listen or have listened, with their roles, and whose they are |                          |
 
 The names are `skill:<skill>`, `mcp:<server>`, `mcp:<server>/<tool>`, and `extension:<name>`, and a `*` matches anything. [Extensions of Pi](built-in-agents.md#extensions-of-pi) are saved only for you, and a `*` turns one on only in a name that starts with `extension:`. What you disable applies first, so this lets the researcher only read from a server called `docs`:
 
 ```sh
-atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
+atelier role set-tools hyperagentic.researcher --disable mcp:docs --enable "mcp:docs/get_*"
 ```
 
 If a name matches nothing, the command changes nothing and fails.

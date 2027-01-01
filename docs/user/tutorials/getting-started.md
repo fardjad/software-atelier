@@ -28,7 +28,9 @@ Start the web app in the folder of your project, and leave it running. The comma
 atelier serve
 ```
 
-Open the address printed by `atelier serve`, usually `http://localhost:4173`. The workspace is empty, so Atelier asks for your first initiative, which is one larger effort such as a new product or feature. Enter a title, for example "Payment retries", and press **Create initiative**.
+It prints a link. Open it in your browser, enter your name, and choose **Sign in**. The link works once and makes you the admin of this workspace. Your browser stays signed in, so from now on the address is enough, usually `http://localhost:4173`. If you need another link, start `atelier serve --bootstrap-token`.
+
+The workspace is empty, so Atelier asks for your first initiative, which is one larger effort such as a new product or feature. Enter a title, for example "Payment retries", and press **Create initiative**.
 
 Atelier makes the id `payment-retries` from the title. It is the name of the folder in `.atelier/initiatives/`, and commands use it. You can change it in the dialog, but not later.
 
@@ -36,7 +38,15 @@ You see the overview of the initiative. It says what waits for you, such as open
 
 ## 3. Connect your agent
 
-Open **Agents**, and copy the prompt under **Connect an agent**. Give it to your coding agent in the folder of your project. The agent reads the instructions of Atelier and starts a listener like this one:
+Open **Agents**, and copy the prompt under **Connect an agent**. Give it to your coding agent in the folder of your project. First, the agent needs a key:
+
+```bash
+atelier auth request
+```
+
+The command prints a code such as `BCDF-GHJK` and waits. Your agent shows you the code. Open `http://localhost:4173/allow`, type it, and choose **Allow**. All commands on this machine can use this key from then on, so this happens only once for the workspace.
+
+Then the agent reads the instructions of Atelier and starts a listener like this one:
 
 ```bash
 atelier listen --agent claude-code --initiative payment-retries --once
@@ -79,7 +89,7 @@ The browser shows the new text without a reload, and the summary at your comment
 
 ## 6. Follow the problem to its solution
 
-Open **Chains**, the first entry under Discover. Each problem has a chain: its discussion, a model if it needs one, and the steps of the plan. The list has one row for your problem, and its last column says what comes next. You press buttons there and decide, and your agent does the work in between. The commands below show what it runs. You can also run them yourself, while `atelier serve` is still running.
+Open **Chains**, the first entry under Discover. Each problem has a chain: its discussion, a model if it needs one, and the steps of the plan. The list has one row for your problem, and its last column says what comes next. You press buttons there and decide, and your agent does the work in between. The commands below show what it runs. You can also run them yourself, while `atelier serve` is still running. They use the same key as your agent, so what you run counts as yours.
 
 1. **Describe the problem.** Press **Describe the problem**, and say what is wrong today. You can edit the page yourself, or ask your agent with a comment:
 
@@ -126,6 +136,7 @@ The problem and its discussion are now under **Iterations**, together with the d
 ## What next
 
 - Describe the next problem with a new page of the type Problem Brief, and let your agent ask you about it with **Grill**.
+- Let a second person in, who brings an agent: [Work with a second person](work-with-somebody.md).
 - Read [How Atelier works](../explanation/architecture.md), or look up a word in the [glossary](../reference/glossary.md).
 - Let Atelier's own agents do the work: [Run built-in agents](../how-to/run-agents.md).
 - Share an initiative as a website: [Export a static site](../how-to/export-static-site.md).

@@ -9,14 +9,20 @@ export const helpText = (options: readonly ResultOption[]): string => {
 Usage: atelier <command> [options]
 
 Work with the browser and with agents:
-  serve [--port <n>] [--self-dev]
+  serve [--port <n>] [--public-address <https-url> [--listen-address <ip>]] [--self-dev]
     Without --port, starts on the first free port from 4173 and prints the address.
+    --public-address: where a proxy with https makes it available to other machines.
+    --listen-address: listens there as well, for a proxy on another machine.
+  serve --export <dir> [--allow-extensions] [--initiative <id>]
+    Writes a website like export, and stops. It needs no key and no web app, so it works in CI.
+    --allow-extensions: runs the extensions of the workspace for this export, also new ones.
   listen --agent <id> --initiative <id> [--name <text>] [--role <role>]... [--target workspace|self-dev] [--once]
-         [--claim-for <minutes>]
+         [--shared] [--claim-for <minutes>]
     --agent: who listens, such as claude-code. The user can choose this agent for a task.
     --initiative: the agent only gets work of this one.
     --name: what the user sees. Without it, that is the id.
     --role: a role that the agent takes. Without it, the agent takes all roles.
+    --shared: other people can send it work too, by choosing it. Without it, only you can.
     Waits for the web app while it does not run.
   finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
          ${usage}[--about <origin-id>]...
@@ -30,6 +36,19 @@ Work with the browser and with agents:
   signal release <signal-id> [--claim <claim-id>]
   result list [<origin-id>]
   result get <origin-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]
+
+Signing in this machine:
+  auth request
+    Prints a code, which the user types in the browser, and waits. For a web app on this machine.
+  auth request-from <address>
+    The same for a web app elsewhere, such as https://atelier.example.com.
+  auth login <address> --public-key=<text>
+    Asks for a key that you made in the browser. The browser shows the public key next to it.
+  auth whoami
+  auth logout
+    Ends the key of this workspace, also for all other folders that use it.
+  Put options after the action. A key in ATELIER_KEY wins over these logins, with the address of
+  the web app in ATELIER_ADDRESS and its public key in ATELIER_PUBLIC_KEY.
 
 Finishing a change after a crash:
   recovery activate [--stop] [--wait <minutes>] [--force]
@@ -75,7 +94,8 @@ Pages and records:
   artifact get <id>
     A page or a record with what it builds on, what builds on it, and its comments. The id is page:<slug> or
     record:<collection>:<id>.
-  drift [--all]
+  drift [--all] [--without-web-app]
+    --without-web-app: reads the files itself, for a copy of a workspace that no web app serves.
   reconcile [--id id1,id2] [--verbose]
   validate [--strict]
   search <query> [--scope all|docs|workspace] [--path <prefix>] [--phase <p>] [--page <slug>] [--tree <slug>]
@@ -106,11 +126,15 @@ Output:
   --no-limit          Print a list completely. Without it, a list over 350 lines or 10 KB says how many
                       entries there are and how to get the rest.
   --from <n>          Start a list at this entry.
+  --agent <name>      Say which agent runs the command, so that people see it next to the name of
+                      the key. Atelier cannot check it.
   --verbose           Print what is listed or saved completely.
 
 Options:
   --workspace <dir>   The folder of the workspace. Without it, .atelier
   --initiative <id>   Read or change this initiative instead of the open one
+  --task <task-id>    Say which task of yours this belongs to, if the command sends more work.
+                      Repeat it for several. Without it, the tasks in ATELIER_TASK
   --skill             Print the instructions for agents, including extensions with --workspace
   --version, -V       Print version and exit
   --help, -h          Show this help

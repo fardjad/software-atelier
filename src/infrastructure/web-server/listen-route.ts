@@ -1,9 +1,11 @@
 /** One round of a listener: says that its agent is there, and claims work for it. */
+import type { Caller } from "../../application/access/index.ts";
 import { LISTENING_TTL_MS } from "../../application/agents/index.ts";
 import {
   InitiativeNotFoundError,
   NoInitiativeError,
 } from "../../application/workspace/index.ts";
+import { externalAgentIdOf } from "../../model/index.ts";
 import {
   type ListenRequest,
   type ListenResponse,
@@ -11,6 +13,8 @@ import {
 } from "../protocol/listener.ts";
 import type { UseCases } from "../shared/atelier.ts";
 import { listenAgainCommand } from "../shared/command-line.ts";
+import type { Gate } from "./gate.ts";
+import { needOfCommand } from "./needs.ts";
 
 async function listOfInitiatives(useCases: UseCases): Promise<string> {
   const [known, refused] = await Promise.all([
@@ -27,16 +31,22 @@ async function listOfInitiatives(useCases: UseCases): Promise<string> {
 }
 
 export function listenRoute(options: {
+  readonly gate: Gate;
   readonly useCases: UseCases;
   readonly session: string;
   readonly codeChanged: () => boolean;
-  readonly extensionFailures: readonly string[];
+  readonly warnings: () => readonly string[];
 }) {
-  const { useCases, extensionFailures } = options;
+  const { useCases, warnings, gate } = options;
   /** When each listener was last announced, which saves a file. */
   const announced = new Map<string, { claim: string; at: number }>();
 
-  async function round(request: ListenRequest): Promise<ListenResponse> {
+  async function round(
+    request: ListenRequest,
+    caller: Caller,
+  ): Promise<ListenResponse> {
+    const need = needOfCommand("listen");
+    gate.check(caller, need);
     const { initiative, localName, roles, target, agent: agentId } = request;
     if (!initiative) {
       throw new Error(
@@ -44,9 +54,11 @@ export function listenRoute(options: {
       );
     }
     await useCases.checkVersions.checkVersions();
-    const found = await useCases.manageInitiatives.findInitiative(
+    const there = await useCases.manageInitiatives.findInitiative(
       localName ?? initiative,
     );
+    // One that somebody may not see is not there for them.
+    const found = gate.allows(caller, need, there) ? there : null;
     if (!found) {
       const others = await useCases.manageInitiatives.listInitiatives();
       if (!localName && others.length > 0) {
@@ -64,9 +76,13 @@ export function listenRoute(options: {
             : `The initiative "${initiative}" is not here now, for example because of another branch. Waiting until it is back.`,
       };
     }
+    const owner = caller.actor;
+    const id = externalAgentIdOf(agentId, owner.actorId);
     const agent = {
-      id: agentId,
+      id,
       name: request.name?.trim() || agentId,
+      owner: { actorId: owner.actorId, name: owner.name },
+      ...(request.shared ? { shared: true as const } : {}),
       ...(roles ? { roles } : {}),
       ...(target ? { target } : {}),
     };
@@ -85,7 +101,7 @@ export function listenRoute(options: {
     const state = {
       initiative: { id: found.id, localName: found.localName },
       heldBack,
-      warnings: [...extensionFailures],
+      warnings: [...warnings()],
     };
     const claimed = await useCases.claimTasks.claimNext(
       target,
@@ -94,8 +110,9 @@ export function listenRoute(options: {
       {
         external: true,
         initiativeId: found.id,
-        agent: agentId,
+        agent: id,
         ...(roles ? { roles } : {}),
+        actor: { ...owner, says: agentId },
       },
       undefined,
       `clm-${request.claimRequest}`,
@@ -123,6 +140,7 @@ export function listenRoute(options: {
         waitForUser: `atelier finish <task-id>... --claim ${claimed.claimId} --waits-for <collection>/<id> (repeat it for several records)`,
         finishAll: `atelier signal finish ${claimed.signal.id} --claim ${claimed.claimId} --summary "..."`,
         renew: `atelier signal renew ${claimed.signal.id} --claim ${claimed.claimId}`,
+        sendMore: `Add --task ${claimed.tasks.map((t) => t.id).join(" --task ")} to a command that sends more work, such as operation run.`,
         listenAgain: listenAgainCommand(
           request.workspace,
           target,
@@ -134,14 +152,17 @@ export function listenRoute(options: {
     return { kind: "claimed", payload: JSON.stringify(payload), ...state };
   }
 
-  return async function handleListen(request: Request): Promise<Response> {
+  return async function handleListen(
+    request: Request,
+    caller: Caller,
+  ): Promise<Response> {
     const answer = async (): Promise<ListenResponse> => {
       const asked = listenRequestSchema.parse(await request.json());
       // It can have restarted, or its code or an extension changed since the listener looked.
       if (asked.session !== options.session || options.codeChanged()) {
         return { kind: "retry" };
       }
-      return useCases.contentChanges.asCommand(() => round(asked));
+      return gate.asCommand(caller, null, () => round(asked, caller));
     };
     try {
       return Response.json(await answer());
