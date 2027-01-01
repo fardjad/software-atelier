@@ -68,7 +68,7 @@
     "check": "biome check . && dprint check",
     "fix": "biome check --write . && dprint fmt",
     "test": "bun test --parallel --no-isolate --timeout 90000",
-    "test:real": "bun --config=/dev/null test --parallel --no-isolate --timeout 90000 ./test/real/*.real.ts",
+    "test:real": "bun scripts/test-real.ts",
     "typecheck": "tsc --noEmit",
     "check:binary": "bun scripts/check-agents-binary.ts",
     "check:models": "bun scripts/check-model-service.ts"

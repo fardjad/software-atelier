@@ -48,6 +48,7 @@ async function bun(args: readonly string[]): Promise<number> {
   const start = performance.now();
   const child = Bun.spawn([process.execPath, ...args], {
     cwd: ROOT,
+    env: { ...process.env, TMPDIR: folder, TEMP: folder, TMP: folder },
     stdout: "ignore",
     stderr: "ignore",
   });

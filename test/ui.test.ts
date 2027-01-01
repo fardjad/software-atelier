@@ -281,6 +281,29 @@ test("archives pages with a reason, and brings them back unless a slug is taken"
   expect(await web.useCases.readContent.listIterations()).toEqual([]);
 });
 
+test("everything in an iteration comes back at once, and nothing from another one", async () => {
+  await problemWith("faster");
+  const basis = { kind: "quote", quote: "Later" };
+  const archive = (slug: string) =>
+    web.useCases.archive.archive({
+      ...{ pages: [slug], reasons: { [slug]: "Later" }, basis },
+    });
+  const { id } = await archive("slow");
+  await web.useCases.savePage.upsertPage({
+    ...{ slug: "dark", pageType: "problem-brief", phase: "discover" },
+    ...{ title: "Dark", summary: "", body: "Text" },
+  });
+  const other = await archive("dark");
+
+  const browser = await browse(`/iterations/${id}`);
+  await browser.click("Unarchive everything");
+  await browser.click("Unarchive 2 pages");
+  await until("back", async () => (await snapshot()).pages.length > 0);
+  const { pages, iterations } = await snapshot();
+  expect(pages.map((p) => p.slug).sort()).toEqual(["faster", "slow"]);
+  expect(iterations.map((i) => i.id)).toEqual([other.id]);
+});
+
 test("a page is only deleted after a list of what goes with it", async () => {
   await problemWith();
   await web.useCases.saveRecord.upsertRecord(
@@ -338,6 +361,32 @@ test("a measure gets its goal and its results in the browser, and keeps what an 
   await browser.click("Save the measure");
   await until("the name", async () => (await measure())?.name !== "Speed");
   expect(await measure()).toMatchObject({ name: "Speed of the list", goal });
+});
+
+test("a click has an agent measure again: one measure, or all that nobody measures yet", async () => {
+  await problemWith("faster");
+  const goal = { kind: "text", text: "Better" };
+  const measure = (id: string, more: object = {}) =>
+    save("measures", id, { page: "faster", name: id, goal, ...more });
+  const measured = async () =>
+    (await snapshot()).signals.flatMap((s) =>
+      s.tasks.map((t) => [t.action, t.origin?.id]),
+    );
+  await measure("speed", { prompt: "Take the time" });
+  await measure("size");
+  const browser = await browse("/pages/faster");
+  await browser.click("Update");
+  await until("one task", async () => (await measured()).length);
+  expect(await measured()).toEqual([["measure", "speed"]]);
+
+  await measure("size", { prompt: "Weigh it" });
+  const later = await browse("/pages/faster");
+  await later.click("Update all");
+  await until("another task", async () => (await measured()).length > 1);
+  expect((await measured()).sort()).toEqual([
+    ["measure", "size"],
+    ["measure", "speed"],
+  ]);
 });
 
 test("a whole chain is deleted together, and the page that is open closes", async () => {

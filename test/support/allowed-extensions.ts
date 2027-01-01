@@ -2,7 +2,6 @@
  * Allows the extensions of temporary workspaces. What a test allows is saved in a folder of its
  * own, and never in the configuration folder of the account.
  */
-import { rmSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -26,15 +25,9 @@ import { playedBuild } from "./played-build.ts";
 
 /** Where that machine keeps everything, in `testDisk`. */
 export const machineFolder = canStartPrograms()
-  ? await folderOnDisk()
+  ? await mkdtemp(join(tmpdir(), "atelier-test-machine-"))
   : resolve("/atelier-test-machine");
 await testDisk.makeFolder(machineFolder);
-
-async function folderOnDisk(): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), "atelier-test-machine-"));
-  process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
-  return folder;
-}
 
 /** The UI as an installation has it, because building it takes a program. */
 async function playedClient(): Promise<string> {

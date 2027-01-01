@@ -110,6 +110,8 @@ test("a change replaces only its paragraph, which lights up", async () => {
       return animate.apply(this, how);
     };
   })()`);
+  // After Back, the UI holds its place until somebody scrolls, which a script alone does not say.
+  await js(`window.dispatchEvent(new WheelEvent("wheel"))`);
   await js(`document.querySelector("main").scrollTop = 1e6`);
   await save("report", report("\n\nAn agent added this."));
   await until(`window.lit.includes("An agent added this.")`);

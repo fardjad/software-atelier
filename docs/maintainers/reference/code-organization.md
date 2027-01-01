@@ -300,8 +300,9 @@ All tests together take a few seconds, and it should stay that way. A test check
 
 ### Check what is outside of Atelier
 
-The tests in `test/real/` use the real thing: processes, signals, Git, the shell, the password store, the disk, and the network. They run with `bun run test:real`.
+The tests in `test/real/` use the real thing: processes, signals, Git, the shell, the password store, the disk, and the network. They run with `bun run test:real`, or only some with `bun run test:real test/real/disk.real.ts`. The command gives them one temporary folder for everything, and deletes it at the end.
 
+- After Back or a link, the UI holds its place for up to 3 seconds, until somebody uses the wheel, a key, or a touch. Send such an event before a test in Chrome scrolls with a script.
 - Add one only for what the real thing alone can show. Do not repeat a rule there that a test in memory has.
 - If a test plays something, one in `test/real/` has to show that the real one does the same. `disk.real.ts` and `network.real.ts` run the same steps with both. `commands.real.ts` does so for the shell, and `secret-store.real.ts` for the password store. Only the model service needs a key. `bun run check:models` asks the real one and saves its answers in `test/real-model-service.json`, and `model-service.test.ts` compares the played one with them.
 
