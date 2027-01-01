@@ -94,6 +94,18 @@ async function use() {
   seen.serverSaw = await closed.promise;
   seen.tooLong = await talk("/socket", ["x".repeat(101)]);
   seen.notASocket = await talk("/echo", []);
+  seen.turns = await new Promise((resolve) => {
+    const turns: string[] = [];
+    const socket = new WebSocket(at("/socket").replace("http", "ws"));
+    socket.onopen = () => turns.push("replaced");
+    socket.addEventListener("open", () => turns.push("added first"));
+    socket.onclose = () => resolve(turns);
+    socket.onclose = null;
+    socket.addEventListener("close", () => turns.push("closed"));
+    socket.onclose = () => resolve(turns);
+    socket.onopen = () => turns.push("handler");
+    socket.addEventListener("open", () => socket.send("bye"));
+  });
 
   const cut = codeOf(fetch(at("/waits")));
   const cutSocket = talk("/socket", []);

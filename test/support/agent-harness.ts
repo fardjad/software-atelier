@@ -30,6 +30,7 @@ import { TIMERS, type Timers } from "../../src/infrastructure/shared/timers.ts";
 import { localNameOf, type Signal } from "../../src/model/index.ts";
 import { testProgram } from "./allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./atelier.ts";
+import { openBrowser } from "./browser.ts";
 import { temporaryFolder, testDisk } from "./memory-disk.ts";
 import { startServerOfSam } from "./server.ts";
 import { asSam, fetchAsSam, signInTo, socketAsSam } from "./signed-in.ts";
@@ -396,6 +397,13 @@ export async function setUpAgents(
         type: (data: string) =>
           ws.send(JSON.stringify({ type: "input", data })),
       };
+    },
+    /** The UI itself, as Sam sees it. */
+    browse: async (path: string) => {
+      const address = `/initiatives/${localName}${path}`;
+      const browser = await openBrowser(new URL(url()), address, admin.token);
+      cleanups.push(() => browser.close());
+      return browser;
     },
     /** What a browser tab receives. */
     watch: async () => {

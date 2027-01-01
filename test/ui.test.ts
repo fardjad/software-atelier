@@ -27,6 +27,9 @@ const textOf = async (slug: string) =>
 const save = (collection: string, id: string, data: object) =>
   web.useCases.saveRecord.upsertRecord(collection, data as never, id);
 
+const firstComment = () =>
+  until("the comment", async () => (await snapshot()).comments[0]);
+
 test("a question is answered with a click, and stops waiting", async () => {
   await save("questions", "color", {
     title: "Which color?",
@@ -138,4 +141,93 @@ test("each screen of the tests leads back to the pyramid", async () => {
   await browser.sees("Nothing outside its program");
   await browser.click("← All tests");
   await browser.sees("What each layer costs");
+});
+
+const DIAGRAM = {
+  title: "How a payment works",
+  svgSpec: {
+    viewBox: { width: 400, height: 200 },
+    nodes: [
+      { id: "shop", label: "Shop", x: 0, y: 0, width: 100, height: 40 },
+      { id: "bank", label: "Bank", x: 200, y: 0, width: 100, height: 40 },
+    ],
+    edges: [{ id: "asks", from: "shop", to: "bank", label: "asks" }],
+  },
+};
+
+test("a click on a part of a diagram makes the comment about that part", async () => {
+  await save("diagrams", "payment", DIAGRAM);
+  const browser = await browse("/views/diagrams");
+  await browser.click("Bank");
+  await browser.fill(/^Write feedback/, "Which bank?");
+  await browser.click("Send now");
+  const comment = await firstComment();
+  expect(comment.target).toMatchObject({
+    kind: "diagram-node",
+    id: "payment:bank",
+    label: "How a payment works → Bank",
+  });
+});
+
+test("a diagram in the text of a page is drawn", async () => {
+  await web.useCases.savePage.upsertPage({
+    slug: PROBLEM,
+    phase: "discover",
+    title: "Problem",
+    summary: "",
+    body: "```mermaid\ngraph LR\n  Shop --> Bank\n```",
+  });
+  const browser = await browse(`/pages/${PROBLEM}`);
+  // The source has the names too, but not next to each other.
+  await browser.sees("ShopBank");
+});
+
+test("a rectangle on the screen makes the comment about what is under it", async () => {
+  await save("diagrams", "payment", DIAGRAM);
+  const browser = await browse("/views/diagrams");
+  await browser.sees("How a payment works");
+  const card = '[data-atelier-component="diagram-card"]';
+  browser.place(card, { x: 300, y: 100, width: 600, height: 400 });
+  browser.place('[data-id="shop"]', { x: 320, y: 200, width: 100, height: 40 });
+  browser.place('[data-id="bank"]', { x: 600, y: 200, width: 100, height: 40 });
+  await browser.click("Select area");
+  const box = { x: 590, y: 190, width: 120, height: 60 };
+  await browser.draw("[data-region-overlay]", box);
+  await browser.fill(/^Write feedback/, "Which bank?");
+  await browser.click("Send now");
+  const comment = await firstComment();
+  expect(comment.target).toMatchObject({
+    kind: "screen-region",
+    artifactId: "record:diagrams:payment",
+    selector: '[data-id="bank"]',
+    region: {
+      ...box,
+      matchedComponents: ["item:bank", "diagram:payment"],
+    },
+  });
+});
+
+test("closing an iteration moves the chosen pages, and leaves the others", async () => {
+  const before = (await snapshot()).pages;
+  for (const { slug } of before) await web.useCases.savePage.deletePage(slug);
+  for (const title of ["Built", "Left"]) {
+    await web.useCases.savePage.upsertPage({
+      slug: title.toLowerCase(),
+      pageType: "note",
+      phase: "discuss",
+      title,
+      summary: "",
+      body: title,
+    });
+  }
+  const browser = await browse("/pages/built");
+  await browser.click(/^Close iteration/);
+  await browser.click("Other pages (2)");
+  await browser.click("Built");
+  await browser.fill("What this iteration was about (optional)", "The start");
+  await browser.click("Close with 1 page");
+  await until("closed", async () => (await snapshot()).pages.length === 1);
+  expect((await snapshot()).pages.map((p) => p.slug)).toEqual(["left"]);
+  const [iteration] = await web.useCases.readContent.listIterations();
+  expect(iteration).toMatchObject({ summary: "The start" });
 });

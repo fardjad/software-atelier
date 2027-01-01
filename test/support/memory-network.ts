@@ -119,10 +119,11 @@ class MemorySocket extends EventTarget {
   readonly url: string;
   readyState = MemorySocket.CONNECTING;
   binaryType = "nodebuffer";
-  onopen: ((event: Event) => void) | null = null;
-  onmessage: ((event: MessageEvent) => void) | null = null;
-  onclose: ((event: CloseEvent) => void) | null = null;
-  onerror: ((event: Event) => void) | null = null;
+  // Defined below.
+  declare onopen: ((event: Event) => void) | null;
+  declare onmessage: ((event: MessageEvent) => void) | null;
+  declare onclose: ((event: CloseEvent) => void) | null;
+  declare onerror: ((event: Event) => void) | null;
   #other: ServerEnd | undefined;
 
   constructor(url: string | URL, options?: SocketOptions) {
@@ -149,17 +150,12 @@ class MemorySocket extends EventTarget {
   #opened(): void {
     if (this.readyState !== MemorySocket.CONNECTING) return;
     this.readyState = MemorySocket.OPEN;
-    this.#tell(new Event("open"));
+    this.dispatchEvent(new Event("open"));
   }
   #fail(): void {
     if (this.readyState === MemorySocket.CLOSED) return;
-    this.#tell(new Event("error"));
+    this.dispatchEvent(new Event("error"));
     this.end(1006, "");
-  }
-  #tell(event: Event): void {
-    const handler = this[`on${event.type}` as "onopen"];
-    handler?.call(this, event);
-    this.dispatchEvent(event);
   }
   send(data: unknown): void {
     if (this.readyState === MemorySocket.CONNECTING) {
@@ -181,14 +177,35 @@ class MemorySocket extends EventTarget {
   receive(data: Message): void {
     this.#opened();
     if (this.readyState !== MemorySocket.OPEN) return;
-    this.#tell(new MessageEvent("message", { data }));
+    this.dispatchEvent(new MessageEvent("message", { data }));
   }
   end(code: number, reason: string): void {
     if (this.readyState === MemorySocket.CLOSED) return;
     this.readyState = MemorySocket.CLOSED;
     const wasClean = code !== 1006;
-    this.#tell(new CloseEvent("close", { code, reason, wasClean }));
+    this.dispatchEvent(new CloseEvent("close", { code, reason, wasClean }));
   }
+}
+// Such a handler takes its turn among the listeners, and keeps it when it is replaced.
+for (const type of ["open", "message", "close", "error"] as const) {
+  const handlers = new WeakMap<MemorySocket, EventListener>();
+  function callHandler(this: MemorySocket, event: Event) {
+    handlers.get(this)?.call(this, event);
+  }
+  Object.defineProperty(MemorySocket.prototype, `on${type}`, {
+    get(this: MemorySocket) {
+      return handlers.get(this) ?? null;
+    },
+    set(this: MemorySocket, next: EventListener | null) {
+      if (next) {
+        handlers.set(this, next);
+        this.addEventListener(type, callHandler);
+      } else {
+        handlers.delete(this);
+        this.removeEventListener(type, callHandler);
+      }
+    },
+  });
 }
 
 const servers = new Map<string, Listening>();

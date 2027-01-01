@@ -21,6 +21,7 @@ registerPlaybookClient(
 /** What browser code expects to find besides `window`. */
 const GLOBALS = [
   "document",
+  "CSS",
   "location",
   "history",
   "navigator",
@@ -40,6 +41,13 @@ const GLOBALS = [
   "requestAnimationFrame",
   "cancelAnimationFrame",
 ] as const;
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
 
 export type TestBrowser = Awaited<ReturnType<typeof openBrowser>>;
 
@@ -135,7 +143,8 @@ export async function openBrowser(web: URL, path = "/", key?: string) {
       .trim();
   /** The newest dialog, because what is below it cannot be clicked. */
   const top = () =>
-    [...document.querySelectorAll('[role="dialog"]')].at(-1) ?? document.body;
+    [...document.querySelectorAll('dialog[open], [role="dialog"]')].at(-1) ??
+    document.body;
   const named = (kinds: string, name: string | RegExp) =>
     [...top().querySelectorAll(kinds)].filter((el) => {
       const own = nameOf(el as unknown as HTMLInputElement);
@@ -154,7 +163,7 @@ export async function openBrowser(web: URL, path = "/", key?: string) {
   };
 
   const CLICKED =
-    'button, a, summary, input[type="checkbox"], input[type="radio"]';
+    'button, a, summary, [role="button"], input[type="checkbox"], input[type="radio"]';
 
   return {
     /** Whether something with this name can be clicked now. */
@@ -169,8 +178,56 @@ export async function openBrowser(web: URL, path = "/", key?: string) {
     /** Waits until it is not there any more. */
     gone: (what: string) => orSay(`no "${what}"`, () => !text().includes(what)),
     /** Clicks what has this name: a button, a link, or a choice. */
-    click: async (name: string | RegExp): Promise<void> =>
-      (await find(CLICKED, name)).click(),
+    click: async (name: string | RegExp): Promise<void> => {
+      // A part of a drawing has no `click()`.
+      (await find(CLICKED, name)).dispatchEvent(
+        new page.MouseEvent("click", {
+          bubbles: true,
+          cancelable: true,
+        }) as unknown as Event,
+      );
+    },
+    /** Says where an element is, because this browser does not place anything on a screen. */
+    place: (selector: string, box: Box): void => {
+      const el = document.querySelector(selector);
+      if (!el) throw new Error(`There is no ${selector}.`);
+      el.getBoundingClientRect = () =>
+        new page.DOMRect(box.x, box.y, box.width, box.height);
+    },
+    /** Draws a rectangle with the mouse, on what covers the screen. */
+    draw: async (selector: string, box: Box): Promise<void> => {
+      const el = await orSay(selector, () => document.querySelector(selector));
+      await aMoment();
+      el.setPointerCapture = () => {};
+      const send = (type: string, clientX: number, clientY: number) =>
+        el.dispatchEvent(
+          new page.PointerEvent(type, { bubbles: true, clientX, clientY }),
+        );
+      send("pointerdown", box.x, box.y);
+      await aMoment();
+      send("pointermove", box.x + box.width, box.y + box.height);
+      await aMoment();
+      send("pointerup", box.x + box.width, box.y + box.height);
+    },
+    /** Presses keys in the field with this label, for what reads keys and not the field. */
+    press: async (label: string | RegExp, keys: string): Promise<void> => {
+      const field = await find("input, textarea", label);
+      for (const key of keys) {
+        for (const type of ["keydown", "keypress", "keyup"]) {
+          const code = key === "\r" ? 13 : key.charCodeAt(0);
+          field.dispatchEvent(
+            new page.KeyboardEvent(type, {
+              key: key === "\r" ? "Enter" : key,
+              keyCode:
+                type === "keypress" ? code : key.toUpperCase().charCodeAt(0),
+              charCode: type === "keypress" ? code : 0,
+              bubbles: true,
+              cancelable: true,
+            } as never) as unknown as Event,
+          );
+        }
+      }
+    },
     /** Types into the field with this label, or chooses in it. */
     fill: async (label: string | RegExp, value: string): Promise<void> => {
       const field = await find("input, textarea, select", label);
