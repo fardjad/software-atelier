@@ -212,7 +212,11 @@
         "acceptance": [
           "Every finding is fixed or answered.",
           "No unused code of the old Impact or of closing an iteration is left."
-        ]
+        ],
+        "rounds": {
+          "max": 3,
+          "sent": []
+        }
       },
       {
         "id": "impact-upgrade",
@@ -254,7 +258,11 @@
         "acceptance": [
           "Every finding is fixed or answered, before the real workspace is changed.",
           "Each of the 15 iterations was compared with the list on the page `solution-impact-pages`."
-        ]
+        ],
+        "rounds": {
+          "max": 3,
+          "sent": []
+        }
       },
       {
         "id": "impact-this-workspace",
@@ -308,7 +316,11 @@
         "acceptance": [
           "No result, page, or decision was lost or made up.",
           "Every finding is fixed or answered."
-        ]
+        ],
+        "rounds": {
+          "max": 3,
+          "sent": []
+        }
       }
     ],
     "archivedSteps": [
@@ -2471,13 +2483,13 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T14:04:49.949Z"
+    "updatedAt": "2027-01-01T15:09:33.285Z"
   },
-  "updatedAt": "2027-01-01T15:06:57.402Z",
+  "updatedAt": "2027-01-01T15:09:33.389Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
-    "kind": "cli",
-    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
   }
 }

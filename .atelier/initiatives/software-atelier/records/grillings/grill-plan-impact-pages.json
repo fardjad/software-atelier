@@ -16,6 +16,7 @@
     "maxRounds": 20,
     "startedAt": "2027-01-01T14:05:27.014Z",
     "finishedAt": "2027-01-01T15:08:35.945Z",
+    "executedAt": "2027-01-01T15:09:33.675Z",
     "rounds": [
       {
         "by": "interview",
@@ -822,7 +823,7 @@
       "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
     }
   },
-  "updatedAt": "2027-01-01T15:08:36.157Z",
+  "updatedAt": "2027-01-01T15:09:33.808Z",
   "createdBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
@@ -832,7 +833,7 @@
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
-    "kind": "cli",
-    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
   }
 }
