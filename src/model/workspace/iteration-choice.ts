@@ -15,6 +15,14 @@ export interface IterationCandidates {
   readonly addablePages: readonly string[];
 }
 
+/** Something that can only be archived with a reason. */
+export interface Unready {
+  /** The slug of the page, or of the main page of its group. */
+  readonly page: string;
+  readonly title: string;
+  readonly missing: readonly string[];
+}
+
 export interface IterationChoice {
   /** They leave their phases. */
   readonly pages: readonly Page[];
@@ -77,13 +85,10 @@ const slugsOf = (pages: readonly Page[]) => pages.map((p) => p.slug);
 
 const NOTHING = "Nothing was changed.";
 
-/** Everything that is settled, without the groups of the kept pages, and with the added pages. */
+/** Everything that is settled, without the groups of the kept pages. */
 export function suggestIteration(
   candidates: IterationCandidates,
-  {
-    keep = [],
-    add = [],
-  }: { readonly keep?: readonly string[]; readonly add?: readonly string[] },
+  keep: readonly string[] = [],
 ): readonly string[] {
   const groups = listArchivableGroups(candidates);
   const singles = slugsOf(listArchivableSingles(candidates));
@@ -99,74 +104,68 @@ export function suggestIteration(
       `"${unknown}" is not one of the settled pages, so it stays anyway or does not exist. ${NOTHING} These are settled: ${settled.join(", ") || "none"}.`,
     );
   }
-  const notAddable = add.find(
-    (slug) => !candidates.addablePages.includes(slug),
-  );
-  if (notAddable !== undefined) {
-    throw new Error(
-      `"${notAddable}" cannot be added. Either it does not exist, it is settled and goes into the iteration anyway, or something still needs it. ${NOTHING} You can add: ${candidates.addablePages.join(", ") || "none"}.`,
-    );
-  }
   const kept = groups.filter((g) => !g.pages.some((p) => keep.includes(p)));
   return slugsOf(
     choiceOf(
       candidates,
       new Set(kept.map((g) => g.id)),
-      new Set([...singles.filter((slug) => !keep.includes(slug)), ...add]),
+      new Set(singles.filter((slug) => !keep.includes(slug))),
     ).pages,
   );
 }
 
-/** Checks a choice of pages. A group goes into the iteration as a whole, or not at all. */
+/**
+ * What goes into an iteration with these pages, and what of it needs a reason. Pages that belong
+ * together go together. A page of several groups brings all of them along, unless one of their main
+ * pages is named too.
+ */
 export function checkIterationChoice(
   candidates: IterationCandidates,
   slugs: readonly string[],
-): IterationChoice {
-  const { pages, pageGrouping, addablePages } = candidates;
+): IterationChoice & { readonly unready: readonly Unready[] } {
+  const { pages, pageStates, templates, pageGrouping, addablePages } =
+    candidates;
   if (slugs.length === 0) {
     throw new Error(`Choose at least one page. ${NOTHING}`);
   }
-  const all = pageGrouping?.groups ?? [];
-  const titleOf = (slug: string) =>
-    pages.find((p) => p.slug === slug)?.title ?? slug;
-  const wanted = new Set(slugs);
-  const archivable = new Set(listArchivableGroups(candidates).map((g) => g.id));
-  const open = all.find((g) => wanted.has(g.id) && !archivable.has(g.id));
-  if (open) {
-    throw new Error(
-      `The page "${open.id}" is not settled${open.gap ? ` (${open.gap})` : ""}, so it cannot go into an iteration. ${NOTHING}`,
-    );
+  const pageOf = new Map(pages.map((p) => [p.slug, p]));
+  const unknown = slugs.find((slug) => !pageOf.has(slug));
+  if (unknown !== undefined) {
+    throw new Error(`The page "${unknown}" does not exist. ${NOTHING}`);
   }
-  const groupIds = new Set(all.map((g) => g.id).filter((id) => wanted.has(id)));
-  const alone = new Set([
-    ...slugsOf(listArchivableSingles(candidates)),
-    ...addablePages,
-  ]);
+  const all = pageGrouping?.groups ?? [];
+  const named = new Set(slugs);
+  const groupIds = new Set<string>();
   const singles = new Set<string>();
   for (const slug of slugs) {
-    const groups = all.filter((g) => g.pages.includes(slug));
-    if (groups.length === 0) {
-      if (!alone.has(slug)) {
-        throw new Error(
-          `The page "${slug}" is not settled, or it does not exist. ${NOTHING}`,
-        );
-      }
-      singles.add(slug);
-    } else if (!groups.some((g) => groupIds.has(g.id))) {
-      throw new Error(
-        `The page "${slug}" belongs to "${titleOf(groups[0]?.id ?? "")}", which is not in your choice. Pages that belong together go into an iteration together. ${NOTHING}`,
-      );
-    }
+    const own = all.filter((g) => g.pages.includes(slug));
+    const chosen = own.filter((g) => named.has(g.id));
+    for (const { id } of chosen.length > 0 ? chosen : own) groupIds.add(id);
+    if (own.length === 0) singles.add(slug);
   }
-  const choice = choiceOf(candidates, groupIds, singles);
-  const missing = choice.pages.find((p) => !wanted.has(p.slug));
-  if (missing) {
-    const group = choice.groups.find((g) => g.pages.includes(missing.slug));
+  const main = [...groupIds, ...singles].flatMap((s) => pageOf.get(s) ?? []);
+  const living = main.find((page) => staysInPhase(page, templates));
+  if (living) {
     throw new Error(
-      `The page "${missing.slug}" also belongs to "${titleOf(group?.id ?? "")}". Pages that belong together go into an iteration together. ${NOTHING}`,
+      `The page "${living.slug}" always stays in its phase. ${NOTHING}`,
     );
   }
-  return choice;
+  const missingIn = ({ slug }: Page): readonly string[] | null => {
+    const group = all.find((g) => g.id === slug);
+    if (group) {
+      return group.state === "settled" ? null : (group.missing ?? []);
+    }
+    const isReady =
+      pageStates[slug] === "settled" || addablePages.includes(slug);
+    return isReady ? null : ["The work for this page is not done"];
+  };
+  return {
+    ...choiceOf(candidates, groupIds, singles),
+    unready: main.flatMap((page) => {
+      const missing = missingIn(page);
+      return missing ? [{ page: page.slug, title: page.title, missing }] : [];
+    }),
+  };
 }
 
 /** A page that stays, without its links to the pages that leave. */

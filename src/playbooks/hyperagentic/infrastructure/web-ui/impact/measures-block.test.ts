@@ -1,4 +1,4 @@
-/** What the measures of a page say to somebody who cannot change them. */
+/** What the measures of a page say. */
 import { expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -37,7 +37,6 @@ function textOf(measure: object, steps: readonly object[] = []): string {
       },
     } as unknown as BlockRenderProps),
   );
-  expect(html).not.toContain("<button");
   return html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
 }
 

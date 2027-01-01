@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSnapshot } from "../src/client.ts";
-import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { findPage } from "../src/infrastructure/shared/navigation.ts";
 import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
 import {
@@ -18,161 +17,20 @@ import {
   suggestIteration,
 } from "../src/model/index.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
+import { artifactsOf } from "../src/playbooks/hyperagentic/model/chains/index.ts";
+import type { PlanStep } from "../src/playbooks/hyperagentic/model/plans/index.ts";
+
 import {
-  artifactsOf,
-  chainPages,
-  chainsOf,
-} from "../src/playbooks/hyperagentic/model/chains/index.ts";
-import type {
-  ExecutablePlan,
-  PlanStep,
-} from "../src/playbooks/hyperagentic/model/plans/index.ts";
-
-import { createTestUseCases } from "./support/atelier.ts";
+  measuredOnce,
+  open,
+  setup,
+  shape,
+  shared,
+  step,
+} from "./support/chains.ts";
 import { moveTime } from "./support/clock.ts";
-import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
-const step = (
-  id: string,
-  carriesOut: readonly string[],
-  more: object = {},
-) => ({
-  ...{ id, title: `Step ${id}`, status: "done", carriesOut },
-  ...more,
-});
-const open = { status: "pending" };
-/** A goal that is a text, and a result that meets it. */
-const measuredOnce = (value: string) => {
-  const goal = { kind: "text", text: "It feels fast" };
-  return { goal, results: [{ goal, value, met: true, at: "now" }] };
-};
-
-/** The problems `a` and `b`, each with a discussion, and a page for the plan. */
-async function setup() {
-  const useCases = createTestUseCases(
-    repositoryOf(newWorkspace()),
-    new InMemoryEventBus(),
-    { origin: "cli" },
-  );
-  await useCases.manageInitiatives.createInitiative({ title: "A" });
-  for (const page of (await useCases.readSnapshot.getSnapshot()).pages) {
-    await useCases.savePage.deletePage(page.slug);
-  }
-  const page = (
-    slug: string,
-    phase: string,
-    pageType: string,
-    dependsOn: readonly string[] = [],
-    more: object = {},
-  ) =>
-    useCases.savePage.upsertPage({
-      ...{ slug, phase, pageType, dependsOn },
-      ...{ title: `Page ${slug}`, summary: "", body: `About ${slug}` },
-      ...more,
-    });
-  const problem = async (slug: string) => {
-    await page(slug, "discover", "problem-brief");
-    await useCases.saveRecord.upsertRecord(
-      "chains",
-      { problem: slug, needsModel: false, needsImpact: false },
-      `chain-${slug}`,
-    );
-  };
-  const decide = (id: string, problems: readonly string[], more: object = {}) =>
-    useCases.saveRecord.upsertRecord(
-      "decisions",
-      {
-        ...{ title: `Decision ${id}`, verdict: `Verdict ${id}`, problems },
-        ...{ status: "accepted", approval: { kind: "quote", quote: "Yes" } },
-        ...more,
-      },
-      id,
-    );
-  const plan = (steps: readonly object[], more: object = {}) =>
-    useCases.saveRecord.upsertRecord("plan", { title: "P", steps, ...more });
-  const savedPlan = async () =>
-    (await useCases.readContent.getRecord("plan", "default"))
-      ?.data as unknown as ExecutablePlan;
-  const chain = async (slug: string) => {
-    const found = chainsOf(await useCases.readSnapshot.getSnapshot()).find(
-      (c) => c.problem.slug === slug,
-    );
-    if (!found) throw new Error(`No chain for ${slug}`);
-    return {
-      pages: chainPages(found).map((p) => p.slug),
-      steps: found.steps.map((s) => s.id),
-      decisions: found.decisions.map((d) => d.id),
-      gap: found.gap?.kind ?? null,
-    };
-  };
-  const slugs = async () =>
-    (await useCases.readSnapshot.getSnapshot()).pages.map((p) => p.slug).sort();
-  const drifted = async () =>
-    (await useCases.readSnapshot.getSnapshot()).drift.nodes
-      .filter((n) => n.drifted)
-      .map((n) => n.id)
-      .sort();
-  const states = async () =>
-    (await useCases.readSnapshot.getSnapshot()).pageStates;
-  const settle = () => useCases.reconcile.markArtifactsReconciled();
-
-  for (const slug of ["a", "b"]) {
-    await problem(slug);
-    await page(`about-${slug}`, "discuss", "note", [slug]);
-    await decide(`d-${slug}`, [slug]);
-  }
-  await page("the-plan", "plan", "executable-plan");
-  await settle();
-  return {
-    ...{ useCases, page, problem, decide, plan, savedPlan },
-    ...{ chain, slugs, drifted, states, settle },
-  };
-}
-
-/** The same with one discussion for both problems, which also shows a diagram and a question. */
-async function shared() {
-  const all = await setup();
-  const { useCases, page, settle } = all;
-  await useCases.savePage.deletePage("about-a");
-  await useCases.savePage.deletePage("about-b");
-  await useCases.saveRecord.upsertRecord(
-    "diagrams",
-    { title: "Old", kind: "mermaid", mermaidSource: "graph TD; A-->B" },
-    "drawing",
-  );
-  await useCases.saveRecord.upsertRecord(
-    "diagrams",
-    { title: "In an option", kind: "mermaid", mermaidSource: "graph TD; C" },
-    "option",
-  );
-  await useCases.saveRecord.upsertRecord(
-    "questions",
-    {
-      title: "Which one?",
-      status: "answered",
-      options: [{ id: "x", label: "X", diagramId: "option" }],
-      answer: {
-        ...{ selectedOptionIds: ["x"], freeText: "" },
-        answeredAt: "2026-01-01T00:00:00.000Z",
-      },
-    },
-    "which",
-  );
-  const body =
-    "First text\n\n[[hyperagentic:diagram:drawing]]\n\n[[hyperagentic:question:which]]\n";
-  await page("both", "discuss", "note", ["a", "b"], { body });
-  await settle();
-  return all;
-}
-
-const shape = (iteration: Iteration | undefined) =>
-  iteration
-    ? listIterationPages(iteration)
-        .map((p) => (p.copy ? `${p.slug} (copy)` : p.slug))
-        .sort()
-    : [];
-
-describe("closing an iteration", () => {
+describe("archiving", () => {
   test("moves a finished chain, and nothing of the others", async () => {
     const { useCases, plan, savedPlan, slugs, chain, settle } = await setup();
     await plan([
@@ -182,7 +40,7 @@ describe("closing an iteration", () => {
       step("free", []),
     ]);
     await settle();
-    const it = await useCases.closeIteration.closeIteration("First");
+    const it = await useCases.archive.archive({ summary: "First" });
     expect(shape(it)).toEqual(["a", "about-a"]);
     expect(artifactsOf(it).chains).toEqual([
       {
@@ -192,6 +50,7 @@ describe("closing an iteration", () => {
           { id: "d-a", title: "Decision d-a", verdict: "Verdict d-a" },
         ],
         steps: [{ id: "s", title: "Step s" }],
+        ...{ needsModel: false, needsImpact: false },
       },
     ]);
     expect(await slugs()).toEqual(["about-b", "b", "the-plan"]);
@@ -211,7 +70,7 @@ describe("closing an iteration", () => {
       noWorkApproval: { kind: "quote", quote: "Leave it" },
     });
     await settle();
-    const it = await useCases.closeIteration.closeIteration();
+    const it = await useCases.archive.archive();
     expect(artifactsOf(it).chains).toMatchObject([
       { problem: "a", decisions: [{ id: "d-a", noWork: true }], steps: [] },
     ]);
@@ -220,15 +79,14 @@ describe("closing an iteration", () => {
     expect(await slugs()).toEqual(["about-b", "b", "the-plan"]);
   });
 
-  test("adds a page without a chain, also if nothing is settled", async () => {
+  test("takes a page without a chain and without a reason, also if nothing is settled", async () => {
     const { useCases, page, slugs } = await setup();
     await page("idea", "discuss", "note");
     const snap = await useCases.readSnapshot.getSnapshot();
-    expect(suggestIteration(snap, {})).toEqual([]);
-    const choice = suggestIteration(snap, { add: ["idea"] });
-    expect(
-      shape(await useCases.closeIteration.closeIteration("", choice)),
-    ).toEqual(["idea"]);
+    expect(suggestIteration(snap)).toEqual([]);
+    expect(shape(await useCases.archive.archive({ pages: ["idea"] }))).toEqual([
+      "idea",
+    ]);
     expect(await slugs()).not.toContain("idea");
   });
 
@@ -265,9 +123,7 @@ describe("closing an iteration", () => {
     );
     await settle();
     expect(await chain("a")).toMatchObject({ gap: null });
-    const snap = await useCases.readSnapshot.getSnapshot();
-    const choice = suggestIteration(snap, { keep: ["a"], add: ["idea"] });
-    const it = await useCases.closeIteration.closeIteration("", choice);
+    const it = await useCases.archive.archive({ pages: ["idea"] });
     expect([...(artifactsOf(it).openQuestions ?? [])].sort()).toEqual([
       "asked",
       "shown",
@@ -294,7 +150,7 @@ describe("closing an iteration", () => {
     await decide("d-both", ["a", "b"]);
     await plan([step("s", ["a", "b"]), step("t", ["b"], open)]);
     await settle();
-    const it = await useCases.closeIteration.closeIteration();
+    const it = await useCases.archive.archive();
     expect(it.artifacts?.executedStepTitles).toEqual([]);
     expect(artifactsOf(it).chains?.[0]?.steps.map((s) => s.id)).toEqual(["s"]);
     expect((await savedPlan()).steps.map((s) => s.id)).toEqual(["s", "t"]);
@@ -317,7 +173,7 @@ describe("a discussion of two chains", () => {
       await shared();
     await plan(steps);
     await settle();
-    const first = await useCases.closeIteration.closeIteration();
+    const first = await useCases.archive.archive();
     expect(shape(first)).toEqual(["a", "both (copy)"]);
     expect(await slugs()).toEqual(["b", "both", "the-plan"]);
     expect(await drifted()).toEqual([]);
@@ -335,7 +191,7 @@ describe("a discussion of two chains", () => {
 
     await plan([step("t", ["b"])]);
     await settle();
-    const second = await useCases.closeIteration.closeIteration();
+    const second = await useCases.archive.archive();
     expect(shape(second)).toEqual(["b", "both", "the-plan"]);
     expect(await view("both")).toMatchObject({ iterationId: second.id });
   });
@@ -344,7 +200,7 @@ describe("a discussion of two chains", () => {
     const { useCases, plan, page, settle } = await shared();
     await plan(steps);
     await settle();
-    const { summary } = await useCases.closeIteration.closeIteration();
+    const { summary } = await useCases.archive.archive();
     // The copy is a page of the iteration as well.
     expect(summary).toBe("Iteration #1 (2 pages)");
     await page("both", "discuss", "note", ["b"], { body: "Second text" });
@@ -375,7 +231,7 @@ describe("a discussion of two chains", () => {
     });
     await plan([step("t", ["both"], open)]);
     await settle();
-    const it = await useCases.closeIteration.closeIteration();
+    const it = await useCases.archive.archive();
     expect(shape(it)).toEqual(["a", "both (copy)"]);
     expect(artifactsOf(it).chains?.[0]?.steps).toEqual([]);
 
@@ -386,7 +242,7 @@ describe("a discussion of two chains", () => {
     await settle();
     const before = await slugs();
     await expect(
-      useCases.closeIteration.closeIteration("", ["b", "both"]),
+      useCases.archive.archive({ pages: ["b", "both"] }),
     ).rejects.toThrow("Nothing was changed");
     expect(await slugs()).toEqual(before);
   });
@@ -397,7 +253,7 @@ describe("what an iteration keeps", () => {
     const { useCases, decide, plan, settle } = await setup();
     await plan([step("s", ["a"]), step("t", ["b"], open)]);
     await settle();
-    await useCases.closeIteration.closeIteration();
+    await useCases.archive.archive();
     await decide("d-new", ["b"]);
     await decide("d-a", ["a"], {
       status: "replaced",
@@ -421,7 +277,7 @@ describe("what an iteration keeps", () => {
     const { useCases, plan, savedPlan, settle } = await setup();
     await plan([step("s", ["a"]), step("t", ["b"], open)]);
     await settle();
-    await useCases.closeIteration.closeIteration();
+    await useCases.archive.archive();
     await plan([step("t", ["b"], open)], { archivedSteps: [] });
     expect((await savedPlan()).archivedSteps ?? []).toEqual([]);
     await expect(
@@ -434,13 +290,10 @@ describe("what an iteration keeps", () => {
       await setup();
     await plan([step("s", ["a"]), step("t", ["b"])]);
     await settle();
-    await useCases.closeIteration.closeIteration("", ["the-plan"]);
+    await useCases.archive.archive({ pages: ["the-plan"] });
     expect(await chain("a")).toMatchObject({ steps: ["s"], gap: null });
 
-    const second = await useCases.closeIteration.closeIteration("", [
-      "a",
-      "about-a",
-    ]);
+    const second = await useCases.archive.archive({ pages: ["a", "about-a"] });
     expect(second.artifacts?.executedStepTitles).toEqual(["Step s"]);
     expect(artifactsOf(second).chains?.[0]?.steps).toHaveLength(1);
 
@@ -455,8 +308,7 @@ describe("what an iteration keeps", () => {
     const { useCases, plan, savedPlan, settle } = await setup();
     const upsertRecord = (collection: string, data: object) =>
       useCases.saveRecord.upsertRecord(collection, data as never);
-    const close = async () =>
-      artifactsOf(await useCases.closeIteration.closeIteration());
+    const close = async () => artifactsOf(await useCases.archive.archive());
     await plan([step("s", ["a"]), step("t", ["b"], open)]);
     await upsertRecord("report", { status: "passed", summary: "Built" });
     await settle();
@@ -482,7 +334,7 @@ describe("what an iteration keeps", () => {
     });
     await settle();
     expect((await chain("a")).gap).toBeNull();
-    const iteration = await useCases.closeIteration.closeIteration();
+    const iteration = await useCases.archive.archive();
     expect(artifactsOf(iteration).measures).toMatchObject([
       { id: "speed", results: [{ met: true }] },
     ]);
@@ -517,9 +369,9 @@ describe("what an iteration keeps", () => {
     const { useCases, page, plan, savedPlan, states, settle } = await setup();
     await plan([step("s", ["a"]), step("t", ["b"])]);
     await settle();
-    await useCases.closeIteration.closeIteration("", ["a", "about-a"]);
+    await useCases.archive.archive({ pages: ["a", "about-a"] });
     expect((await states())["the-plan"]).toBe("settled");
-    await useCases.closeIteration.closeIteration();
+    await useCases.archive.archive();
     const saved = await savedPlan();
     const flags = (s: PlanStep) => [s.id, s.inIteration, s.planInIteration];
     expect(saved.archivedSteps?.map(flags)).toEqual([
@@ -537,7 +389,7 @@ describe("what an iteration keeps", () => {
     await page("second", "discuss", "note");
     await plan([step("s", ["idea", "second"]), step("t", ["b"], open)]);
     await settle();
-    const it = await useCases.closeIteration.closeIteration("", ["idea"]);
+    const it = await useCases.archive.archive({ pages: ["idea"] });
     expect(artifactsOf(it).pageSteps).toEqual({ idea: ["s"] });
     await page("idea", "discuss", "note");
     await settle();
@@ -568,7 +420,7 @@ describe("the browser", () => {
     const { useCases, plan, settle, decide, page } = all;
     await plan([step("s", ["a"]), step("t", ["b"], open)]);
     await settle();
-    const { id } = await useCases.closeIteration.closeIteration();
+    const { id } = await useCases.archive.archive();
     await plan([step("t", ["b"], open)], { archivedSteps: [] });
     await useCases.saveRecord.deleteRecord("decisions", "d-a");
     await decide("d-b", ["b"], { title: "Another title" });

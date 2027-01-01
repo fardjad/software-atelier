@@ -33,8 +33,8 @@ import {
 } from "../../application/signals/index.ts";
 import {
   ApplyChangeSet,
+  Archive,
   CheckVersions,
-  CloseIteration,
   ContentChanges,
   ManageInitiatives,
   PHASES,
@@ -74,7 +74,7 @@ export interface UseCases {
   readonly savePage: SavePage;
   readonly saveRecord: SaveRecord;
   readonly reconcile: Reconcile;
-  readonly closeIteration: CloseIteration;
+  readonly archive: Archive;
   readonly search: Search;
   readonly runOperation: RunOperation;
   readonly validate: Validate;
@@ -186,10 +186,10 @@ export function createUseCases(
     host: { change, notify, actor },
     playbooks: loadPlaybooks,
   });
-  const closeIteration = new CloseIteration({
+  const archive = new Archive({
     store: repo,
     content,
-    host: { changeSource, notify, actor },
+    host: { changeSource, notify, author },
     playbooks: loadPlaybooks,
     records: saveRecord,
   });
@@ -391,7 +391,7 @@ export function createUseCases(
     savePage,
     saveRecord,
     reconcile,
-    closeIteration,
+    archive,
     search,
     runOperation,
     validate,

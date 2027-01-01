@@ -88,6 +88,14 @@ Pages:
   page patch <slug> [--section <heading> [--append] --replace <text> | --find <old> --replace <new> | --json <edits>]
              [--if-revision <rev>] [--verbose]
   page delete --slug <s>
+  page archive [<slug>...] [--keep <slug>]... [--summary <text>] [--reason <slug>=<text>]... [--basis <json>]
+               [--verbose]
+    Moves these pages into a new iteration, or everything that is settled. Pages that the Playbook
+    groups go together, and a page that something else still needs stays, with a copy in the iteration.
+    --keep: a settled page that stays, together with the pages that belong to it.
+    --reason: why a page is archived although something is missing. Without one that is needed, the
+    command says what is missing and changes nothing.
+    --basis: where the user decided that, such as {"kind":"quote","quote":"<their words>"}.
   page scaffold [--phase <p>] [--verbose]
     Creates the pages that the templates of the Playbook suggest.
 
@@ -107,11 +115,6 @@ Pages and records:
 
 Iterations and export:
   iteration list [--verbose]
-  iteration close [--summary <text>] [--keep <slug>]... [--add <slug>]... [--verbose]
-    Moves everything that is settled into a new iteration. Pages that the Playbook groups go
-    together, and a page that something else still needs stays, with a copy in the iteration.
-    --keep: a page that stays, together with the pages that belong to it.
-    --add: a page that is not settled, if nothing needs it any more.
   export --out <dir>
     Writes a website that shows the initiative and cannot change it. The server has to run.
 

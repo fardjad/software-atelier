@@ -141,10 +141,10 @@ Open **Chains**, the first entry under Discover. Each problem has a chain: its d
    atelier hyperagentic record-result --json '{"measure": "double-payments", "value": 0, "unit": "a week", "evidence": "No double payments in the log of the shop"}'
    ```
 
-9. **Archive it.** The chain is finished, so its row says **Archive it**. Press it, and close the iteration. The command for this is:
+9. **Archive it.** The chain is finished, so its row says **Archive it**. Press it, and confirm the dialog. The command for this is:
 
    ```bash
-   atelier iteration close --summary "Nobody is charged twice"
+   atelier page archive 01-problem-brief --summary "Nobody is charged twice"
    ```
 
 The problem and its discussion are now under **Iterations**, together with the decision and the step. Discover and Discuss are free for the next problem.

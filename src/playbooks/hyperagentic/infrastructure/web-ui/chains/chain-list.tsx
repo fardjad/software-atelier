@@ -1,6 +1,6 @@
 /** The list of all chains: a row for each problem, and what comes next. */
 import { Check, CircleDashed, CircleDot, Minus } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId } from "react";
 import {
   type ClientSnapshot,
   contributorUrl,

@@ -64,6 +64,49 @@ export function neededSteps(
   );
 }
 
+/**
+ * The open steps that leave the plan with some pages. One that carries out another page as well
+ * stays. If the page of the plan leaves, so does every step that has nothing to do with the ones
+ * that stay.
+ */
+export function openStepsLeaving(
+  plan: Steps,
+  {
+    leaving,
+    remaining,
+    planLeaves,
+  }: {
+    readonly leaving: readonly string[];
+    readonly remaining: readonly string[];
+    readonly planLeaves: boolean;
+  },
+  archive: ArchivedPlanWork,
+): readonly PlanStep[] {
+  const steps = plan.steps ?? [];
+  const known = [...(plan.archivedSteps ?? []), ...steps].filter(
+    (s) => !s.inIteration,
+  );
+  const isOpen = (s: PlanStep) => s.status !== "done" && steps.includes(s);
+  const stepsFor = (pages: readonly string[]) =>
+    new Set(
+      stepsOf(known, (step) =>
+        pages.some((page) => carriesOut(step, page, archive)),
+      ).filter(isOpen),
+    );
+  const staying = stepsFor(remaining);
+  const open = steps.filter(isOpen);
+  if (!planLeaves) {
+    const going = stepsFor(leaving);
+    return open.filter((s) => going.has(s) && !staying.has(s));
+  }
+  const areLinked = (a: PlanStep, b: PlanStep) =>
+    Boolean(a.dependsOn?.includes(b.id) || b.dependsOn?.includes(a.id));
+  for (const step of staying) {
+    for (const other of open) if (areLinked(step, other)) staying.add(other);
+  }
+  return open.filter((s) => !staying.has(s));
+}
+
 /** Deletes the archived steps that nothing needs, and what depends on them no longer does. */
 export function withoutArchivedSteps(
   plan: ExecutablePlan,

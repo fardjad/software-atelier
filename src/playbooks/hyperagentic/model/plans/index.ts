@@ -7,6 +7,7 @@ export {
   checkPlan,
   checkPlanDelete,
   neededSteps,
+  openStepsLeaving,
   withoutArchivedSteps,
 } from "./needed-steps.ts";
 export { PLAN } from "./plan-id.ts";

@@ -69,6 +69,11 @@ function textOf(chain: ProblemChain, { kind, part }: ChainGap): string {
 export const gapText = (chain: ProblemChain): string | null =>
   chain.gap && textOf(chain, chain.gap);
 
+/** Everything that is missing in a chain, in the order in which somebody closes it. */
+export const missingIn = (chain: ProblemChain): readonly string[] => [
+  ...new Set(chain.gaps.map((gap) => textOf(chain, gap))),
+];
+
 /** How far a part of a chain is, in a few words. */
 export function partText(chain: ProblemChain, part: ChainPart): string {
   const gap = chain.gaps.find((g) => g.part === part);

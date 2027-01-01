@@ -24,7 +24,7 @@ export type TemplateBlockKind = CoreTemplateBlockKind | (string & {});
 export type TemplatePhaseFlowMode = "auto" | "explicit-only";
 
 /**
- * Controls whether settled pages of this template archive on iteration close or remain living.
+ * Controls whether settled pages of this template leave their phase with an iteration or remain living.
  */
 export type TemplateArchivePolicy = "archive-on-close" | "keep-living";
 

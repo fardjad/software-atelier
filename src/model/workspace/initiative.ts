@@ -41,15 +41,31 @@ export interface InitiativeSummary {
 
 export type PageState = "open" | "aligned" | "settled";
 
-export interface IterationPage {
-  readonly slug: string;
-  readonly phase: PhaseId;
-  readonly pageType?: PageType;
-  readonly title: string;
-  readonly summary: string;
-  readonly body: string;
-  /** Set if the page stayed in its phase. This is how it was when the iteration was closed. */
-  readonly copy?: true;
+/** A whole page as it was when it was archived. Older iterations have only its text. */
+export type IterationPage = Pick<
+  Page,
+  "slug" | "phase" | "title" | "summary" | "body"
+> &
+  Partial<Omit<Page, "playbook" | "revision">> & {
+    /** Set if the page stayed in its phase. */
+    readonly copy?: true;
+  };
+
+/** What a page that stayed was linked with, before the archive took links out of it. */
+export interface RemovedLinks extends Pick<Page, "dependsOn" | "parentSlug"> {
+  /** The slug of the page that stayed. */
+  readonly page: string;
+}
+
+/** Why something was archived although it was not ready. */
+export interface ArchiveReason {
+  /** The slug of the page, or of the main page of its group. */
+  readonly page: string;
+  /** What was missing. */
+  readonly missing: readonly string[];
+  readonly reason: string;
+  /** Where the user decided it, in the form of the Playbook. */
+  readonly basis?: unknown;
 }
 
 export interface ArchivedPhaseSnapshot {
@@ -71,6 +87,15 @@ export interface Iteration {
   readonly phaseSnapshots?: readonly ArchivedPhaseSnapshot[];
   /** Relevant record IDs snapshotted by the archive policy, grouped by collection. */
   readonly collections?: Readonly<Record<string, readonly string[]>>;
+  /** Only there if something was not ready. */
+  readonly reasons?: readonly ArchiveReason[];
+  /** The pages that stayed and lost links to pages that are here. */
+  readonly links?: readonly RemovedLinks[];
+  /**
+   * For each artifact that left, the fingerprints that it was last compared with. An artifact that
+   * stayed has only those of artifacts that left.
+   */
+  readonly builtOn?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** Opaque Playbook-defined archive payload (rendered by the Playbook's archive stage renderer). */
   readonly artifacts?: Readonly<Record<string, unknown>>;
 }
@@ -146,12 +171,6 @@ export function listIterationPages(
 }
 
 export function toIterationPage(page: Page): IterationPage {
-  return {
-    slug: page.slug,
-    phase: page.phase,
-    pageType: page.pageType,
-    title: page.title,
-    summary: page.summary,
-    body: page.body,
-  };
+  const { playbook: _playbook, revision: _revision, ...kept } = page;
+  return kept;
 }

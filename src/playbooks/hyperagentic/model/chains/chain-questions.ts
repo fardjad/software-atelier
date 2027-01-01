@@ -6,7 +6,7 @@ import {
   parsePlaceholder,
   resolvePageTemplate,
 } from "../../../../model/index.ts";
-import type { Question } from "../decisions/index.ts";
+import type { Decision, Question } from "../decisions/index.ts";
 import { allOpenQuestions, grillingOf } from "../grilling/index.ts";
 import type { IterationArtifacts } from "./chains.ts";
 
@@ -70,6 +70,54 @@ export function openQuestionsPlacedOn(
   return openQuestionsIn(state)
     .map((q) => q.id)
     .filter((id) => placed.has(id));
+}
+
+/**
+ * Which open questions and proposed decisions wait for nobody, because they only belong to archived
+ * chains. They wait again once a chain comes back.
+ */
+export function restingIn({
+  pages,
+  records,
+  iterations,
+}: Pick<QuestionState, "pages" | "records" | "iterations">): {
+  readonly questions: ReadonlySet<string>;
+  readonly decisions: ReadonlySet<string>;
+} {
+  const kept = iterations.map((i) => (i.artifacts ?? {}) as IterationArtifacts);
+  const placed = new Set(openQuestionsPlacedOn(pages, { records }));
+  const current = new Set(pages.map((p) => p.slug));
+  const isArchived = (decision: string, problem: string) =>
+    !current.has(problem) ||
+    kept.some((a) =>
+      a.chains?.some(
+        (c) =>
+          c.problem === problem && c.decisions.some((d) => d.id === decision),
+      ),
+    );
+  const archived = new Set(
+    kept.flatMap(({ chains = [] }) =>
+      chains.flatMap((c) => c.decisions.map((d) => d.id)),
+    ),
+  );
+  return {
+    questions: new Set(
+      kept
+        .flatMap((a) => a.openQuestions ?? [])
+        .filter((id) => !placed.has(id)),
+    ),
+    decisions: new Set(
+      (records.decisions ?? [])
+        .map((r) => r.data as unknown as Decision)
+        .filter(
+          ({ id, status, problems = [] }) =>
+            status === "proposed" &&
+            archived.has(id) &&
+            problems.every((problem) => isArchived(id, problem)),
+        )
+        .map((d) => d.id),
+    ),
+  };
 }
 
 /**

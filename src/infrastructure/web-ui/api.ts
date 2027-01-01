@@ -850,18 +850,17 @@ export async function reconcileArtifacts(
   });
 }
 
-export async function closeIteration(
-  summary?: string,
-  /** The slugs of the settled pages that go into it. Without this, all do. */
-  pages?: readonly string[],
-): Promise<Iteration> {
-  const res = await requestJson(initiativeUrl("/iterations/close"), {
+/** Moves pages into a new iteration. Without `pages`, everything that is settled goes. */
+export async function archivePages(input: {
+  readonly pages?: readonly string[];
+  readonly summary?: string;
+  /** For each page that is not ready, why it is archived anyway. */
+  readonly reasons?: Readonly<Record<string, string>>;
+}): Promise<Iteration> {
+  const res = await requestJson(initiativeUrl("/archive"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ...(summary ? { summary } : {}),
-      ...(pages ? { pages } : {}),
-    }),
+    body: JSON.stringify(input),
   });
   return (await res.json()) as Iteration;
 }

@@ -1,5 +1,5 @@
-/** What the archive policy of a Playbook can change while an iteration is closed. */
-export interface IterationRecords {
+/** What the hook of a Playbook can change while pages are archived. */
+export interface ArchiveRecords {
   upsertRecord(
     collection: string,
     data: Readonly<Record<string, unknown>>,

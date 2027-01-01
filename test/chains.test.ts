@@ -200,7 +200,7 @@ describe("closing an iteration", () => {
     await page("loud", "discover", "problem-brief", [], "Changed");
     const before = ["page:about-loud", "page:index"];
     expect(await drifted()).toEqual(before);
-    await useCases.closeIteration.closeIteration("First", SLOW);
+    await useCases.archive.archive({ pages: SLOW, summary: "First" });
     expect(await drifted()).toEqual(before);
     // The new dependencies count from now on.
     await useCases.saveRecord.upsertRecord(
@@ -218,7 +218,7 @@ describe("closing an iteration", () => {
     await page("slow", "discover", "problem-brief", ["log-file"], "Changed");
     expect(await drifted()).toEqual(["page:about-slow", "page:index"]);
     await useCases.reconcile.markArtifactsReconciled(["page:about-slow"]);
-    await useCases.closeIteration.closeIteration("First", SLOW);
+    await useCases.archive.archive({ pages: SLOW, summary: "First" });
     expect(await drifted()).toEqual([]);
   });
 
@@ -233,7 +233,7 @@ describe("closing an iteration", () => {
         });
       }
       expect((await drifted()).includes("page:on-plan")).toBe(wasDrifted);
-      await useCases.closeIteration.closeIteration("First", ["the-plan"]);
+      await useCases.archive.archive({ pages: ["the-plan"], summary: "First" });
       const plan = await useCases.readContent.getRecord("plan", "default");
       expect(plan?.data.steps).toEqual([]);
       expect((await drifted()).includes("page:on-plan")).toBe(wasDrifted);

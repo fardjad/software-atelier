@@ -34,7 +34,7 @@ import {
   testsTasks,
   UPDATE_TESTS_ACTION,
 } from "../../model/tests/index.ts";
-import { closeIteration, listChains } from "../chains/index.ts";
+import { archiveChains, listChains } from "../chains/index.ts";
 import {
   incorporateDecision,
   requestDecisionTask,
@@ -55,11 +55,6 @@ import {
   requestTestsTask,
   showTests,
 } from "../tests/index.ts";
-
-const archive = {
-  ...HYPERAGENTIC_ARCHIVE_POLICY,
-  onCloseIteration: closeIteration,
-};
 
 export const EMBEDDED_PLAYBOOK_ID = PLAYBOOK_ID;
 
@@ -94,7 +89,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
     { id: "tests", label: "Tests", collection: "tests", order: 60 },
   ],
   alignment: HYPERAGENTIC_ALIGNMENT_POLICY,
-  archive,
+  archive: HYPERAGENTIC_ARCHIVE_POLICY,
   phases: [
     {
       id: "discover",
@@ -418,7 +413,7 @@ export const hyperagenticBundle: PlaybookBundle = {
   manifest: HYPERAGENTIC_PLAYBOOK,
   collections: HYPERAGENTIC_COLLECTIONS,
   alignment: HYPERAGENTIC_ALIGNMENT_POLICY,
-  archive,
+  archive: HYPERAGENTIC_ARCHIVE_POLICY,
   validators: HYPERAGENTIC_VALIDATORS,
   taskOrigins: [
     {
@@ -435,6 +430,7 @@ export const hyperagenticBundle: PlaybookBundle = {
     testsTasks,
   ],
   checkRecordSave: checkRecord,
+  onArchive: archiveChains,
   checkRecordDelete,
   operations: [
     incorporateDecision,

@@ -145,7 +145,7 @@ An area may import only the areas above it in this table: `extending/` may impor
 | Area         | Use cases                                                                                                                                                                                                                           |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `access/`    | `sign-in`, `manage-keys`, `manage-people`, `authorize`, `prove-server`, `change-signing-key`, `approve-extensions`, `confirm-additions`, `request-access`, `speak-for-roles`, `trust-project`, `check-actors`, `ask-sso`, `use-sso` |
-| `workspace/` | `manage-initiatives`, `read-content`, `search`, `save-page`, `save-record`, `apply-change-set`, `reconcile`, `close-iteration`, `check-versions`                                                                                    |
+| `workspace/` | `manage-initiatives`, `read-content`, `search`, `save-page`, `save-record`, `apply-change-set`, `reconcile`, `archive`, `check-versions`                                                                                            |
 | `signals/`   | `send-signal`, `comment`, `claim-tasks`, `finish-tasks`, `ask-user`, `manage-inbox`, `read-signals`                                                                                                                                 |
 | `agents/`    | `manage-roles`, `route-tasks`, `manage-instances`, `manage-external-agents`, `hold-project-files`, `manage-model-keys`                                                                                                              |
 | `extending/` | `load-playbooks`, `list-contributions`, `read-snapshot`, `run-operation`, `validate`                                                                                                                                                |
@@ -228,7 +228,7 @@ The server keeps keys and people in the account, and nothing in a released progr
 | `decisions/` | Decisions, approvals, topics, questions           | `incorporate-decision`, `request-decision-task`, `decide`, `answer-question` |
 | `plans/`     | Plans, steps, checks, reviews, measures           | `execute-plan`, `finish-step`, `edit-plan`, `record-measures`                |
 | `grilling/`  | Grillings, rounds, fresh checks                   | `start-grilling`, `save-round`, `continue-grilling`, `stop-grilling`         |
-| `chains/`    | Problems, chains, sources, page states            | `list-chains`, `close-gap`, `close-iteration`, `read-start-page`             |
+| `chains/`    | Problems, chains, sources, page states            | `list-chains`, `close-gap`, `archive-chains`, `read-start-page`              |
 | `tests/`     | The test pyramid, its layers, and what to look at | `import-tests`, `describe-tests`, `show-tests`, `request-tests-task`         |
 | `playbook/`  | Puts the areas together                           | Assembles the Playbook; no use cases of its own                              |
 

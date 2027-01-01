@@ -30,7 +30,11 @@ export function checkRecord(ctx: RecordSaveContext): RecordSaveContext["data"] {
     case "chains":
       return checkChain(ctx);
     case "measures":
-      return checkMeasure(ctx);
+      return checkMeasure(ctx, () =>
+        iterations.some((it) =>
+          artifactsOf(it).measures?.some((m) => m.id === id),
+        ),
+      );
     case "plan":
       return withPlanActors(
         checkPlan(ctx, archivedPlanWork(iterations)),

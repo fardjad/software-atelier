@@ -65,8 +65,8 @@ export interface PageGroup {
   /** The slugs of all its pages, with the main page first. A page can be in several groups. */
   readonly pages: readonly string[];
   readonly state: PageState;
-  /** What is missing first. */
-  readonly gap?: string;
+  /** What is missing, in a few words each, with the first thing to do at the start. */
+  readonly missing?: readonly string[];
   readonly links: readonly PageGroupLink[];
 }
 

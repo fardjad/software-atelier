@@ -17,7 +17,7 @@ import {
   recordAnchor,
   recordArtifactId,
 } from "../../../../../model/index.ts";
-import { openQuestionsOn } from "../../../model/chains/index.ts";
+import { openQuestionsOn, restingIn } from "../../../model/chains/index.ts";
 import type { Question } from "../../../model/decisions/index.ts";
 import type { Grilling } from "../../../model/grilling/index.ts";
 import { PLAYBOOK } from "../shared/contributor.ts";
@@ -318,15 +318,19 @@ export const questionsView: SidebarViewSpec = {
   collection: "questions",
   order: 60,
   phaseBadgeCount: (phase, snap) => {
+    const resting = restingIn(snap).questions;
     const count = (snap.records.questions ?? []).filter((r) => {
       const q = r.data as unknown as Question;
-      return q.phase === phase && q.status === "open";
+      return q.phase === phase && q.status === "open" && !resting.has(q.id);
     }).length;
     return count > 0 ? count : null;
   },
   render: ({ records, snapshot, onReload }) => {
     const all = records.map((r) => r.data as unknown as Question);
-    const open = all.filter((q) => q.status === "open");
+    const resting = restingIn(snapshot).questions;
+    const unanswered = all.filter((q) => q.status === "open");
+    const open = unanswered.filter((q) => !resting.has(q.id));
+    const archived = unanswered.filter((q) => resting.has(q.id));
     const answered = all.filter((q) => q.status !== "open");
     return (
       <div className="mx-auto max-w-4xl space-y-3 pb-8">
@@ -336,6 +340,21 @@ export const questionsView: SidebarViewSpec = {
           snapshot={snapshot}
           onReload={onReload}
         />
+        {archived.length > 0 && (
+          <>
+            <h3 className="pt-4 text-sm font-bold">
+              Open in an iteration ({archived.length})
+            </h3>
+            <p className="at-text-muted text-xs">
+              These belong to what was archived, so nothing waits for them.
+            </p>
+            <QuestionCardList
+              questions={archived}
+              snapshot={snapshot}
+              onReload={onReload}
+            />
+          </>
+        )}
         {answered.length > 0 && (
           <h3 className="pt-4 text-sm font-bold">
             Answered ({answered.length})

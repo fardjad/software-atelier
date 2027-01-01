@@ -8,6 +8,7 @@ import {
   pageArtifactId,
 } from "../../../../model/index.ts";
 import type { Decision, Question } from "../decisions/index.ts";
+import type { Grilling } from "../grilling/index.ts";
 import {
   isImpactPage,
   type Measure,
@@ -95,18 +96,31 @@ export interface ArchivedChain {
   readonly problem: string;
   /** The slugs of all pages of the chain. */
   readonly pages: readonly string[];
-  readonly decisions: readonly Pick<
+  readonly decisions: readonly (Pick<
     Decision,
     "id" | "title" | "verdict" | "noWork"
-  >[];
+  > & { readonly status?: "proposed" })[];
   /** Only finished ones. */
   readonly steps: readonly Pick<PlanStep, "id" | "title">[];
+  /** What the record of the chain said. */
+  readonly needsModel?: boolean;
+  readonly needsImpact?: boolean;
+  readonly needsImpactBy?: ActorRef;
 }
+
+/** The plan that carried out what is in an iteration. Steps that were not done are only here. */
+export type EarlierPlan = Pick<
+  ExecutablePlan,
+  "title" | "intent" | "constraints" | "invariants" | "checks" | "steps"
+>;
 
 /** What the embedded Playbook saves in `artifacts` of an iteration. Older ones have less. */
 export interface IterationArtifacts {
   readonly chains?: readonly ArchivedChain[];
-  /** For each page without a chain, the ids of the steps that carried it out. */
+  readonly plan?: EarlierPlan;
+  /** The grillings of the pages that left. */
+  readonly grillings?: readonly Grilling[];
+  /** For each page without a chain, the ids of the finished steps that carried it out. */
   readonly pageSteps?: Readonly<Record<string, readonly string[]>>;
   /** The diagrams and questions that a copy of a page shows, as they were. */
   readonly diagrams?: readonly Readonly<Record<string, unknown>>[];
@@ -243,8 +257,9 @@ export function archivedPlanWork(
   return {
     hasStep: (id) =>
       iterations.some((it) => {
-        const { chains, pageSteps } = artifactsOf(it);
+        const { chains, pageSteps, plan } = artifactsOf(it);
         return (
+          plan?.steps.some((s) => s.id === id) ||
           chains?.some((c) => c.steps.some((s) => s.id === id)) ||
           Object.values(pageSteps ?? {}).some((ids) => ids.includes(id))
         );

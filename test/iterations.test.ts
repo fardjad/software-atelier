@@ -74,7 +74,7 @@ test("only the chosen pages go into an iteration, and links still find them", as
     selfDev: false,
   });
   const close = (body: object) =>
-    app.request(`/api/initiatives/${initiative.id}/iterations/close`, {
+    app.request(`/api/initiatives/${initiative.id}/archive`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -109,15 +109,16 @@ test("an iteration lists the steps that were archived before, but only once", as
     return archivedSteps?.map((s) => [s.id, s.inIteration, s.planInIteration]);
   };
   // The pages that these steps carried out stay, so they still need them.
-  const first = await useCases.closeIteration.closeIteration("First", [
-    "the-plan",
-  ]);
+  const first = await useCases.archive.archive({
+    pages: ["the-plan"],
+    summary: "First",
+  });
   expect(first.artifacts?.executedStepTitles).toEqual([]);
   expect(await archived()).toEqual([
     ["a", undefined, true],
     ["b", undefined, true],
   ]);
-  const second = await useCases.closeIteration.closeIteration("Second");
+  const second = await useCases.archive.archive({ summary: "Second" });
   expect(second.artifacts?.executedStepTitles).toEqual(["Step a", "Step b"]);
   expect(await archived()).toEqual([
     ["a", true, true],
@@ -130,7 +131,7 @@ test("the command keeps the pages that it is told to keep", async () => {
   await serverFor(dir);
   const run = async (...args: string[]) => {
     const { err: text, code } = await runHere([
-      ...["iteration", "close", ...args],
+      ...["page", "archive", ...args],
       ...["--workspace", dir],
     ]);
     return { text, code };

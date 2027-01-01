@@ -283,7 +283,7 @@ export function buildGroupNodes(
         ...node,
         id,
         badge: group.state,
-        ...(group.gap ? { note: group.gap } : {}),
+        ...(group.missing?.[0] ? { note: group.missing[0] } : {}),
         ...(children.length > 0 ? { children } : {}),
       },
     ];

@@ -211,6 +211,9 @@ export const CORE_UPGRADES: readonly CoreUpgrade[] = [
   {
     to: 11,
     extensions: `- Atelier Impact is no screen of Core any more. Remove \`impactView\` and \`impactBadge\` from \`views\` in \`client.tsx\`, and \`highLeveragePhases\` from the Playbook. \`initiativeHome\` gets no \`onOpenImpact\`. A Playbook that showed something of its own there can add a view to \`sidebarViews\`.
-- \`ImpactTiles\`, \`ImpactTile\`, \`impactTilesOf\`, \`PhaseCommentsChart\`, \`ClaimTimeChart\`, \`evaluateImpact\`, \`EvaluatedImpact\`, \`ImpactEvaluationInput\`, \`ImpactNumbers\`, \`PhaseReviewBucket\`, and \`SignalLatencyPoint\` are gone. So are the command \`impact get\`, the address \`/impact\`, and \`impact\` in the data of an initiative. Calculate what you need from its \`comments\`, \`signals\`, and \`drift\`.`,
+- \`ImpactTiles\`, \`ImpactTile\`, \`impactTilesOf\`, \`PhaseCommentsChart\`, \`ClaimTimeChart\`, \`evaluateImpact\`, \`EvaluatedImpact\`, \`ImpactEvaluationInput\`, \`ImpactNumbers\`, \`PhaseReviewBucket\`, and \`SignalLatencyPoint\` are gone. So are the command \`impact get\`, the address \`/impact\`, and \`impact\` in the data of an initiative. Calculate what you need from its \`comments\`, \`signals\`, and \`drift\`.
+- Closing an iteration is archiving now, and chains that are not ready can be archived with a reason. \`onCloseIteration\` in \`archive\` of a Playbook is \`onArchive\`, next to \`checkRecordSave\`, and gets more: the \`drift\`, the \`openTasks\`, who archives, and what is \`unready\` with the \`basis\`. Check those before the first change, and return the \`basis\`. \`IterationCloseContext\` is \`ArchiveContext\`, and \`IterationCloseResult\` is \`ArchiveResult\`.
+- In the groups of \`groupPages\`, \`gap\` is \`missing\`, a list of everything that is missing with the first thing to do at the start.
+- \`closeIteration(summary, pages)\` from \`software-atelier/client\` is \`archivePages({ summary, pages, reasons })\`, and the use case \`CloseIteration\` is \`Archive\`. The command \`iteration close\` is \`page archive\`: name pages instead of \`--add\`. The route \`iterations/close\` is \`archive\`.`,
   },
 ];

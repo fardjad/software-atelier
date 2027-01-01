@@ -1,3 +1,4 @@
+export type { PageGroup } from "./alignment.ts";
 export type { ArtifactId } from "./artifact-graph.ts";
 export type {
   ChangeOrigin,
@@ -18,7 +19,9 @@ export {
   headingNamer,
   humanizeDocSegment,
 } from "./docs.ts";
+export type { InitiativeDriftReport } from "./drift.ts";
 export type { Initiative, Iteration, Page, PhaseId } from "./initiative.ts";
+export type { Unready } from "./iteration-choice.ts";
 export { checkPages } from "./page-checks.ts";
 export { extractSavedPageText } from "./page-text.ts";
 export type { WorkspaceBundle, WorkspacePlaybook } from "./playbook.ts";

@@ -264,7 +264,7 @@ describe("the name comes from the key, on", () => {
     expect(drift.nodes.find((n) => n.id === "page:goals")).toMatchObject({
       reconciledBy: asAnn(),
     });
-    await web.json(ann, "POST", `${FIRST}/iterations/close`, {
+    await web.json(ann, "POST", `${FIRST}/archive`, {
       summary: "One",
       pages: ["goals"],
       closedBy: FORGED,

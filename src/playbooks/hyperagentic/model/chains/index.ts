@@ -1,4 +1,4 @@
-export { openQuestionsPlacedOn } from "./chain-questions.ts";
+export { openQuestionsPlacedOn, restingIn } from "./chain-questions.ts";
 export {
   CHAIN_GAP_ORIGIN,
   chainGapTasks,
@@ -7,7 +7,12 @@ export {
   gapTask,
   gapTaskLabel,
 } from "./chain-tasks.ts";
-export { gapText, PART_LABELS, partText } from "./chain-texts.ts";
+export {
+  gapText,
+  missingIn,
+  PART_LABELS,
+  partText,
+} from "./chain-texts.ts";
 export {
   type ArchivedChain,
   archivedPlanWork,
@@ -20,6 +25,7 @@ export {
   type ChainState,
   chainPages,
   chainsOf,
+  type EarlierPlan,
   type IterationArtifacts,
   impactPagesOf,
   modelsOf,

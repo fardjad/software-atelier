@@ -370,11 +370,8 @@ export function iterationsText(
   });
 }
 
-export function closedIterationText(
-  iteration: Iteration,
-  complete: boolean,
-): string {
-  return `Closed iteration ${iterationText(iteration, complete)}`;
+export function archivedText(iteration: Iteration, complete: boolean): string {
+  return `Archived in iteration ${iterationText(iteration, complete)}`;
 }
 
 // --- Saved ---

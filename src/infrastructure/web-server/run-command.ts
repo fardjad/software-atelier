@@ -21,7 +21,6 @@ import {
   type RecordRef,
   type SearchRecordKind,
   type SearchScopeFilter,
-  suggestIteration,
   type TaskResultKind,
   waitingFor,
 } from "../../model/index.ts";
@@ -48,9 +47,9 @@ import {
 import type { Values } from "../shared/options.ts";
 import { resultFieldsIn } from "../shared/result-fields.ts";
 import {
+  archivedText,
   artifactContextText,
   cliList,
-  closedIterationText,
   driftText,
   finishText,
   initiativesText,
@@ -122,6 +121,17 @@ function parseNonEmptyList(raw: string, option: string): string[] {
     throw new Error(`${option} must not be empty.`);
   }
   return items;
+}
+
+/** Such as `slow=We solved it in another way`, for each page that needs a reason. */
+function parseReasons(given: readonly string[]): Record<string, string> {
+  return Object.fromEntries(
+    given.map((text) => {
+      const at = text.indexOf("=");
+      if (at < 1) throw new Error("--reason must look like <slug>=<text>.");
+      return [text.slice(0, at).trim(), text.slice(at + 1).trim()];
+    }),
+  );
 }
 
 /** What the command line says about how to print. */
@@ -716,6 +726,31 @@ export async function runCommand(
       break;
     }
 
+    case "page archive": {
+      const { keep, summary, basis } = values;
+      const iteration = await useCases.archive.archive({
+        ...(args.length > 0 ? { pages: args } : {}),
+        ...(keep ? { keep } : {}),
+        ...(summary ? { summary } : {}),
+        ...(values.reason ? { reasons: parseReasons(values.reason) } : {}),
+        ...(basis === undefined ? {} : { basis: JSON.parse(basis) }),
+      });
+      await print(
+        () =>
+          verbose
+            ? JSON.stringify(iteration, null, 2)
+            : JSON.stringify({
+                ok: true,
+                id: iteration.id,
+                number: iteration.number,
+                closedAt: iteration.closedAt,
+                summary: iteration.summary,
+              }),
+        () => archivedText(iteration, verbose),
+      );
+      break;
+    }
+
     case "operation list": {
       const operations = useCases.loadPlaybooks.registry
         .coreOperations()
@@ -771,33 +806,6 @@ export async function runCommand(
 
     case "agent list": {
       output.log(await listExternalAgentsText(useCases, asJson, view));
-      break;
-    }
-
-    case "iteration close": {
-      const { keep = [], add = [] } = values;
-      const iteration = await useCases.closeIteration.closeIteration(
-        values.summary,
-        keep.length + add.length > 0
-          ? suggestIteration(await useCases.readSnapshot.getSnapshot(), {
-              keep,
-              add,
-            })
-          : undefined,
-      );
-      await print(
-        () =>
-          verbose
-            ? JSON.stringify(iteration, null, 2)
-            : JSON.stringify({
-                ok: true,
-                id: iteration.id,
-                number: iteration.number,
-                closedAt: iteration.closedAt,
-                summary: iteration.summary,
-              }),
-        () => closedIterationText(iteration, verbose),
-      );
       break;
     }
 

@@ -5,6 +5,7 @@ import {
   placeholdersIn,
   recordAnchor,
 } from "../../../../../model/index.ts";
+import { restingIn } from "../../../model/chains/index.ts";
 import {
   checkNeededFor,
   type Decision,
@@ -41,6 +42,7 @@ export function questionPath(id: string, pages: readonly Page[]): string {
 
 export function whatWaits(snapshot: StartPageData): readonly WaitingItem[] {
   const decisions = recordsOf<Decision>(snapshot, "decisions");
+  const resting = restingIn(snapshot);
   const toCheck = decisions.filter((d) =>
     ["reported", "missing"].includes(checkNeededFor(d) ?? ""),
   ).length;
@@ -50,7 +52,7 @@ export function whatWaits(snapshot: StartPageData): readonly WaitingItem[] {
   const planPage = snapshot.pages.find((p) => p.pageType === "executable-plan");
   return [
     ...recordsOf<Question>(snapshot, "questions")
-      .filter((q) => q.status === "open")
+      .filter((q) => q.status === "open" && !resting.questions.has(q.id))
       .map((q) => ({ q, place: placeOf(q.id) }))
       .sort((a, b) => a.place - b.place)
       .map(({ q }) => ({
@@ -68,7 +70,7 @@ export function whatWaits(snapshot: StartPageData): readonly WaitingItem[] {
         path: planPage ? `/pages/${planPage.slug}` : "/phases/plan",
       })),
     ...decisions
-      .filter((d) => d.status === "proposed")
+      .filter((d) => d.status === "proposed" && !resting.decisions.has(d.id))
       .map((d) => ({
         id: `decision:${d.id}`,
         kind: "Decision to accept",

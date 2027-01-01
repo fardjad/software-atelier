@@ -339,7 +339,7 @@ const alignment: AlignmentPolicy = {
             .map((page) => page.slug),
         ],
         state: "open",
-        gap: "Nobody has written what to change",
+        missing: ["Nobody has written what to change"],
         links: [],
       })),
   }),
@@ -349,12 +349,12 @@ const alignment: AlignmentPolicy = {
 ```
 
 - `id` is the slug of the main page, which comes first in `pages`. A page can be in several groups.
-- `state` is `open`, `aligned`, or `settled`. Only a settled group can go into an iteration.
-- `gap` says what is missing first, in a few words. Leave it out if nothing is.
+- `state` is `open`, `aligned`, or `settled`. A group that is not settled can only be archived with a reason.
+- `missing` says what is missing, in a few words each, with the first thing to do at the start. Leave it out if nothing is.
 - `links` are other things in the group, such as tasks, each with an `id`, a `title`, and `done`. With `page` and `anchor`, a click opens a place on a page.
-- `listAddablePages` returns pages that the user can archive although they are not settled.
+- `listAddablePages` returns pages that the user can archive without a reason although they are not settled.
 
-`onCloseIteration` in `archive` gets the groups and the copies of pages that stay, so that you can save in `artifacts` what the records can lose later.
+`onArchive` in your `playbookBundle` runs before pages are archived. It gets the groups, the copies of pages that stay, and the records, so that you can return in `artifacts` what the records can lose later, and take out records that leave with the pages. It also gets what is archived with a reason in `unready`, and where the user decided it in `basis`. Check that before the first change, and return it as `basis`. If the hook throws an error, nothing is archived.
 
 To make text from those artifacts searchable, define `archive.searchEntries(iteration)` in your `playbookBundle`. Return an array of `{ id, title, body }`, or `undefined` if there is nothing to index. Use a different path segment for each `id` in the iteration. A hit shows as `Iteration #<number> · <title>` and opens the iteration. Core searches archived pages separately.
 

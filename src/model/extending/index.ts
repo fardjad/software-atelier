@@ -1,3 +1,4 @@
+export type { ArchiveContext, ArchiveResult } from "./archive-hook.ts";
 export {
   type AccessOfSource,
   accessOf,
@@ -20,7 +21,7 @@ export {
   type PlaybookSidebarViewManifest,
   resolvePlaybook,
 } from "./playbook.ts";
-export type { RecordSaveContext } from "./record-save.ts";
+export type { DecisionContext, RecordSaveContext } from "./record-save.ts";
 export {
   evaluateValidation,
   missingPlaybook,

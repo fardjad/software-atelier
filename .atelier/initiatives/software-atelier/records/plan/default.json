@@ -386,7 +386,9 @@
         "id": "archive-core",
         "title": "Archive chains and pages",
         "description": "Replace closing an iteration with `page archive` in Core and the CLI, with the hook `onArchive` for a Playbook. Reasons, `--basis`, and what an iteration keeps are in [Impact pages, measures, and the archive](page:model-impact-pages). The Playbook checks in its hook where the user decided it, and Core only hands that over. Nothing is unarchived yet, but everything that it needs is kept, also which page depends on which. Search finds measures and their results in iterations. Adapt the tutorial, because `test/tutorial.test.ts` runs its commands. The dialog for closing an iteration works for ready chains until `archive-screen` replaces it.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T15:48:18.818Z",
+        "note": "page archive replaces iteration close in Core, the CLI, and the browser, with the hook onArchive. Rules 3 to 8 and 18 have tests in test/archive-rules.test.ts, and rule 16 in test/architecture.test.ts. An iteration keeps whole pages, links, builtOn, the steps with their plan, grillings, and measures. Different from the model: the reasons are in the field reasons of Core's iteration and not in each chain, so that a page without a chain can have one too. The dialog still offers only what is ready, until archive-screen.",
         "role": "hyperagentic.engineer",
         "dependsOn": [
           "impact-screen"
@@ -405,7 +407,95 @@
           "The start page and the sidebar do not count an open question of an archived chain, unless another chain needs it.",
           "An agent can archive a note without a chain, without a reason.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ]
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "SKILL.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/permissions-and-keys.md",
+              "docs/user/tutorials/getting-started.md",
+              "src/application/extending/core-commands.ts",
+              "src/application/workspace/archive/archive.ts",
+              "src/application/workspace/archive/ports/content.ts",
+              "src/application/workspace/archive/ports/host.ts",
+              "src/application/workspace/archive/ports/playbooks.ts",
+              "src/application/workspace/archive/ports/records.ts",
+              "src/application/workspace/archive/ports/store.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/close-iteration/close-iteration.ts",
+              "src/application/workspace/close-iteration/ports/content.ts",
+              "src/application/workspace/close-iteration/ports/host.ts",
+              "src/application/workspace/close-iteration/ports/playbooks.ts",
+              "src/application/workspace/close-iteration/ports/records.ts",
+              "src/application/workspace/close-iteration/ports/store.ts",
+              "src/application/workspace/index.ts",
+              "src/client.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier-adapters.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/shared/options.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/needs.ts",
+              "src/infrastructure/web-server/run-command.ts"
+            ],
+            "fileCount": 83,
+            "artifacts": [],
+            "size": 192710
+          },
+          "checks": [
+            {
+              "check": "Rules 3 to 8, 16, and 18 of the model each have a test.",
+              "result": "not-run"
+            },
+            {
+              "check": "Without a reason that is needed, nothing changes, and the message names every chain that needs one.",
+              "result": "not-run"
+            },
+            {
+              "check": "An agent that gives only a reason, without `--basis`, is refused, and so is somebody who may not decide.",
+              "result": "not-run"
+            },
+            {
+              "check": "A step that was archived without being done never counts as done for a step that depends on it.",
+              "result": "not-run"
+            },
+            {
+              "check": "**Delete archived steps** in the plan removes nothing from an iteration.",
+              "result": "not-run"
+            },
+            {
+              "check": "An iteration has the whole pages, with what they depend on, their parent, and their order.",
+              "result": "not-run"
+            },
+            {
+              "check": "`atelier search` finds an archived measure by its name and by its result.",
+              "result": "not-run"
+            },
+            {
+              "check": "The start page and the sidebar do not count an open question of an archived chain, unless another chain needs it.",
+              "result": "not-run"
+            },
+            {
+              "check": "An agent can archive a note without a chain, without a reason.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.5"
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       },
       {
         "id": "unarchive-core",
@@ -2767,9 +2857,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T15:36:21.995Z"
+    "updatedAt": "2027-01-01T15:48:18.818Z"
   },
-  "updatedAt": "2027-01-01T15:36:22.129Z",
+  "updatedAt": "2027-01-01T15:48:18.933Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

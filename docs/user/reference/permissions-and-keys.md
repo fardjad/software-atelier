@@ -123,10 +123,10 @@ page get            read
 page upsert         write
 page patch          write
 page delete         write
+page archive        write
 page scaffold       write
 artifact get        read
 iteration list      read
-iteration close     write
 signal finish       take-work
 signal renew        take-work
 signal release      take-work
@@ -188,6 +188,7 @@ POST /api/initiatives                                                           
 DELETE /api/initiatives/:initiative                                                        write
 GET /api/initiatives/:initiative                                                           read
 PATCH /api/initiatives/:initiative                                                         write
+POST /api/initiatives/:initiative/archive                                                  write
 POST /api/initiatives/:initiative/comments                                                 comment
 DELETE /api/initiatives/:initiative/comments/:id                                           comment
 PATCH /api/initiatives/:initiative/comments/:id                                            comment
@@ -199,7 +200,6 @@ PATCH /api/initiatives/:initiative/external-agents/:id                          
 DELETE /api/initiatives/:initiative/inbox                                                  write
 DELETE /api/initiatives/:initiative/inbox/:id                                              write
 POST /api/initiatives/:initiative/inbox/read                                               read
-POST /api/initiatives/:initiative/iterations/close                                         write
 POST /api/initiatives/:initiative/open                                                     read
 GET /api/initiatives/:initiative/outline                                                   read
 POST /api/initiatives/:initiative/pages                                                    write

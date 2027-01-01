@@ -202,8 +202,8 @@ test("every command that printed JSON prints all of it with --format json", asyn
   await keys("agents", "agent list");
   await keys(
     "ok id number closedAt summary",
-    "iteration close",
-    ...["--summary", "First", "--add", "refunds"],
+    "page archive",
+    ...["refunds", "--summary", "First"],
   );
   expect((await json("iteration list"))[0].number).toBe(1);
   await keys("ok outDir", "export", "--out", join(dir, "site"));

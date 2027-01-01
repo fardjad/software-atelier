@@ -91,7 +91,7 @@ async function setup() {
   };
   const gap = async (problem: string) => {
     const { pageGrouping } = await useCases.readSnapshot.getSnapshot();
-    return pageGrouping?.groups.find((g) => g.id === problem)?.gap;
+    return pageGrouping?.groups.find((g) => g.id === problem)?.missing?.[0];
   };
   const deleteArchived = async () => {
     const res = await api("DELETE", "plan/archived");

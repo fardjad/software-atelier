@@ -22,8 +22,8 @@ import type {
 } from "../../application/signals/index.ts";
 import type {
   ApplyChangeSet,
+  Archive,
   CheckVersions,
-  CloseIteration,
   ContentChanges,
   ManageInitiatives,
   ReadContent,
@@ -48,7 +48,7 @@ export type AtelierRepository = PortOf<typeof ApplyChangeSet, "store"> &
   PortOf<typeof AskUser, "store"> &
   PortOf<typeof CheckVersions, "store"> &
   PortOf<typeof ClaimTasks, "store"> &
-  PortOf<typeof CloseIteration, "store"> &
+  PortOf<typeof Archive, "store"> &
   PortOf<typeof Comments, "store"> &
   PortOf<typeof ContentChanges, "store"> &
   PortOf<typeof FinishTasks, "store"> &

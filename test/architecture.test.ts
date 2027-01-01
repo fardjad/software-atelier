@@ -801,8 +801,9 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(searchRes.hits.some((h) => h.collection === "rfcs")).toBe(true);
 
     // Archive iteration snapshots pagesByPhase["draft"] + collections.rfcs
-    const archived =
-      await useCases.closeIteration.closeIteration("RFC #42 archived");
+    const archived = await useCases.archive.archive({
+      summary: "RFC #42 archived",
+    });
     expect(archived.pagesByPhase.draft?.length).toBe(1);
     expect(archived.collections?.rfcs).toEqual(["RFC-42"]);
 

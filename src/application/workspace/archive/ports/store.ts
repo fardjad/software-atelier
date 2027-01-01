@@ -5,7 +5,7 @@ import type {
 } from "../../../../model/index.ts";
 import type { ContentState } from "../../dependencies.ts";
 
-export interface IterationStore {
+export interface ArchiveStore {
   getSnapshot(): Promise<ContentState>;
   saveIteration(iteration: Iteration): Promise<void>;
   savePage(page: Page): Promise<void>;

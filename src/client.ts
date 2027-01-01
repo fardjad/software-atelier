@@ -10,10 +10,10 @@ export {
 } from "./infrastructure/web-ui/agents/AgentChoice.tsx";
 export {
   addComment,
+  archivePages,
   type ClientSnapshot,
   type Contributor,
   cancelSignal,
-  closeIteration,
   contributorUrl,
   deleteRecord,
   emitSignal,

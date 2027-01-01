@@ -318,12 +318,32 @@ export function recordSavedArtifacts(
   });
 }
 
+/** What the artifacts that leave were last compared with, and the others with the ones that leave. */
+export function comparedWith(
+  { artifacts }: DependencyBaseline,
+  gone: ReadonlySet<ArtifactId>,
+): Readonly<Record<ArtifactId, Readonly<Record<ArtifactId, string>>>> {
+  return Object.fromEntries(
+    Object.entries(artifacts)
+      .map(([id, { reconciledInputs }]) => {
+        const inputs = Object.entries(reconciledInputs);
+        return [
+          id,
+          Object.fromEntries(
+            gone.has(id) ? inputs : inputs.filter(([upId]) => gone.has(upId)),
+          ),
+        ] as const;
+      })
+      .filter(([id, inputs]) => gone.has(id) || Object.keys(inputs).length > 0),
+  );
+}
+
 /**
- * Records that an iteration was closed. What it changed itself counts as known: dependencies
+ * Records that pages were archived. What it changed itself counts as known: dependencies
  * that something got because a page left, and records that were cleaned up. Whatever was drifted
  * because of something that stays is still drifted.
  */
-export function recordClosedIteration(
+export function recordArchived(
   before: DependencyEvaluationInput,
   after: DependencyEvaluationInput,
   previous: DependencyBaseline,

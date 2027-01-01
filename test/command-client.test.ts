@@ -410,7 +410,7 @@ test("a command cannot accept a decision or answer a question as the user", asyn
     approval: { kind: "button" },
   });
   expect(accepted.code).toBe(1);
-  expect(accepted.err).toContain("with the button in the browser");
+  expect(accepted.err).toContain("with a button in the browser");
   expect(
     await useCases.readContent.getRecord("decisions", "expiry"),
   ).toBeNull();

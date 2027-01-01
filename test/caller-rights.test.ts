@@ -214,13 +214,21 @@ describe("somebody who may change records but not decide", () => {
         expect((await web.ask(key, "DELETE", gone)).status).toBe(200);
       }
       await page("built", { body: "It is built." });
-      await save("plan", "default", {
+      const plan = (status: string) => ({
         title: "P",
-        steps: [{ id: "a", title: "A", status: "done", carriesOut: ["built"] }],
+        steps: [{ id: "a", title: "A", status, carriesOut: ["built"] }],
       });
+      await save("plan", "default", plan("pending"));
       await page("the-plan", { phase: "plan", pageType: "executable-plan" });
+      const reasons = { built: "Enough" };
+      const early = await web.ask(key, "POST", `${FIRST}/archive`, {
+        ...{ pages: ["built"], reasons },
+      });
+      expect(early.status).toBe(400);
+      expect(await early.text()).toContain("permission `decide`");
+      await save("plan", "default", plan("done"));
       await inFirst(() => web.useCases.reconcile.markArtifactsReconciled());
-      const closed = await web.ask(key, "POST", `${FIRST}/iterations/close`);
+      const closed = await web.ask(key, "POST", `${FIRST}/archive`);
       expect([closed.status, await closed.text()]).toEqual([
         200,
         expect.anything(),

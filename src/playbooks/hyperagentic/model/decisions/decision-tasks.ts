@@ -24,6 +24,14 @@ const originIdOf = (id: string, { approval }: Partial<Decision>): string =>
 const decisionIdOf = (originId: string): string =>
   originId.slice(0, originId.lastIndexOf("@"));
 
+/** The decision that a task applies or corrects. */
+export const decisionOfTask = ({
+  origin,
+}: Pick<Task, "origin">): string | undefined =>
+  origin && [DECISION_ORIGIN, CORRECTION_ORIGIN].includes(origin.kind)
+    ? decisionIdOf(origin.id)
+    : undefined;
+
 /** The origin of the task that applies this version of a decision. */
 export const decisionOrigin = ({
   id,

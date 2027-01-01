@@ -194,15 +194,16 @@ In a workspace without an initiative, you can start the server and a listener, l
 
 ### Pages
 
-| Command             | What it does                                                               | Options                                                                                                                     |
-| ------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `outline`           | Print a short map of the initiative: phases, pages, and numbers of records | `--phase`                                                                                                                   |
-| `page list`         | List the pages                                                             | `--phase`                                                                                                                   |
-| `page get <slug>`   | Print one page completely, with its revision                               | `--no-guidance`                                                                                                             |
-| `page upsert`       | Create a page, or change the one with this slug                            | `--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--if-revision` |
-| `page patch <slug>` | Change a part of a page                                                    | `--find` and `--replace`, `--section` and `--replace`, `--append`, `--json`, `--if-revision`                                |
-| `page delete`       | Delete a page                                                              | `--slug`                                                                                                                    |
-| `page scaffold`     | Create the pages that the templates of the Playbook suggest                | `--phase`                                                                                                                   |
+| Command                    | What it does                                                                     | Options                                                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `outline`                  | Print a short map of the initiative: phases, pages, and numbers of records       | `--phase`                                                                                                                   |
+| `page list`                | List the pages                                                                   | `--phase`                                                                                                                   |
+| `page get <slug>`          | Print one page completely, with its revision                                     | `--no-guidance`                                                                                                             |
+| `page upsert`              | Create a page, or change the one with this slug                                  | `--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--if-revision` |
+| `page patch <slug>`        | Change a part of a page                                                          | `--find` and `--replace`, `--section` and `--replace`, `--append`, `--json`, `--if-revision`                                |
+| `page delete`              | Delete a page                                                                    | `--slug`                                                                                                                    |
+| `page archive [<slug>...]` | Move pages with their groups into a new iteration, or everything that is settled | `--keep`, `--summary`, `--reason`, `--basis`                                                                                |
+| `page scaffold`            | Create the pages that the templates of the Playbook suggest                      | `--phase`                                                                                                                   |
 
 `page patch <slug> --section <heading> --replace <text>` replaces the text under a heading. Add `--append` to keep that text and add to it. With `--json`, pass a list of edits that are applied together: `{"find": "...", "replace": "..."}`, `{"section": "...", "body": "..."}`, or `{"section": "...", "append": "..."}`.
 
@@ -246,19 +247,20 @@ Core has one, `apply-change-set`, which edits several pages and records together
 
 ### Iterations and export
 
-| Command           | What it does                                                                                      | Options                        |
-| ----------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `iteration close` | Move everything that is settled into a new iteration                                              | `--summary`, `--keep`, `--add` |
-| `iteration list`  | List the iterations                                                                               |                                |
-| `export`          | Write a [website](../how-to/export-static-site.md) that shows the initiative and cannot change it | `--out`                        |
+| Command          | What it does                                                                                      | Options |
+| ---------------- | ------------------------------------------------------------------------------------------------- | ------- |
+| `iteration list` | List the iterations                                                                               |         |
+| `export`         | Write a [website](../how-to/export-static-site.md) that shows the initiative and cannot change it | `--out` |
 
-`iteration close` moves pages that the Playbook groups together, such as a [chain](../explanation/architecture.md#the-chain-of-a-problem). A page that something else still needs stays, and the iteration gets a copy of it. You can use both options several times:
+`page archive` moves the pages that you name into a new iteration, and everything that is settled if you name none. Pages that the Playbook groups together, such as a [chain](../explanation/architecture.md#the-chain-of-a-problem), move together. A page that something else still needs stays, and the iteration gets a copy of it. You can use `--keep` and `--reason` several times:
 
-- `--keep <slug>` names a page that stays, together with the pages that belong to it.
-- `--add <slug>` names a page that is not settled, if nothing needs it any more. If something does, the command changes nothing and lists the pages that you can add.
+- `--keep <slug>` names a settled page that stays, together with the pages that belong to it.
+- `--reason <slug>=<text>` says why a chain or a page is archived although something is missing. Each one that is not ready needs its own, and you need the permission `decide`. If one is missing, the command changes nothing and lists what is missing where.
+- `--basis <json>` says where the user decided that, in the same form as the `approval` of a decision. Without it, a command is refused if something is not ready.
 
 ```sh
-atelier iteration close --summary "Payments" --keep login-is-slow --add old-notes
+atelier page archive --summary "Payments" --keep login-is-slow
+atelier page archive old-export --reason old-export="Nobody uses it any more" --basis '{"kind": "quote", "quote": "Drop the old export"}'
 ```
 
 Hyperagentic stores each result as a separate record. Use the same ID as the measure in the plan. A nonempty `observed` value counts as a result. The status can be `met`, `at-risk`, `missed`, or `pending`.

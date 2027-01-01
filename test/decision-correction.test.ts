@@ -350,7 +350,7 @@ test("a page that is deleted, archived, or reconciled since then is left alone",
   const { press, change, open, incorporate, useCases } = await setup();
   await press(true);
   await incorporate(["one", "two", "three"]);
-  await useCases.closeIteration.closeIteration(undefined, ["three"]);
+  await useCases.archive.archive({ pages: ["three"] });
   await change("60 minutes");
   await useCases.savePage.deletePage("two");
   await useCases.reconcile.markArtifactsReconciled(["page:one"]);

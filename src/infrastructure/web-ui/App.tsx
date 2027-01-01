@@ -60,9 +60,9 @@ import { refreshSession, useMe } from "./access/session.ts";
 import { AgentChoice, WithAgentChoice } from "./agents/AgentChoice.tsx";
 import { AgentsView } from "./agents/AgentsView.tsx";
 import {
+  archivePages,
   type ClientSnapshot,
   clearInbox,
-  closeIteration,
   deleteInboxItem,
   deleteInitiative,
   deletePage,
@@ -801,7 +801,7 @@ export function App() {
     return true;
   });
 
-  const settledCount = suggestIteration(snapshot, {}).length;
+  const settledCount = suggestIteration(snapshot).length;
   const toReconcile = driftToReconcile(snapshot.drift);
   const closeProps =
     canWrite && settledCount + snapshot.addablePages.length > 0
@@ -2431,7 +2431,7 @@ export function App() {
           playbook={snapshot.playbook}
           onCancel={() => setClosingIteration(false)}
           onConfirm={async ({ slugs, summary }) => {
-            await closeIteration(summary, slugs);
+            await archivePages({ pages: slugs, summary });
             setClosingIteration(false);
             await load();
           }}

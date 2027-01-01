@@ -182,7 +182,10 @@ const CHANGES: ReadonlyArray<
     "closing an iteration",
     (useCases) =>
       useCases.contentChanges.inInitiative("a", () =>
-        useCases.closeIteration.closeIteration("Done", ["built", "the-plan"]),
+        useCases.archive.archive({
+          pages: ["built", "the-plan"],
+          summary: "Done",
+        }),
       ),
     (useCases) =>
       useCases.contentChanges.inInitiative("a", async () => {

@@ -106,7 +106,7 @@ For example, two problems each have a discussion that names its problem. If you 
 
 The embedded Playbook has two more rules that work in the same way. A source marks the pages that name it, or all top pages in Discover if no page does. A one-way door marks the models of the problems that it names in `problems`, or all models if it names none, and always the plan.
 
-A page that nobody has written yet, because it is empty or still has the text of its template, is never drifted. Closing an iteration marks nothing as drifted either. What was drifted because of something that stays is still drifted afterwards.
+A page that nobody has written yet, because it is empty or still has the text of its template, is never drifted. Archiving marks nothing as drifted either. What was drifted because of something that stays is still drifted afterwards.
 
 To notice changes, Atelier saves a hash of the content of everything that a page or record depends on, at the time when it was last checked. These are in `dependencies.json`, on your machine.
 
@@ -147,13 +147,15 @@ An operation can read the current state, apply a change set, and reconcile artif
 
 ### Iterations
 
-When you close an iteration, Atelier moves settled pages into it, together with the ids of the decisions that belong to them. You choose what goes into it, and Atelier suggests everything that is settled. The other pages stay where they are, and so do decisions and other records. In the Hyperagentic Playbook, the records of the chains that moved and of the grillings of the pages that moved are deleted. Links to a page that moved open it in its iteration. Pages that stay lose their links to the pages that moved, so that a new page with an old slug does not get them.
+When you archive pages, Atelier moves them into a new iteration, together with the ids of the decisions that belong to them. You choose which ones, and Atelier suggests everything that is settled. The other pages stay where they are, and so do decisions and other records. In the Hyperagentic Playbook, the measures, the records of the chains, and the grillings of the pages that moved leave their collections, and the iteration keeps them. Links to a page that moved open it in its iteration. Pages that stay lose their links to the pages that moved, so that a new page with an old slug does not get them.
 
 A Playbook can put pages into groups that belong together, such as the [chains](#the-chain-of-a-problem) of the embedded Playbook. Then:
 
 - A group goes into the iteration as a whole or not at all.
 - A page that a group outside of the iteration needs too stays in its phase. The iteration gets a copy of it, as it is at that moment. If the page is archived later, it is in both iterations, and a link opens the newest one.
-- You can add a page that is not settled if the Playbook says that nothing needs it.
+- You can archive a group or a page that is not settled if you say why. The iteration keeps what was missing, your reason, and where you decided it. A page that nothing needs, as the Playbook says, goes without a reason.
+
+An iteration also keeps what Atelier takes apart: the links of other pages to the ones that moved, and what each of them was compared with for drift.
 
 The archive policy of the Playbook has more rules, for example which types of pages always stay.
 
@@ -265,17 +267,19 @@ These links make a chain:
 | Model      | Pages in Model that have the slug of the discussion in `dependsOn`. If such a page also names problems there, it only counts for those |
 | Plan       | Steps that name a page of the chain in `carriesOut`, and the reviews that depend on these steps                                        |
 
-For example, customers are charged twice if a payment is retried. The page `charged-twice` describes this. The page `retry-once` has `dependsOn: ["charged-twice"]` and compares two solutions. You accept the decision "One key per payment", which has `problems: ["charged-twice"]`, and say that the problem needs no model. A step of the plan has `carriesOut: ["charged-twice"]`. When it is done, the chain is finished. You close the iteration, and both pages move into it, together with the decision and the step.
+For example, customers are charged twice if a payment is retried. The page `charged-twice` describes this. The page `retry-once` has `dependsOn: ["charged-twice"]` and compares two solutions. You accept the decision "One key per payment", which has `problems: ["charged-twice"]`, and say that the problem needs no model. A step of the plan has `carriesOut: ["charged-twice"]`. When it is done, the chain is finished. You archive it, and both pages move into an iteration, together with the decision and the step.
 
 A chain is finished if the problem is described and discussed, a decision about it is accepted, a needed model exists, all of its steps are done, no question on its pages is open, and none of its pages is drifted. If you decide that the problem needs no work, it needs neither a model nor steps. The decision then has `noWork: true`. An open question, a drifted page, or a step that is already in the plan still keeps the chain open.
 
 This decides the state of a page:
 
 - A page in a chain is settled when its chain is finished. A page in several chains waits for all of them.
-- A page in no chain is settled when the steps that name it are done. If no step names it, it stays open. You can still archive it: it is under **Other pages** in the dialog **Close iteration**, and `atelier iteration close --add <slug>` does the same.
+- A page in no chain is settled when the steps that name it are done. If no step names it, it stays open. You can still archive it without a reason: it is under **Other pages** in the dialog **Close iteration**, and `atelier page archive <slug>` does the same.
 - The page of the plan is settled when all steps are done and all measures have a result. Hyperagentic matches each plan measure to a record in `measures` by ID. It keeps the summary and optional outcome in `assessment/default`.
 
-An iteration keeps the decisions and finished steps of its chains as they were, so you can still read them after somebody changed or deleted the records. The steps leave the plan with the last chain that needs them, also if the page of the plan stays. The iteration also keeps the assessment and the build report, unless they are older than all steps that go into it. They are then about an earlier plan.
+An iteration keeps the decisions and finished steps of its chains as they were, so you can still read them after somebody changed or deleted the records. The steps leave the plan with the last chain that needs them, also if the page of the plan stays. So do steps that are not done, if you archive a chain early. They are then only in the iteration and never count as done. Atelier archives nothing while an agent works on a part of it, or while a step that stays waits for an open one that would go.
+
+An open question or a proposed decision that only belongs to archived chains waits for nobody: it is not on the start page, and the sidebar does not count it. The iteration also keeps the assessment and the build report, unless they are older than all steps that go into it. They are then about an earlier plan.
 
 ### Approvals
 

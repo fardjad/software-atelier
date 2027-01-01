@@ -1,4 +1,5 @@
 import type {
+  DecisionContext,
   RecordDeleteContext,
   RecordSaveContext,
 } from "../../../../model/index.ts";
@@ -325,7 +326,10 @@ function refersToSame(a: Approval, b: Approval | undefined): boolean {
 }
 
 /** Checks what can be checked, and copies the words of the user so that they stay readable. */
-function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
+export function resolveApproval(
+  given: unknown,
+  ctx: DecisionContext & Pick<RecordSaveContext, "records">,
+): Approval {
   const { kind, id, quote } = approvalSchema.parse(given);
   const now = new Date().toISOString();
   /** For what they do now. Otherwise, it is from whoever said it. */
@@ -409,7 +413,7 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
     case "button":
       if (ctx.origin !== "browser") {
         throw new Error(
-          "Only the user can accept a decision with the button in the browser.",
+          "Only the user can approve something with a button in the browser.",
         );
       }
       return { kind, at: now, ...byCaller };
@@ -418,7 +422,7 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
 
 const noDecider = (what: string) =>
   new Error(
-    `${what} approves nothing, because it is not from somebody who may decide here now, or their key was ended. Save the decision with the status \`proposed\`, so that somebody can accept it in the browser.`,
+    `${what} approves nothing, because it is not from somebody who may decide here now, or their key was ended. Somebody who may decide can do it in the browser. Until then, save a decision with the status \`proposed\`.`,
   );
 
 /** Remembers who asked a question, whatever the caller says about it. Older ones do not have it. */

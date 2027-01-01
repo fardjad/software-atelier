@@ -6,7 +6,7 @@ import {
   pageArtifactId,
 } from "../../../../model/index.ts";
 import type { ExecutablePlan, PlanStep } from "../plans/index.ts";
-import { gapText } from "./chain-texts.ts";
+import { missingIn } from "./chain-texts.ts";
 import {
   artifactsOf,
   type ChainGapKind,
@@ -84,12 +84,12 @@ export function groupByProblem(ctx: AlignmentEvalContext): PageGrouping {
   return {
     label: "By problem",
     groups: chainsIn(ctx).map((chain) => {
-      const gap = gapText(chain);
+      const missing = missingIn(chain);
       return {
         id: chain.problem.slug,
         pages: chainPages(chain).map((p) => p.slug),
         state: stateOfChain(chain),
-        ...(gap ? { gap } : {}),
+        ...(missing.length > 0 ? { missing } : {}),
         links: chain.steps.map(({ id, title, status }) => ({
           id,
           title,

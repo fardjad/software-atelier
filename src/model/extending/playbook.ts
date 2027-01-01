@@ -8,6 +8,7 @@ import {
   type WorkspaceBundle,
   type WorkspacePlaybook,
 } from "../workspace/index.ts";
+import type { ArchiveContext, ArchiveResult } from "./archive-hook.ts";
 import type { Operation } from "./operations.ts";
 import type { RecordSaveContext } from "./record-save.ts";
 import type { PlaybookValidator } from "./validation.ts";
@@ -46,6 +47,14 @@ export interface PlaybookBundle
   readonly checkRecordSave?: (
     ctx: RecordSaveContext,
   ) => Readonly<Record<string, unknown>>;
+  /**
+   * Runs before Core archives pages. Says what the iteration keeps, and takes the records out that
+   * leave with the pages. If it throws an error, nothing is archived, so check everything before
+   * the first change.
+   */
+  readonly onArchive?: (
+    ctx: ArchiveContext,
+  ) => Promise<ArchiveResult> | ArchiveResult;
   /**
    * Adds routes of its own. Core passes a router that it mounts below the initiative, at
    * `playbooks/<id>/`, and never the app itself or a path in the workspace.

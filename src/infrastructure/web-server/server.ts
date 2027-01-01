@@ -871,14 +871,16 @@ function createCoreApp(
     return c.json(await useCases.reconcile.markArtifactsReconciled(body.ids));
   });
 
-  own.post("/iterations/close", needs("write"), async (c) => {
-    const { summary, pages } = z
+  own.post("/archive", needs("write"), async (c) => {
+    const input = z
       .object({
-        summary: z.string().optional(),
-        pages: z.array(z.string()).optional(),
+        summary: z.string().exactOptional(),
+        pages: z.array(z.string()).exactOptional(),
+        reasons: z.record(z.string(), z.string()).exactOptional(),
+        basis: z.unknown().optional(),
       })
       .parse(await c.req.json().catch(() => ({})));
-    return c.json(await useCases.closeIteration.closeIteration(summary, pages));
+    return c.json(await useCases.archive.archive(input));
   });
 
   app.route(INITIATIVE_ROUTE, own);

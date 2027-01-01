@@ -4,6 +4,7 @@ export {
   applyChangeSet,
   parseChangeSet,
 } from "./apply-change-set/apply-change-set.ts";
+export { Archive, type ArchiveInput } from "./archive/archive.ts";
 export { CheckVersions } from "./check-versions/check-versions.ts";
 export {
   CORE_DATA_VERSION,
@@ -19,7 +20,6 @@ export {
   type StoredVersions,
   WorkspaceVersionError,
 } from "./check-versions/upgrade-gate.ts";
-export { CloseIteration } from "./close-iteration/close-iteration.ts";
 export {
   type CallerRights,
   type ChangeAuthor,

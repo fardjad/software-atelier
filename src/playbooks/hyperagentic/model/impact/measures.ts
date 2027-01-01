@@ -83,18 +83,20 @@ const isSame = (a: MeasureResult, b: MeasureResult | undefined): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /** Results are only added. Atelier says when, by whom, and for which goal. */
-export function checkMeasure({
-  input,
-  data,
-  previous,
-  pages,
-  actor,
-}: RecordSaveContext): RecordSaveContext["data"] {
+export function checkMeasure(
+  { input, data, previous, pages, actor }: RecordSaveContext,
+  isArchived: () => boolean,
+): RecordSaveContext["data"] {
   const measure = data as unknown as Measure;
   const before = previous ? measureSchema.parse(previous.data) : undefined;
   if (!pages.some((p) => p.slug === measure.page && isImpactPage(p))) {
     throw new Error(
       `There is no page "${measure.page}" of the type \`impact\` in the phase Impact. Create it first, and then its measures.`,
+    );
+  }
+  if (!previous && isArchived()) {
+    throw new Error(
+      `An iteration already has a measure with the id "${measure.id}". Choose another one.`,
     );
   }
   const old = before?.results ?? [];

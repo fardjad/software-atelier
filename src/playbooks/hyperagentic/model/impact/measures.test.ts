@@ -14,13 +14,14 @@ const SAM = { actorId: "sam", name: "Sam", kind: "cli" };
 function save(input: object, before?: object) {
   const validate = (data: object) =>
     MEASURES_COLLECTION.validate({ ...MEASURE, ...data });
-  return checkMeasure({
+  const ctx = {
     input: { ...MEASURE, ...input },
     data: validate(input),
     previous: before ? { id: "size", data: validate(before) } : null,
     pages: [{ slug: "impact", phase: "impact", pageType: "impact" }],
     actor: SAM,
-  } as unknown as RecordSaveContext);
+  } as unknown as RecordSaveContext;
+  return checkMeasure(ctx, () => false);
 }
 
 describe("saving a measure", () => {

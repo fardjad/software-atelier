@@ -162,15 +162,23 @@ describe("the state of the page of the plan", () => {
   });
 });
 
-test("each problem is a group with its pages, steps, state, and first gap", () => {
+test("each problem is a group with its pages, steps, state, and what is missing", () => {
   const groups = (input: Input) => {
     const { label, groups } = groupByProblem(contextOf(input));
     expect(label).toBe("By problem");
     return Object.fromEntries(groups.map((g) => [g.id, g]));
   };
   expect(groups({ decided: ["slow"] })).toMatchObject({
-    slow: { state: "open", gap: "No steps in the plan yet", links: [] },
-    loud: { state: "open", gap: "No accepted decision yet" },
+    slow: { state: "open", missing: ["No steps in the plan yet"], links: [] },
+    loud: {
+      state: "open",
+      missing: [
+        "No accepted decision yet",
+        "Not said if it needs a model",
+        "Not said if it needs an impact page",
+        "No steps in the plan yet",
+      ],
+    },
   });
 
   const pages = PAGES.filter((p) => p.phase !== "plan");
@@ -180,7 +188,7 @@ test("each problem is a group with its pages, steps, state, and first gap", () =
     id: "slow",
     pages: ["slow", "about-slow", "both"],
     state: "aligned",
-    gap: "1 of 2 steps done",
+    missing: ["1 of 2 steps done"],
     links: [
       { id: "a", title: "Step a", done: true },
       { id: "b", title: "Step b", done: false },
@@ -190,7 +198,7 @@ test("each problem is a group with its pages, steps, state, and first gap", () =
 
   const finished = groups({ steps: [step("a", ["slow"])] }).slow;
   expect(finished?.state).toBe("settled");
-  expect(finished).not.toHaveProperty("gap");
+  expect(finished).not.toHaveProperty("missing");
   expect(finished?.links).toMatchObject([
     { page: "the-plan", anchor: "plan-step-a" },
   ]);

@@ -3,6 +3,7 @@ export {
   checkDecisionDelete,
   checkDecisionSave,
   checkQuestionSave,
+  resolveApproval,
 } from "./approvals.ts";
 export { DECISIONS_COLLECTION, QUESTIONS_COLLECTION } from "./collections.ts";
 export {
@@ -14,6 +15,7 @@ export {
 export {
   correctionOrigin,
   decisionCorrections,
+  decisionOfTask,
   decisionOrigin,
   decisionTask,
   decisionTasks,
