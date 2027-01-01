@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Terminal } from "@xterm/headless";
 import { BUILTIN_SLASH_COMMANDS } from "../../../../node_modules/@earendil-works/pi-coding-agent/dist/core/slash-commands.js";
+import {
+  cleanUpAgents,
+  piInstances,
+} from "../../../../test/support/agent-harness.ts";
 import {
   type Answer,
   startModelService,
@@ -11,7 +15,6 @@ import {
 import { CORE_ROLES, effectiveSettings } from "../../../model/index.ts";
 import type { FromInstance, InstanceSetup } from "../../protocol/controller.ts";
 import type { InstanceProcess } from "../controller.ts";
-import { createStartInstance } from "../instance-process.ts";
 import { PI_COMMANDS } from "./pi-filter.ts";
 
 const COLS = 110;
@@ -26,13 +29,15 @@ const service = startModelService(({ messages, last }) => {
   return scripts.get(prompt)?.shift() ?? `Answer to ${last.slice(0, 80)}`;
 });
 
-/** A real process with the real interface of Pi, and a terminal that shows what it draws. */
+/** The real interface of Pi, and a terminal that shows what it draws. */
 class Console {
   readonly messages: {
     readonly name: keyof FromInstance;
     readonly data: unknown;
   }[] = [];
   exited = false;
+  /** A tool runs until the test gives its result. */
+  readonly toolResult = Promise.withResolvers<string>();
   readonly #term = new Terminal({
     cols: COLS,
     rows: ROWS,
@@ -50,10 +55,7 @@ class Console {
       shell: false,
       extensionsOn,
     };
-    const start = createStartInstance({
-      env: { ...process.env, HOME: cwd, PI_CODING_AGENT_DIR: join(cwd, "pi") },
-    });
-    this.process = start(
+    this.process = startPi(
       {
         instanceId: "assistant-1",
         cwd,
@@ -86,8 +88,7 @@ class Console {
         answer: async (name) => {
           if (name === "key")
             return { address: service.address, key: "sk-test" };
-          await Bun.sleep(700);
-          return "Ran";
+          return name === "tool" ? this.toolResult.promise : "";
         },
         onExit: () => {
           this.exited = true;
@@ -110,12 +111,12 @@ class Console {
   }
 
   async until(what: string, check: () => boolean): Promise<void> {
-    const end = Date.now() + 8_000;
+    const end = performance.now() + 8_000;
     while (!check()) {
-      if (Date.now() > end) {
+      if (performance.now() > end) {
         throw new Error(`Never happened: ${what}\n${this.screen()}`);
       }
-      await Bun.sleep(10);
+      await Bun.sleep(1);
     }
   }
 
@@ -137,7 +138,7 @@ class Console {
     for (const c of text) this.key(c);
     await this.until(`typed ${text}`, () => this.screen().includes(text));
     // Pi looks for matching commands a moment later, and nobody types faster than that.
-    await Bun.sleep(60);
+    await Bun.sleep(25);
     this.key(enter);
   }
 
@@ -153,10 +154,10 @@ class Console {
 }
 
 const cwd = mkdtempSync(join(tmpdir(), "atelier-filter-test-"));
-const consoles: Console[] = [];
+const startPi = await piInstances({ home: cwd, piDir: join(cwd, "pi") });
 const start = async (extensionsOn?: readonly string[]) => {
   const added = new Console(cwd, extensionsOn);
-  consoles.push(added);
+
   await added.open();
   return added;
 };
@@ -182,9 +183,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await Promise.all(consoles.map((c) => c.process.quit()));
+  // Ends the instances, and removes their home folder.
+  await cleanUpAgents();
   service.stop();
-  rmSync(cwd, { recursive: true, force: true });
 });
 
 const WORKS = [
@@ -200,7 +201,7 @@ const WITHOUT_TASK = ["reload", "tree"];
 const SPECIAL = ["new", "quit"];
 
 describe("Pi in a console of Atelier", () => {
-  test.concurrent("refuses every built-in command that does not fit", async () => {
+  test("refuses every built-in command that does not fit", async () => {
     const c = await start();
     const names = BUILTIN_SLASH_COMMANDS.map((command) => command.name);
     // If this fails after an update of Pi, decide whether the new commands fit.
@@ -221,7 +222,7 @@ describe("Pi in a console of Atelier", () => {
     expect(c.exited).toBe(false);
   }, 30_000);
 
-  test.concurrent("keeps the rules with an extension that tries to change them", async () => {
+  test("keeps the rules with an extension that tries to change them", async () => {
     const c = await start(["pushy.ts"]);
     await c.refuses("/login", "/login is not available here.");
     c.task("Push", ["Finished"]);
@@ -233,13 +234,13 @@ describe("Pi in a console of Atelier", () => {
     expect(service.requests.some((r) => /^[/!]/.test(r.last))).toBe(false);
   }, 30_000);
 
-  test.concurrent("knows every command of Pi itself", () => {
+  test("knows every command of Pi itself", () => {
     expect([...PI_COMMANDS].sort()).toEqual(
       BUILTIN_SLASH_COMMANDS.map((command) => command.name).sort(),
     );
   });
 
-  test.concurrent("leaves refused commands out of the menu", async () => {
+  test("leaves refused commands out of the menu", async () => {
     const c = await start();
     const seen = new Set<string>();
     c.key("/");
@@ -249,8 +250,9 @@ describe("Pi in a console of Atelier", () => {
         const name = /^(?:→| ) ([\w:-]+) {2,}\S/.exec(line)?.[1];
         if (name) seen.add(name);
       }
+      const before = c.count("draw");
       c.key("\x1b[B");
-      await Bun.sleep(25);
+      await c.until("drawn again", () => c.count("draw") > before);
     }
     expect([...seen].sort()).toEqual(
       [
@@ -265,7 +267,7 @@ describe("Pi in a console of Atelier", () => {
     );
   }, 30_000);
 
-  test.concurrent("scrolls with the wheel, also in a terminal that opens later", async () => {
+  test("scrolls with the wheel, also in a terminal that opens later", async () => {
     const c = await start();
     const lines = Array.from({ length: 80 }, (_, i) => `line ${i + 1}.`);
     c.task("Long", [`${lines.join("\n\n")}\n\nFinished`]);
@@ -279,7 +281,7 @@ describe("Pi in a console of Atelier", () => {
     await c.until("the end again", () => c.screen().includes("Finished"));
   }, 30_000);
 
-  test.concurrent("marks links, so that the browser can open them", async () => {
+  test("marks links, so that the browser can open them", async () => {
     const c = await start();
     c.task("Link", [
       "Read [the guide](https://example.com/guide).\n\nFinished",
@@ -291,7 +293,7 @@ describe("Pi in a console of Atelier", () => {
     expect(drawn.join("")).toContain("\x1b]8;;https://example.com/guide");
   }, 30_000);
 
-  test.concurrent("never ends by itself", async () => {
+  test("never ends by itself", async () => {
     const c = await start();
     await c.type("/quit");
     await c.until("asks Atelier", () => c.count("shutDown") === 1);
@@ -301,13 +303,10 @@ describe("Pi in a console of Atelier", () => {
     expect(c.exited).toBe(false);
   }, 30_000);
 
-  test.concurrent("keeps the rules during a task, and after the context is empty", async () => {
+  test("keeps the rules during a task, and after the context is empty", async () => {
     const c = await start();
     c.task("Work", [
       { tool: "atelier_run", input: { what: "one" } },
-      { tool: "atelier_run", input: { what: "two" } },
-      { tool: "atelier_run", input: { what: "three" } },
-      { tool: "atelier_run", input: { what: "four" } },
       "Finished",
     ]);
     await c.until("started", () => c.screen().includes("Run one"));
@@ -316,6 +315,7 @@ describe("Pi in a console of Atelier", () => {
     await c.refuses("/clear", "Stop the task first to use /clear.");
     await c.refuses("/tree", "Stop the task first to use /tree.");
     c.process.tell("interrupt", null);
+    c.toolResult.resolve("Ran");
     await c.until("stopped", () => c.count("settled") === 1);
     expect(c.messages.find((m) => m.name === "settled")?.data).toMatchObject({
       aborted: true,
@@ -327,8 +327,7 @@ describe("Pi in a console of Atelier", () => {
       trusted: true,
     });
     await c.until("reloaded", () => c.count("draw") > draws);
-    await Bun.sleep(300);
-    expect(c.screen()).toContain("Run one");
+    await c.until("the same context", () => c.screen().includes("Run one"));
     await c.refuses("/share", "/share is not available here.");
     await c.type("/clear");
     await c.until("cleared", () => !c.screen().includes("Run one"));

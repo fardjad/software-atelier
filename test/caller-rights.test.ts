@@ -2,14 +2,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { IssuedKey } from "../src/application/access/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { WorkspaceServerExtension } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { EMPTY_CONTROLLER_STATE } from "../src/infrastructure/protocol/agents.ts";
 import { createAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import { computeRecordRevision, localNameOf } from "../src/model/index.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { signInAsYou, testMachine } from "./support/access.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
+import { repositoryOf } from "./support/workspace.ts";
 
 /** What code saves inside of a request, and what a person or a key with fewer permissions sees. */
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
@@ -367,10 +366,7 @@ test("a route of an extension saves only what its caller or its need allows", as
     );
   };
   const { app } = await createAppWithExtensions({
-    useCases: createTestUseCases(
-      new FilesystemRepository(web.dir, EMBEDDED_PLAYBOOK_BUNDLES),
-      new InMemoryEventBus(),
-    ),
+    useCases: createTestUseCases(repositoryOf(web.dir), new InMemoryEventBus()),
     events: new InMemoryEventBus(),
     workspaceDir: web.dir,
     port: 0,
@@ -462,16 +458,15 @@ describe("a key for one initiative", () => {
         title: "P",
       });
     // What was saved before the tabs opened can still arrive.
-    await Bun.sleep(400);
+    await Bun.sleep(150);
     const count = own.heard.length;
     const allBefore = all.heard.length;
     await write("second", "p");
-    await Bun.sleep(400);
+    await until(() => all.heard.length > allBefore);
+    await Bun.sleep(100);
     expect(own.heard.length).toBe(count);
-    expect(all.heard.length).toBeGreaterThan(allBefore);
     await write("first", "p");
-    await Bun.sleep(400);
-    expect(own.heard.length).toBeGreaterThan(count);
+    await until(() => own.heard.length > count);
 
     await web.access.manageKeys.end(web.keys.admin.key.id, key.key.id);
     await write("first", "p2");
@@ -546,6 +541,6 @@ async function until(isTrue: () => boolean): Promise<void> {
   const end = Date.now() + 5000;
   while (!isTrue()) {
     if (Date.now() > end) throw new Error("It did not happen");
-    await Bun.sleep(10);
+    await Bun.sleep(1);
   }
 }

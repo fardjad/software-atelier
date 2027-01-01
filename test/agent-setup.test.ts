@@ -22,7 +22,7 @@ import {
   cleanUpAgents,
   cleanups,
   modelService,
-  realInstances,
+  piInstances,
   SLOWER,
   setUpAgents,
   until,
@@ -100,10 +100,7 @@ async function start(
   const connected = web.connect(
     SLOWER,
     accessTo(service.address),
-    await realInstances({
-      HOME: home,
-      PI_CODING_AGENT_DIR: undefined as never,
-    }),
+    await piInstances({ home }),
     {
       needsTrust: ({ cwd }) => needsTrust(cwd),
       askForTrust: (project) => asked.push(project),

@@ -5,10 +5,14 @@ import {
   type ExternalAgent,
   type SignalTarget,
 } from "../../model/index.ts";
+import type { Program } from "./program.ts";
 import { shellQuote } from "./shell-quote.ts";
 
-export function resolveWorkspaceDir(flag?: string): string {
-  return resolve(flag ?? process.env.ATELIER_WORKSPACE ?? ".atelier");
+export function resolveWorkspaceDir(
+  flag: string | undefined,
+  { env, folder }: Program,
+): string {
+  return resolve(folder, flag ?? env.ATELIER_WORKSPACE ?? ".atelier");
 }
 
 export function listenAgainCommand(

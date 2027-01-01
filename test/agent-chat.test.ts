@@ -4,9 +4,10 @@ import { join } from "node:path";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,
+  aMoment,
   cleanUpAgents,
   modelService,
-  realInstances,
+  piInstances,
   SLOWER,
   setUpAgents,
   until,
@@ -39,7 +40,7 @@ async function openEditor(
   const { controller, crash } = web.connect(
     SLOWER,
     accessTo(service.address),
-    await realInstances(),
+    await piInstances(),
   );
   const ready = await web.comment("Get ready");
   await until("ready", async () => (await web.taskOf(ready))?.finishedAt);
@@ -49,7 +50,7 @@ async function openEditor(
   const type = async (text: string, key = ENTER) => {
     console.type(text);
     // Pi takes keys that arrive together for pasted text.
-    await Bun.sleep(60);
+    await aMoment();
     console.type(key);
   };
   const message = (text: string) =>
@@ -89,7 +90,7 @@ describe("typing to an agent", () => {
 
       await until("idle", () => !controller.state().instances[0]?.groupId);
       await type("/clear");
-      await Bun.sleep(300);
+      await aMoment();
       await type("Who are you?");
       await message("Who are you?");
       expect(service.requests[3]?.messages).toHaveLength(1);
@@ -260,7 +261,7 @@ describe("typing to an agent", () => {
       });
       await type("Do something slow");
       await until("working", () => controller.state().instances[0]?.groupId);
-      await Bun.sleep(100);
+      await aMoment();
       console.type(ESC);
       expect(await message("Do something slow")).toMatchObject({
         status: "closed",
@@ -269,7 +270,7 @@ describe("typing to an agent", () => {
       await until("idle", () => !controller.state().instances[0]?.groupId);
 
       console.type("half a thought");
-      await Bun.sleep(100);
+      await aMoment();
       const sent = await comment("Shorten the goals");
       await until("done", async () => (await taskOf(sent))?.finishedAt);
       const reloaded = await openConsole("editor-1");
@@ -388,7 +389,7 @@ describe("typing to an agent", () => {
         ).some((r) => r.includes("which waits for your answer")),
       );
       console.type("\x1b[B");
-      await Bun.sleep(60);
+      await aMoment();
       console.type(ENTER);
       await until("done", async () => (await taskOf(sent))?.finishedAt);
       const task = await taskOf(sent);
@@ -435,12 +436,12 @@ describe("typing to an agent", () => {
       const { console } = editor;
       await until("price", () => console.drawn().includes("does it cost"));
       console.type("Ten euros");
-      await Bun.sleep(60);
+      await aMoment();
       console.type(ENTER);
       await until("color", () => console.drawn().includes("Dark blue"));
       expect((await editor.taskOf(sent))?.status).toBe("waiting");
       console.type("\x1b[B");
-      await Bun.sleep(60);
+      await aMoment();
       console.type(ENTER);
       await until("done", async () => (await editor.taskOf(sent))?.finishedAt);
       const { summary } = (await editor.taskOf(sent)) ?? {};
@@ -476,10 +477,17 @@ describe("typing to an agent", () => {
       await web.controller.stop();
       web.crash();
       expect((await web.taskOf(web.sent))?.status).toBe("waiting");
+      // As long as the web app knows the first controller, it refuses another one.
+      await until(
+        "gone",
+        async () =>
+          Object.keys(await web.user.manageInstances.getActiveAgents())
+            .length === 0,
+      );
       const second = web.connect(
         SLOWER,
         accessTo(web.service.address),
-        await realInstances(),
+        await piInstances(),
       );
       const next = await web.comment("Shorten the costs", "costs");
       await until("place", async () => (await web.taskOf(next))?.finishedAt);
@@ -535,7 +543,7 @@ describe("what agents cost", () => {
     const { controller } = web.connect(
       SLOWER,
       accessTo(service.address),
-      await realInstances(),
+      await piInstances(),
     );
     const tab = await web.watch();
     return { ...web, service, controller, tab };
@@ -599,7 +607,7 @@ describe("what agents cost", () => {
       await until("the question", () =>
         console.drawn().includes("May it cost more?"),
       );
-      await Bun.sleep(300);
+      await aMoment();
       expect(web.service.requests).toHaveLength(1);
       expect((await web.taskOf(sent))?.finishedAt).toBeUndefined();
 
@@ -696,7 +704,7 @@ describe("what agents cost", () => {
       const console = await web.openConsole("editor-1");
       await until("drawn", () => console.drawn().includes("a/model"));
       console.type("Hello");
-      await Bun.sleep(60);
+      await aMoment();
       console.type(ENTER);
       await until("refused", () => console.drawn().includes("may cost today"));
       expect(web.service.requests).toHaveLength(3);

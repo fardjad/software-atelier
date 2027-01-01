@@ -7,6 +7,7 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { captureAtelierCode } from "../src/infrastructure/shared/code-version.ts";
 import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
 import { allowExtensions, testProgram } from "./support/allowed-extensions.ts";
+import { aMoment, startHere } from "./support/program.ts";
 import { openAsSam, signInTo } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
@@ -63,18 +64,20 @@ function start(dir: string, ...args: readonly string[]) {
     const until = Date.now() + 10_000;
     while (!said[key].includes(text)) {
       if (Date.now() > until) throw new Error(`Not said: ${said.err}`);
-      await Bun.sleep(50);
+      await Bun.sleep(2);
     }
   };
   return { child, said, ended, waitFor };
 }
 
-const listen = (dir: string, id: string, ...more: readonly string[]) =>
-  start(
-    dir,
+const listen = (dir: string, id: string, ...more: readonly string[]) => {
+  const listener = startHere([
     ...["listen", "--agent", "tester", "--initiative", id, "--once"],
-    ...more,
-  );
+    ...[...more, "--workspace", dir],
+  ]);
+  cleanups.push(listener.stop);
+  return listener;
+};
 
 const messageOf = (out: string) => JSON.parse(out).tasks[0].message;
 
@@ -83,29 +86,28 @@ test("waits without a web app, says how to start one, and connects", async () =>
   await send("Do this");
   const listener = listen(dir, id);
   await listener.waitFor("err", `Waiting for the web app for ${dir}.`);
-  expect(listener.said.err).toContain(`atelier serve --workspace ${dir}`);
-  expect(listener.said.err).toContain("sandbox");
-  expect(listener.said.err).toContain("Never start a second web app");
-  expect(listener.child.exitCode).toBe(null);
+  expect(listener.err()).toContain(`atelier serve --workspace ${dir}`);
+  expect(listener.err()).toContain("sandbox");
+  expect(listener.err()).toContain("Never start a second web app");
   await webAppFor(dir);
   expect(await listener.ended).toBe(0);
-  expect(messageOf(listener.said.out)).toBe("Do this");
+  expect(messageOf(listener.out())).toBe("Do this");
   // It said once that it waits.
-  expect(listener.said.err.split("Waiting for the web app")).toHaveLength(2);
+  expect(listener.err().split("Waiting for the web app")).toHaveLength(2);
 }, 30_000);
 
 test("goes on after the web app restarts", async () => {
   const { dir, id, send } = await workspace();
   await webAppFor(dir);
   const listener = listen(dir, id);
-  await Bun.sleep(1500);
-  expect(listener.said).toEqual({ out: "", err: "" });
+  await aMoment();
+  expect([listener.out(), listener.err()]).toEqual(["", ""]);
   await closeWebApps();
   await listener.waitFor("err", "Waiting for the web app");
   await send("After the restart");
   await webAppFor(dir);
   expect(await listener.ended).toBe(0);
-  expect(messageOf(listener.said.out)).toBe("After the restart");
+  expect(messageOf(listener.out())).toBe("After the restart");
 }, 30_000);
 
 /** Answers as a web app of this workspace that loaded this version of Atelier. */
@@ -151,14 +153,13 @@ test("waits while the web app is older, and takes nothing from it", async () => 
   const older = await fakeWebApp(dir, "0.0.1");
   const listener = listen(dir, id);
   await listener.waitFor("err", "The web app runs older code");
-  expect(listener.said.err).toContain(`atelier serve --workspace ${dir}`);
-  await Bun.sleep(1000);
+  expect(listener.err()).toContain(`atelier serve --workspace ${dir}`);
+  await aMoment();
   expect(older.asked()).toBe(0);
-  expect(listener.child.exitCode).toBe(null);
   await older.stop();
   await webAppFor(dir);
   expect(await listener.ended).toBe(0);
-  expect(messageOf(listener.said.out)).toBe("Do this");
+  expect(messageOf(listener.out())).toBe("Do this");
 }, 30_000);
 
 test("ends if it is older than the web app, and says to start it again", async () => {
@@ -166,9 +167,9 @@ test("ends if it is older than the web app, and says to start it again", async (
   const newer = await fakeWebApp(dir, "999.0.0");
   const listener = listen(dir, id);
   expect(await listener.ended).toBe(1);
-  expect(listener.said.err).toContain("Start it again");
+  expect(listener.err()).toContain("Start it again");
   expect(newer.asked()).toBe(0);
-  expect(listener.said.out).toBe("");
+  expect(listener.out()).toBe("");
 }, 30_000);
 
 test("waits after an extension changed, until the web app restarts", async () => {
@@ -187,13 +188,13 @@ test("waits after an extension changed, until the web app restarts", async () =>
   await send("Do this");
   const listener = listen(dir, id);
   await listener.waitFor("err", "The web app runs older code");
-  await Bun.sleep(1000);
-  expect(listener.said.out).toBe("");
+  await aMoment();
+  expect(listener.out()).toBe("");
   web.kill("SIGKILL");
   await web.exited;
   await serve();
   expect(await listener.ended).toBe(0);
-  expect(messageOf(listener.said.out)).toBe("Do this");
+  expect(messageOf(listener.out())).toBe("Do this");
 }, 30_000);
 
 test("gets the task to fix a broken extension", async () => {
@@ -208,8 +209,8 @@ test("gets the task to fix a broken extension", async () => {
   await web.waitFor("out", "Atelier running");
   const listener = listen(dir, id);
   expect(await listener.ended).toBe(0);
-  expect(messageOf(listener.said.out)).toBe("Fix the extension");
-  expect(listener.said.err).toContain('extension "broken" was not loaded');
+  expect(messageOf(listener.out())).toBe("Fix the extension");
+  expect(listener.err()).toContain('extension "broken" was not loaded');
 }, 30_000);
 
 /** Asks the web app as a listener does. */
@@ -313,7 +314,7 @@ test("asks with the same id again if an answer got lost", async () => {
   );
   const listener = listen(dir, id);
   expect(await listener.ended).toBe(0);
-  expect(messageOf(listener.said.out)).toBe("Do this");
+  expect(messageOf(listener.out())).toBe("Do this");
   expect(lost).toBe(2);
   expect(new Set(ids).size).toBe(1);
 }, 30_000);
@@ -328,14 +329,13 @@ test("waits for a web app of another copy of the same version", async () => {
   });
   const listener = listen(dir, id);
   await listener.waitFor("err", "different copies of Atelier");
-  expect(listener.said.err).toContain("The listener waits.");
-  expect(listener.said.err).toContain("(/opt/other-atelier)");
-  expect(listener.said.err).toContain(`(${code.folder})`);
-  await Bun.sleep(1000);
-  expect(listener.child.exitCode).toBe(null);
+  expect(listener.err()).toContain("The listener waits.");
+  expect(listener.err()).toContain("(/opt/other-atelier)");
+  expect(listener.err()).toContain(`(${code.folder})`);
+  await aMoment();
   expect(other.asked()).toBe(0);
   await other.stop();
   await webAppFor(dir);
   expect(await listener.ended).toBe(0);
-  expect(messageOf(listener.said.out)).toBe("Do this");
+  expect(messageOf(listener.out())).toBe("Do this");
 }, 30_000);

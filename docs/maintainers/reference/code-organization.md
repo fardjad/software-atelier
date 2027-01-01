@@ -248,12 +248,30 @@ Inside this repository a Playbook imports the same public files, such as `../../
 - `test/architecture.test.ts` checks the layers and areas, the ports of use cases, what imports a program, what Playbooks import and do, Hyperagentic terms in all of Core, the agent SDK, what commands, the listener, and `export` load, and that another Playbook works. Whether a module is deep stays a matter of review. When you add a boundary, add a check there.
 - `test/docs.test.ts` checks the glossary page, links between documentation pages, and the examples in the guides.
 
+### Write a test that is fast
+
+All tests together take a few seconds, and it should stay that way. A test does not wait for real time, and uses the disk or another program only if it is about them. What depends on the machine is therefore behind an interface, and a test gives the code something else:
+
+| What                                 | Interface                                | In a test                                                                                                                                                |
+| ------------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The files of a workspace             | `Disk` in `adapters/persistence/disk.ts` | `newWorkspace()` of `test/support/workspace.ts` keeps them in memory. `test/disk.test.ts` checks that this works like a real disk.                       |
+| Waiting, and work that repeats       | `Timers` in `shared/timers.ts`           | `testTimers()` of `test/support/timers.ts`. The time moves only with `moveOn`.                                                                           |
+| What a command gets from its process | `Program` in `shared/program.ts`         | `runHere` and `startHere` of `test/support/program.ts` run a command in the process of the test.                                                         |
+| The process of an agent              | `StartInstance` in `controller/`         | `piInstances` of `test/support/agent-harness.ts` runs the real Pi in the process of the test. `realInstances` starts a process, for what depends on one. |
+| The account of the user              | `Machine` in `shared/machine.ts`         | `testMachine()` of `test/support/access.ts`. A test never touches your own account.                                                                      |
+
+- Wait for something that happened, with `until` or `waitFor`, and not for a time. A test that passes only if the machine is fast enough fails in CI.
+- Start a real program only for what a process alone can show: that it starts, ends, is killed, or takes a lock from another one.
+- `bun run test` runs several files at once in one process for each CPU core, and the files of one process share their modules. Put back what a test changes for the whole process, such as the time or an environment variable.
+
+### Checks
+
 Run these checks before you finish a change:
 
 ```bash
 bun run check
 bun run typecheck
-bun test
+bun run test
 ```
 
 CI also runs `bun run check:binary` and `bun run export:pages`. The [release guide](../how-to/releasing.md) has the complete verification list.

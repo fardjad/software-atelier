@@ -1,17 +1,15 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { networkInterfaces, tmpdir } from "node:os";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
+import { networkInterfaces } from "node:os";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { startWebAppOfSam } from "./support/web-app.ts";
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 test("the server only accepts requests made on this machine by its own page", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-local-"));
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
-  const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
+  const repo = repositoryOf(dir);
   const useCases = createTestUseCases(repo, events);
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   const { server, close, fetch } = await startWebAppOfSam({

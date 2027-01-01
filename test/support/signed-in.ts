@@ -5,7 +5,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { IssuedKey } from "../../src/application/access/index.ts";
 import { ensureWorkspaceKey } from "../../src/infrastructure/adapters/access/workspace-id.ts";
-import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { nameInStore } from "../../src/infrastructure/controller/controller-key.ts";
 import { keyMessage } from "../../src/infrastructure/protocol/hub-codes.ts";
 import {
@@ -21,10 +20,10 @@ import {
   actorOfKey,
   CORE_PERMISSIONS,
 } from "../../src/model/index.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { ADDRESS, NO_ROLES, signInAsYou } from "./access.ts";
 import { MACHINE } from "./allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./atelier.ts";
+import { repositoryOf } from "./workspace.ts";
 
 export interface SignedIn {
   readonly access: Access;
@@ -209,10 +208,7 @@ export const openAsSam = (
   asSam(
     workspaceDir,
     createTestUseCases(
-      new FilesystemRepository(
-        workspaceDir,
-        options.playbooks ?? EMBEDDED_PLAYBOOK_BUNDLES,
-      ),
+      repositoryOf(workspaceDir, options.playbooks),
       events,
       options,
     ),

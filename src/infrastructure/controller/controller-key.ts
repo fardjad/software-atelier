@@ -12,6 +12,7 @@ import { PUBLIC_KEY_VARIABLE } from "../shared/connection.ts";
 import { ownPublicKey } from "../shared/find-connection.ts";
 import type { Machine } from "../shared/machine.ts";
 import { askForKey, keyInfo } from "../shared/program-key.ts";
+import type { Timers } from "../shared/timers.ts";
 import {
   askWebApp,
   findWebApp,
@@ -36,6 +37,7 @@ export function controllerConnection(options: {
   readonly machine?: Machine | undefined;
   readonly say: (text: string) => void;
   readonly hasStopped: () => boolean;
+  readonly timers?: Timers;
 }): () => Promise<ControllerConnection | null> {
   const { workspaceDir, store, say } = options;
   let known: string | null = null;
@@ -77,7 +79,10 @@ export function controllerConnection(options: {
     if (known && (await keyInfo(found, known))?.kind === "controller") {
       return { url, key: known };
     }
-    known = await askForKey(found, "controller", say, options.hasStopped);
+    known = await askForKey(found, "controller", say, {
+      hasStopped: options.hasStopped,
+      ...(options.timers ? { timers: options.timers } : {}),
+    });
     await save(name, known);
     return { url, key: known };
   };

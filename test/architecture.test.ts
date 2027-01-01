@@ -624,7 +624,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(wrong).toEqual([]);
   });
 
-  test("m-second-playbook-proof: custom 2-phase RFC Playbook works end-to-end with a route of its own, custom alignment, archive policy", async () => {
+  test("a Playbook with its own phases, records, route, and rules works without a change of Core", async () => {
     const rfcSchema = z.object({
       id: z.string().min(1),
       title: z.string().min(1),
@@ -824,7 +824,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     }
   });
 
-  test("m-uniform-record-cli-parity: all Hyperagentic collections work through uniform record primitives, search, drift, and <3 KB outline", async () => {
+  test("every collection of Hyperagentic is saved, found, and listed the same way, in an outline under 3 KB", async () => {
     const { dir, useCases } = await makeTempWorkspace([
       HYPERAGENTIC_PLAYBOOK_BUNDLE,
     ]);

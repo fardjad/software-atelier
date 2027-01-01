@@ -2,6 +2,7 @@
 import { keyMessage, REFUSED } from "../protocol/hub-codes.ts";
 import { getErrorMessage } from "../shared/errors.ts";
 import { createPeer, DisconnectedError, type Peer } from "../shared/peer.ts";
+import { TIMERS, type Timers } from "../shared/timers.ts";
 import type { ControllerConnection } from "./controller-key.ts";
 
 const FIRST_RETRY_MS = 250;
@@ -28,15 +29,17 @@ export function linkToApp(options: {
   readonly onConnection: (connected: boolean, url: string) => void;
   /** The web app does not want this controller, and asking again does not help. */
   readonly onRefused: (reason: string) => void;
+  readonly timers?: Timers;
 }): AppLink {
+  const { timers = TIMERS } = options;
   let peer: Peer | undefined;
   let socket: WebSocket | undefined;
-  let retry: ReturnType<typeof setTimeout> | undefined;
+  let stopRetry = () => {};
   let delay = FIRST_RETRY_MS;
   let closed = false;
 
   const later = () => {
-    retry = setTimeout(() => void connect(), delay);
+    stopRetry = timers.after(delay, () => void connect());
     delay = Math.min(delay * 2, MAX_RETRY_MS);
   };
   const connect = async () => {
@@ -105,13 +108,13 @@ export function linkToApp(options: {
         } catch (error) {
           if (closed || !(error instanceof DisconnectedError)) throw error;
         }
-        await Bun.sleep(FIRST_RETRY_MS);
+        await timers.sleep(FIRST_RETRY_MS);
       }
     },
     tell: (name, data) => peer?.tell(name, data),
     close: () => {
       closed = true;
-      clearTimeout(retry);
+      stopRetry();
       socket?.close();
     },
   };

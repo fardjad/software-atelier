@@ -17,7 +17,7 @@ import { webAppWithLogin } from "./support/web-app.ts";
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 let ann: IssuedKey;
 beforeEach(async () => {
-  web = await webAppWithLogin();
+  web = await webAppWithLogin({ onDisk: true });
   ann = await web.invite("Ann", { lists: EVERYTHING });
 });
 afterEach(() => web[Symbol.asyncDispose]());

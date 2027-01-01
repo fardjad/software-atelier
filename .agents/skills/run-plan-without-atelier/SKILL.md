@@ -43,7 +43,7 @@ Take the steps in the order of their dependencies. For each one:
 
 1. Read the step again, and the model pages about what it builds.
 2. Build it with its tests and its documentation. The project has to work after every step.
-3. Run the tests for what you changed, `bun run typecheck`, and `bun run check`. Run the full `bun test` after each larger step, with a timeout of at least 10 minutes. Afterwards, check that `~/.config/atelier/` did not change.
+3. Run the tests for what you changed, `bun run typecheck`, and `bun run check`. Run all tests with `bun run test` after each larger step, with a timeout of at least 10 minutes. Afterwards, check that `~/.config/atelier/` did not change.
 4. Check each acceptance criterion. A step is done only if all of them are met. Otherwise, say which one is not.
 5. In the scratchpad, mark the step, and note each deviation from the model and each thing that the migration has to do. Save a patch of the work so far, because nothing is committed.
 6. Show the table.

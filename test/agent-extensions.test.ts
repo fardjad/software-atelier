@@ -10,7 +10,7 @@ import {
   cleanUpAgents,
   cleanups,
   modelService,
-  realInstances,
+  piInstances,
   SLOWER,
   setUpAgents,
   until,
@@ -130,7 +130,7 @@ test("an extension only runs while it is on, and the rules of Atelier still appl
     Bun.write(join(web.project, "notes.txt"), "Nothing to hide\n"),
     Bun.write(join(web.project, "safe.txt"), "SECRET_NAME\n"),
   ]);
-  const startInstance = await realInstances({ PI_CODING_AGENT_DIR: piDir });
+  const startInstance = await piInstances({ piDir });
   let processes = 0;
   const { controller } = web.connect(
     SLOWER,

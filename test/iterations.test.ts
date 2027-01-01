@@ -1,26 +1,19 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { findPage } from "../src/infrastructure/shared/navigation.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
-const dirs: string[] = [];
 afterEach(async () => {
   await closeWebApps();
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
 });
 
 /** A finished plan with one step in its archive, and three settled pages. */
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-iterations-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const useCases = openAsSam(dir, events);
   await useCases.manageInitiatives.createInitiative({ title: "A" });
@@ -136,15 +129,11 @@ test("the command keeps the pages that it is told to keep", async () => {
   const { dir, slugs } = await setup();
   await webAppFor(dir);
   const run = async (...args: string[]) => {
-    const child = Bun.spawn(
-      [
-        ...[process.execPath, "--no-env-file", "--config=/dev/null"],
-        ...testProgram("iteration", "close", ...args, "--workspace", dir),
-      ],
-      { stdout: "ignore", stderr: "pipe" },
-    );
-    const text = await new Response(child.stderr).text();
-    return { text, code: await child.exited };
+    const { err: text, code } = await runHere([
+      ...["iteration", "close", ...args],
+      ...["--workspace", dir],
+    ]);
+    return { text, code };
   };
   const wrong = await run("--keep", "lefft");
   expect(wrong.code).toBe(1);

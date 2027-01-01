@@ -18,14 +18,14 @@ A new `"version"` in `package.json` on `main` starts a release. A workflow then 
    ```bash
    bun run check
    bun run typecheck
-   bun test
+   bun run test
    bun run check:binary
    npm pack --dry-run
    ```
 3. Commit and push to `main`.
 4. `.github/workflows/publish.yml` runs automatically on pushes touching `package.json`:
    - Checks whether tag `v<package.json version>` already exists. If it does (for example, a dependency or script edit), the workflow skips cleanly.
-   - Runs `bun run check`, `bun run typecheck`, and `bun test`.
+   - Runs `bun run check`, `bun run typecheck`, and `bun run test`.
    - Publishes `software-atelier` to npm with `--provenance --access public` (running `prepack` to bundle `dist/client/`).
    - Compiles standalone binaries for `darwin`, `linux`, and `windows` (`arm64` and `x64`), writes `checksums.txt`, and creates the GitHub Release tagged `v<version>` with auto-generated release notes.
 

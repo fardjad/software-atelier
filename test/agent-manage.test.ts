@@ -8,10 +8,11 @@ import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,
+  aMoment,
   cleanUpAgents,
   cleanups,
   modelService,
-  realInstances,
+  piInstances,
   SLOWER,
   setUpAgents,
   until,
@@ -199,7 +200,7 @@ describe("restart", () => {
     await until("next", () => web.status("editor-1")?.next === "restart");
     // A reload would be part of it anyway.
     web.tab.act({ type: "reload", target: {} });
-    await Bun.sleep(80);
+    await aMoment();
     expect(web.status("editor-1")?.next).toBe("restart");
     expect(web.instances).toHaveLength(1);
     await web.instances[0]?.finish("done", "Did it");
@@ -229,10 +230,10 @@ describe("restart", () => {
       "setting",
       () => web.tab.state().settings["hyperagentic.editor"]?.min === 0,
     );
-    await Bun.sleep(50);
+    await aMoment();
     web.tab.act({ type: "shut-down", instanceId: "editor-1" });
     await until("gone", () => !web.status("editor-1"));
-    await Bun.sleep(80);
+    await aMoment();
     expect(web.instances).toHaveLength(2);
   });
 });
@@ -385,10 +386,7 @@ test("the settings show what was found before and what could not be read", async
   web.connect(
     SLOWER,
     accessTo(service.address),
-    await realInstances({
-      HOME: user.home,
-      PI_CODING_AGENT_DIR: undefined as never,
-    }),
+    await piInstances({ home: user.home }),
     { servers: ({ cwd }, events) => user.connections(events, cwd) },
   );
   await until("the server", () =>
@@ -434,10 +432,7 @@ test(
     const { controller } = web.connect(
       SLOWER,
       accessTo(service.address),
-      await realInstances({
-        HOME: user.home,
-        PI_CODING_AGENT_DIR: undefined as never,
-      }),
+      await piInstances({ home: user.home }),
       { servers: ({ cwd }, events) => user.connections(events, cwd) },
     );
     const tab = await web.watch();

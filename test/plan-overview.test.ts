@@ -14,15 +14,16 @@ import {
   accessTo,
   cleanUpAgents,
   modelService,
-  realInstances,
+  piInstances,
   SLOWER,
   setUpAgents,
   until,
 } from "./support/agent-harness.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
-import { createTestUseCases } from "./support/atelier.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 import { finishCall } from "./support/model-service.ts";
+import { runHere } from "./support/program.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 afterEach(cleanUpAgents);
 
@@ -63,6 +64,20 @@ async function setup({ inGit = true } = {}) {
   const useCases = createTestUseCases(repo, new InMemoryEventBus(), {
     changes: new GitChangeTracker(workspace, repo),
   });
+  return { project, write, ...(await withPlan(useCases)) };
+}
+
+/** The same workspace without a project, for what does not depend on changed files. */
+async function inMemory() {
+  const workspace = newWorkspace();
+  const useCases = createTestUseCases(
+    repositoryOf(workspace),
+    new InMemoryEventBus(),
+  );
+  return { workspace, ...(await withPlan(useCases)) };
+}
+
+async function withPlan(useCases: UseCases) {
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   await useCases.saveRecord.upsertRecord("plan", {
     title: "P",
@@ -102,19 +117,21 @@ async function setup({ inGit = true } = {}) {
     if (!found) throw new Error(`No step ${id}`);
     return found;
   };
-  return { project, useCases, write, send, claim, step };
+  return { useCases, send, claim, step };
 }
 
 describe("the work of others", () => {
   test("a change in the second in which the task started is found", async () => {
     const { write, send, claim, step } = await setup();
     await send("a");
-    await Bun.sleep(1000 - (Date.now() % 1000));
+    // Git only knows whole seconds, so this one test needs the real time.
+    const left = () => 1000 - (Date.now() % 1000);
+    if (left() < 400) await Bun.sleep(left());
     // Same length and same second, so only the content differs.
     await write("src/old.ts", "two\n");
     const first = await claim();
     await write("src/old.ts", "six\n");
-    await Bun.sleep(1000 - (Date.now() % 1000));
+    await Bun.sleep(left());
     await first.finish(0, "Done");
     expect((await step("a")).result?.changes?.files).toEqual(["src/old.ts"]);
   });
@@ -249,7 +266,7 @@ describe("the work of others", () => {
   });
 
   test("what the next agent gets is limited", async () => {
-    const { send, claim, step } = await setup();
+    const { send, claim, step } = await inMemory();
     await send("a");
     const work = await claim();
     await expect(work.finish(0, "Done", "x".repeat(1001))).rejects.toThrow(
@@ -409,7 +426,7 @@ describe("a plan that several agents share", () => {
     await until("a is done", async () => (await plan.steps()).a?.completedAt);
     expect(await plan.reports()).toHaveLength(0);
 
-    const own = await setup();
+    const own = await inMemory();
     await own.useCases.sendSignal.send({
       tasks: ["a", "b"].map((id) => ({
         action: "execute-plan",
@@ -459,31 +476,22 @@ describe("a plan that several agents share", () => {
   });
 
   test("`finish --check` records the checks of a step, and refuses done with a failed one", async () => {
-    const { project, useCases, send, claim, step } = await setup();
+    const { workspace, useCases, send, claim, step } = await inMemory();
     await useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: [{ id: "a", title: "First", acceptance: ["It works"] }],
     });
     await send("a");
-    await webAppFor(join(project, ".atelier"));
+    await webAppFor(workspace);
     const work = await claim();
     const finish = async (check: string) => {
-      const run = Bun.spawn(
-        [
-          process.execPath,
-          ...testProgram(
-            ...["finish", work.tasks[0]?.id ?? ""],
-            ...["--claim", work.signal.claimId ?? "", "--as", "done"],
-            ...["--summary", "Did it", "--check", check],
-            ...["--workspace", join(project, ".atelier")],
-          ),
-        ],
-        { stdout: "pipe", stderr: "pipe" },
-      );
-      return {
-        exit: await run.exited,
-        stderr: await new Response(run.stderr).text(),
-      };
+      const { code, err } = await runHere([
+        ...["finish", work.tasks[0]?.id ?? ""],
+        ...["--claim", work.signal.claimId ?? "", "--as", "done"],
+        ...["--summary", "Did it", "--check", check],
+        ...["--workspace", workspace],
+      ]);
+      return { exit: code, stderr: err };
     };
     const refused = await finish("1=failed: it does not");
     expect(refused.stderr).toContain("This check failed: It works.");
@@ -495,7 +503,7 @@ describe("a plan that several agents share", () => {
   });
 
   test("a report cannot say that a check passed which did not run", async () => {
-    const { useCases } = await setup();
+    const { useCases } = await inMemory();
     const report = (check: object) =>
       useCases.saveRecord.upsertRecord("report", {
         summary: "Done",
@@ -753,7 +761,7 @@ describe("a plan that several agents share", () => {
 
 test("only one agent commits at a time, and only the files of its task", async () => {
   const commit = (file: string) => {
-    const wait = "sleep 0.4";
+    const wait = "sleep 0.1";
     return `echo ${file} > ${file} && echo start >> log.txt && git add ${file} && ${wait} && git commit -q -m ${file} -- ${file} && echo end >> log.txt`;
   };
   const useCases = modelService(({ messages, last, taskIds }) => {
@@ -780,7 +788,7 @@ test("only one agent commits at a time, and only the files of its task", async (
   // The user prepared this, and no agent may take it along.
   await Bun.write(join(web.project, "mine.txt"), "mine\n");
   await git(web.project, "add", "mine.txt");
-  web.connect(SLOWER, accessTo(useCases.address), await realInstances());
+  web.connect(SLOWER, accessTo(useCases.address), await piInstances());
   const both = [
     await web.comment("Do one", "goals", "hyperagentic.editor"),
     await web.comment("Do two", "costs", "assistant"),

@@ -2,6 +2,7 @@
 import { afterEach, expect, test } from "bun:test";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
+  aMoment,
   cleanUpAgents,
   type FakeInstance,
   setUpAgents,
@@ -43,17 +44,17 @@ test("five comments with two editors: two run, three wait, and all finish", asyn
   await web.change("assistant", { min: 1, max: 3, idleMinutes: 1 });
   const sent = await web.send(5);
   await until("two editors", () => web.working().length === 2);
-  await Bun.sleep(100);
-  expect(web.ids().filter((id) => id.startsWith("editor"))).toEqual([
-    "editor-1",
-    "editor-2",
-  ]);
+  await aMoment();
+  const editors = () => web.ids().filter((id) => id.startsWith("editor"));
+  expect(editors()).toEqual(["editor-1", "editor-2"]);
   const statuses = async () =>
     (await Promise.all(sent.map(web.taskOf))).map((t) => t?.status);
   expect((await statuses()).filter((s) => s === "ready")).toHaveLength(3);
 
   const finished = new Set<string>();
   await until("all done", async () => {
+    // On a slow machine, one can be idle for too long, and another one takes its place.
+    expect(editors().length).toBeLessThanOrEqual(2);
     for (const instance of web.working()) {
       const [id = ""] = instance.taskIds();
       if (finished.has(id)) continue;
@@ -62,12 +63,10 @@ test("five comments with two editors: two run, three wait, and all finish", asyn
     }
     return (await statuses()).every((s) => s === "done");
   });
-  expect(
-    web.instances.filter((i) => i.setup.role.id === "hyperagentic.editor"),
-  ).toHaveLength(2);
   // They stop when their idle time is over, and the minimum keeps running.
-  await until("editors stopped", () => web.ids().length === 1);
-  await Bun.sleep(400);
+  await web.untilLater("editors stopped", () => web.ids().length === 1);
+  await web.moveOn(400);
+  await aMoment();
   expect(web.ids()).toEqual(["assistant-1"]);
 });
 
@@ -82,7 +81,7 @@ test("a lower maximum never ends a running task", async () => {
     "settings",
     () => tab.state().settings["hyperagentic.editor"]?.max === 1,
   );
-  await Bun.sleep(100);
+  await aMoment();
   expect(web.ids()).toHaveLength(2);
   const [one, two] = web.working() as [FakeInstance, FakeInstance];
   await web.complete(one);
@@ -105,7 +104,7 @@ test("the user starts one and shuts one down, and the minimum comes back", async
   tab.act({ type: "start", roleId: "hyperagentic.editor" });
   await until("one more", () => web.ids().length === 2);
   tab.act({ type: "start", roleId: "hyperagentic.editor" });
-  await Bun.sleep(80);
+  await aMoment();
   expect(web.ids()).toHaveLength(2);
   tab.act({ type: "shut-down", instanceId: "editor-1" });
   await until("one less", () => web.ids().join() === "editor-2");
@@ -125,7 +124,7 @@ test("an instance that waits for an answer keeps its place", async () => {
     taskIds: editor.taskIds(),
     request: { title: "Price", text: "Which?", options: [] },
   });
-  await Bun.sleep(100);
+  await aMoment();
   expect(web.ids()).toEqual(["editor-1"]);
   expect((await web.taskOf(second as never))?.status).toBe("ready");
   await web.change("hyperagentic.editor", { max: 2 });
@@ -138,12 +137,19 @@ test("an instance that somebody types in does not stop", async () => {
   tab.act({ type: "start", roleId: "hyperagentic.editor" });
   await until("editor", () => web.ids().length === 1);
   const console = await web.openConsole("editor-1");
+  const editor = await web.instance();
+  const typed = () =>
+    editor.told.filter(
+      ({ name, data }) =>
+        name === "console" && (data as { type: string }).type === "input",
+    ).length;
   for (let i = 0; i < 10; i++) {
     console.type("a");
-    await Bun.sleep(50);
+    await until("typed", () => typed() > i);
+    await web.moveOn(50);
   }
   expect(web.ids()).toEqual(["editor-1"]);
-  await until("stopped", () => web.ids().length === 0);
+  await web.untilLater("stopped", () => web.ids().length === 0);
 });
 
 test("changing only maxContextTokens triggers live reload and null context fails closed", async () => {

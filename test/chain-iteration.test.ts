@@ -1,13 +1,9 @@
 /** Archives whole chains, and checks what leaves with them and what stays. */
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { findPage } from "../src/infrastructure/shared/navigation.ts";
 import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
 import { CloseIterationDialog } from "../src/infrastructure/web-ui/workspace/CloseIterationDialog.tsx";
@@ -34,18 +30,9 @@ import type {
   PlanStep,
 } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 
-import {
-  EMBEDDED_PLAYBOOK_BUNDLES,
-  type PlanMeasure,
-} from "../src/playbooks/index.ts";
+import type { PlanMeasure } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
-
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 const step = (
   id: string,
@@ -59,10 +46,8 @@ const open = { status: "pending" };
 
 /** The problems `a` and `b`, each with a discussion, and a page for the plan. */
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-chain-iteration-"));
-  dirs.push(dir);
   const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    repositoryOf(newWorkspace()),
     new InMemoryEventBus(),
     { origin: "cli" },
   );

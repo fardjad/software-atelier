@@ -1,6 +1,7 @@
 /** Notices when keys and permissions change, also through another web app, or only with time. */
 import { SigningKeyChangedError } from "../../application/access/index.ts";
 import type { Access } from "../shared/access.ts";
+import { TIMERS, type Timers } from "../shared/timers.ts";
 
 /** A key also ends without a change, once it is too old. */
 const INTERVAL_MS = 15_000;
@@ -16,6 +17,7 @@ export function watchKeys(
     /** Another web app uses a new signing key that this one cannot have. */
     readonly onLost: (error: SigningKeyChangedError) => void;
   },
+  timers: Timers = TIMERS,
 ): () => void {
   let publicKey: string | undefined;
   const check = async () => {
@@ -32,21 +34,20 @@ export function watchKeys(
     if (isNew) handlers.onNewSigningKey();
     await handlers.onChange();
   };
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopWaiting = () => {};
   const run = () =>
     void check().catch((err) =>
       console.error("[atelier] a connection could not be checked:", err),
     );
   run();
   const stopWatching = registry.watch(() => {
-    clearTimeout(timer);
-    timer = setTimeout(run, WAIT_MS);
+    stopWaiting();
+    stopWaiting = timers.after(WAIT_MS, run);
   });
-  const interval = setInterval(run, INTERVAL_MS);
-  interval.unref();
+  const stopChecking = timers.every(INTERVAL_MS, run);
   return () => {
     stopWatching();
-    clearTimeout(timer);
-    clearInterval(interval);
+    stopWaiting();
+    stopChecking();
   };
 }

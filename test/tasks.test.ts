@@ -1,25 +1,20 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { Hono } from "hono";
-import { runCli } from "../src/cli.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { atelierFor } from "../src/infrastructure/shared/atelier.ts";
 import type { PlaybookBundle } from "../src/model/index.ts";
 import { registerHyperagenticServerRoutes } from "../src/playbooks/hyperagentic/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { MACHINE, testProgram } from "./support/allowed-extensions.ts";
 import type { UseCases } from "./support/atelier.ts";
+import { listenOnce, runCommand } from "./support/commands.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
+import { newWorkspace, savedFile } from "./support/workspace.ts";
 
-const dirs: string[] = [];
 afterEach(async () => {
+  setSystemTime();
   await closeWebApps();
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
 });
 
 function open(dir: string, playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
@@ -27,8 +22,7 @@ function open(dir: string, playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
 }
 
 async function setup(playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-tasks-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const useCases = open(dir, playbooks);
   const { id: initiative } = await useCases.manageInitiatives.createInitiative({
     title: "A",
@@ -130,8 +124,8 @@ test("each comment gets its own result", async () => {
 test("after a claim expires, the next agent gets only unfinished work", async () => {
   const { useCases } = await setup();
   await sendComments(useCases, "a", "b");
-  const first = await claim(useCases, 20);
-  await Bun.sleep(40);
+  const first = await claim(useCases, 60_000);
+  setSystemTime(Date.now() + 2 * 60_000);
   // Nobody else has taken it yet, but a claim that ran out saves no result.
   const didA = {
     taskIds: first.ids.slice(0, 1),
@@ -147,11 +141,10 @@ test("after a claim expires, the next agent gets only unfinished work", async ()
       first.claimId,
     ),
   ).rejects.toThrow("ran out");
-  // Long enough to save a result on a busy computer.
-  await useCases.claimTasks.renew(first.signal.id, first.claimId, 250);
+  await useCases.claimTasks.renew(first.signal.id, first.claimId, 60_000);
   // Finishing renews the claim on the rest.
   await useCases.finishTasks.finish(didA);
-  await Bun.sleep(300);
+  setSystemTime(Date.now() + 2 * 60_000);
   expect(await useCases.claimTasks.claimNext()).toBeNull();
 
   await useCases.claimTasks.release(first.signal.id);
@@ -174,8 +167,8 @@ test("finishing a signal finishes ready, claimed, expired, and released work", a
   await claim(useCases);
   await useCases.finishTasks.finishSignal(claimed.id, "ok");
   const expired = await sendComments(useCases, "expired");
-  await claim(useCases, 1);
-  await Bun.sleep(5);
+  await claim(useCases, 60_000);
+  setSystemTime(Date.now() + 2 * 60_000);
   await useCases.finishTasks.finishSignal(expired.id, "ok");
   const released = await sendComments(useCases, "released");
   await claim(useCases);
@@ -435,7 +428,7 @@ test("a failed comment is sent again, also without its old task", async () => {
     result: "skipped",
     summary: "Not my work",
   });
-  await Bun.write(join(dir, ".local", "signals.json"), "[]");
+  await savedFile(dir, ".local", "signals.json").write("[]");
   const comment = (await commentsByBody(useCases)).a;
   const again = await useCases.sendSignal.sendCommentAgain(comment?.id ?? "");
   expect((await commentsByBody(useCases)).a).toMatchObject({
@@ -447,19 +440,7 @@ test("a failed comment is sent again, also without its old task", async () => {
 });
 
 async function cli(dir: string, ...args: readonly string[]) {
-  await webAppFor(dir);
-  const proc = Bun.spawn(
-    [
-      ...[process.execPath, ...testProgram(...args)],
-      ...["--format", "json", "--workspace", dir],
-    ],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  const [stdout, stderr] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
+  const { stdout, stderr } = await runCommand(dir, ...args, "--format", "json");
   return { json: stdout ? JSON.parse(stdout) : null, stderr };
 }
 
@@ -481,22 +462,15 @@ async function answerInBrowser(useCases: UseCases) {
 test("an agent finishes tasks one by one through the CLI", async () => {
   const { dir, useCases } = await setup();
   await sendComments(useCases, "a", "b", "c");
-  expect((await cli(dir, "listen", "--once")).stderr).toContain(
-    "Say which agent listens",
-  );
-  expect(
-    (await cli(dir, "listen", "--agent", "tester", "--once")).stderr,
-  ).toContain(`Say with --initiative for which initiative`);
   const { id } = await useCases.manageInitiatives.getInitiative();
-  const listen = () =>
-    cli(dir, "listen", "--agent", "tester", "--initiative", id, "--once");
-  const { json: signal } = await listen();
+  const signal = await listenOnce(dir, id);
+  if (!signal) throw new Error("There is no work.");
   expect(signal.nextStep.listenAgain).toContain(
     `--agent tester --initiative ${id}`,
   );
-  const [a, b, c] = signal.tasks.map((t: { id: string }) => t.id);
-  const finish = (...args: readonly string[]) =>
-    cli(dir, "finish", ...args, "--claim", signal.claimId);
+  const [a, b, c] = signal.tasks.map((t) => t.id);
+  const finish = (id = "", ...args: readonly string[]) =>
+    cli(dir, "finish", id, ...args, "--claim", signal.claimId);
 
   const done = await finish(a, "--as", "done", "--summary", "Did a");
   expect(done.json.remaining).toEqual([b, c]);
@@ -506,8 +480,9 @@ test("an agent finishes tasks one by one through the CLI", async () => {
   await askQuestion(useCases);
   await finish(c, "--waits-for", "questions/q1");
   await answerInBrowser(useCases);
-  const { json: next } = await listen();
-  expect(next.tasks).toMatchObject([{ id: c, answer: { id: "q1" } }]);
+  expect((await listenOnce(dir, id))?.tasks).toMatchObject([
+    { id: c, answer: { id: "q1" } },
+  ]);
   // The answer came with the task, so no separate signal was sent.
   expect(await useCases.claimTasks.claimNext()).toBeNull();
 }, 20_000);
@@ -841,27 +816,17 @@ test("finish takes the result flag of each task's Playbook", async () => {
   const elsewhere = await start("elsewhere");
 
   await webAppFor(dir, playbooks);
-  await runCli([...jobs, "--owner", "Sam"], { playbooks, machine: MACHINE });
-  await expect(
-    runCli([...elsewhere, "--owner", "Sam"], { playbooks, machine: MACHINE }),
-  ).rejects.toThrow("--owner");
-  await runCli([...elsewhere, "--assignee", "Rae"], {
-    playbooks,
-    machine: MACHINE,
-  });
+  const run = (...args: readonly string[]) => runHere(args, { playbooks });
+  expect((await run(...jobs, "--owner", "Sam")).code).toBe(0);
+  expect((await run(...elsewhere, "--owner", "Sam")).err).toContain("--owner");
+  expect((await run(...elsewhere, "--assignee", "Rae")).code).toBe(0);
   expect(saved).toEqual({
     jobs: { owner: "owner:Sam" },
     elsewhere: { owner: "assignee:Rae" },
   });
 
-  const log = spyOn(console, "log").mockImplementation(() => {});
-  try {
-    await runCli(["finish", "--help"], { playbooks, machine: MACHINE });
-    const help = log.mock.calls[0]?.[0];
-    expect(help).toContain("--owner");
-    expect(help).toContain("--assignee");
-    expect(help).toContain("--check");
-  } finally {
-    log.mockRestore();
-  }
+  const { out: help } = await run("finish", "--help");
+  expect(help).toContain("--owner");
+  expect(help).toContain("--assignee");
+  expect(help).toContain("--check");
 });

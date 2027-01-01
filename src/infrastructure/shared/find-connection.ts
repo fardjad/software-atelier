@@ -12,6 +12,7 @@ import {
   PUBLIC_KEY_VARIABLE,
 } from "./connection.ts";
 import type { Machine } from "./machine.ts";
+import type { Program } from "./program.ts";
 import {
   askWebApp,
   findWebApp,
@@ -64,12 +65,13 @@ export function checkAddress(text: string): string {
 export function connectionFinder(
   workspaceDir: string,
   machine?: Account,
+  env: Program["env"] = process.env,
 ): FindConnection {
   const logins = openLogins(machine);
   return async () => {
-    const fromVariable = process.env[KEY_VARIABLE];
+    const fromVariable = env[KEY_VARIABLE];
     if (fromVariable) {
-      return withVariable(fromVariable, workspaceDir, machine);
+      return withVariable(fromVariable, workspaceDir, machine, env);
     }
     const local = await findWebApp(workspaceDir);
     if (local) {
@@ -110,8 +112,9 @@ async function withVariable(
   key: string,
   workspaceDir: string,
   machine: Account | undefined,
+  env: Program["env"],
 ): Promise<Connection | NoConnection> {
-  const named = process.env[ADDRESS_VARIABLE];
+  const named = env[ADDRESS_VARIABLE];
   const address = named ? checkAddress(named) : null;
   const webApp = address
     ? await askWebApp(address)
@@ -126,7 +129,7 @@ async function withVariable(
     return { webApp, key: null, keyFrom: "variable", workspaceDir };
   }
   const publicKey =
-    process.env[PUBLIC_KEY_VARIABLE] ||
+    env[PUBLIC_KEY_VARIABLE] ||
     (isOnThisMachine(webApp.url) ? await ownPublicKey(machine) : null);
   if (!publicKey) {
     // `https` proves only the address, and that can come from somebody else than the key.

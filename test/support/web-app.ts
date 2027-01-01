@@ -2,8 +2,8 @@
 import { realpath } from "node:fs/promises";
 import type { IssuedKey } from "../../src/application/access/index.ts";
 import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-change-tracker.ts";
+import type { EventBus } from "../../src/infrastructure/adapters/events/event-bus.ts";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { MermaidDiagramValidator } from "../../src/infrastructure/adapters/validation/mermaid-diagram-validator.ts";
 import { createUseCases } from "../../src/infrastructure/shared/atelier.ts";
 import { extensionApprovals } from "../../src/infrastructure/shared/extension-approvals.ts";
@@ -23,6 +23,7 @@ import {
 } from "./allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./atelier.ts";
 import { appAsSam, fetchAsSam, signInTo, withoutSam } from "./signed-in.ts";
+import { isInMemory, keepInMemory, repositoryOf } from "./workspace.ts";
 
 type WebApp = Awaited<ReturnType<typeof startWebApp>>;
 
@@ -114,15 +115,18 @@ async function start(
   more: Pick<
     Parameters<typeof startWebApp>[0],
     "onNewSigningKey" | "publicAddress" | "listenAddress"
-  > = {},
+  > & { readonly events?: EventBus } = {},
 ): Promise<WebApp> {
-  const repo = new FilesystemRepository(workspaceDir, playbooks);
-  const events = new InMemoryEventBus();
+  const repo = repositoryOf(workspaceDir, playbooks);
+  const { events = new InMemoryEventBus() } = more;
   const useCases = createUseCases(repo, events, {
     diagramValidator: new MermaidDiagramValidator(),
     playbooks,
     origin: "browser",
-    changes: new GitChangeTracker(workspaceDir, repo),
+    // Git only sees what is on the disk.
+    ...(isInMemory(workspaceDir)
+      ? {}
+      : { changes: new GitChangeTracker(workspaceDir, repo) }),
   });
   await allowExtensions(workspaceDir);
   return startWebApp({
@@ -160,14 +164,16 @@ export async function webAppWithLogin(
     readonly publicAddress?: string;
     readonly listenAddress?: string;
     readonly ssoLastsMs?: number;
+    /** With the files of the workspace on the disk. */
+    readonly onDisk?: boolean;
   } = {},
 ) {
   const machine = await testMachine();
   const dir = await machine.workspaceDir();
-  const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-  );
+  if (!options.onDisk) keepInMemory(dir);
+  // The web app watches the files on a disk. In memory, it hears of a change directly.
+  const events = new InMemoryEventBus();
+  const useCases = createTestUseCases(repositoryOf(dir), events);
   const create = (title: string) =>
     useCases.manageInitiatives.createInitiative({ title });
   await create("First");
@@ -184,6 +190,7 @@ export async function webAppWithLogin(
   const web = await start(dir, EMBEDDED_PLAYBOOK_BUNDLES, login, {
     ...(publicAddress ? { publicAddress } : {}),
     ...(listenAddress ? { listenAddress } : {}),
+    ...(options.onDisk ? {} : { events }),
     onNewSigningKey: () => {
       signingKeys.new++;
     },

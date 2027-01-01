@@ -7,15 +7,17 @@ import {
 } from "../protocol/export.ts";
 import { askWith, type Connection, isRefusal } from "../shared/connection.ts";
 import type { Values } from "../shared/options.ts";
+import { PROCESS, type Program } from "../shared/program.ts";
 import { usableSession } from "./remote.ts";
 
 export async function runExport(
   connection: Connection,
   values: Values,
+  program: Program,
 ): Promise<void> {
   const session = usableSession(connection.webApp);
   // A relative folder means one of this command, not of the web app.
-  const outDir = resolve(values.out ?? "");
+  const outDir = resolve(program.folder, values.out ?? "");
   let answer: ReturnType<typeof exportResponseSchema.parse>;
   try {
     const response = await askWith(connection, EXPORT_PATH, {
@@ -29,21 +31,22 @@ export async function runExport(
     );
   }
   if ("error" in answer) throw new Error(answer.error);
-  for (const warning of answer.warnings) console.error(warning);
-  await writeSite(answer.files, outDir, values.format);
+  for (const warning of answer.warnings) program.err(`${warning}\n`);
+  await writeSite(answer.files, outDir, values.format, program);
 }
 
 export async function writeSite(
   files: Partial<Record<ExportedFile, string>>,
   outDir: string,
   format: Values["format"],
+  program: Program = PROCESS,
 ): Promise<void> {
   for (const [name, content] of Object.entries(files)) {
     await Bun.write(join(outDir, name), content);
   }
-  console.log(
+  const message =
     format === "json"
       ? JSON.stringify({ ok: true, outDir })
-      : `Exported to ${outDir}.`,
-  );
+      : `Exported to ${outDir}.`;
+  program.out(`${message}\n`);
 }

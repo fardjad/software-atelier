@@ -1,7 +1,4 @@
-import { afterEach, beforeAll, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { beforeAll, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -29,19 +26,12 @@ import type { UseCases } from "./support/atelier.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { signInBrowser } from "./support/signed-in-browser.ts";
 import { appOfSam } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
 beforeAll(signInBrowser);
 
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 async function setup(pageType = "note") {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-grilling-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const useCases = openAsSam(dir, events, { origin: "browser" });
   await useCases.manageInitiatives.createInitiative({ title: "A" });

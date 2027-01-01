@@ -12,6 +12,7 @@ import {
   cleanUpAgents,
   cleanups,
   modelService,
+  piInstances,
   realInstances,
   SLOWER,
   setUpAgents,
@@ -89,7 +90,7 @@ describe("instances", () => {
         sent.push(await comment(text));
       }
       const tab = await watch();
-      connect(SLOWER, accessTo(service.address), await realInstances());
+      connect(SLOWER, accessTo(service.address), await piInstances());
       await until("all", async () =>
         (await Promise.all(sent.map(taskOf))).every((t) => t?.finishedAt),
       );
@@ -153,7 +154,7 @@ describe("instances", () => {
       );
       const sent = await comment("Shorten the goals");
       const tab = await watch();
-      connect(SLOWER, accessTo(service.address), await realInstances());
+      connect(SLOWER, accessTo(service.address), await piInstances());
       await until("done", async () => (await taskOf(sent))?.finishedAt);
       expect((await taskOf(sent))?.status).toBe("done");
       const summary = service.requests.findIndex(isSummary);
@@ -176,7 +177,7 @@ describe("instances", () => {
       const service = modelService(() => "I looked at it.");
       const { comment, connect, taskOf } = await setUpAgents();
       const sent = await comment("Shorten the goals");
-      connect(SLOWER, accessTo(service.address), await realInstances());
+      connect(SLOWER, accessTo(service.address), await piInstances());
       await until("failed", async () => (await taskOf(sent))?.finishedAt);
       expect(await taskOf(sent)).toMatchObject({
         status: "failed",
@@ -198,7 +199,7 @@ describe("instances", () => {
     const service = modelService(() => ({ status, message }));
     const { comment, connect, taskOf } = await setUpAgents();
     const sent = await comment("Shorten the goals");
-    connect(SLOWER, accessTo(service.address), await realInstances());
+    connect(SLOWER, accessTo(service.address), await piInstances());
     await until("failed", async () => (await taskOf(sent))?.finishedAt);
     const task = await taskOf(sent);
     expect(task?.status).toBe("failed");
@@ -250,7 +251,7 @@ describe("instances", () => {
       const { logged } = connect(
         SLOWER,
         accessTo(service.address, "old-key"),
-        await realInstances(),
+        await piInstances(),
       );
       await until("waits", () =>
         tab.state().instances.some((i) => i.status === "waiting"),
@@ -302,9 +303,11 @@ describe("instances", () => {
       await until("drawn", () => live.drawn().includes("from the shell"));
       await stopWeb();
       go();
-      await Bun.sleep(300);
       await startWeb();
-      await until("done", async () => (await taskOf(sent))?.finishedAt);
+      await web.untilLater(
+        "done",
+        async () => (await taskOf(sent))?.finishedAt,
+      );
       const tab = await web.watch();
       await until("listed", () => tab.state().groups[0]?.status === "done");
       const group = tab.state().groups[0];
@@ -416,7 +419,7 @@ describe("instances", () => {
           : finishCall(taskIds);
       });
       const { project, user, connect, comment, taskOf, watch } =
-        await setUpAgents();
+        await setUpAgents({ onDisk: true });
       await git(project, "init", "-q");
       const tab = await watch();
       const first = await comment(
@@ -470,6 +473,7 @@ describe("instances", () => {
             )
           : finishCall(taskIds, "done", last),
       );
+      const web = await setUpAgents({ onDisk: true });
       const {
         project,
         dir,
@@ -479,7 +483,7 @@ describe("instances", () => {
         user,
         comment,
         taskOf,
-      } = await setUpAgents();
+      } = web;
       await git(project, "init", "-q");
       const sent = await comment(
         "Break it",
@@ -519,7 +523,7 @@ describe("instances", () => {
         roles: [{ id: "hyperagentic.implementer" }],
         instances: [next],
       });
-      const mine = await until("the task", () =>
+      const mine = await web.untilLater("the task", () =>
         user.claimTasks.claimNext(undefined, undefined, undefined, {
           agent: "hyperagentic.implementer",
           instance: next,
@@ -542,8 +546,8 @@ describe("instances", () => {
             )
           : finishCall(taskIds),
       );
-      const { project, comment, connect, stopWeb, startWeb, taskOf } =
-        await setUpAgents();
+      const web = await setUpAgents();
+      const { project, comment, connect, taskOf } = web;
       const sent = await comment("Count", "goals", "hyperagentic.implementer");
       const { controller } = connect(
         SLOWER,
@@ -553,13 +557,16 @@ describe("instances", () => {
       await pidIn(project, "shell.pid");
       const count = async () =>
         Number(await Bun.file(join(project, "count.txt")).text());
-      await stopWeb();
-      await Bun.sleep(SLOWER.claimForMs ?? 0);
+      await web.stopWeb();
+      // Close to the end of the claim, but not after it.
+      await web.moveOn(2500);
+      // Long enough for the signal and for a few of its steps.
+      await Bun.sleep(100);
       const before = await count();
-      await Bun.sleep(400);
+      await Bun.sleep(60);
       expect(await count()).toBe(before);
-      await startWeb();
-      await until("continues", async () => (await count()) > before);
+      await web.startWeb();
+      await web.untilLater("continues", async () => (await count()) > before);
       expect((await taskOf(sent))?.status).toBe("running");
       await controller.stop();
       expect((await taskOf(sent))?.status).toBe("ready");

@@ -14,6 +14,21 @@ import {
 const isEnvFile = (path: string) =>
   /(^|[\\/])\.env[^\\/]*(?:[\\/]|$)/.test(path);
 
+/** Packages rarely change, and there are many files in them, so they are not looked at each time. */
+const PACKAGES_EVERY_MS = 1000;
+const isInPackage = (path: string) => /[\\/]node_modules[\\/]/.test(path);
+
+/** How long it waits for more, before it records what was imported. */
+const CAPTURE_MS = 250;
+
+/** What this process loaded from packages stays as it was, so the first hash counts. */
+const loadedPackages = new Map<string, string | undefined>();
+
+function hashOfPackageFile(path: string): string | undefined {
+  if (!loadedPackages.has(path)) loadedPackages.set(path, hashOnDisk(path));
+  return loadedPackages.get(path);
+}
+
 /** Bun's cache exposes interpreted modules, including dynamic imports from a compiled executable. */
 export function trackWebAppCode(workspace: string, core: AtelierCode) {
   /** The server modules that the web app imported, or tried to. */
@@ -26,7 +41,9 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
         entries.find((e) => e.folder === folder)?.serverModule !== serverModule,
     );
   };
+  /** The files of extensions, and others that are neither of Atelier nor of its packages. */
   const external = new Map<string, string>();
+  const packages = new Map<string, string>();
   const seen = new Set<string>();
   const loadedCore: Record<string, string> = {};
   const compiled = !sourceFolder();
@@ -34,6 +51,11 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
   function record(path: string) {
     if (!isAbsolute(path) || seen.has(path) || isEnvFile(path)) return;
     seen.add(path);
+    if (isInPackage(path) && !path.startsWith(workspace)) {
+      const hash = hashOfPackageFile(path);
+      if (hash !== undefined) packages.set(path, hash);
+      return;
+    }
     const key = core.keyOf(path);
     const coreHash = compiled ? undefined : core.files[key];
     if (coreHash !== undefined) {
@@ -70,24 +92,41 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
 
   // In an interpreted process, Bun lists imports but omits the entry script (also for runCli).
   if (!compiled) record(Bun.main);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Records what was imported until now. Going through all modules takes some milliseconds. */
   const captureImports = () => {
+    clearTimeout(timer);
+    timer = undefined;
     for (const path of Object.keys(require.cache)) record(path);
   };
-  captureImports();
+  /** For what may have imported a module for the first time, such as a route. */
+  const captureSoon = () => {
+    timer ??= setTimeout(captureImports, CAPTURE_MS);
+  };
+
+  const isChanged = (files: ReadonlyMap<string, string>) =>
+    [...files].some(([path, hash]) => hashOnDisk(path) !== hash);
+  let packagesChanged = false;
+  let lookedAt = Number.NEGATIVE_INFINITY;
+  const havePackagesChanged = () => {
+    const now = performance.now();
+    if (now - lookedAt >= PACKAGES_EVERY_MS) {
+      packagesChanged = isChanged(packages);
+      lookedAt = now;
+    }
+    return packagesChanged;
+  };
 
   function status(): WebAppCode {
+    // An extension can have imported something just now. Atelier can wait for the timer.
+    if (timer && imported.length > 0) captureImports();
     const files = compiled ? core.files : loadedCore;
-    let changed =
+    const changed =
       isGone() ||
       missing.some((m) => resolveImport(m.specifier, m.folder) !== undefined) ||
-      (!compiled && core.changed(Object.keys(files)));
-    if (!changed) {
-      for (const [path, hash] of external) {
-        if (hashOnDisk(path) === hash) continue;
-        changed = true;
-        break;
-      }
-    }
+      (!compiled && core.changed(Object.keys(files))) ||
+      isChanged(external) ||
+      havePackagesChanged();
     return { folder: core.folder, version: core.version, files, changed };
   }
   /** Call it before the server module of an extension is imported. */
@@ -97,5 +136,7 @@ export function trackWebAppCode(workspace: string, core: AtelierCode) {
     if (extension.serverModule) trace(extension.serverModule);
   }
 
-  return { addExtension, captureImports, status };
+  const close = () => clearTimeout(timer);
+
+  return { addExtension, captureImports, captureSoon, status, close };
 }

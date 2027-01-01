@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { findWebApp } from "../src/infrastructure/shared/web-app.ts";
 import { testProgram } from "./support/allowed-extensions.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor, webAppWithLogin } from "./support/web-app.ts";
 
@@ -52,7 +53,7 @@ async function run(command: readonly string[], cwd: string) {
 }
 
 const exporting = (dir: string, out: string, cwd: string) =>
-  run(testProgram("export", "--out", out, "--workspace", dir), cwd);
+  runHere(["export", "--out", out, "--workspace", dir], { cwd });
 
 const FILES = [
   "assets/client.js",
@@ -137,6 +138,7 @@ const onMachine = (folder: string, args: readonly string[], cwd: string) =>
 
 const EXTENSION = `import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { runHere } from "./support/program.ts";
 writeFileSync(join(import.meta.dir, "..", "..", "..", "ran"), "");
 export const operations = [];`;
 

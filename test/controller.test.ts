@@ -5,6 +5,7 @@ import { linkToApp } from "../src/infrastructure/controller/app-link.ts";
 import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import type { OperationResult } from "../src/model/index.ts";
 import {
+  aMoment,
   cleanUpAgents,
   runProgram,
   setUpAgents as setUp,
@@ -50,14 +51,13 @@ describe("controller", () => {
     const limit = () => tab.state().settings["hyperagentic.editor"]?.costLimit;
     const readSettings = webRoles.listRoleSettings.bind(webRoles);
     let slow = 0;
-    let ended = false;
+    const slowRead = Promise.withResolvers<void>();
     const spy = spyOn(webRoles, "listRoleSettings").mockImplementation(
       async () => {
         const found = await readSettings();
         slow += 1;
         if (slow === 1) {
-          await Bun.sleep(400);
-          ended = true;
+          await slowRead.promise;
         }
         return found;
       },
@@ -76,9 +76,9 @@ describe("controller", () => {
           costLimit: 8,
         }),
       );
-      await until("its end", () => ended);
+      slowRead.resolve();
       await until("the new limit", () => limit() === 8);
-      await Bun.sleep(150);
+      await aMoment();
       expect(limit()).toBe(8);
     } finally {
       spy.mockRestore();
@@ -86,8 +86,8 @@ describe("controller", () => {
   });
 
   test("refuses a second controller, also while the web app is away", async () => {
-    const { dir, user, connect, stopWeb, startWeb, initiativeId, url } =
-      await setUp();
+    const web = await setUp();
+    const { dir, user, connect, stopWeb, startWeb, initiativeId, url } = web;
     const first = connect({ activeMs: 5000 });
     const owner = async () =>
       (await user.manageInstances.getActiveAgents())[initiativeId]
@@ -100,7 +100,7 @@ describe("controller", () => {
     // Whoever is first after a restart must not take over.
     const third = connect();
     expect(await until("refused", third.refused)).toContain("already runs");
-    await until("back", () => first.app.connected());
+    await web.untilLater("back", () => first.app.connected());
 
     await first.controller.stop();
     first.app.close();
@@ -127,49 +127,57 @@ describe("controller", () => {
   });
 
   test("keeps working while the web app restarts", async () => {
-    const { connect, comment, taskOf, stopWeb, startWeb } = await setUp();
+    const { connect, comment, taskOf, stopWeb, startWeb, untilLater } =
+      await setUp();
     const sent = await comment("Shorten the goals");
-    const { instance } = connect();
+    const { instance, app } = connect();
     const editor = await instance();
     await until("task", () => editor.taskIds().length === 1);
     await stopWeb();
     // The result arrives although nobody can take it yet.
     const finished = editor.finish("done", "Shortened");
-    await Bun.sleep(100);
     await startWeb();
+    await untilLater("back", () => app.connected());
     await finished;
     expect(await taskOf(sent)).toMatchObject({ status: "done" });
   });
 
   test("pauses before the claim ends, and stops if another agent has the task", async () => {
-    const { user, connect, comment, taskOf, stopWeb, startWeb } = await setUp();
+    const { user, connect, comment, taskOf, ...web } = await setUp();
     const sent = await comment("Shorten the goals");
     const { instance, instances } = connect();
     const editor = await instance();
     await until("task", () => editor.taskIds().length === 1);
-    await Bun.sleep(1200); // Longer than a claim lasts without renewals.
+    const claimEnds = async () =>
+      Date.parse((await taskOf(sent))?.claimExpiresAt ?? "");
+    // Together this is longer than a claim lasts without renewals.
+    for (let i = 0; i < 3; i++) {
+      const before = await claimEnds();
+      await web.moveOn(400);
+      await until("renewed", async () => (await claimEnds()) > before);
+    }
     expect(editor.frozen).toBe(false);
 
-    await stopWeb();
-    await until("paused", () => editor.frozen);
-    expect(
-      Date.parse((await taskOf(sent))?.claimExpiresAt ?? ""),
-    ).toBeGreaterThan(Date.now());
+    await web.stopWeb();
+    await web.untilLater("paused", () => editor.frozen);
+    expect(await claimEnds()).toBeGreaterThan(Date.now());
     // The claim and the sign of life end, and the external agent takes the task.
-    const mine = await until("yours", () => user.claimTasks.claimNext());
-    await startWeb();
-    await until("interrupted", () => editor.has("interrupt"));
-    await Bun.sleep(100);
+    const mine = await web.untilLater("yours", () =>
+      user.claimTasks.claimNext(),
+    );
+    await web.startWeb();
+    await web.untilLater("interrupted", () => editor.has("interrupt"));
+    await until("running again", () => !editor.frozen);
     expect(await taskOf(sent)).toMatchObject({
       status: "running",
       claimId: mine.claimId,
     });
     expect(instances).toHaveLength(1);
-    expect(editor.frozen).toBe(false);
   });
 
   test("gives its tasks back when it stops, and after a crash only the unfinished ones", async () => {
-    const { user, connect, comment, taskOf, initiativeId } = await setUp();
+    const { user, connect, comment, taskOf, initiativeId, untilLater } =
+      await setUp();
     const sent = await comment("Shorten the goals");
     const first = connect();
     const editor = await first.instance();
@@ -189,14 +197,14 @@ describe("controller", () => {
     const again = await second.instance();
     await until("task", () => again.taskIds().length === 1);
     second.crash();
-    const mine = await until("after the claim", () =>
+    const mine = await untilLater("after the claim", () =>
       user.claimTasks.claimNext(),
     );
     expect(mine.tasks.map((i) => i.message)).toEqual(["Shorten the goals"]);
   });
 
   test("stops a task that you stop or withdraw", async () => {
-    const { user, connect, comment, taskOf, watch } = await setUp();
+    const { user, connect, comment, taskOf, watch, untilLater } = await setUp();
     const tab = await watch();
     const stopped = await comment("Shorten the goals");
     const { instance, instances } = connect();
@@ -210,7 +218,7 @@ describe("controller", () => {
     });
     expect(closed.summary).toContain("You stopped this");
     // No other instance picks it up, but you can send it again.
-    await Bun.sleep(100);
+    await aMoment();
     expect(instances).toHaveLength(1);
     await user.sendSignal.sendCommentAgain(stopped.id);
     await until("again", () => editor.told.filter((t) => t.name === "task")[1]);
@@ -220,10 +228,10 @@ describe("controller", () => {
     await user.comments.deleteComment(stopped.id);
     await until("interrupted", () => editor.told.at(-1)?.name === "interrupt");
     await comment("Another one about the goals");
-    await Bun.sleep(80);
+    await aMoment();
     expect(editor.stopped).toBe(false);
     expect(instances).toHaveLength(1);
-    const next = await instance(1);
+    const next = await untilLater("the next instance", () => instances[1]);
     expect(editor.stopped).toBe(true);
     await until("next", () => next.prompt()?.includes("Another one"));
   });
@@ -317,7 +325,7 @@ describe("controller", () => {
     "stops if its initiative is %s, and a new one starts without costs",
     async (_, inBrowser) => {
       const { user, dir, url, fetch, watch, initiativeId, localName } =
-        await setUp();
+        await setUp({ onDisk: !inBrowser });
       await createUsageLog(dir).add(localName, {
         at: new Date().toISOString(),
         roleId: "hyperagentic.editor",
@@ -344,7 +352,10 @@ describe("controller", () => {
         await rename(join(dir, "initiatives"), join(dir, "..", "other-branch"));
       }
       expect(await first.child.exited).toBe(1);
-      expect(first.output()).toContain("is not here any more");
+      // Without the connection, it learns this only when it connects again.
+      expect(first.output()).toMatch(
+        /is not here any more|There is no initiative/,
+      );
 
       const next = await user.manageInitiatives.createInitiative({
         title: "Test project",

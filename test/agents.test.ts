@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { PlaybookRegistry } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -14,9 +13,10 @@ import {
   EMBEDDED_PLAYBOOK_BUNDLES,
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "../src/playbooks/index.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
+import { runCommand } from "./support/commands.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { closeWebApps } from "./support/web-app.ts";
+import { newWorkspace, savedFile, savedFiles } from "./support/workspace.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -53,17 +53,8 @@ const translator = {
   systemInstructions: "Translate.",
 };
 async function cli(dir: string, ...args: string[]) {
-  await webAppFor(dir);
-  const run = Bun.spawn(
-    [process.execPath, ...testProgram(...args, "--workspace", dir)],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  const [out, err, code] = await Promise.all([
-    new Response(run.stdout).text(),
-    new Response(run.stderr).text(),
-    run.exited,
-  ]);
-  return { out, err, code };
+  const { stdout, stderr, code } = await runCommand(dir, ...args);
+  return { out: stdout, err: stderr, code };
 }
 
 describe("roles of an initiative", () => {
@@ -217,7 +208,7 @@ describe("roles of an initiative", () => {
   });
 
   test("are listed by the CLI, with those of an extension", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "atelier-agents-"));
+    const dir = newWorkspace();
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
     await mkdir(join(dir, "extensions", "translations"), { recursive: true });
     await Bun.write(
@@ -245,8 +236,7 @@ describe("roles of an initiative", () => {
 
 describe("settings of roles", () => {
   async function open() {
-    const dir = await mkdtemp(join(tmpdir(), "atelier-settings-"));
-    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+    const dir = newWorkspace();
     const useCases = openAsSam(dir, new InMemoryEventBus());
     const { id } = await useCases.manageInitiatives.createInitiative({
       title: "A",
@@ -260,10 +250,10 @@ describe("settings of roles", () => {
     };
     /** Everything that Git could share. */
     const shared = async () => {
-      const files = await readdir(dir, { recursive: true });
+      const files = await savedFiles(dir);
       const texts = files
-        .filter((f) => !f.startsWith(".local") && /\.\w+$/.test(f))
-        .map((f) => Bun.file(join(dir, f)).text());
+        .filter((f) => !f.startsWith(".local"))
+        .map((f) => savedFile(dir, f).text());
       return (await Promise.all(texts)).join("\n");
     };
     return { dir, useCases, id, editor, shared };
@@ -324,14 +314,14 @@ describe("settings of roles", () => {
 
   test("a wrong value in a shared file does not turn off the rest", async () => {
     const { dir, useCases, id, editor } = await open();
-    const path = join(
+    const file = savedFile(
       dir,
       "initiatives",
       id,
       "roles",
       "hyperagentic.editor.json",
     );
-    await Bun.write(path, '{"model":"team/model","max":"many","later":1}');
+    await file.write('{"model":"team/model","max":"many","later":1}');
     expect((await editor()).settings).toMatchObject({
       model: "team/model",
       max: 2,
@@ -343,7 +333,7 @@ describe("settings of roles", () => {
         min: 1,
       }),
     );
-    expect(await Bun.file(path).json()).toMatchObject({ later: 1, min: 1 });
+    expect(await file.json()).toMatchObject({ later: 1, min: 1 });
     await expect(
       useCases.manageRoles.changeSharedSettings(
         ["hyperagentic.editor"],
@@ -358,10 +348,9 @@ describe("settings of roles", () => {
     await manageRoles.savePersonalSettings("hyperagentic.editor", {
       model: "new",
     });
-    const personal = join(dir, ".local/agents/personal.json");
-    const [localName] = Object.keys(await Bun.file(personal).json());
-    await Bun.write(
-      personal,
+    const personal = savedFile(dir, ".local/agents/personal.json");
+    const [localName] = Object.keys(await personal.json());
+    await personal.write(
       JSON.stringify({
         [localName ?? ""]: {
           assistant: { model: "a" },
@@ -373,7 +362,7 @@ describe("settings of roles", () => {
     );
     await manageRoles.moveOldNames();
     expect((await editor()).personal).toMatchObject({ model: "old" });
-    expect(await Bun.file(personal).json()).toEqual({
+    expect(await personal.json()).toEqual({
       [localName ?? ""]: {
         assistant: { model: "a" },
         "somebody-elses": { model: "c" },

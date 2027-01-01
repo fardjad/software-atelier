@@ -1,27 +1,21 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { PlaybookRegistry } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import { runCommand } from "./support/commands.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { closeWebApps } from "./support/web-app.ts";
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
-const dirs: string[] = [];
 afterEach(async () => {
   await closeWebApps();
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
 });
 
 async function workspace(extensions: Readonly<Record<string, string>> = {}) {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-operations-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   for (const [name, code] of Object.entries(extensions)) {
     await mkdir(join(dir, "extensions", name), { recursive: true });
     await Bun.write(join(dir, "extensions", name, "server.js"), code);
@@ -38,7 +32,7 @@ const DECISION = {
 /** Two decisions, and a page for each entry that depends on what the entry lists. */
 async function open(pages: Readonly<Record<string, readonly string[]>>) {
   const dir = await workspace();
-  const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
+  const repo = repositoryOf(dir);
   const useCases = createTestUseCases(repo, new InMemoryEventBus());
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   const decide = (id: string, data: object = {}) =>
@@ -85,17 +79,7 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
-  await webAppFor(dir);
-  const proc = Bun.spawn(
-    [process.execPath, ...testProgram(...args, "--workspace", dir)],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { stdout, stderr, code };
+  return runCommand(dir, ...args);
 }
 
 const COUNT = `

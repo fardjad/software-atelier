@@ -3,6 +3,7 @@ import type { CommandArguments } from "../../shared/command-arguments.ts";
 import { KEY_VARIABLE } from "../../shared/connection.ts";
 import { openLogins, ownPublicKey } from "../../shared/find-connection.ts";
 import type { Machine } from "../../shared/machine.ts";
+import type { Program } from "../../shared/program.ts";
 import { logIn } from "./log-in.ts";
 import { logOut } from "./log-out.ts";
 import { requestAccess } from "./request-access.ts";
@@ -12,14 +13,15 @@ export interface AuthOptions
   extends Pick<CommandArguments, "action" | "args" | "values"> {
   readonly workspaceDir: string;
   readonly machine: Machine | undefined;
+  readonly program: Program;
 }
 
 export async function runAuth(options: AuthOptions): Promise<void> {
-  const { action, args, values, workspaceDir, machine } = options;
+  const { action, args, values, workspaceDir, machine, program } = options;
   const [address, ...others] = args;
   if (action === "whoami") {
     checkNone(action, args);
-    return whoAmI({ workspaceDir, machine, format: values.format });
+    return whoAmI({ workspaceDir, machine, format: values.format, program });
   }
   const logins = openLogins(machine);
   if (!logins) {
@@ -29,7 +31,7 @@ export async function runAuth(options: AuthOptions): Promise<void> {
   }
   if (action === "logout") {
     checkNone(action, args);
-    return logOut({ workspaceDir, logins });
+    return logOut({ workspaceDir, logins, program });
   }
   if (action === "login") {
     const publicKey = values["public-key"];
@@ -38,7 +40,7 @@ export async function runAuth(options: AuthOptions): Promise<void> {
         "Usage: atelier auth login <address> --public-key=<text>. The command then asks for the key.",
       );
     }
-    return logIn({ address, publicKey, workspaceDir, logins });
+    return logIn({ address, publicKey, workspaceDir, logins, program });
   }
   if (action === "request" && address !== undefined) {
     throw new Error(
@@ -53,6 +55,7 @@ export async function runAuth(options: AuthOptions): Promise<void> {
     workspaceDir,
     logins,
     ownPublicKey: await ownPublicKey(machine),
+    program,
   });
 }
 

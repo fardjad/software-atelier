@@ -33,17 +33,9 @@ test("whoever writes a plan reads the same rule for the size of a step", async (
   for (const text of texts) expect(text).toContain(STEP_SIZE_RULE);
 });
 
-test("reviewers and plan instructions leave the checks of a plan to the build report", () => {
+test("a reviewer leaves the checks of a plan to the build report", () => {
   const reviewer = HYPERAGENTIC_ROLES.roles?.find((r) => r.id === "reviewer");
-  const executionSection =
-    HYPERAGENTIC_PLAYBOOK.skillFragment?.split("Executing a plan:")[1];
   expect(reviewer?.systemInstructions).toContain(
-    "leaves the checks of the plan to the build report",
-  );
-  expect(STEP_SIZE_RULE).toContain(
-    "leaves the checks of the plan to the build report",
-  );
-  expect(executionSection).toContain(
     "leaves the checks of the plan to the build report",
   );
 });

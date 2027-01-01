@@ -1,32 +1,25 @@
 /** Pages that stopped work left with an earlier version of a decision. */
 import { afterEach, beforeAll, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
-import { testProgram } from "./support/allowed-extensions.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { signInBrowser } from "./support/signed-in-browser.ts";
 import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
 beforeAll(signInBrowser);
 
-const dirs: string[] = [];
 afterEach(async () => {
   await closeWebApps();
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
 });
 
 /** A proposed decision about how long a claim lasts, and three pages that depend on it. */
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-correction-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const useCases = openAsSam(dir, events, { origin: "browser" });
   await useCases.manageInitiatives.createInitiative({ title: "A" });
@@ -374,15 +367,11 @@ test("a decision that is saved in the chat sends work only when the agent asks",
   const { dir, press, incorporate, claim, open, tasks } = await setup();
   await webAppFor(dir);
   const cli = async (...args: readonly string[]) => {
-    const proc = Bun.spawn(
-      [
-        process.execPath,
-        ...testProgram("hyperagentic", ...args, "--workspace", dir),
-      ],
-      { stdout: "pipe", stderr: "pipe" },
-    );
-    const out = await new Response(proc.stdout).text();
-    expect(await proc.exited).toBe(0);
+    const { out, code } = await runHere([
+      ...["hyperagentic", ...args],
+      ...["--workspace", dir],
+    ]);
+    expect(code).toBe(0);
     return out;
   };
   const request = (input: object = {}) =>

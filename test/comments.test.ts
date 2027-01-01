@@ -1,29 +1,20 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { beforeAll, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { markQuote } from "../src/infrastructure/web-ui/signals/comment-places.ts";
 import type { CommentTarget } from "../src/model/index.ts";
 import { findQuote } from "../src/model/index.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 let dir: string;
 let useCases: UseCases;
 
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), "atelier-comments-"));
-  useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-  );
+  dir = newWorkspace();
+  useCases = createTestUseCases(repositoryOf(dir), new InMemoryEventBus());
   await useCases.manageInitiatives.createInitiative({ title: "Login" });
 });
-
-afterAll(() => rm(dir, { recursive: true, force: true }));
 
 const at = (text: string, range: ReturnType<typeof findQuote>) =>
   range && text.slice(range.start, range.end);

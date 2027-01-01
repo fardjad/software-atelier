@@ -3,9 +3,8 @@
  * files of one change can be collected before any of them is replaced.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { existsSync, lstatSync, statSync } from "node:fs";
-import { mkdir, readdir, rename, rm, rmdir, unlink } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
+import { DISK, type Disk } from "./disk.ts";
 
 export interface FileChange {
   readonly path: string;
@@ -32,13 +31,17 @@ interface Change {
 }
 
 /** Replaces a file in one step so readers never see it empty or half-written. */
-async function writeFileAtomic(path: string, content: string): Promise<void> {
+async function writeFileAtomic(
+  disk: Disk,
+  path: string,
+  content: string,
+): Promise<void> {
   const tmp = `${path}.${crypto.randomUUID()}.tmp`;
   try {
-    await Bun.write(tmp, content);
-    await rename(tmp, path);
+    await disk.write(tmp, content);
+    await disk.rename(tmp, path);
   } catch (err) {
-    await unlink(tmp).catch(() => {});
+    await disk.unlink(tmp).catch(() => {});
     throw err;
   }
 }
@@ -64,15 +67,18 @@ const isRemoved = (change: Change, folder: string): boolean =>
 export class WorkspaceFiles {
   readonly #commit: CommitChange | undefined;
   readonly #isActive: () => Promise<boolean>;
+  readonly #disk: Disk;
   readonly #change = new AsyncLocalStorage<Change>();
 
   constructor(
     commit?: CommitChange,
     /** Asked before each change. If it says no, the change is not collected. */
     isActive: () => Promise<boolean> = async () => true,
+    disk: Disk = DISK,
   ) {
     this.#commit = commit;
     this.#isActive = isActive;
+    this.#disk = disk;
   }
 
   #current(): Change | undefined {
@@ -110,7 +116,9 @@ export class WorkspaceFiles {
       });
     }
     // A folder that stays does no harm, and removing it again is safe.
-    for (const folder of folders) await rmdir(folder).catch(() => {});
+    for (const folder of folders) {
+      await this.#disk.removeFolder(folder).catch(() => {});
+    }
     for (const after of change.after) await after();
     return result;
   }
@@ -134,16 +142,17 @@ export class WorkspaceFiles {
         code: "ENOENT",
       });
     }
-    return staged ?? Bun.file(path).text();
+    return staged ?? this.#disk.read(path);
   }
 
   async exists(path: string): Promise<boolean> {
     const staged = this.#current()?.files.get(path);
-    return staged === undefined ? Bun.file(path).exists() : staged !== null;
+    if (staged !== undefined) return staged !== null;
+    return this.#disk.kind(path) !== null && !this.#disk.isFolder(path);
   }
 
   isFolder(path: string): boolean {
-    const onDisk = existsSync(path) && statSync(path).isDirectory();
+    const onDisk = this.#disk.isFolder(path);
     const change = this.#current();
     if (!change) return onDisk;
     return writtenIn(change, path).length > 0
@@ -153,7 +162,7 @@ export class WorkspaceFiles {
 
   /** The names of the files and folders in a folder. Empty if there is no such folder. */
   async list(folder: string): Promise<string[]> {
-    const names = new Set(await readdir(folder).catch(() => [] as string[]));
+    const names = new Set(await this.#disk.list(folder).catch(() => []));
     const change = this.#current();
     if (change) {
       for (const name of names) {
@@ -186,15 +195,15 @@ export class WorkspaceFiles {
       change.files.set(path, content);
       return;
     }
-    await mkdir(dirname(path), { recursive: true });
-    await writeFileAtomic(path, content);
+    await this.#disk.makeFolder(dirname(path));
+    await writeFileAtomic(this.#disk, path, content);
   }
 
   /** Deletes a file, if it is there. */
   async remove(path: string): Promise<void> {
     const change = this.#current();
-    if (!change) await unlink(path).catch(() => {});
-    else if (lstatSync(path, { throwIfNoEntry: false })) {
+    if (!change) await this.#disk.unlink(path).catch(() => {});
+    else if (this.#disk.kind(path)) {
       change.files.set(path, null);
     } else change.files.delete(path);
   }
@@ -202,11 +211,11 @@ export class WorkspaceFiles {
   /** Deletes a file, or a folder with everything in it. */
   async removeTree(path: string): Promise<void> {
     const change = this.#current();
-    if (!change) return rm(path, { recursive: true, force: true });
+    if (!change) return this.#disk.removeTree(path);
     // A link to a folder is removed as a file, so what it points to stays.
-    const onDisk = lstatSync(path, { throwIfNoEntry: false });
+    const onDisk = this.#disk.kind(path);
     const isFolder = onDisk
-      ? onDisk.isDirectory()
+      ? onDisk === "folder"
       : writtenIn(change, path).length > 0;
     if (!isFolder) return this.remove(path);
     for (const name of await this.list(path)) {
@@ -218,12 +227,12 @@ export class WorkspaceFiles {
 
   /** Renames at once. Only for what has to happen before anything of a change is collected. */
   async move(from: string, to: string): Promise<void> {
-    await rename(from, to);
+    await this.#disk.rename(from, to);
   }
 
   /** Creates a file at once, also during a change, if it is not there. */
   async createNow(path: string, content: string): Promise<void> {
-    await mkdir(dirname(path), { recursive: true });
-    if (!(await Bun.file(path).exists())) await Bun.write(path, content);
+    await this.#disk.makeFolder(dirname(path));
+    if (!this.#disk.kind(path)) await this.#disk.write(path, content);
   }
 }

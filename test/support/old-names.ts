@@ -77,7 +77,7 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "The file with the version of the data, and what the one of an initiative was called",
       },
       {
-        files: /\/instance\/instance\.ts$/,
+        files: /\/instance\/run-instance\.ts$/,
         text: /\bupdate config\b/g,
         why: "A function that Pi expects",
       },
@@ -374,11 +374,18 @@ export interface Place {
 }
 
 /** The old names in a file and in its name, which counts as line 0. */
+/** Most lines have none of them, so one look is enough there. */
+const anyOf = (each: (name: OldName) => RegExp | undefined): RegExp =>
+  new RegExp(OLD_NAMES.flatMap((n) => each(n)?.source ?? []).join("|"));
+const ANY_WORDS = anyOf((name) => name.words);
+const ANY_EXACT = anyOf((name) => name.exact);
+
 export function oldNamesIn(file: string, text: string): Place[] {
+  if (NAMES_THE_PAST.test(file)) return [];
   const name = file.slice(file.lastIndexOf("/") + 1);
   return [name, ...text.split("\n")].flatMap((line, i) => {
     const words = plainWords(line);
-    if (NAMES_THE_PAST.test(file)) return [];
+    if (!ANY_WORDS.test(words) && !ANY_EXACT.test(line)) return [];
     return OLD_NAMES.flatMap(({ use, words: old, exact, keep = [] }) => {
       let rest = words;
       let restOfLine = line;

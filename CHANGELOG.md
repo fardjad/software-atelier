@@ -52,6 +52,8 @@ The data of Core (version 10) and of the embedded Playbook (version 7) changed. 
 - An answer keeps the question and the names of the chosen options as they were when somebody answered. Renaming an option later does not change what a decision quotes.
 - An exported website no longer shows buttons in the sidebar that change something, or fields to answer a question.
 - `serve` also listens on `[::1]`, so `localhost` works in programs that try this address first. A port that another program has on one of the two addresses counts as taken.
+- Commands answer faster, and so does the browser after an edit of an extension: the web app looks at its own files less often, and builds only what changed.
+- A built-in agent starts a little sooner, because it does not wait for the colors of the terminal. Its commands end at once when its controller is killed.
 - The standalone program finds every package that an extension imports. Before, it missed those whose `package.json` names another file than `index.js`.
 
 ## 0.4.0

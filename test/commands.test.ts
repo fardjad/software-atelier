@@ -1,7 +1,6 @@
 /** The commands and routes have the names that the help, the instructions, and the docs give them. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Glob } from "bun";
 import {
@@ -13,11 +12,16 @@ import {
 } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { registerExtensionPlaybooks } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
+import { helpText } from "../src/infrastructure/composition/help.ts";
+import { parseCommand } from "../src/infrastructure/shared/command-arguments.ts";
+import { resultOptionsOf } from "../src/infrastructure/shared/result-fields.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { loadExtensions, testProgram } from "./support/allowed-extensions.ts";
+import { loadExtensions } from "./support/allowed-extensions.ts";
+import { listenOnce, runCommand } from "./support/commands.ts";
 import { oldNamesIn } from "./support/old-names.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
+import { appOfSam, closeWebApps } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const PLAYBOOK = "hyperagentic";
@@ -60,25 +64,12 @@ const EXTENSIONS = {
 };
 
 async function cli(dir: string, ...args: readonly string[]) {
-  await webAppFor(dir);
-  const proc = Bun.spawn(
-    [
-      ...[process.execPath, ...testProgram(...args)],
-      ...["--format", "json", "--workspace", dir],
-    ],
-    { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
-  );
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { stdout, stderr, code };
+  return runCommand(dir, ...args, "--format", "json");
 }
 
 /** One initiative with the embedded Playbook, one with another, and all kinds of extensions. */
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-commands-"));
+  const dir = newWorkspace();
   for (const [name, code] of Object.entries(EXTENSIONS)) {
     await mkdir(join(dir, "extensions", name), { recursive: true });
     await Bun.write(join(dir, "extensions", name, "server.js"), code);
@@ -213,33 +204,25 @@ describe("commands in texts", () => {
 });
 
 test("the help lists every command with its actions, and each of them exists", async () => {
-  const { stdout } = await run("--help");
+  const help = helpText(resultOptionsOf(EMBEDDED_PLAYBOOK_BUNDLES));
   const names = Object.entries(CORE_COMMANDS).flatMap(([command, actions]) =>
     actions.length > 0
       ? (actions as readonly string[]).map((a) => `${command} ${a}`)
       : [command],
   );
   for (const name of names)
-    expect(stdout).toMatch(new RegExp(`^  ${name}\\b`, "m"));
-  expect(oldNamesIn("src/infrastructure/composition/help.ts", stdout)).toEqual(
+    expect(help).toMatch(new RegExp(`^  ${name}\\b`, "m"));
+  expect(oldNamesIn("src/infrastructure/composition/help.ts", help)).toEqual(
     [],
   );
 
-  // These two run until somebody stops them.
-  const others = names.filter((n) => n !== "serve" && n !== "controller");
-  const results = await Promise.all(
-    others.map((name) =>
-      // Without the option, it ends the login that the other tests need.
-      run(...name.split(" "), ...(name === "auth logout" ? ["--help"] : [])),
-    ),
-  );
-  for (const [i, { stderr }] of results.entries()) {
-    expect([others[i], stderr]).not.toEqual([
-      others[i],
-      expect.stringContaining("Unknown command"),
-    ]);
+  for (const name of names) {
+    const [command = "", ...rest] = name.split(" ");
+    expect(
+      parseCommand(command, rest, EMBEDDED_PLAYBOOK_BUNDLES, true).name,
+    ).toBe(name);
   }
-}, 30_000);
+});
 
 test("an unknown command points to the help and the instructions", async () => {
   const unknown = [
@@ -467,9 +450,12 @@ test("results have no old names in their fields and fixed values", async () => {
       ["playbook", "list"],
       ["operation", "list"],
       ["reconcile", "--id", "page:login"],
-      ["listen", "--agent", "t", "--initiative", "login", "--once"],
     ].map(async (args) => [args.join(" "), (await run(...args)).stdout]),
   );
+  outputs.push([
+    "listen",
+    JSON.stringify((await listenOnce(ws.dir, "login")) ?? ""),
+  ]);
   for (const path of ["", "/outline", "/validation"]) {
     const res = await ws.app.request(`/api/initiatives/login${path}`);
     outputs.push([path, await res.text()]);

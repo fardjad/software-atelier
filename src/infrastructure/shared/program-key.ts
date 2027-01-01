@@ -11,6 +11,7 @@ import {
   keyInfoSchema,
 } from "../protocol/keys.ts";
 import { askWith, errorIn, LoginNeededError } from "./connection.ts";
+import { TIMERS, type Timers } from "./timers.ts";
 import {
   directly,
   type ProvenWebApp,
@@ -52,7 +53,10 @@ export async function askForKey(
   webApp: ProvenWebApp,
   kind: "cli" | "controller",
   say: (text: string) => void,
-  hasStopped: () => boolean = () => false,
+  waiting: {
+    readonly timers?: Timers;
+    readonly hasStopped?: () => boolean;
+  } = {},
 ): Promise<string> {
   const asked = askedSchema.parse(
     await (await post(webApp, ACCESS_REQUEST_PATH, { kind })).json(),
@@ -65,16 +69,19 @@ export async function askForKey(
       "Waiting. Keep this command running.",
     ].join("\n"),
   );
-  return waitForKey(webApp, asked, hasStopped);
+  return waitForKey(webApp, asked, waiting);
 }
 
 async function waitForKey(
   webApp: ProvenWebApp,
   { secret, expiresAt }: Asked,
-  hasStopped: () => boolean,
+  {
+    timers = TIMERS,
+    hasStopped = () => false,
+  }: NonNullable<Parameters<typeof askForKey>[3]>,
 ): Promise<string> {
   while (Date.now() < Date.parse(expiresAt) && !hasStopped()) {
-    await Bun.sleep(COLLECT_EVERY_MS);
+    await timers.sleep(COLLECT_EVERY_MS);
     // The web app can restart meanwhile, and still knows the code after that.
     const response = await post(webApp, `${ACCESS_REQUEST_PATH}/collect`, {
       secret,

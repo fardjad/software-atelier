@@ -1,7 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import {
   checkNeededFor,
@@ -9,21 +6,14 @@ import {
 } from "../src/playbooks/hyperagentic/model/decisions/index.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam } from "./support/web-app.ts";
-
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const PROPOSAL = { title: "Expiry", verdict: "15 minutes" };
 const ACCEPTED = { ...PROPOSAL, status: "accepted" };
 const quote = (text: string) => ({ kind: "quote", quote: text });
 
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-approval-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli") =>
     openAsSam(dir, events, { origin });
@@ -116,8 +106,10 @@ test("changing an accepted verdict needs a new approval", async () => {
 
 test("a decision that was accepted before approvals existed stays accepted", async () => {
   const { dir, id, save } = await setup();
-  await Bun.write(
-    join(dir, "initiatives", id, "records", "decisions", "d.json"),
+  await savedFile(
+    dir,
+    ...["initiatives", id, "records", "decisions", "d.json"],
+  ).write(
     JSON.stringify({
       id: "d",
       collection: "decisions",
@@ -214,7 +206,7 @@ test("only the user confirms an approval, and nothing that depends on it drifts"
     { ...ACCEPTED, approval: quote("Yes") },
     "old",
   );
-  const file = join(
+  const file = savedFile(
     dir,
     "initiatives",
     initiative,
@@ -222,9 +214,8 @@ test("only the user confirms an approval, and nothing that depends on it drifts"
     "decisions",
     "old.json",
   );
-  const { approval: _, ...data } = (await Bun.file(file).json()).data;
-  await Bun.write(
-    file,
+  const { approval: _, ...data } = (await file.json()).data;
+  await file.write(
     JSON.stringify({
       id: "old",
       collection: "decisions",

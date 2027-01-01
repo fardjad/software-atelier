@@ -57,6 +57,7 @@ import { captureAtelierCode } from "../shared/code-version.ts";
 import { extensionApprovals } from "../shared/extension-approvals.ts";
 import { parseAddress } from "../shared/navigation.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
+import { TIMERS, type Timers } from "../shared/timers.ts";
 import { addAccessRoutes } from "./access-routes.ts";
 import {
   type ClientAssets,
@@ -253,6 +254,7 @@ interface OwnInput {
   readonly listenAddress?: string;
   /** Everybody was signed out, so nobody can get in without a new link. */
   readonly onNewSigningKey?: () => void;
+  readonly timers?: Timers;
 }
 
 function extensionHostFor(
@@ -990,8 +992,9 @@ function watchWorkspace(
   events: EventBus,
   onExtensionChange: (file: string) => void,
   onChange: () => Promise<void>,
+  timers: Timers = TIMERS,
 ): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopWaiting = () => {};
   let initiatives = new Set<string>();
   const watcher = watch(workspaceDir, { recursive: true }, (_event, file) => {
     // Skip the write lock and the temporary halves of atomic saves.
@@ -1006,8 +1009,8 @@ function watchWorkspace(
       return;
     }
     if (top === "initiatives" && second) initiatives.add(second);
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
+    stopWaiting();
+    stopWaiting = timers.after(80, async () => {
       const changed = [...initiatives];
       initiatives = new Set();
       await onChange();
@@ -1017,13 +1020,13 @@ function watchWorkspace(
         reason: "filesystem-change",
         ...(changed.length > 0 ? { initiatives: changed } : {}),
       });
-    }, 80);
+    });
   });
   watcher.on("error", (err) => {
     console.error("[atelier] live updates from the CLI stopped:", err);
   });
   return () => {
-    clearTimeout(timer);
+    stopWaiting();
     watcher.close();
   };
 }
@@ -1055,7 +1058,11 @@ const EXTERNAL_AGENTS_INTERVAL_MS = 3000;
  * Publishes a change when an external agent comes or goes. A listener says often that it is still
  * there, and one that is gone says nothing, so watching its file is not enough.
  */
-function watchExternalAgents(useCases: UseCases, events: EventBus): () => void {
+function watchExternalAgents(
+  useCases: UseCases,
+  events: EventBus,
+  timers: Timers = TIMERS,
+): () => void {
   let before: ReadonlyMap<string, string> | undefined;
   let busy = false;
   const check = async () => {
@@ -1090,9 +1097,7 @@ function watchExternalAgents(useCases: UseCases, events: EventBus): () => void {
     }
   };
   void check();
-  const timer = setInterval(check, EXTERNAL_AGENTS_INTERVAL_MS);
-  timer.unref();
-  return () => clearInterval(timer);
+  return timers.every(EXTERNAL_AGENTS_INTERVAL_MS, check);
 }
 
 type SocketData = AgentsSocketData | EventsSocketData;
@@ -1164,6 +1169,7 @@ export async function startWebApp(
   async function start() {
     const core = captureAtelierCode();
     const code = trackWebAppCode(registration.workspace, core);
+    cleanup.push(code.close);
     const useCases = resolveUseCases(options);
     // An initiative can use the Playbook of an extension, so load them before opening it.
     const host = extensionHostFor(options, useCases);
@@ -1173,6 +1179,7 @@ export async function startWebApp(
     const client = await createLiveClientAssets(
       assetsFor(options, host),
       options.events,
+      options.timers,
     );
     cleanup.push(client.close);
     const gate = await Gate.open(
@@ -1185,7 +1192,7 @@ export async function startWebApp(
       options,
       { useCases, host, assets: client.assets, gate },
       async () => {
-        code.captureImports();
+        code.captureSoon();
         // Until now, nobody knew the roles that it brings.
         await moveOldRoleNames(useCases);
         agents.onExtensionsChanged();
@@ -1193,7 +1200,7 @@ export async function startWebApp(
         options.events.publish({ type: "hmr-reload", at });
       },
     );
-    code.captureImports();
+    code.captureSoon();
     await moveOldRoleNames(useCases);
     /** The browser asks about an extension that changed. */
     const checkExtensions = async () => {
@@ -1296,7 +1303,6 @@ export async function startWebApp(
           const url = new URL(request.url);
           const { pathname } = url;
           if (request.method === "GET" && pathname === WEB_APP_PATH) {
-            code.captureImports();
             return proofFor(
               gate,
               url.searchParams,
@@ -1316,15 +1322,15 @@ export async function startWebApp(
           if (request.method === "POST" && pathname === COMMAND_PATH) {
             // An operation can take longer than a connection may be idle.
             bunServer.timeout(request, 0);
-            return withKey(request, handleCommand).finally(code.captureImports);
+            return withKey(request, handleCommand).finally(code.captureSoon);
           }
           if (request.method === "POST" && pathname === EXPORT_PATH) {
             // Building the code for the browser can take long.
             bunServer.timeout(request, 0);
-            return withKey(request, handleExport).finally(code.captureImports);
+            return withKey(request, handleExport).finally(code.captureSoon);
           }
           if (request.method === "POST" && pathname === LISTEN_PATH) {
-            return withKey(request, handleListen).finally(code.captureImports);
+            return withKey(request, handleListen).finally(code.captureSoon);
           }
           const place = pathname === EVENTS_PATH ? events : agents.placeAt(url);
           if (place) return sockets.upgrade(request, bunServer, place);
@@ -1335,7 +1341,12 @@ export async function startWebApp(
           // A route may import a module the first time it runs. Remember it before reporting
           // changes rather than establishing its baseline at the next discovery request.
           if (!pathname.startsWith("/api/")) return response;
-          return Promise.resolve(response).finally(code.captureImports);
+          return Promise.resolve(response).finally(
+            // Somebody may be working on an extension, so its next edit has to count.
+            pathname.includes("/extensions/")
+              ? code.captureImports
+              : code.captureSoon,
+          );
         },
         websocket: sockets.websocket,
         error: (error) => {
@@ -1353,16 +1364,20 @@ export async function startWebApp(
     });
     const { access } = gate;
     cleanup.push(
-      watchKeys(access, {
-        onChange: async () => {
-          await sockets.recheck();
-          agents.onAccessChanged();
-          await useCases.claimTasks.releaseFromEndedKeys();
-          options.events.publish({ type: "access-changed" });
+      watchKeys(
+        access,
+        {
+          onChange: async () => {
+            await sockets.recheck();
+            agents.onAccessChanged();
+            await useCases.claimTasks.releaseFromEndedKeys();
+            options.events.publish({ type: "access-changed" });
+          },
+          onNewSigningKey: () => options.onNewSigningKey?.(),
+          onLost: (error) => void close(error),
         },
-        onNewSigningKey: () => options.onNewSigningKey?.(),
-        onLost: (error) => void close(error),
-      }),
+        options.timers,
+      ),
     );
     const { port = 0 } = server;
     await registration.publish(`http://127.0.0.1:${port}`);
@@ -1377,9 +1392,10 @@ export async function startWebApp(
           );
         },
         watchVersions(useCases, agents.stopControllers),
+        options.timers,
       ),
     );
-    cleanup.push(watchExternalAgents(useCases, options.events));
+    cleanup.push(watchExternalAgents(useCases, options.events, options.timers));
     return {
       app,
       server,

@@ -1,15 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
+import { runCommand } from "./support/commands.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import {
-  closeWebApps,
-  startWebAppOfSam,
-  webAppFor,
-} from "./support/web-app.ts";
+import { closeWebApps, startWebAppOfSam } from "./support/web-app.ts";
+import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -33,8 +27,7 @@ const SPEC = {
 
 /** Initiatives A and B have the same page. A comment from A is claimed while B is open. */
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-initiatives-"));
-  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  const dir = newWorkspace();
   const { useCases } = open(dir);
   const a = (await useCases.manageInitiatives.createInitiative({ title: "A" }))
     .id;
@@ -60,17 +53,7 @@ async function setup() {
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
-  await webAppFor(dir);
-  const proc = Bun.spawn(
-    [process.execPath, ...testProgram(...args, "--workspace", dir)],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { stdout, stderr, code };
+  return runCommand(dir, ...args);
 }
 
 test("an agent changes the initiative it names while another one is open", async () => {
@@ -226,7 +209,7 @@ test("an initiative neither shows nor counts the signals of another one", async 
 
 test("a saved signal has one list, and its status follows from it", async () => {
   const { dir, useCases, a, signal } = await setup();
-  const [stored] = await Bun.file(join(dir, ".local", "signals.json")).json();
+  const [stored] = await savedFile(dir, ".local", "signals.json").json();
   expect(Object.keys(stored).sort()).toEqual([
     "claimedAt",
     "createdAt",

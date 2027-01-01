@@ -1,12 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { runRoleCommand } from "../src/infrastructure/web-server/role-command.ts";
 import type { UseCases } from "./support/atelier.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { startWebAppOfSam } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
 /** What agents found on this machine. Nobody signed in to jira, so its tools are unknown. */
 const KNOWN = {
@@ -29,7 +28,7 @@ describe("tools of a role", () => {
   let workspaceDir = "";
   let useCases: UseCases;
   beforeEach(async () => {
-    workspaceDir = mkdtempSync(join(tmpdir(), "atelier-agents-cli-"));
+    workspaceDir = newWorkspace();
     useCases = openAsSam(workspaceDir, new InMemoryEventBus());
     await useCases.manageInitiatives.createInitiative({ title: "A" });
     await useCases.manageRoles.changeKnownTools(() => KNOWN);
@@ -44,7 +43,6 @@ describe("tools of a role", () => {
       }),
     );
   });
-  afterEach(() => rmSync(workspaceDir, { recursive: true, force: true }));
 
   const run = (
     [action = "", ...args]: readonly string[],
@@ -163,7 +161,7 @@ describe("tools of a role", () => {
 });
 
 test("the browser and the CLI change the same settings, for one initiative", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "atelier-agents-web-"));
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const useCases = openAsSam(dir, events);
   const first = await useCases.manageInitiatives.createInitiative({

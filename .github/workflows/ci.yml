@@ -23,6 +23,6 @@ jobs:
       - run: bun run typecheck
       # Agents without shell commands search with it, and the tests try that.
       - run: sudo apt-get update && sudo apt-get install -y ripgrep fd-find
-      - run: bun test
+      - run: bun run test
       - run: bun run check:binary
       - run: bun run export:pages

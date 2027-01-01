@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import {
   formatAddress,
@@ -24,6 +22,7 @@ import type { Iteration } from "../src/model/index.ts";
 import type { UseCases } from "./support/atelier.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
 const VIEWS: Readonly<Record<string, PhaseViewTarget>> = {
   "": { kind: "initiative-home" },
@@ -130,7 +129,7 @@ describe("a tab", () => {
   async function withServer(
     run: (useCases: UseCases) => Promise<void>,
   ): Promise<void> {
-    const workspaceDir = await mkdtemp(join(tmpdir(), "atelier-address-"));
+    const workspaceDir = newWorkspace();
     const useCases = openAsSam(workspaceDir, new InMemoryEventBus());
     const { app } = await appOfSam({
       useCases,

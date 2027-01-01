@@ -1,9 +1,5 @@
-import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
   artifactContextText,
   NO_LIMIT,
@@ -15,15 +11,8 @@ import {
   extractSavedPageText,
   findQuote,
 } from "../src/model/index.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
-
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 const makePage = (
   body: string,
@@ -182,10 +171,8 @@ test("quotes longer than 400 characters are found when clipped", () => {
 });
 
 test("lost-show: validate warns (unless running), artifact get marks Unanchored, and claimed task includes lost-text note", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-lost-"));
-  dirs.push(dir);
   const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    repositoryOf(newWorkspace()),
     new InMemoryEventBus(),
     { origin: "browser" },
   );

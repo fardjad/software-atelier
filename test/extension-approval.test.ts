@@ -24,7 +24,12 @@ import { createModelAccesses } from "../src/infrastructure/controller/model-acce
 import type { ExtensionsAnswer } from "../src/infrastructure/protocol/extensions.ts";
 import { buildStaticSite } from "../src/infrastructure/web-server/static-export.ts";
 import { localNameOf } from "../src/model/index.ts";
-import { cleanUpAgents, setUpAgents, until } from "./support/agent-harness.ts";
+import {
+  aMoment,
+  cleanUpAgents,
+  setUpAgents,
+  until,
+} from "./support/agent-harness.ts";
 import {
   allowExtensions,
   testApprovals,
@@ -199,7 +204,7 @@ test("a changed extension waits again, and the code from before runs until a res
   );
   const [waiting] = (await web.extensions()).waiting;
   expect(waiting?.approval).toBe("changed");
-  await Bun.sleep(500);
+  await Bun.sleep(150);
   expect(await (await web.get("/assets/extensions.js")).text()).toBe(old);
 
   expect((await web.allow("notes", waiting?.digest)).status).toBe(200);
@@ -663,7 +668,8 @@ describe("a controller", () => {
       fetch: () => Response.json({ data: [] }),
     });
     cleanups.push(() => service.stop(true));
-    const { dir, connect, stopWeb, startWeb, watch } = await setUpAgents();
+    const { dir, connect, stopWeb, startWeb, watch, untilLater } =
+      await setUpAgents();
     const module = join(dir, "extensions", "company", "server.js");
     await Bun.write(
       module,
@@ -709,10 +715,11 @@ export const modelKeys = {
     const asked = access?.keyFor("assistant").then((found) => {
       key = found.key;
     });
-    await Bun.sleep(400);
+    await aMoment();
     expect(key).toBeUndefined();
     expect(access?.problem("assistant")).toBeUndefined();
     await startWeb();
+    await untilLater("the new key", () => key);
     await asked;
     expect(key).toMatch(/^key-/);
   }, 20_000);

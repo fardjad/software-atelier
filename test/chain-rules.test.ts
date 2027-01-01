@@ -1,10 +1,6 @@
 /** Agents only set the links of a chain if what they read says so. */
-import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { HYPERAGENTIC_PLAYBOOK } from "../src/playbooks/hyperagentic/application/playbook/index.ts";
 import {
   CHAIN_RULES,
@@ -13,24 +9,15 @@ import {
 } from "../src/playbooks/hyperagentic/model/chains/index.ts";
 import { HYPERAGENTIC_ROLES } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
 
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
-
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 const PROBLEM = "01-problem-brief";
 const ALL_PHASES = ["discover", "discuss", "model", "plan"];
 
 async function setup(enabledPhases: readonly string[] = ALL_PHASES) {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-rules-"));
-  dirs.push(dir);
   const useCases = createTestUseCases(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    repositoryOf(newWorkspace()),
     new InMemoryEventBus(),
     { origin: "cli" },
   );

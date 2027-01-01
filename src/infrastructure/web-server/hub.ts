@@ -53,6 +53,7 @@ import type { UseCases } from "../shared/atelier.ts";
 import { sourceFolder } from "../shared/code-version.ts";
 import { getErrorMessage } from "../shared/errors.ts";
 import { createPeer, type Peer } from "../shared/peer.ts";
+import { TIMERS, type Timers } from "../shared/timers.ts";
 import {
   ATELIER_TOOLS,
   operationTool,
@@ -292,8 +293,10 @@ export function createAgentHub(options: {
   readonly extensions: ExtensionHost;
   readonly gate: Gate;
   readonly code: string;
+  readonly timers?: Timers;
 }): AgentHub {
   const { gate, useCases, events, workspaceDir, extensions, code } = options;
+  const { timers = TIMERS } = options;
   const cwd = dirname(workspaceDir);
   /** By local name, because another initiative can have the same id later. */
   const rooms = new Map<string, Room>();
@@ -425,15 +428,15 @@ export function createAgentHub(options: {
 
   // --- What the browser sees ---
 
-  let publishing: ReturnType<typeof setTimeout> | undefined;
+  let stopPublishing: (() => void) | undefined;
   const publish = () => {
-    publishing ??= setTimeout(() => {
-      publishing = undefined;
+    stopPublishing ??= timers.after(PUBLISH_MS, () => {
+      stopPublishing = undefined;
       for (const room of rooms.values()) {
         if (room.tabs.size === 0 || !room.setup) continue;
         for (const tab of room.tabs) void sendState(room, tab).catch(report);
       }
-    }, PUBLISH_MS);
+    });
   };
 
   /** Who has each connection. */
@@ -649,11 +652,11 @@ export function createAgentHub(options: {
     }
   };
 
-  let refreshing: ReturnType<typeof setTimeout> | undefined;
+  let stopRefreshing: (() => void) | undefined;
   const unsubscribe = events.subscribe(() => {
     // One request can cause many events.
-    refreshing ??= setTimeout(async () => {
-      refreshing = undefined;
+    stopRefreshing ??= timers.after(PUBLISH_MS, async () => {
+      stopRefreshing = undefined;
       await closeGoneRooms().catch(report);
       sweep();
       for (const [id, room] of rooms) {
@@ -662,7 +665,7 @@ export function createAgentHub(options: {
           .then(() => peerOf(room)?.tell("changed"))
           .catch(report);
       }
-    }, PUBLISH_MS);
+    });
   });
 
   // --- What a controller can ask for ---
@@ -1427,14 +1430,14 @@ export function createAgentHub(options: {
     beginClose: () => {
       closing = true;
       unsubscribe();
-      clearTimeout(publishing);
-      clearTimeout(refreshing);
+      stopPublishing?.();
+      stopRefreshing?.();
     },
     close: async () => {
       closing = true;
       unsubscribe();
-      clearTimeout(publishing);
-      clearTimeout(refreshing);
+      stopPublishing?.();
+      stopRefreshing?.();
       while (pending.size > 0) {
         await Promise.allSettled([...pending]);
       }

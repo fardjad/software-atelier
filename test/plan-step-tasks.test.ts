@@ -1,26 +1,16 @@
-import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam } from "./support/web-app.ts";
-
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+import { newWorkspace } from "./support/workspace.ts";
 
 const step = (id: string) => ({ id, title: `Step ${id}` });
 const waitsFor = { collection: "questions", id: "q1" };
 
 /** A plan with three steps, and one question to wait for. */
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-plan-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const useCases = openAsSam(dir, events, { origin: "browser" });
   await useCases.manageInitiatives.createInitiative({ title: "A" });

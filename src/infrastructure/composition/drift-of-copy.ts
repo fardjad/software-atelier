@@ -9,14 +9,17 @@ import {
   extensionApprovals,
 } from "../shared/extension-approvals.ts";
 import type { Machine } from "../shared/machine.ts";
+import type { Program } from "../shared/program.ts";
 
 export async function driftOfCopy(options: {
   readonly useCases: UseCases;
   readonly workspaceDir: string;
   readonly command: CommandArguments;
   readonly machine?: Machine | undefined;
+  readonly program: Program;
 }): Promise<void> {
-  const { useCases, workspaceDir, command, machine } = options;
+  const { useCases, workspaceDir, command, machine, program } = options;
+  const printError = (text: string) => program.err(`${text}\n`);
   const { ExtensionHost } = await import("../web-server/extension-host.ts");
   const { runCommand } = await import("../web-server/run-command.ts");
   const { values } = command;
@@ -31,7 +34,7 @@ export async function driftOfCopy(options: {
   });
   await extensions.load();
   await useCases.checkVersions.checkVersions();
-  for (const warning of extensions.warnings()) console.error(warning);
+  for (const warning of extensions.warnings()) printError(warning);
   const run = () =>
     runCommand("drift", {
       ...command,
@@ -39,11 +42,9 @@ export async function driftOfCopy(options: {
       useCases,
       workspaceDir,
       output: {
-        log: console.log,
-        error: console.error,
-        fail: () => {
-          process.exitCode = 1;
-        },
+        log: (text) => program.out(`${text}\n`),
+        error: printError,
+        fail: program.fail,
       },
     });
   await (values.initiative === undefined

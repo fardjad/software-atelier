@@ -10,6 +10,7 @@ import {
 } from "../src/model/index.ts";
 import { until } from "./support/agent-harness.ts";
 import { type ListenerWork, webAppWithLogin } from "./support/web-app.ts";
+import { savedFile } from "./support/workspace.ts";
 
 const FIRST = "/api/initiatives/first";
 const PLAYBOOK = `${FIRST}/playbooks/hyperagentic`;
@@ -83,7 +84,7 @@ test("work is offered again at once when the key of its agent ends", async () =>
 
   // The key of somebody else makes no difference.
   await web.access.manageKeys.end(sam.browser.key.id, sam.cli.key.id);
-  await Bun.sleep(200);
+  await Bun.sleep(50);
   expect(await status()).toBe("running");
 
   await web.access.managePeople.remove(
@@ -317,12 +318,12 @@ describe("an agent from before the login", () => {
         ],
       }),
     );
-    const file = `${web.dir}/.local/signals.json`;
-    const saved = await Bun.file(file).json();
+    const file = savedFile(web.dir, ".local", "signals.json");
+    const saved = await file.json();
     for (const signal of saved.signals ?? saved) {
       for (const task of signal.tasks) task.beforeLogin = true;
     }
-    await Bun.write(file, JSON.stringify(saved));
+    await file.write(JSON.stringify(saved));
     expect(await web.listen(sam.cli)).toBeNull();
     expect(await holdup(old)).toContain("owl, which is not listening");
     // Work from before counts as that of whoever runs the web app.

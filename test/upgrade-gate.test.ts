@@ -18,6 +18,7 @@ import { localNameOf } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { testProgram } from "./support/allowed-extensions.ts";
 import type { UseCases } from "./support/atelier.ts";
+import { runHere, startHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import {
   closeWebApps,
@@ -129,13 +130,8 @@ function start(dir: string, ...args: readonly string[]) {
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
-  const proc = start(dir, ...args);
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { stdout, stderr, code };
+  const { out, err, code } = await runHere([...args, "--workspace", dir]);
+  return { stdout: out, stderr: err, code };
 }
 
 /** What the gate says, or null if the workspace can be used. */
@@ -513,7 +509,11 @@ test("a branch that is not upgraded stops programs that run", async () => {
   });
   cleanups.push(close);
   const url = `http://localhost:${server.port}/api`;
-  const listener = start(dir, "listen", "--agent", "t", "--initiative", a);
+  const listener = startHere([
+    ...["listen", "--agent", "t", "--initiative", a],
+    ...["--workspace", dir],
+  ]);
+  cleanups.push(listener.stop);
   const controller = start(
     dir,
     "controller",
@@ -533,15 +533,15 @@ test("a branch that is not upgraded stops programs that run", async () => {
   };
   for (const end = Date.now() + 10_000; !(await runs()); ) {
     if (Date.now() > end) throw new Error("They did not start");
-    await Bun.sleep(20);
+    await Bun.sleep(2);
   }
 
   const heard: string[] = [];
   events.subscribe((e) => heard.push(e.type));
   await ageGit(dir);
   const { message = "", prompt = "" } = (await gateOf(dir)) ?? {};
-  expect(await listener.exited).toBe(1);
-  expect(await new Response(listener.stderr).text()).toContain(message);
+  expect(await listener.ended).toBe(1);
+  expect(listener.err()).toContain(message);
   expect(await controller.exited).toBe(1);
   expect(await new Response(controller.stderr).text()).toContain(message);
 
@@ -560,7 +560,7 @@ test("a branch that is not upgraded stops programs that run", async () => {
   expect(await refused.json()).toMatchObject({ versionsDiffer: true, prompt });
   expect((await fetch(`${url}/initiatives`)).status).toBe(503);
   // Open tabs load again, and then they get this answer.
-  expect(heard).toContain("workspace-updated");
+  while (!heard.includes("workspace-updated")) await Bun.sleep(2);
   expect(await contentOf(join(dir, "initiatives"))).toEqual(git);
   expect(await Bun.file(join(dir, "workspace.json")).exists()).toBe(false);
 

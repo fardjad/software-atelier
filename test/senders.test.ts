@@ -12,6 +12,7 @@ import {
 } from "../src/model/index.ts";
 import { signInAsYou, swap, testMachine } from "./support/access.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
+import { savedFile } from "./support/workspace.ts";
 
 const only = (...names: string[]) => ({
   lists: { allow: names.map((permission) => ({ permission })), block: [] },
@@ -259,13 +260,13 @@ describe("with the login on", () => {
       // The use cases of the test run as an older Atelier does, without a login.
       const old = await emit("Old");
       await emit("Later");
-      const file = `${web.dir}/.local/signals.json`;
-      const saved = await Bun.file(file).json();
+      const file = savedFile(web.dir, ".local", "signals.json");
+      const saved = await file.json();
       for (const signal of saved.signals ?? saved) {
         if (signal.id !== old.id) continue;
         for (const task of signal.tasks) task.beforeLogin = true;
       }
-      await Bun.write(file, JSON.stringify(saved));
+      await file.write(JSON.stringify(saved));
       expect((await claim())?.tasks[0]?.message).toBe("Old");
       expect(await claim()).toBeNull();
       expect(await waiting()).toHaveLength(1);
@@ -496,10 +497,13 @@ describe("with the login on", () => {
 
     test("of an unknown author approves nothing and is not sent with yours", async () => {
       const pulled = await comment(web.keys.admin, "Yes");
-      const file = `${web.dir}/initiatives/first/comments/${pulled.id}.json`;
-      const saved = await Bun.file(file).json();
+      const file = savedFile(
+        web.dir,
+        ...["initiatives", "first", "comments", `${pulled.id}.json`],
+      );
+      const saved = await file.json();
       saved.actor.keyId = "key-of-another-machine";
-      await Bun.write(file, JSON.stringify(saved));
+      await file.write(JSON.stringify(saved));
       expect(await accept("comment", pulled.id)).toContain("may decide");
       await sendComments(web.keys.admin);
       expect(await tasks()).toEqual([]);

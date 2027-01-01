@@ -223,15 +223,23 @@ describe("an extension", () => {
     expect(extensions).toMatchObject([
       { id: "reviews", playbookId: "reviews" },
     ]);
-    const built = await buildExtensions({
-      workspaceDir: dir,
-      approvals: testApprovals(dir),
-      clientJs: "",
-    });
+    const build = () =>
+      buildExtensions({
+        workspaceDir: dir,
+        approvals: testApprovals(dir),
+        // Classes of Atelier, a variable, and a word that is no class.
+        clientJs: '"md:p-4 w-[13px] 2xl:w-1/2 --color-red-500 nothing"',
+      });
+    const built = await build();
     expect(built?.js).toContain(
       'registerPlaybookClient({ "id": "reviews", "playbookId": "reviews" }',
     );
     expect(built?.css).toContain("tracking-widest");
+    for (const part of ["\\32 xl", "13px", "--color-red-500"]) {
+      expect(built?.css).toContain(part);
+    }
+    // The next build tries only the words of Atelier that were classes.
+    expect((await build())?.css).toBe(built?.css ?? "");
     const shown = await showWithExtension(built?.js ?? "", dir);
     expect(shown.page).toContain("Reviewer sam");
     expect(shown.page).toContain("Status of page:review");

@@ -1,7 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import {
   localNameOf,
@@ -11,13 +8,7 @@ import {
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 import { actorOfSam, openAsSam } from "./support/signed-in.ts";
 import { appOfSam } from "./support/web-app.ts";
-
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+import { newWorkspace } from "./support/workspace.ts";
 
 const ALL = [
   "assistant",
@@ -30,8 +21,7 @@ const ALL = [
 ];
 
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-routing-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli" = "browser") =>
     openAsSam(dir, events, { origin });

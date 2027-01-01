@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -10,9 +8,10 @@ import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/b
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
 test("the sidebar Impact badge combines recorded results and calculated activity", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-impact-badge-"));
+  const dir = newWorkspace();
   try {
     const useCases = openAsSam(dir, new InMemoryEventBus(), {
       origin: "browser",
@@ -75,7 +74,7 @@ test("the sidebar Impact badge combines recorded results and calculated activity
 });
 
 test("the Impact editor replaces measures and refuses to overwrite a newer result", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-measure-editor-"));
+  const dir = newWorkspace();
   try {
     const events = new InMemoryEventBus();
     const useCases = openAsSam(dir, events, { origin: "browser" });

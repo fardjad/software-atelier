@@ -9,6 +9,7 @@ import { captureAtelierCode } from "../src/infrastructure/shared/code-version.ts
 import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
 import { until } from "./support/agent-harness.ts";
 import { allowExtensions, testProgram } from "./support/allowed-extensions.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam, signInTo } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
@@ -24,37 +25,11 @@ async function temporaryFolder() {
   return dir;
 }
 
-function program(
-  args: readonly string[],
-  options: { cwd?: string; env?: Record<string, string> } = {},
-) {
-  const child = Bun.spawn(
-    [process.execPath, ...BUN_OPTIONS, ...testProgram(...args)],
-    {
-      cwd: options.cwd ?? join(import.meta.dir, ".."),
-      env: { ...process.env, ...options.env },
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  cleanups.push(async () => {
-    child.kill("SIGKILL");
-    await child.exited;
-  });
-  return child;
-}
-
 async function run(
   args: readonly string[],
   options: { cwd?: string; env?: Record<string, string> } = {},
 ) {
-  const child = program(args, options);
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { out, err, code };
+  return runHere(args, { cwd: join(import.meta.dir, ".."), ...options });
 }
 
 const command = (dir: string, ...args: readonly string[]) =>
@@ -123,10 +98,18 @@ test("a --json file that is not there is named, and nothing changes", async () =
 
 test("the controller says how to start the web app, on the port that it was given", async () => {
   const { dir, id } = await workspace();
-  const controller = program([
-    ...["controller", "--initiative", id, "--workspace", dir],
-    ...["--port", "1"],
-  ]);
+  // The program itself, because only a program can have the options of Bun that it needs.
+  const controller = Bun.spawn(
+    [
+      ...[process.execPath, ...BUN_OPTIONS, ...testProgram("controller")],
+      ...["--initiative", id, "--workspace", dir, "--port", "1"],
+    ],
+    { stdout: "pipe", stderr: "ignore" },
+  );
+  cleanups.push(async () => {
+    controller.kill("SIGKILL");
+    await controller.exited;
+  });
   const decoder = new TextDecoder();
   let out = "";
   for await (const chunk of controller.stdout) {
@@ -134,7 +117,7 @@ test("the controller says how to start the web app, on the port that it was give
     if (out.includes("Waiting")) break;
   }
   expect(out).toContain(`atelier serve --workspace ${dir} --port 1\n`);
-}, 20_000);
+});
 
 describe("without a web app", () => {
   test("a command stops, says how to start one, and changes nothing", async () => {

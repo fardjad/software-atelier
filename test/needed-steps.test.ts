@@ -1,20 +1,14 @@
 /** Finished steps show that the work for a page is done, so they are not lost with a new plan. */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
-const dirs: string[] = [];
 afterEach(async () => {
   await closeWebApps();
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
 });
 
 const step = (id: string, carriesOut: readonly string[] = [], more = {}) => ({
@@ -35,8 +29,7 @@ const review = (id: string, dependsOn: readonly string[], more = {}) => ({
 
 /** An initiative in which the work for the problem `slow` can be finished. */
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-needed-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const useCases = openAsSam(dir, events, { origin: "browser" });
   await useCases.manageInitiatives.createInitiative({ title: "A" });
@@ -258,23 +251,14 @@ test("the plan cannot be deleted while a page needs its steps", async () => {
   const { useCases, dir, api, save } = await setup();
   await save([done("a", ["slow"])]);
   await webAppFor(dir);
-  const run = async () => {
-    const child = Bun.spawn(
-      [
-        ...[process.execPath, "--no-env-file", "--config=/dev/null"],
-        ...testProgram(
-          ...["hyperagentic", "record", "delete", "plan"],
-          ...["--workspace", dir],
-        ),
-      ],
-      { stdout: "ignore", stderr: "pipe" },
-    );
-    const text = await new Response(child.stderr).text();
-    return { text, code: await child.exited };
-  };
-  const { text, code } = await run();
+  const run = () =>
+    runHere([
+      ...["hyperagentic", "record", "delete", "plan"],
+      ...["--workspace", dir],
+    ]);
+  const { err, code } = await run();
   expect(code).toBe(1);
-  expect(text).toContain("Save a new plan instead");
+  expect(err).toContain("Save a new plan instead");
   const res = await api("DELETE", "records/plan/default");
   expect(res.ok).toBe(false);
   expect(await res.text()).toContain("Save a new plan instead");

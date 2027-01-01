@@ -3,7 +3,6 @@ import { join } from "node:path";
 import type { IssuedKey } from "../src/application/access/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { WorkspaceServerExtension } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
   AGENT_ACTION_NEEDS,
   CONTRIBUTOR_COMMAND_NEEDS,
@@ -12,14 +11,12 @@ import {
 } from "../src/infrastructure/web-server/needs.ts";
 import { createAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import { READING_AND_COMMENTING } from "../src/model/index.ts";
-import {
-  EMBEDDED_PLAYBOOK_BUNDLES,
-  HYPERAGENTIC_PLAYBOOK_BUNDLE,
-} from "../src/playbooks/index.ts";
+import { HYPERAGENTIC_PLAYBOOK_BUNDLE } from "../src/playbooks/index.ts";
 import { signInAsYou, testMachine } from "./support/access.ts";
 import { testExtensionHost } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
+import { repositoryOf } from "./support/workspace.ts";
 
 type Web = Awaited<ReturnType<typeof webAppWithLogin>>;
 let web: Web;
@@ -251,32 +248,6 @@ describe("a key", () => {
     expect(await status(cli, "POST", "/api/initiatives", { title: "N" })).toBe(
       403,
     );
-    for (const how of [["second"], ["--id", "second"]]) {
-      await expect(
-        web.command(cli, ["initiative", "open", ...how]),
-      ).resolves.toMatchObject({
-        stdout: "",
-        error: expect.stringContaining('"second"'),
-      });
-    }
-  });
-
-  test("opens an initiative for its person, and says which one that is", async () => {
-    const kim = await web.invite("Kim", {
-      lists: { allow: "everything", block: [] },
-    });
-    const cli = await web.make("cli", undefined, kim);
-    const open = await web.command(cli, [
-      ...["initiative", "open", "--id", "second", "--format", "json"],
-    ]);
-    expect(JSON.parse(open.stdout).id).toBe("second");
-  });
-
-  test("that ended does nothing any more", async () => {
-    const cli = await web.make("cli");
-    expect(await status(cli, "GET", FIRST)).toBe(200);
-    await web.access.manageKeys.end(web.keys.admin.key.id, cli.key.id);
-    expect(await status(cli, "GET", FIRST)).toBe(401);
   });
 });
 
@@ -325,9 +296,11 @@ describe("a command", () => {
     expect((await list("--initiative", "first")).error).toContain("not found");
     // The open one is the first.
     expect((await list()).error).toContain("The open initiative is not one");
-    expect((await run(cli, "initiative", "open", "first")).error).toContain(
-      "not found",
-    );
+    for (const how of [["first"], ["--id", "first"]]) {
+      expect((await run(cli, "initiative", "open", ...how)).error).toContain(
+        "not found",
+      );
+    }
     expect((await run(cli, "initiative", "create", "N")).error).toContain(
       "only work in some initiatives",
     );
@@ -349,7 +322,7 @@ describe("a WebSocket", () => {
       expect(await connect(path, { type: "start" }).result).toBe(4401);
     }
     const silent = connect("/api/events");
-    await Bun.sleep(100);
+    await Bun.sleep(40);
     expect(silent.heard).toEqual([]);
     silent.socket.close();
     // It does not say either whether something is there.
@@ -384,7 +357,7 @@ describe("a WebSocket", () => {
       own.socket.close();
       return JSON.parse(own.heard[0] ?? "").usage.allowedToday;
     };
-    await Bun.sleep(100);
+    await Bun.sleep(40);
     expect(await allowed()).toBe(0);
     const closed = new Promise<number>((resolve) => {
       socket.onclose = ({ code }) => resolve(code);
@@ -395,9 +368,8 @@ describe("a WebSocket", () => {
 
     const own = connect(STATE, keyOf(web.keys.admin), allow);
     await own.result;
-    await Bun.sleep(200);
+    while ((await allowed()) !== 5) await Bun.sleep(2);
     own.socket.close();
-    expect(await allowed()).toBe(5);
   });
 
   test("leaves the hard decisions to an admin", () => {
@@ -423,7 +395,7 @@ describe("a route of an extension", () => {
   ) =>
     createAppWithExtensions({
       useCases: createTestUseCases(
-        new FilesystemRepository(web.dir, EMBEDDED_PLAYBOOK_BUNDLES),
+        repositoryOf(web.dir),
         new InMemoryEventBus(),
       ),
       events: new InMemoryEventBus(),

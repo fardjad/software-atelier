@@ -18,7 +18,7 @@ import { webAppWithLogin } from "./support/web-app.ts";
 
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await webAppWithLogin({ second: "Second", onDisk: true });
 });
 afterEach(() => web[Symbol.asyncDispose]());
 

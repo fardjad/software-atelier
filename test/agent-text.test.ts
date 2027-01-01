@@ -1,7 +1,5 @@
 /** What the tools of Atelier write for a model. */
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
@@ -10,11 +8,12 @@ import { runAtelierTool } from "../src/infrastructure/web-server/atelier-tools.t
 import { operationText } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
 let workspaceDir = "";
 let useCases: UseCases;
 beforeEach(async () => {
-  workspaceDir = mkdtempSync(join(tmpdir(), "atelier-text-"));
+  workspaceDir = newWorkspace();
   useCases = createTestUseCases(
     new FilesystemRepository(
       join(workspaceDir, ".atelier"),
@@ -24,7 +23,6 @@ beforeEach(async () => {
   );
   await useCases.manageInitiatives.createInitiative({ title: "Tickets" });
 });
-afterEach(() => rmSync(workspaceDir, { recursive: true, force: true }));
 
 const call = (name: string, input: object) =>
   runAtelierTool(name, input, {
@@ -188,13 +186,13 @@ test("says clearly that there is nothing", async () => {
 });
 
 test("shows the first of a long list, and how to get the rest or a part", async () => {
-  for (let i = 1; i <= 120; i++) {
+  for (let i = 1; i <= 30; i++) {
     await useCases.saveRecord.upsertRecord(
       "sources",
       {
-        title: `Source ${i} ${"about refunds ".repeat(8)}`,
+        title: `Source ${i} ${"about refunds ".repeat(32)}`,
         kind: "note",
-        content: i === 111 ? "zebra" : "",
+        content: i === 21 ? "zebra" : "",
       },
       `source-${i}`,
     );
@@ -203,8 +201,8 @@ test("shows the first of a long list, and how to get the rest or a part", async 
     call("atelier_records", { collection: "sources", ...input });
   const first = await records({});
   expect(Buffer.byteLength(first.text)).toBeLessThanOrEqual(10 * 1024);
-  expect(first.data).toHaveLength(120);
-  expect(first.text).toMatch(/^Records .*\(120\)\. Here are number 1 to \d+:/);
+  expect(first.data).toHaveLength(30);
+  expect(first.text).toMatch(/^Records .*\(30\)\. Here are number 1 to \d+:/);
 
   const ids = (text: string): string[] => [
     ...(text.match(/^record:sources:\S+/gm) ?? []),
@@ -215,10 +213,10 @@ test("shows the first of a long list, and how to get the rest or a part", async 
     ({ text } = await records({ from: Number(next.exec(text)?.[1]) }));
     seen.push(...ids(text));
   }
-  expect(seen).toHaveLength(120);
-  expect(new Set(seen).size).toBe(120);
+  expect(seen).toHaveLength(30);
+  expect(new Set(seen).size).toBe(30);
   expect(ids((await records({ match: "ZEBRA" })).text)).toEqual([
-    "record:sources:source-111",
+    "record:sources:source-21",
   ]);
 });
 

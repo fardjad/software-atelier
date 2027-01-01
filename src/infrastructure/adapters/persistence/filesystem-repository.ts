@@ -78,6 +78,7 @@ import {
 } from "../../../model/index.ts";
 import type { AtelierRepository } from "../../shared/atelier-adapters.ts";
 import { workspaceActivity } from "../activity-log.ts";
+import { DISK, type Disk } from "./disk.ts";
 import {
   deleteLocalFiles,
   type LocalPlace,
@@ -93,8 +94,6 @@ import {
   areClaimsPaused,
   changeState,
   commitChange,
-  DISK,
-  type Disk,
   finishUnfinishedChange,
   hasUnfinishedChange,
   isRecoveryActive,
@@ -130,6 +129,21 @@ function formatMarkdownPage(page: Page): string {
   return `---\n${frontmatter}\n---\n\n${page.body.trimEnd()}\n`;
 }
 
+type Frontmatter = Partial<Page> & { readonly type?: PageType };
+
+const MOST_FRONTMATTER = 5000;
+/** By its text, because each read parses all pages, and nearly all are as they were before. */
+const knownFrontmatter = new Map<string, Frontmatter>();
+
+function parseFrontmatter(text: string): Frontmatter {
+  const known = knownFrontmatter.get(text);
+  if (known) return known;
+  const parsed = YAML.parse(text) as Frontmatter;
+  if (knownFrontmatter.size >= MOST_FRONTMATTER) knownFrontmatter.clear();
+  knownFrontmatter.set(text, parsed);
+  return parsed;
+}
+
 function parseMarkdownPage(
   raw: string,
   fallbackSlug: string,
@@ -148,9 +162,7 @@ function parseMarkdownPage(
       updatedAt: new Date().toISOString(),
     };
   }
-  const meta = YAML.parse(match[1] ?? "") as Partial<Page> & {
-    type?: PageType;
-  };
+  const meta = parseFrontmatter(match[1] ?? "");
   return {
     slug: meta.slug ?? fallbackSlug,
     phase: meta.phase ?? defaultPhase,
@@ -237,7 +249,8 @@ export class FilesystemRepository implements AtelierRepository {
       files ??
       new WorkspaceFiles(
         (change) => commitChange(workspaceDir, change, disk),
-        () => isRecoveryActive(workspaceDir),
+        async () => isRecoveryActive(workspaceDir, disk),
+        disk,
       );
   }
 
@@ -315,8 +328,8 @@ export class FilesystemRepository implements AtelierRepository {
    */
   async #activateIfUnused(): Promise<void> {
     if (
-      !(await Bun.file(this.#localVersionsPath()).exists()) &&
-      !(await isRecoveryActive(this.#dir))
+      !this.#disk.kind(this.#localVersionsPath()) &&
+      !isRecoveryActive(this.#dir, this.#disk)
     ) {
       await activateRecovery(this.#dir, this.#disk);
     }
@@ -329,13 +342,13 @@ export class FilesystemRepository implements AtelierRepository {
     try {
       return await this.#reading.run(reader, async () => {
         for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
-          const before = await changeState(this.#dir);
+          const before = await changeState(this.#dir, this.#disk);
           if (before.unfinished) break;
           const read = await fn().then(
             (value) => ({ ok: true as const, value }),
             (error: unknown) => ({ ok: false as const, error }),
           );
-          const after = await changeState(this.#dir);
+          const after = await changeState(this.#dir, this.#disk);
           if (!after.unfinished && after.generation === before.generation) {
             if (!read.ok) throw read.error;
             return read.value;
@@ -350,7 +363,7 @@ export class FilesystemRepository implements AtelierRepository {
   }
 
   areClaimsPaused(): Promise<boolean> {
-    return areClaimsPaused(this.#dir);
+    return areClaimsPaused(this.#dir, this.#disk);
   }
 
   afterChange(fn: () => unknown): unknown {
@@ -358,7 +371,7 @@ export class FilesystemRepository implements AtelierRepository {
   }
 
   logActivity(entry: ActivityEntry): Promise<void> {
-    return workspaceActivity(this.#dir).add(entry);
+    return workspaceActivity(this.#dir, this.#disk).add(entry);
   }
 
   async #locked<T>(fn: () => Promise<T>): Promise<T> {
@@ -367,6 +380,7 @@ export class FilesystemRepository implements AtelierRepository {
       join(this.#localDir(), "write.lock"),
       undefined,
       () => finishUnfinishedChange(this.#dir, this.#disk),
+      this.#disk.tryLock,
     );
     return this.#lock.run(fn);
   }
@@ -387,7 +401,7 @@ export class FilesystemRepository implements AtelierRepository {
 
   async recoverVersionState(): Promise<void> {
     // The versions can be a part of the change that is not finished.
-    if (!this.#lock?.isHeld && (await hasUnfinishedChange(this.#dir))) {
+    if (!this.#lock?.isHeld && hasUnfinishedChange(this.#dir, this.#disk)) {
       await this.#locked(async () => {});
     }
   }
@@ -1525,7 +1539,7 @@ export class FilesystemRepository implements AtelierRepository {
       this.getDependencyBaseline(),
       this.listIterations(),
       this.listCollectionNames(),
-      savedChangeWarnings(this.#dir),
+      savedChangeWarnings(this.#dir, this.#disk),
     ]);
 
     const signals = allSignals.filter((s) => s.initiativeId === initiative.id);

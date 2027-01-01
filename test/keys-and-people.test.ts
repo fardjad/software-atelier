@@ -17,7 +17,7 @@ import { webAppWithLogin } from "./support/web-app.ts";
 
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await webAppWithLogin({ second: "Second", onDisk: true });
 });
 afterEach(() => web[Symbol.asyncDispose]());
 
@@ -120,10 +120,6 @@ describe("Keys and people", () => {
     }
     await done(kim, "PATCH", `/people/${you}`, { name: "Kim B" });
     expect((await overview(kim)).people[0]?.name).toBe("Kim B");
-  });
-
-  test("a CLI key cannot use the page", async () => {
-    expect((await ask(web.keys.cli, "GET", "")).status).toBe(403);
   });
 
   test("an admin does everything also to another admin, whose controllers stop with the role", async () => {

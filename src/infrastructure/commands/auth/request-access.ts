@@ -4,6 +4,7 @@
  */
 import type { Logins } from "../../adapters/access/logins.ts";
 import { checkAddress } from "../../shared/find-connection.ts";
+import type { Program } from "../../shared/program.ts";
 import { askForKey, endKey, keyInfo } from "../../shared/program-key.ts";
 import {
   askWebApp,
@@ -22,8 +23,10 @@ export async function requestAccess(options: {
   readonly workspaceDir: string;
   readonly logins: Logins;
   readonly ownPublicKey: string | null;
+  readonly program: Program;
 }): Promise<void> {
-  const { workspaceDir, logins } = options;
+  const { workspaceDir, logins, program } = options;
+  const say = (text: string) => program.out(`${text}\n`);
   const webApp = await provenWebApp(options);
   // It fails now if the password store does not open, and not after somebody allowed the key.
   await logins.check();
@@ -33,17 +36,17 @@ export async function requestAccess(options: {
   const known = savedKey ? await keyInfo(webApp, savedKey) : null;
   if (known) {
     await logins.link(workspaceDir, webApp.identity);
-    console.log(
+    say(
       `This machine is signed in to ${shownAddress(webApp.url)} already, as ${known.person}.`,
     );
     return;
   }
 
-  const key = await askForKey(webApp, "cli", (text) => console.log(text));
+  const key = await askForKey(webApp, "cli", say, { timers: program.timers });
   try {
     const info = await keyInfo(webApp, key);
     if (!info) throw new Error("The new key ended already. Ask again.");
-    console.log(await saveLogin({ webApp, key, info, logins, workspaceDir }));
+    say(await saveLogin({ webApp, key, info, logins, workspaceDir }));
   } catch (err) {
     // Nobody has the key now, so it should not go on working.
     await endKey(webApp, key).catch(() => {});

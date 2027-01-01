@@ -1,4 +1,4 @@
-/** What `--skill` and `--version` print. */
+/** The texts of `--skill` and `--version`. */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -63,15 +63,12 @@ function formatOperations(registry: PlaybookRegistry): string {
   ].join("\n");
 }
 
-export async function printVersion(): Promise<void> {
+export async function versionText(): Promise<string> {
   const embedded = getEmbeddedAssets();
-  if (embedded) {
-    console.log(`${embedded.name} ${embedded.version}`);
-    return;
-  }
+  if (embedded) return `${embedded.name} ${embedded.version}`;
   const pkg = (await Bun.file(join(PACKAGE_ROOT, "package.json")).json()) as {
     name?: string;
     version?: string;
   };
-  console.log(`${pkg.name ?? "software-atelier"} ${pkg.version ?? "0.0.0"}`);
+  return `${pkg.name ?? "software-atelier"} ${pkg.version ?? "0.0.0"}`;
 }

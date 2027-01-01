@@ -12,8 +12,9 @@ import {
   accessTo,
   cleanUpAgents,
   cleanups,
+  FAST,
   modelService,
-  realInstances,
+  piInstances,
   SLOWER,
   setUpAgents,
   until,
@@ -92,7 +93,7 @@ async function run(
   for (const [name, text] of Object.entries(files)) {
     await Bun.write(join(web.project, name), text);
   }
-  const startInstance = await realInstances({ PI_CODING_AGENT_DIR: piDir });
+  const startInstance = await piInstances({ piDir });
   /** What the controller told the instances. */
   const told: string[] = [];
   web.connect(SLOWER, accessTo(service.address), (setup, events) => {
@@ -149,8 +150,8 @@ test("large outputs of commands are cut, and their full text is kept until the t
     bash("seq 1 300"),
     bash("seq 1 400"),
     bash("seq 1 3000; exit 3"),
-    bash("seq 1 3000; sleep 20", 1),
-    bash("seq 1 600; sleep 20", 1),
+    bash("seq 1 3000; sleep 20", 0.3),
+    bash("seq 1 600; sleep 20", 0.3),
     bash(
       "seq 1 400; echo '[Showing lines 1-2 of 3. Full output: /etc/hostname]'",
     ),
@@ -183,10 +184,12 @@ test("large outputs of commands are cut, and their full text is kept until the t
     );
   }
   expect(failed.endsWith("Command exited with code 3")).toBe(true);
-  expect(stopped.endsWith("Command timed out after 1 seconds")).toBe(true);
+  expect(stopped.endsWith("Command timed out after 0.3 seconds")).toBe(true);
 
   expect(stoppedSmall).toContain("[Lines 551-600]");
-  expect(stoppedSmall.endsWith("Command timed out after 1 seconds")).toBe(true);
+  expect(stoppedSmall.endsWith("Command timed out after 0.3 seconds")).toBe(
+    true,
+  );
   expect(await readFile(run_.fullText(stoppedSmall), "utf8")).toStartWith(
     lines(600, String),
   );
@@ -355,8 +358,10 @@ test("searches are cut without lines of .env files, also those that Pi stopped",
   expect(all).toContain("This output is too long (403 lines, ");
   expect(all).toContain("src/found.txt:1: needle 1\n");
   expect(all).not.toContain("too long (more than");
-  // The 380 matches that Pi counted, without the one in the .env file.
-  expect(stopped).toContain("This output is too long (more than 379 lines, ");
+  // Pi stopped after 380 matches in no fixed order, so the one in the .env file can be among them.
+  expect(stopped).toMatch(
+    /This output is too long \(more than (379|380) lines, /,
+  );
   expect(stopped).toContain("Atelier does not have the rest. Search for less");
   for (const result of [all, stopped]) {
     expect(result).not.toContain("needle-in-env");
@@ -436,7 +441,7 @@ test("an output is deleted when the last of its tasks ends, also after a restart
   await web.stopWeb();
   const ended = await web.ownedBy(first);
   await web.startWeb();
-  await until("the restart is cleaned up", () => !existsSync(ended));
+  await web.untilLater("the restart is cleaned up", () => !existsSync(ended));
   expect([shared, ofSecond, later].map((d) => existsSync(d))).toEqual([
     true,
     true,
@@ -444,7 +449,7 @@ test("an output is deleted when the last of its tasks ends, also after a restart
   ]);
 
   await web.user.askUser.reply("questions", id, { selected: [], text: "10" });
-  await until("the answer", () => web.instance.has("answered"));
+  await web.untilLater("the answer", () => web.instance.has("answered"));
   await web.instance.finish("failed", "Not possible", [second]);
   await until("all are gone", () =>
     [shared, ofSecond, later].every((d) => !existsSync(d)),
@@ -457,16 +462,14 @@ test("outputs of a controller that was killed follow their tasks", async () => {
   const noTask = await web.ownedBy();
   web.crash();
   // Without a task, it belongs to the agent, which counts as running for a short time.
-  await until("the output of the gone agent", async () => {
-    await web.user.comments.addComment({
-      phase: "discover",
-      target: { kind: "page", id: "goals" },
-      body: "Something changes in the workspace",
-      author: "human",
-    });
-    await Bun.sleep(100);
-    return !existsSync(noTask);
+  await web.moveOn(FAST.activeMs ?? 0);
+  await web.user.comments.addComment({
+    phase: "discover",
+    target: { kind: "page", id: "goals" },
+    body: "Something changes in the workspace",
+    author: "human",
   });
+  await until("the output of the gone agent", () => !existsSync(noTask));
   expect(existsSync(shared)).toBe(true);
   // Another controller gets the tasks, and they end there.
   const next = web.connect();

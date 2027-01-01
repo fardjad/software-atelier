@@ -1,10 +1,10 @@
+import { setSystemTime } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../../src/infrastructure/adapters/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { linkToApp } from "../../src/infrastructure/controller/app-link.ts";
 import { BUN_OPTIONS } from "../../src/infrastructure/controller/bun-options.ts";
 import {
@@ -13,6 +13,7 @@ import {
   type InstanceEvents,
   type StartInstance,
 } from "../../src/infrastructure/controller/controller.ts";
+import { runInstance } from "../../src/infrastructure/controller/instance/run-instance.ts";
 import { createStartInstance } from "../../src/infrastructure/controller/instance-process.ts";
 import type { ModelAccesses } from "../../src/infrastructure/controller/model-access.ts";
 import {
@@ -21,14 +22,18 @@ import {
 } from "../../src/infrastructure/protocol/agents.ts";
 import type {
   ControllerSetup,
+  FromInstance,
   InstanceSetup,
 } from "../../src/infrastructure/protocol/controller.ts";
+import { createPeer } from "../../src/infrastructure/shared/peer.ts";
+import { TIMERS } from "../../src/infrastructure/shared/timers.ts";
 import { localNameOf, type Signal } from "../../src/model/index.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { testProgram } from "./allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./atelier.ts";
 import { asSam, fetchAsSam, signInTo, socketAsSam } from "./signed-in.ts";
+import { testTimers } from "./timers.ts";
 import { startWebAppOfSam } from "./web-app.ts";
+import { newWorkspace, repositoryOf } from "./workspace.ts";
 
 export { accessTo, SLOWER } from "./agent-setup.ts";
 
@@ -59,6 +64,9 @@ export const FAST: Partial<ControllerTimes> = {
   minuteMs: 60_000,
 };
 
+/** Long enough for whatever would happen next. Its timers do not wait in a test. */
+export const aMoment = (): Promise<void> => Bun.sleep(10);
+
 let patienceMs = 4000;
 
 export async function until<T>(
@@ -66,12 +74,12 @@ export async function until<T>(
   check: () => T | Promise<T>,
 ): Promise<NonNullable<T>> {
   // Less than the limit of a test, so that the message is seen.
-  const end = Date.now() + patienceMs;
+  const end = performance.now() + patienceMs;
   for (;;) {
     const found = await check();
     if (found) return found as NonNullable<T>;
-    if (Date.now() > end) throw new Error(`Never happened: ${what}`);
-    await Bun.sleep(10);
+    if (performance.now() > end) throw new Error(`Never happened: ${what}`);
+    await Bun.sleep(1);
   }
 }
 
@@ -134,20 +142,33 @@ export class FakeInstance {
   }
 }
 
-/** A web app with one initiative, and controllers whose instances the test plays. */
-export async function setUpAgents(
-  options: { readonly extensions?: readonly LoadedWorkspaceExtension[] } = {},
-) {
-  // Agents work in this folder, so nothing else may be in it.
+async function workspaceOnDisk(): Promise<string> {
   const project = await mkdtemp(join(tmpdir(), "atelier-controller-"));
   cleanups.push(() => rm(project, { recursive: true, force: true }));
-  const dir = join(project, ".atelier");
+  return join(project, ".atelier");
+}
+
+/** A web app with one initiative, and controllers whose instances the test plays. */
+export async function setUpAgents(
+  options: {
+    readonly extensions?: readonly LoadedWorkspaceExtension[];
+    /** With the files of the workspace on the disk, and Git that finds out what changed. */
+    readonly onDisk?: boolean;
+  } = {},
+) {
+  const timers = testTimers();
+  cleanups.push(async () => void setSystemTime());
+  // Agents work in this folder, so nothing else may be in it.
+  const dir = options.onDisk ? await workspaceOnDisk() : newWorkspace();
+  const project = dirname(dir);
+  // The web app watches the files on a disk. In memory, it hears of a change directly.
+  const shared = new InMemoryEventBus();
   const open = (origin: "browser" | "cli") => {
-    const events = new InMemoryEventBus();
-    const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
+    const events = options.onDisk ? new InMemoryEventBus() : shared;
+    const repo = repositoryOf(dir);
     const useCases = createTestUseCases(repo, events, {
       origin,
-      changes: new GitChangeTracker(dir, repo),
+      ...(options.onDisk ? { changes: new GitChangeTracker(dir, repo) } : {}),
     });
     return { events, useCases };
   };
@@ -184,7 +205,10 @@ export async function setUpAgents(
       ...browser,
       workspaceDir: dir,
       port: bindPort,
+      timers,
       selfDev: false,
+      // Agents need no browser app.
+      assetsDir: dir,
       ...(options.extensions ? { extensions: options.extensions } : {}),
     });
     port = web.server.port ?? 0;
@@ -230,7 +254,8 @@ export async function setUpAgents(
     };
     const logged: string[] = [];
     let refused: string | undefined;
-    const app = linkToApp({
+    let claims = 0;
+    const link = linkToApp({
       find: async () => ({ url: url(), key: controllerKey.token }),
       ...(code ? { code } : {}),
       initiativeId,
@@ -240,13 +265,27 @@ export async function setUpAgents(
       onRefused: (reason) => {
         refused = reason;
       },
+      timers,
     });
+    const app: typeof link = {
+      ...link,
+      call: async (name, input) => {
+        if (name !== "claim") return link.call(name, input);
+        claims++;
+        try {
+          return await link.call(name, input);
+        } finally {
+          claims--;
+        }
+      },
+    };
     const controller = createController({
       app,
       startInstance: startReal ?? startInstance,
       log: (text) => logged.push(text),
       access: (setup) => access(setup, () => controller.hear("access", null)),
       times: { ...FAST, ...times },
+      timers,
       ...more,
     });
     cleanups.push(async () => {
@@ -258,6 +297,8 @@ export async function setUpAgents(
       controller,
       app,
       refused: () => refused,
+      /** A claim on its way knows only who was free when it left. */
+      isClaiming: () => claims > 0,
       logged,
       instance: (n = 0) => until(`instance ${n}`, () => instances[n]),
       /** The connection breaks and nothing says goodbye, as after a crash. */
@@ -283,6 +324,20 @@ export async function setUpAgents(
     )?.tasks?.[0];
 
   return {
+    /** Moves the time forward for the web app, its controllers, and their claims. */
+    moveOn: timers.moveOn,
+    /**
+     * Moves it in small steps until something has happened, such as a new connection. Work that
+     * goes on meanwhile needs real time, so use `moveOn` if you know how long it takes.
+     */
+    untilLater: <T>(what: string, check: () => T | Promise<T>) =>
+      until(what, async () => {
+        const found = await check();
+        if (found) return found;
+        await timers.moveOn(50);
+        await aMoment();
+        return null;
+      }),
     project,
     dir,
     user,
@@ -338,9 +393,81 @@ export async function setUpAgents(
       await until("state", () => state);
       return {
         state: () => state as AgentsState,
-        act: (action: object) => ws.send(JSON.stringify(action)),
+        /** Nobody takes it before the controller is there, as the browser shows too. */
+        act: (action: object) => {
+          const send = () => ws.send(JSON.stringify(action));
+          if (state?.connected) send();
+          else void until("a controller", () => state?.connected).then(send);
+        },
       };
     },
+  };
+}
+
+/**
+ * Instances with the real Pi, in the process of the test, because a process for each takes half a
+ * second. Use `realInstances` for what depends on the process, such as its commands.
+ */
+export async function piInstances(
+  user: {
+    readonly home?: string;
+    /** Where the user keeps what belongs to Pi. */
+    readonly piDir?: string;
+  } = {},
+): Promise<StartInstance> {
+  const home = user.home ?? (await mkdtemp(join(tmpdir(), "atelier-home-")));
+  const { piDir = join(home, ".pi", "agent") } = user;
+  const before = { ...process.env };
+  // Pi must not find the skills and settings of the person who runs the test.
+  Object.assign(process.env, { HOME: home, PI_OFFLINE: "1" });
+  const started: ReturnType<StartInstance>[] = [];
+  cleanups.push(async () => {
+    await Promise.all(started.map((p) => p.quit()));
+    process.env.HOME = before.HOME;
+    await rm(home, { recursive: true, force: true });
+  });
+  return (setup, events) => {
+    const own = join(home, `instance-${started.length}`);
+    let receive: (message: unknown) => void = () => {};
+    // Both sides only get what JSON can carry, as between two processes.
+    const copy = (message: unknown) => JSON.parse(JSON.stringify(message));
+    const peer = createPeer({
+      send: (message) => queueMicrotask(() => receive(copy(message))),
+      answer: async (name, input) =>
+        name === "setup"
+          ? {
+              ...setup,
+              home: own,
+              piDir,
+              privateDirs: [],
+              workspaceDir: join(setup.cwd, ".atelier"),
+              retryDelayMs: 10,
+            }
+          : events.answer(name, input),
+      hear: (name, data) =>
+        events.hear(name as keyof FromInstance, data as never),
+    });
+    const running = runInstance({
+      send: (message) => queueMicrotask(() => peer.receive(copy(message))),
+      onMessage: (next) => {
+        receive = next;
+      },
+      endCommands: async () => {},
+      setTasks: () => {},
+      timers: TIMERS,
+      serverEnvironment: {},
+    });
+    const instance: ReturnType<StartInstance> = {
+      tell: (name, data) => peer.tell(name, data),
+      freeze: (frozen) => peer.tell("freeze", { frozen }),
+      quit: async () => {
+        await (await running).stop();
+        peer.close();
+        events.onExit("");
+      },
+    };
+    started.push(instance);
+    return instance;
   };
 }
 

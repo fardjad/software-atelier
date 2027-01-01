@@ -1,4 +1,6 @@
 /** Sends a command to the web app of its workspace, and prints what that answers. */
+
+import { resolve } from "node:path";
 import {
   COMMAND_PATH,
   type CommandResponse,
@@ -11,6 +13,7 @@ import {
 } from "../shared/code-version.ts";
 import type { OptionPlace } from "../shared/command-arguments.ts";
 import { askWith, type Connection, isRefusal } from "../shared/connection.ts";
+import type { Program } from "../shared/program.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
 import type { WebApp } from "../shared/web-app.ts";
 
@@ -37,15 +40,16 @@ export async function runRemoteCommand(
   connection: Connection,
   argv: readonly string[],
   workspaceFlag: string | undefined,
-  json?: OptionPlace,
+  json: OptionPlace | undefined,
+  program: Program,
 ): Promise<void> {
   const session = usableSession(connection.webApp);
-  const tasks = process.env[TASK_VARIABLE]?.split(",").filter(Boolean);
+  const tasks = program.env[TASK_VARIABLE]?.split(",").filter(Boolean);
   const body = {
     session,
-    argv: await withFileContent(argv, json),
+    argv: await withFileContent(argv, json, program.folder),
     ...(tasks?.length ? { tasks } : {}),
-    workspace: workspaceFlag ?? process.env.ATELIER_WORKSPACE ?? ".atelier",
+    workspace: workspaceFlag ?? program.env.ATELIER_WORKSPACE ?? ".atelier",
   };
 
   let result: CommandResponse;
@@ -58,10 +62,10 @@ export async function runRemoteCommand(
       "The connection to the web app broke during the command. Atelier does not know whether it saved the change. Read the affected pages, records, or signals before you try again.",
     );
   }
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
+  if (result.stdout) program.out(result.stdout);
+  if (result.stderr) program.err(result.stderr);
   if (result.error !== undefined) throw new Error(result.error);
-  if (result.failed) process.exitCode = 1;
+  if (result.failed) program.fail();
 }
 
 /**
@@ -71,10 +75,11 @@ export async function runRemoteCommand(
 async function withFileContent(
   argv: readonly string[],
   json: OptionPlace | undefined,
+  folder: string,
 ): Promise<readonly string[]> {
   const value = json?.value;
   if (!value || /^\s*[[{]/.test(value)) return argv;
-  const file = Bun.file(value);
+  const file = Bun.file(resolve(folder, value));
   if (!(await file.exists())) {
     // JSON such as `null` or a string starts with no bracket.
     try {

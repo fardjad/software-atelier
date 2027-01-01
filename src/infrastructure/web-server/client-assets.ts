@@ -17,6 +17,7 @@ import {
   skillRoot,
 } from "../adapters/prebuilt-client.ts";
 import type { ExtensionApprovals } from "../shared/extension-approvals.ts";
+import { TIMERS, type Timers } from "../shared/timers.ts";
 
 const CLIENT_FILES = ["client.js", "client.js.map", "styles.css"] as const;
 type ClientFile = (typeof CLIENT_FILES)[number];
@@ -144,6 +145,7 @@ export function createClientAssets(
 export async function createLiveClientAssets(
   options: ClientAssetsOptions,
   events: EventBus,
+  timers: Timers = TIMERS,
 ): Promise<{
   readonly assets: ClientAssets;
   readonly rebuild: (file: string) => void;
@@ -160,18 +162,18 @@ export async function createLiveClientAssets(
   });
   await assets.refresh();
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopWaiting = () => {};
   let closed = false;
   const rebuild = (file: string) => {
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
+    stopWaiting();
+    stopWaiting = timers.after(120, async () => {
       if (closed || !(await assets.refresh()) || closed) return;
       events.publish({
         type: "hmr-reload",
         at: new Date().toISOString(),
         file,
       });
-    }, 120);
+    });
   };
 
   // Self-dev watches all of `src` because the client also uses the shared model and Playbooks.
@@ -192,7 +194,7 @@ export async function createLiveClientAssets(
     rebuild,
     close: () => {
       closed = true;
-      clearTimeout(timer);
+      stopWaiting();
       sourceWatcher?.close();
     },
   };

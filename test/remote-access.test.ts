@@ -219,8 +219,8 @@ test.if(canEncrypt)(
 
     const asking = start(request);
     let code: string | undefined;
-    for (let i = 0; i < 500 && !code; i++) {
-      await Bun.sleep(20);
+    for (let i = 0; i < 5000 && !code; i++) {
+      await Bun.sleep(2);
       code = /^Code: (\S+)$/m.exec(asking.output())?.[1];
     }
     expect(asking.output()).toContain(`${proxy.address}/allow`);

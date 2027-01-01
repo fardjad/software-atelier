@@ -17,6 +17,7 @@ import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { testMachine } from "./support/access.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
+import { savedFile } from "./support/workspace.ts";
 
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 const only = (...names: string[]): Limits => ({
@@ -150,7 +151,7 @@ describe("signing in a browser", () => {
     expect((await shown.json()).openInitiativeId).toBe("third");
     expect(await openFor(admin)).toBe("second");
 
-    const inbox = join(web.dir, ".local", "inbox.json");
+    const inbox = savedFile(web.dir, ".local", "inbox.json");
     const [first] = (
       await web.useCases.manageInitiatives.listInitiatives()
     ).filter((i) => i.id === "first");
@@ -162,8 +163,7 @@ describe("signing in a browser", () => {
       read,
       createdAt: "2026-01-01T00:00:00.000Z",
     });
-    await Bun.write(
-      inbox,
+    await inbox.write(
       JSON.stringify([entry("old", true), entry("new", false)]),
     );
     const readBy = async (key: IssuedKey) => {

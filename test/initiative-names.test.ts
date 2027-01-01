@@ -18,7 +18,7 @@ import {
   localNameOf,
   type TaskStatus,
 } from "../src/model/index.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
+import { aMoment, runHere, startHere } from "./support/program.ts";
 import {
   actorOfSam,
   fetchAsSam,
@@ -51,30 +51,15 @@ async function serve(dir: string) {
   return { url: `http://localhost:${server.port}`, key: controller.token };
 }
 
-function start(dir: string, ...args: readonly string[]) {
-  const proc = Bun.spawn(
-    [
-      ...[process.execPath, ...testProgram(...args)],
-      ...["--format", "json", "--workspace", dir],
-    ],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  cleanups.push(async () => {
-    proc.kill();
-    await proc.exited;
-  });
-  return proc;
-}
+const inFolder = (dir: string, args: readonly string[]) => [
+  ...args,
+  ...["--format", "json", "--workspace", dir],
+];
 
 async function cli(dir: string, ...args: readonly string[]) {
   await webAppFor(dir);
-  const proc = start(dir, ...args);
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { stdout, stderr, code };
+  const { out, err, code } = await runHere(inFolder(dir, args));
+  return { stdout: out, stderr: err, code };
 }
 
 const initiativesIn = (dir: string) =>
@@ -288,11 +273,12 @@ describe("a workspace without an initiative", () => {
   test("stays empty until the user creates one", async () => {
     const dir = await folder();
     const { url } = await serve(dir);
-    const listener = start(
-      dir,
-      ...["listen", "--agent", "t", "--initiative", "payments", "--once"],
+    const listener = startHere(
+      inFolder(dir, [
+        ...["listen", "--agent", "t", "--initiative", "payments", "--once"],
+      ]),
     );
-    const heard = new Response(listener.stdout).text();
+    cleanups.push(listener.stop);
 
     const shown = await fetchAsSam(dir, `${url}/api/initiatives/payments`);
     expect(shown.status).toBe(404);
@@ -329,7 +315,8 @@ describe("a workspace without an initiative", () => {
     // The listener waited for it.
     const { useCases } = open(dir);
     await useCases.sendSignal.send({ tasks: [{ action: "x", message: "Go" }] });
-    expect(JSON.parse(await heard).tasks[0].message).toBe("Go");
+    expect(await listener.ended).toBe(0);
+    expect(JSON.parse(listener.out()).tasks[0].message).toBe("Go");
   }, 20_000);
 
   test("gets the first one from the command once", async () => {
@@ -481,15 +468,13 @@ describe("the data of an initiative on this machine", () => {
         : null;
       await webAppFor(dir);
       const listen = (id: string) => {
-        const proc = start(
-          dir,
-          ...["listen", "--agent", `for-${id}`, "--initiative", id, "--once"],
+        const listener = startHere(
+          inFolder(dir, [
+            ...["listen", "--agent", `for-${id}`, "--initiative", id, "--once"],
+          ]),
         );
-        return {
-          proc,
-          out: new Response(proc.stdout).text(),
-          err: new Response(proc.stderr).text(),
-        };
+        cleanups.push(listener.stop);
+        return listener;
       };
       const listener = listen(first.id);
       const second = other && listen(other.id);
@@ -511,13 +496,14 @@ describe("the data of an initiative on this machine", () => {
 
       const { leave, back } = branch(dir, first.id);
       await leave();
-      await Bun.sleep(900); // The listener looks several times.
+      await aMoment();
       if (other && second) {
         const { useCases: there } = open(dir);
         await there.contentChanges.inInitiative(other.id, () =>
           there.sendSignal.send({ tasks: [{ action: "x", message: "For B" }] }),
         );
-        const work = JSON.parse(await second.out);
+        await second.ended;
+        const work = JSON.parse(second.out());
         expect(work.tasks[0].message).toBe("For B");
         // Only one agent at a time may change files of the project.
         await open(dir, "cli").useCases.finishTasks.finishSignal(
@@ -532,8 +518,7 @@ describe("the data of an initiative on this machine", () => {
           open(dir).useCases.readSnapshot.getSnapshot(),
         ).rejects.toThrow("no initiative yet");
       }
-      const ended = listener.proc.exitCode !== null;
-      expect(ended ? await listener.err : "").toBe("");
+      expect(listener.out()).toBe("");
       await back();
 
       expect(await localDataOf(dir, first)).toMatchObject({
@@ -545,9 +530,10 @@ describe("the data of an initiative on this machine", () => {
         busy?.signal.id ?? "",
         busy?.claimId ?? "",
       );
-      const work = JSON.parse(await listener.out);
+      expect(await listener.ended).toBe(0);
+      const work = JSON.parse(listener.out());
       expect(work.tasks[0].message).toContain("For Payments");
-      expect(await listener.err).toContain("Waiting until it is back");
+      expect(listener.err()).toContain("Waiting until it is back");
     },
     20_000,
   );

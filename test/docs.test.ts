@@ -4,10 +4,10 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { $, Glob } from "bun";
+import { Glob } from "bun";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
 import { glossaryPage, type Term } from "./support/glossary-page.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
@@ -70,6 +70,16 @@ test("every link between the pages of the documentation works", async () => {
   expect(links).toBeGreaterThan(20);
 });
 
+/** Runs a command as the page shows it, with the words that a shell makes of it. */
+function run(command: string, dir: string) {
+  const words = Bun.spawnSync([
+    ...["sh", "-c", command.replace(/^atelier/, "printf '%s\\0'")],
+  ]).stdout.toString();
+  return runHere(words.split("\0").slice(0, -1), {
+    env: { ATELIER_WORKSPACE: dir },
+  });
+}
+
 test("the Playbook with records in the extension guide works", async () => {
   const guide = await Bun.file(
     join(ROOT, "docs/user/how-to/extend-atelier.md"),
@@ -82,36 +92,29 @@ test("the Playbook with records in the extension guide works", async () => {
     await Bun.write(join(dir, "extensions/any/server.ts"), example("ts"));
     // The guide says that the web app has to run, so it does.
     await webAppFor(dir);
-    const run = (command: string) =>
-      $`${{ raw: command.replace(/^atelier/, `${process.execPath} ${testProgram().join(" ")}`) }}`
-        .cwd(ROOT)
-        .env({ ...process.env, ATELIER_WORKSPACE: dir })
-        .quiet()
-        .nothrow();
     const commands = example("bash").trim().split("\n");
     expect(commands).toHaveLength(3);
     for (const command of commands) {
-      const { exitCode, stdout } = await run(command);
-      expect([command, exitCode]).toEqual([command, 0]);
+      const { code, out } = await run(command, dir);
+      expect([command, code]).toEqual([command, 0]);
       if (command.includes(" get ")) {
-        expect(JSON.parse(stdout.toString()).data).toEqual({
+        expect(JSON.parse(out).data).toEqual({
           title: "Add an alert",
           owner: "Sam",
         });
       }
     }
-    const { exitCode, stderr } = await run(
+    const { code, err } = await run(
       'atelier incidents record upsert actions --json \'{"title": "X"}\'',
+      dir,
     );
-    expect(exitCode).toBe(1);
-    expect(stderr.toString()).toContain(
-      "An action needs a title and an owner.",
-    );
+    expect(code).toBe(1);
+    expect(err).toContain("An action needs a title and an owner.");
   } finally {
     await closeWebApps();
     await rm(dir, { recursive: true, force: true });
   }
-}, 20_000);
+});
 
 test("the tutorial leads from a problem to an archived chain", async () => {
   const guide = await Bun.file(
@@ -125,19 +128,14 @@ test("the tutorial leads from a problem to an archived chain", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-tutorial-"));
   try {
     await webAppFor(dir);
-    const run = async (command: string) => {
-      const { exitCode, stdout, stderr } =
-        await $`${{ raw: command.replace(/^atelier/, `${process.execPath} --no-env-file --config=/dev/null ${testProgram().join(" ")}`) }}`
-          .cwd(ROOT)
-          .env({ ...process.env, ATELIER_WORKSPACE: dir })
-          .quiet()
-          .nothrow();
-      expect([command, exitCode, stderr.toString()]).toEqual([command, 0, ""]);
-      return stdout.toString();
+    const works = async (command: string) => {
+      const { out, err, code } = await run(command, dir);
+      expect([command, code, err]).toEqual([command, 0, ""]);
+      return out;
     };
     const nextIs = async (text: string) => {
       const list = JSON.parse(
-        await run("atelier hyperagentic list-chains --format json"),
+        await works("atelier hyperagentic list-chains --format json"),
       );
       expect(list.data.chains[0]?.gap?.text).toBe(text);
     };
@@ -149,14 +147,14 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       string,
       string,
     ];
-    await run('atelier initiative create --title "Payment retries"');
+    await works('atelier initiative create --title "Payment retries"');
     await nextIs("Problem not described yet");
-    await run(describe);
+    await works(describe);
     await nextIs("No discussion yet");
-    await run(discuss);
+    await works(discuss);
     await nextIs("No accepted decision yet");
-    await run(model);
-    await run(decide);
+    await works(model);
+    await works(decide);
     await nextIs("1 decision to accept");
     // What the user clicks, and what the agent does with the step.
     const events = new InMemoryEventBus();
@@ -174,7 +172,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       decision.id,
     );
     await nextIs("No steps in the plan yet");
-    await run(plan);
+    await works(plan);
     await nextIs("0 of 1 step done");
     await useCases.sendSignal.send({
       tasks: [
@@ -191,7 +189,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       result: "done",
       summary: "Built",
     });
-    await run(close);
+    await works(close);
     const [iteration] = await useCases.readContent.listIterations();
     expect(iteration?.artifacts?.chains).toMatchObject([
       {
@@ -205,4 +203,4 @@ test("the tutorial leads from a problem to an archived chain", async () => {
     await closeWebApps();
     await rm(dir, { recursive: true, force: true });
   }
-}, 30_000);
+});

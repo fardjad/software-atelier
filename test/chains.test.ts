@@ -1,13 +1,9 @@
 /** What connects a problem with its discussion, its model, and the steps of the plan. */
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSnapshot } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { PAGE_STATE_HELP } from "../src/infrastructure/web-ui/components/HoverTip.tsx";
 import {
   type AlignmentEvalContext,
@@ -28,27 +24,15 @@ import {
   HYPERAGENTIC_PAGE_TEMPLATES,
 } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
 
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
-
-const dirs: string[] = [];
-afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 /** An initiative with the problems `slow` and `loud`, which each have a discussion. */
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-chains-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli") =>
-    createTestUseCases(
-      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-      events,
-      { origin },
-    );
+    createTestUseCases(repositoryOf(dir), events, { origin });
   const useCases = open("cli");
   await useCases.manageInitiatives.createInitiative({ title: "A" });
   for (const page of (await useCases.readSnapshot.getSnapshot()).pages) {

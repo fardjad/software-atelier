@@ -3,47 +3,11 @@
  * The whole change is first written into one file, and only then are the files replaced. Whoever
  * gets the write lock and finds that file finishes the change.
  */
-import {
-  mkdir,
-  open,
-  readdir,
-  readFile,
-  rename,
-  rmdir,
-  stat,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { ValidationIssue } from "../../../model/workspace/index.ts";
+import { DISK, type Disk } from "./disk.ts";
 import type { CollectedChange } from "./workspace-files.ts";
-
-/** The file system calls that make a change durable. Tests replace them to fail or to stop. */
-export interface Disk {
-  rename(from: string, to: string): Promise<void>;
-  unlink(path: string): Promise<void>;
-  /** What the system still has in memory about a file or a folder goes to the disk. */
-  fsync(path: string): Promise<void>;
-}
-
-export const DISK: Disk = {
-  rename,
-  unlink,
-  async fsync(path) {
-    const isFolder = (await stat(path)).isDirectory();
-    // Windows does not let a program open a folder for this. So on Windows, a power cut can still
-    // undo a rename, which is an entry in a folder.
-    if (isFolder && process.platform === "win32") return;
-    // Windows only does this for a file that is open for writing.
-    const handle = await open(path, isFolder ? "r" : "r+");
-    try {
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-  },
-};
 
 const FORMAT_VERSION = 1;
 
@@ -117,27 +81,18 @@ export class UnfinishedChangeError extends Error {
   }
 }
 
-async function textOrNull(path: string): Promise<string | null> {
-  return readFile(path, "utf8").catch((err: NodeJS.ErrnoException) => {
+async function textOrNull(disk: Disk, path: string): Promise<string | null> {
+  return disk.read(path).catch((err: NodeJS.ErrnoException) => {
     if (err.code === "ENOENT") return null;
     throw err;
   });
 }
 
-const exists = (path: string): Promise<boolean> =>
-  stat(path).then(
-    () => true,
-    (err: NodeJS.ErrnoException) => {
-      if (err.code === "ENOENT") return false;
-      throw err;
-    },
-  );
-
 const hashOf = (content: string | Uint8Array): string =>
   new Bun.CryptoHasher("sha256").update(content).digest("hex");
 
-async function hashOfFile(path: string): Promise<string | null> {
-  return readFile(path).then(hashOf, (err: NodeJS.ErrnoException) => {
+async function hashOfFile(disk: Disk, path: string): Promise<string | null> {
+  return disk.readBytes(path).then(hashOf, (err: NodeJS.ErrnoException) => {
     if (err.code === "ENOENT") return null;
     throw err;
   });
@@ -162,11 +117,13 @@ function inWorkspace(workspaceDir: string, path: string): string {
 
 class ChangedSincePreparation extends Error {}
 
-async function stateOfFile(path: string, file: PreparedFile) {
-  const now = await hashOfFile(path).catch((err: NodeJS.ErrnoException) => {
-    if (err.code === "EISDIR" || err.code === "ENOTDIR") return undefined;
-    throw err;
-  });
+async function stateOfFile(disk: Disk, path: string, file: PreparedFile) {
+  const now = await hashOfFile(disk, path).catch(
+    (err: NodeJS.ErrnoException) => {
+      if (err.code === "EISDIR" || err.code === "ENOTDIR") return undefined;
+      throw err;
+    },
+  );
   const wanted = file.content === null ? null : hashOf(file.content);
   return now === wanted ? "saved" : now === file.before ? "pending" : "changed";
 }
@@ -204,8 +161,8 @@ async function writeBeside(
   tmp: string,
   content: string,
 ): Promise<void> {
-  await mkdir(dirname(tmp), { recursive: true });
-  await writeFile(tmp, content);
+  await disk.makeFolder(dirname(tmp));
+  await disk.write(tmp, content);
   await disk.fsync(tmp);
 }
 
@@ -220,7 +177,7 @@ async function replace(
     await writeBeside(disk, tmp, content);
     await disk.rename(tmp, path);
   } catch (err) {
-    await unlink(tmp).catch(() => {});
+    await disk.unlink(tmp).catch(() => {});
     throw err;
   }
 }
@@ -259,7 +216,7 @@ async function finish(
   }));
   // Look at all of them first, so that nothing is replaced if one was changed by somebody else.
   for (const { file, path } of paths) {
-    const state = await stateOfFile(path, file);
+    const state = await stateOfFile(disk, path, file);
     if (state === "saved") {
       if (file.content !== null) kept.push(path);
     } else if (state === "pending") {
@@ -289,7 +246,9 @@ async function finish(
     else await disk.rename(beside(path), path);
   }
   const removed = folders.map((f) => inWorkspace(workspaceDir, f));
-  for (const folder of removed) await rmdir(folder).catch(() => {});
+  for (const folder of removed) {
+    await disk.removeFolder(folder).catch(() => {});
+  }
   await fsyncFolders(disk, [
     ...paths.flatMap(({ path }) => foldersOf(workspaceDir, path)),
     ...removed.flatMap((f) => foldersOf(workspaceDir, f)),
@@ -309,7 +268,7 @@ async function finish(
 async function setAside(disk: Disk, workspaceDir: string): Promise<void> {
   const archive = localPath(workspaceDir, SAVED_CHANGES);
   const journal = journalPath(workspaceDir);
-  await mkdir(archive, { recursive: true });
+  await disk.makeFolder(archive);
   const stamp = new Date().toISOString().replaceAll(":", "-");
   await replaceDurably(
     disk,
@@ -326,19 +285,21 @@ async function setAside(disk: Disk, workspaceDir: string): Promise<void> {
 
 export async function savedChangeWarnings(
   workspaceDir: string,
+  disk: Disk = DISK,
 ): Promise<ValidationIssue[]> {
   const archive = localPath(workspaceDir, SAVED_CHANGES);
-  const entries = await readdir(archive, { withFileTypes: true }).catch(
-    (err: NodeJS.ErrnoException) => {
-      if (err.code === "ENOENT") return [];
-      throw err;
-    },
-  );
+  const names = await disk.list(archive).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  });
   const warnings = await Promise.all(
-    entries
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
-      .map(async ({ name }): Promise<ValidationIssue | null> => {
-        const text = await textOrNull(join(archive, name));
+    names
+      .filter(
+        (name) =>
+          name.endsWith(".json") && disk.kind(join(archive, name)) === "file",
+      )
+      .map(async (name): Promise<ValidationIssue | null> => {
+        const text = await textOrNull(disk, join(archive, name));
         if (text === null) return null;
         const location = resolve(archive, name);
         const change = readPrepared(text);
@@ -350,7 +311,7 @@ export async function savedChangeWarnings(
               path: file.path,
               state: await Promise.resolve()
                 .then(() =>
-                  stateOfFile(inWorkspace(workspaceDir, file.path), file),
+                  stateOfFile(disk, inWorkspace(workspaceDir, file.path), file),
                 )
                 .catch(() => "unreadable"),
             })),
@@ -402,7 +363,7 @@ async function prepare(
       files.map(async ({ path, content }) => ({
         path: inside(path),
         content,
-        before: await hashOfFile(path),
+        before: await hashOfFile(disk, path),
       })),
     ),
     folders: folders.map(inside),
@@ -418,7 +379,7 @@ async function prepare(
     await fsyncFolders(disk, foldersOf(workspaceDir, journal));
   } catch (err) {
     // Nothing is replaced yet, so the change can still be given up.
-    await unlink(journal).catch(() => {});
+    await disk.unlink(journal).catch(() => {});
     throw err;
   }
   return change;
@@ -453,8 +414,10 @@ export async function commitChange(
 }
 
 /** Whether a change was prepared and is not finished. */
-export const hasUnfinishedChange = (workspaceDir: string): Promise<boolean> =>
-  exists(journalPath(workspaceDir));
+export const hasUnfinishedChange = (
+  workspaceDir: string,
+  disk: Disk = DISK,
+): boolean => disk.kind(journalPath(workspaceDir)) !== null;
 
 /**
  * Finishes the change that a crashed or failed writer left. Call it right after getting the write
@@ -465,12 +428,12 @@ export async function finishUnfinishedChange(
   disk: Disk = DISK,
 ): Promise<void> {
   const journal = journalPath(workspaceDir);
-  const text = await textOrNull(journal);
+  const text = await textOrNull(disk, journal);
   if (text === null) {
     // Halves of a file with a change, from a writer that stopped before it saved anything.
-    for (const name of await readdir(dirname(journal)).catch(() => [])) {
+    for (const name of await disk.list(dirname(journal)).catch(() => [])) {
       if (name.startsWith(`${JOURNAL}.`) && name.endsWith(".tmp")) {
-        await unlink(join(dirname(journal), name)).catch(() => {});
+        await disk.unlink(join(dirname(journal), name)).catch(() => {});
       }
     }
     return;
@@ -495,15 +458,19 @@ export async function finishUnfinishedChange(
 /** What a reader compares before and after it reads several files. */
 export async function changeState(
   workspaceDir: string,
+  disk: Disk = DISK,
 ): Promise<{ readonly unfinished: boolean; readonly generation: string }> {
   // This order matters: a writer changes the generation before it deletes the file.
-  const unfinished = await hasUnfinishedChange(workspaceDir);
-  const generation = (await textOrNull(generationPath(workspaceDir))) ?? "";
+  const unfinished = hasUnfinishedChange(workspaceDir, disk);
+  const generation =
+    (await textOrNull(disk, generationPath(workspaceDir))) ?? "";
   return { unfinished, generation };
 }
 
-export const isRecoveryActive = (workspaceDir: string): Promise<boolean> =>
-  exists(activationPath(workspaceDir));
+export const isRecoveryActive = (
+  workspaceDir: string,
+  disk: Disk = DISK,
+): boolean => disk.kind(activationPath(workspaceDir)) !== null;
 
 /**
  * Call it only while no program that writes without looking at the file with a change can write any
@@ -529,13 +496,16 @@ export async function pauseClaims(
   workspaceDir: string,
 ): Promise<() => Promise<void>> {
   const path = handoffPath(workspaceDir);
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify({ pid: process.pid }));
-  return () => unlink(path).catch(() => {});
+  await DISK.makeFolder(dirname(path));
+  await DISK.write(path, JSON.stringify({ pid: process.pid }));
+  return () => DISK.unlink(path).catch(() => {});
 }
 
-export async function areClaimsPaused(workspaceDir: string): Promise<boolean> {
-  const text = await textOrNull(handoffPath(workspaceDir));
+export async function areClaimsPaused(
+  workspaceDir: string,
+  disk: Disk = DISK,
+): Promise<boolean> {
+  const text = await textOrNull(disk, handoffPath(workspaceDir));
   if (!text) return false;
   try {
     process.kill((JSON.parse(text) as { readonly pid: number }).pid, 0);

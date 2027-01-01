@@ -8,12 +8,15 @@ import {
   CORE_COMMANDS,
 } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
-import { openAsSam } from "./support/signed-in.ts";
+import {
+  COMMAND_PATH,
+  commandResponseSchema,
+} from "../src/infrastructure/protocol/commands.ts";
+import { runHere } from "./support/program.ts";
+import { openAsSam, signInTo } from "./support/signed-in.ts";
 import { closeWebApps, webAppFor } from "./support/web-app.ts";
 
 const PLAYBOOK = "hyperagentic";
-const ROOT = join(import.meta.dir, "..");
 const dirs: string[] = [];
 afterAll(async () => {
   await closeWebApps();
@@ -27,17 +30,40 @@ async function workspace() {
   dirs.push(dir);
   const useCases = openAsSam(dir, new InMemoryEventBus());
   await useCases.manageInitiatives.createInitiative({ title: "Tickets" });
-  const run = async (...args: readonly string[]) => {
-    await webAppFor(dir);
-    const proc = Bun.spawn(
-      [process.execPath, ...testProgram(...args, "--workspace", dir)],
-      { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
+  /** These do something on the machine of whoever runs them. */
+  const isLocal = (args: readonly string[]) =>
+    ["listen", "export", "init", "recovery"].includes(args[0] ?? "");
+  const run = (...args: readonly string[]) =>
+    isLocal(args) ? start(...args) : ask(...args);
+  /** Asks the web app, as a command does, without the time that a process takes to start. */
+  const ask = async (...args: readonly string[]) => {
+    const web = await webAppFor(dir);
+    const { commandSession } = await (await web.fetch("/api/web-app")).json();
+    const answer = await web.fetch(COMMAND_PATH, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${(await signInTo(dir)).cli.token}`,
+      },
+      body: JSON.stringify({
+        argv: [...args, "--workspace", dir],
+        session: commandSession,
+        workspace: dir,
+      }),
+    });
+    const { stdout, stderr, error, failed } = commandResponseSchema.parse(
+      await answer.json(),
     );
-    const [out, err, code] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ]);
+    return {
+      out: stdout.trimEnd(),
+      err: [stderr.trimEnd(), error].filter(Boolean).join("\n"),
+      code: failed || error !== undefined ? 1 : 0,
+    };
+  };
+  /** Runs the program itself, with its exit code and its two outputs. */
+  const start = async (...args: readonly string[]) => {
+    await webAppFor(dir);
+    const { out, err, code } = await runHere([...args, "--workspace", dir]);
     return { out: out.trimEnd(), err: err.trimEnd(), code };
   };
   /** The output of a command that has to work. */
@@ -46,7 +72,7 @@ async function workspace() {
     expect([args.join(" "), code, err]).toEqual([args.join(" "), 0, ""]);
     return out;
   };
-  return { dir, useCases, run, text };
+  return { dir, useCases, run, start, text };
 }
 
 test("every command that printed JSON prints all of it with --format json", async () => {
@@ -247,7 +273,7 @@ test("every command that printed JSON prints all of it with --format json", asyn
     const out = await text(...args);
     expect([args, /^[[{]/.test(out)]).toEqual([args, false]);
   }
-}, 120_000);
+});
 
 const newPage = [
   ...["--slug", "extra", "--phase", "discover"],
@@ -255,7 +281,7 @@ const newPage = [
 ];
 
 test("saving says so with the revision, and errors go to the error output", async () => {
-  const { useCases, run, text } = await workspace();
+  const { useCases, start: run, text } = await workspace();
   const saved = await text("page", "upsert", ...newPage);
   const revision =
     (await useCases.readContent.getPage("extra"))?.revision ?? "?";
@@ -289,10 +315,12 @@ test("saving says so with the revision, and errors go to the error output", asyn
   expect([missing.code, missing.out]).toEqual([1, ""]);
   expect(missing.err).toContain("atelier outline");
   expect((await run("outline", "--format", "yaml")).code).toBe(1);
-}, 30_000);
+});
 
 describe("a long list", () => {
-  const COUNT = 400;
+  /** Enough for more than 10 KB. The tools of the roles are more than 350 lines. */
+  const COUNT = 200;
+  const STEPS = 400;
   let ws: Awaited<ReturnType<typeof workspace>>;
   beforeAll(async () => {
     ws = await workspace();
@@ -326,7 +354,10 @@ describe("a long list", () => {
       "plan",
       {
         title: "Refunds",
-        steps: numbers.map((i) => ({ id: `s-${i}`, title: `Step ${i}` })),
+        steps: Array.from({ length: STEPS }, (_, i) => ({
+          id: `s-${i}`,
+          title: `Step ${i}`,
+        })),
       },
       "default",
     );
@@ -364,7 +395,7 @@ describe("a long list", () => {
     ["drift", "Drifted pages and records", "page:p-", COUNT],
     ["drift --all", "All pages and records", "page:p-", COUNT],
     ["validate", "Issues", "error  page:p-", COUNT],
-    ["result list", "Origins", "todo s-", COUNT],
+    ["result list", "Origins", "todo s-", STEPS],
 
     ["artifact get page:p-1", "Open comments", "comment cmt-", 30],
     ["role tools all", "Tools of the roles", "  on   skill:", 700],
@@ -398,16 +429,16 @@ describe("a long list", () => {
     const short = await ws.text(PLAYBOOK, "list-chains");
     // One more than the pages here, for the page that a new initiative has.
     expect(short).toStartWith(`Chains (${COUNT + 1}):\n`);
-    expect(short).toMatch(/These are \d+ of 402 lines. --no-limit shows all/);
+    expect(short).toMatch(/These are \d+ of 202 lines. --no-limit shows all/);
     expect(Buffer.byteLength(short)).toBeLessThanOrEqual(11 * 1024);
     const all = await ws.text(PLAYBOOK, "list-chains", "--no-limit");
     expect(all.split("\n")).toHaveLength(COUNT + 2);
-  }, 30_000);
+  });
 
   test("a confirmation that is too long says so too", async () => {
     const out = await ws.text("reconcile");
     expect(out).toMatch(/^Reconciled \(\d+\)\. Here are number 1 to \d+:\n/);
     expect(out).toContain("reconciled as well");
     expect(Buffer.byteLength(out)).toBeLessThanOrEqual(11 * 1024);
-  }, 30_000);
+  });
 });

@@ -1,65 +1,57 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { trialMachine } from "../scripts/trial-machine.ts";
 import type { IssuedKey } from "../src/application/access/index.ts";
 import { MOST_WAITING } from "../src/application/access/request-access/request-access.ts";
+import type { SecretStore } from "../src/infrastructure/adapters/secret-store.ts";
 import type { Limits } from "../src/model/index.ts";
+import { aMoment, startHere } from "./support/program.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
 
 let web: Awaited<ReturnType<typeof webAppWithLogin>>;
 const cleanups: (() => unknown)[] = [];
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await webAppWithLogin({ second: "Second", onDisk: true });
 });
 afterEach(async () => {
   for (const clean of cleanups.splice(0).reverse()) await clean();
+  setSystemTime();
   await web[Symbol.asyncDispose]();
 });
 
-const PROGRAM = join(import.meta.dir, "support/login-program.ts");
 type Store = "there" | "missing" | "locked";
 
-/** Starts `atelier` in a process of its own. */
+const isLocked = () => Promise.reject(new Error("The store is locked."));
+const LOCKED: SecretStore = { get: isLocked, set: isLocked, delete: isLocked };
+
+/** Starts `atelier` in a folder outside of the workspace. */
 function start(
   args: readonly string[],
   options: {
     readonly store?: Store;
     readonly env?: Record<string, string>;
-    readonly folder?: string;
     readonly input?: string;
-    readonly before?: readonly string[];
   } = {},
 ) {
-  const { store = "there", env, folder = web.machine.folder } = options;
-  const child = Bun.spawn(
-    [
-      ...(options.before ?? []),
-      process.execPath,
-      PROGRAM,
-      store,
-      folder,
-      ...args,
-    ],
-    {
-      env: { PATH: process.env.PATH ?? "", HOME: web.machine.folder, ...env },
-      cwd: web.machine.folder,
-      stdin: new Blob([options.input ?? ""]),
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  cleanups.push(() => child.kill("SIGKILL"));
-  let output = "";
-  const read = async (stream: ReadableStream<Uint8Array>) => {
-    const decoder = new TextDecoder();
-    for await (const chunk of stream) output += decoder.decode(chunk);
-  };
-  const done = Promise.all([
-    read(child.stdout),
-    read(child.stderr),
-    child.exited,
-  ]).then(([, , code]) => ({ code, output }));
-  return { child, done, output: () => output };
+  const { store = "there", env, input } = options;
+  const { folder } = web.machine;
+  const machine = trialMachine(folder, { passwordStore: store === "there" });
+  const program = startHere(args, {
+    cwd: folder,
+    movesTime: true,
+    machine: store === "locked" ? { ...machine, secrets: LOCKED } : machine,
+    ...(env ? { env } : {}),
+    ...(input === undefined ? {} : { input }),
+  });
+  cleanups.push(program.stop);
+  const output = () => program.out() + program.err();
+  let isOver = false;
+  const done = program.ended.then((code) => {
+    isOver = true;
+    return { code, output: output() };
+  });
+  return { done, output, isOver: () => isOver };
 }
 const run = (...args: Parameters<typeof start>) => start(...args).done;
 const here = () => ["--workspace", web.dir];
@@ -77,8 +69,8 @@ async function signIn(
 ) {
   const program = start(args, options);
   let code: string | undefined;
-  while (!code && program.child.exitCode === null) {
-    await Bun.sleep(20);
+  while (!code && !program.isOver()) {
+    await Bun.sleep(1);
     code = /^Code: (\S+)$/m.exec(program.output())?.[1];
   }
   if (!code) return { ...(await program.done), code };
@@ -148,7 +140,7 @@ test("an agent signs in with only a code that you type in the browser", async ()
   );
   expect(await secrets()).not.toHaveProperty(["login"]);
   expect((await run(["page", "list", ...here()])).code).toBe(1);
-}, 60_000);
+});
 
 const secrets = async (): Promise<Record<string, string>> =>
   JSON.parse(await readFile(join(web.machine.folder, "secrets.json"), "utf8"));
@@ -203,7 +195,7 @@ test("whoever asks too often keeps nobody else out", async () => {
   const { code } = first;
   const allow = { code, name: "Agents", block: [] };
   expect((await post("/allow", allow, web.keys.admin)).status).toBe(200);
-  await Bun.sleep(600);
+  setSystemTime(Date.now() + 1000);
   expect((await (await collect()).json()).key).toStartWith("eyJ");
 });
 
@@ -214,7 +206,7 @@ test("without a password store, the login is in a file that only you can read", 
   expect((await stat(loginsFile())).mode & 0o777).toBe(0o600);
   expect(await readFile(loginsFile(), "utf8")).toContain("eyJ");
   expect((await run(["page", "list", ...here()], { store })).code).toBe(0);
-}, 30_000);
+});
 
 test("a password store that does not open stops it, and nothing is saved", async () => {
   const store = "locked";
@@ -226,7 +218,7 @@ test("a password store that does not open stops it, and nothing is saved", async
   const env = { ATELIER_KEY: web.keys.cli.token };
   const list = ["page", "list", ...here()];
   expect((await run(list, { store, env })).code).toBe(0);
-}, 30_000);
+});
 
 test("a login has no more than the browser key that allowed it, and what was left", async () => {
   const [first] = (
@@ -251,7 +243,7 @@ test("a login has no more than the browser key that allowed it, and what was lef
   const { output } = await run(["auth", "whoami", ...here()]);
   expect(output).toMatch(/Initiatives: first-\S+$/m);
   expect(output).not.toMatch(/Permissions: .*write/);
-}, 60_000);
+});
 
 test("`listen` ends with the same message, and works with a login", async () => {
   const listen = ["listen", "--agent", "owl", "--initiative", "first"];
@@ -261,11 +253,12 @@ test("`listen` ends with the same message, and works with a login", async () => 
 
   await signIn();
   const listening = start([...listen, ...here()]);
-  await Bun.sleep(1500);
-  expect(listening.child.exitCode).toBeNull();
+  await aMoment();
+  expect(listening.isOver()).toBe(false);
   await run(["auth", "logout", ...here()]);
-  expect((await listening.done).output).toContain("You have no key");
-}, 60_000);
+  // It says that the key ended or that there is none, by what it finds first.
+  expect((await listening.done).output).toContain("auth request");
+});
 
 test("a key from a variable wins, and works in its workspace only", async () => {
   const { token } = web.keys.cli;
@@ -293,7 +286,7 @@ test("a key from a variable wins, and works in its workspace only", async () => 
   expect((await run(elsewhere, { env: full })).code).toBe(0);
   const plain = { ...full, ATELIER_ADDRESS: "http://atelier.example.com" };
   expect((await run(elsewhere, { env: plain })).output).toContain("https");
-}, 60_000);
+});
 
 test("`auth login` takes a key for the command line, and ends the one before", async () => {
   const { origin } = web.url;
@@ -317,7 +310,7 @@ test("`auth login` takes a key for the command line, and ends the one before", a
   expect((await login(next)).code).toBe(0);
   expect(await isEnded(web.keys.cli)).toBe("logout");
   expect((await run(["page", "list", ...here()])).code).toBe(0);
-}, 60_000);
+});
 
 test("a folder whose web app is elsewhere is bound to its login by its random id", async () => {
   const { origin } = web.url;
@@ -352,7 +345,7 @@ test("a folder whose web app is elsewhere is bound to its login by its random id
   await copy("one");
   expect(await list(one)).toBe(1);
   expect(await list(two)).toBe(0);
-}, 60_000);
+});
 
 test("what a sandbox rule cannot tell apart is refused", async () => {
   const wrong = await run(["auth", "request", web.url.origin, ...here()]);
@@ -369,7 +362,7 @@ test("what a sandbox rule cannot tell apart is refused", async () => {
     expect(output).toContain("directly after `auth`");
   }
   expect(await Bun.file(loginsFile()).exists()).toBe(false);
-}, 60_000);
+});
 
 /** Passes on what the real web app says, or changes it, and keeps what it gets. */
 function impostor(change: (status: Record<string, unknown>) => object) {
@@ -425,7 +418,7 @@ test("no key goes to a web app that does not prove that it is yours", async () =
   expect(got.length).toBeGreaterThan(4);
   expect(silent.got.map(({ path }) => path)).not.toContain("/api/command");
   expect(got.filter(({ key }) => key !== null)).toEqual([]);
-}, 60_000);
+});
 
 /** Runs a program as a user whom the system does not know, as in some containers. */
 const AS_NOBODY = ["unshare", "--user", "--map-user=12345"];

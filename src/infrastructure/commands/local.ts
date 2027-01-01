@@ -3,6 +3,7 @@ import type { FilesystemRepository } from "../adapters/persistence/filesystem-re
 import type { UseCases } from "../shared/atelier.ts";
 import { createdText, initWorkspace } from "../shared/create-initiative.ts";
 import type { Values } from "../shared/options.ts";
+import type { Program } from "../shared/program.ts";
 
 export async function runLocalCommand(
   /** `init` before there is a workspace, or `recovery activate`. */
@@ -12,11 +13,13 @@ export async function runLocalCommand(
     repo,
     workspaceDir,
     values,
+    program,
   }: {
     readonly useCases: UseCases;
     readonly repo: FilesystemRepository;
     readonly workspaceDir: string;
     readonly values: Values;
+    readonly program: Program;
   },
 ): Promise<void> {
   const json = values.format === "json";
@@ -29,8 +32,8 @@ export async function runLocalCommand(
         );
       }
       const initiative = await initWorkspace(useCases, values);
-      console.log(
-        json ? JSON.stringify(initiative, null, 2) : createdText(initiative),
+      program.out(
+        `${json ? JSON.stringify(initiative, null, 2) : createdText(initiative)}\n`,
       );
       break;
     }
@@ -44,9 +47,11 @@ export async function runLocalCommand(
         stop: Boolean(values.stop),
         force: Boolean(values.force),
         waitMs: minutes * 60_000,
-        log: console.error,
+        log: (text) => program.err(`${text}\n`),
       });
-      console.log(json ? JSON.stringify({ ok: true, message }) : message);
+      program.out(
+        `${json ? JSON.stringify({ ok: true, message }) : message}\n`,
+      );
       break;
     }
   }

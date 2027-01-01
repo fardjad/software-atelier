@@ -8,7 +8,6 @@ import {
   setSystemTime,
   test,
 } from "bun:test";
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MissingSecretStoreError } from "../src/infrastructure/adapters/secret-store.ts";
 import {
@@ -20,12 +19,14 @@ import {
   controllerConnection,
 } from "../src/infrastructure/controller/controller-key.ts";
 import { piDir } from "../src/infrastructure/controller/instance-process.ts";
+import { EMPTY_CONTROLLER_STATE } from "../src/infrastructure/protocol/agents.ts";
 import type {
   ControllerSetup,
   RoleToken,
 } from "../src/infrastructure/protocol/controller.ts";
 import { ownPublicKey } from "../src/infrastructure/shared/find-connection.ts";
 import { withoutKeyVariables } from "../src/infrastructure/shared/model-variables.ts";
+import { TIMERS } from "../src/infrastructure/shared/timers.ts";
 import {
   DECIDE_AND_SEND_WORK,
   EDIT,
@@ -33,6 +34,7 @@ import {
   type Signal,
 } from "../src/model/index.ts";
 import { webAppWithLogin } from "./support/web-app.ts";
+import { savedFile } from "./support/workspace.ts";
 
 const EDITOR = "hyperagentic.editor";
 const WRITER = "hyperagentic.implementer";
@@ -45,14 +47,16 @@ afterAll(() => web[Symbol.asyncDispose]());
 
 const url = () => web.url.origin;
 const links: AppLink[] = [];
+/** Ends when a controller hears that somebody looks at a console. */
+let shown = Promise.withResolvers<void>();
 afterEach(async () => {
+  setSystemTime();
   for (const link of links.splice(0)) {
     // The web app keeps the place of a controller that did not say goodbye.
     link.tell("bye");
-    await Bun.sleep(30);
+    await Bun.sleep(3);
     link.close();
   }
-  await Bun.sleep(100);
 });
 
 /** Connects as the controller of an initiative, and waits until it is accepted or refused. */
@@ -64,6 +68,9 @@ async function connect(initiativeId: string, key = web.keys.controller.token) {
     initiativeId,
     controllerId: crypto.randomUUID(),
     hear: (name, data) => {
+      if (name === "console" && (data as { type: string }).type === "show") {
+        shown.resolve();
+      }
       if (name !== "setup") return;
       latest.setup = data as ControllerSetup;
       setup.resolve(latest.setup);
@@ -79,9 +86,9 @@ async function connect(initiativeId: string, key = web.keys.controller.token) {
 }
 
 const until = async (what: string, check: () => unknown) => {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 3000; i++) {
     if (await check()) return;
-    await Bun.sleep(10);
+    await Bun.sleep(1);
   }
   throw new Error(`Never happened: ${what}`);
 };
@@ -169,7 +176,7 @@ describe("a controller", () => {
     await asAdmin("questions/expiry/answer", { selectedOptionIds: ["ten"] });
 
     const { link, tokenOf } = await connect("first");
-    await typeInConsole("editor-1", web.keys.admin.token);
+    await typeInConsole(link, "editor-1", web.keys.admin.token);
     const { claimId } = (await link.call("message", {
       text: "Record my answer",
       agent: EDITOR,
@@ -265,7 +272,7 @@ describe("a controller", () => {
 
     // Only an admin types in a console. A key without that right leaves no name.
     const reader = await web.invite("Watcher", { lists: EVERYTHING });
-    await typeInConsole(instance, reader.token);
+    await typeInConsole(link, instance, reader.token);
     await expect(message()).rejects.toThrow("who typed this");
 
     const other = await web.invite("Other admin", { lists: EVERYTHING });
@@ -273,7 +280,7 @@ describe("a controller", () => {
       web.keys.admin.key.id,
       other.key.person,
     );
-    await typeInConsole(instance, other.token);
+    await typeInConsole(link, instance, other.token);
     await reply();
     expect(await read("questions", "now")).toMatchObject({
       answer: { by: { name: "Other admin", kind: "user" } },
@@ -363,8 +370,11 @@ describe("a controller", () => {
 describe("what an admin sees about a role", () => {
   test("a wider file waits, and only an admin in a browser can allow it", async () => {
     const roleUrl = `/api/initiatives/first/roles/${WRITER}`;
-    const file = join(web.dir, "initiatives/first/roles", `${WRITER}.json`);
-    await Bun.write(file, JSON.stringify({ allow: "everything" }));
+    const file = savedFile(
+      web.dir,
+      ...["initiatives", "first", "roles", `${WRITER}.json`],
+    );
+    await file.write(JSON.stringify({ allow: "everything" }));
     const state = await watch("first", web.keys.admin.token);
     const waiting = () =>
       state().roleAccess[WRITER]?.waiting.map((p: { name: string }) => p.name);
@@ -375,7 +385,7 @@ describe("what an admin sees about a role", () => {
     expect(await allow(web.keys.cli)).toBe(403);
     expect(await allow(web.keys.admin)).toBe(200);
     await until("allowed", () => waiting()?.length === 0);
-    await writeFile(file, "{}");
+    await file.write("{}");
   });
 
   test("a stronger CLI key blocks the shell, and only admins see which", async () => {
@@ -409,7 +419,7 @@ describe("what an admin sees about a role", () => {
     const answer = async (token: string) => {
       const state = await watch("first", token);
       state.send({ type: "trust-project", trusted: true });
-      await Bun.sleep(150);
+      await Bun.sleep(25);
     };
     await answer(guest.token);
     await answer(web.keys.cli.token);
@@ -420,18 +430,40 @@ describe("what an admin sees about a role", () => {
 });
 
 /** Types in the console of an instance, as the browser of whoever has this key. */
-async function typeInConsole(instance: string, key: string) {
+/** The web app takes messages in their order, so it has the text when the console is shown. */
+async function typeInConsole(link: AppLink, instance: string, key: string) {
+  link.tell("state", {
+    ...EMPTY_CONTROLLER_STATE,
+    instances: [
+      {
+        id: instance,
+        roleId: EDITOR,
+        status: "idle",
+        contextTokens: 0,
+      },
+    ],
+  });
+  // The answer to this comes after the web app has read the line before it.
+  await link.call("roleToken", { roleId: EDITOR });
   const at = new URL(
     `/api/initiatives/first/agents/console/${instance}`,
     web.url,
   );
   at.protocol = "ws:";
   const socket = new WebSocket(at);
+  shown = Promise.withResolvers();
+  socket.onclose = ({ code }) =>
+    shown.reject(new Error(`The console closed: ${code}`));
   socket.onopen = () => {
-    socket.send(JSON.stringify({ type: "key", key }));
-    socket.send(JSON.stringify({ type: "input", data: "x" }));
+    for (const message of [
+      { type: "key", key },
+      { type: "input", data: "x" },
+      { type: "size", cols: 80, rows: 24 },
+    ]) {
+      socket.send(JSON.stringify(message));
+    }
   };
-  await Bun.sleep(150);
+  await shown.promise;
   socket.close();
 }
 
@@ -467,6 +499,13 @@ describe("the key of the controller", () => {
         machine: own,
         say: (text) => said.push(text),
         hasStopped: () => false,
+        timers: {
+          ...TIMERS,
+          sleep: async (ms) => {
+            setSystemTime(Date.now() + ms);
+            await Bun.sleep(1);
+          },
+        },
         ...over,
       }),
     };

@@ -1,14 +1,16 @@
 /** `atelier auth logout`: ends the key of this folder in its web app, and deletes it here. */
 import type { Logins } from "../../adapters/access/logins.ts";
 import { KEY_VARIABLE, LoginNeededError } from "../../shared/connection.ts";
+import type { Program } from "../../shared/program.ts";
 import { endKey } from "../../shared/program-key.ts";
 import { askWebApp, findWebApp } from "../../shared/web-app.ts";
 
 export async function logOut(options: {
   readonly workspaceDir: string;
   readonly logins: Logins;
+  readonly program: Program;
 }): Promise<void> {
-  const { workspaceDir, logins } = options;
+  const { workspaceDir, logins, program } = options;
   const local = await findWebApp(workspaceDir);
   const login =
     (local?.identity
@@ -17,7 +19,7 @@ export async function logOut(options: {
     (await logins.ofFolder(workspaceDir));
   if (!login) {
     throw new Error(
-      process.env[KEY_VARIABLE]
+      program.env[KEY_VARIABLE]
         ? `The key of this folder is in ${KEY_VARIABLE}. Remove the variable, and end the key in the browser.`
         : "This folder has no login.",
     );
@@ -36,8 +38,8 @@ export async function logOut(options: {
     );
   }
   const isGone = await logins.delete(login);
-  console.log(
-    [
+  program.out(
+    `${[
       isEnded
         ? `Signed out of ${login.address}. The key does not work any more.`
         : `The login for ${login.address} is deleted from this machine. The web app did not answer, so the key still works there. End it in the browser.`,
@@ -46,9 +48,9 @@ export async function logOut(options: {
         : [
             "The key can still be in a password store that this command cannot reach.",
           ]),
-      ...(process.env[KEY_VARIABLE]
+      ...(program.env[KEY_VARIABLE]
         ? [`Commands still use the key in ${KEY_VARIABLE}.`]
         : []),
-    ].join("\n"),
+    ].join("\n")}\n`,
   );
 }

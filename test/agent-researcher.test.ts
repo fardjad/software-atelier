@@ -6,7 +6,7 @@ import {
   accessTo,
   cleanUpAgents,
   modelService,
-  realInstances,
+  piInstances,
   SLOWER,
   setUpAgents,
   until,
@@ -63,7 +63,7 @@ async function start(
       "sk-test",
       ownKey ? { "hyperagentic.researcher": ownKey } : {},
     ),
-    await realInstances(),
+    await piInstances(),
   );
   const tab = await web.watch();
   // The only place for a researcher is taken by a task of its own.

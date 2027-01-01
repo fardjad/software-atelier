@@ -4,6 +4,10 @@ import type { ToInstance } from "../../protocol/controller.ts";
 
 const COLLECT_MS = 8;
 
+/** Asks a terminal what it is, which Pi adds to its question for the colors. */
+const WHAT_ARE_YOU = "\x1b[c";
+const A_TERMINAL = "\x1b[?1;2c";
+
 export function createBrowserTerminal(draw: (text: string) => void): {
   readonly terminal: Terminal;
   /** Handles what happens in the browser. `redraw` has to draw everything again. */
@@ -18,6 +22,11 @@ export function createBrowserTerminal(draw: (text: string) => void): {
   const modes = new Set<string>();
 
   const write = (data: string) => {
+    if (data.endsWith(WHAT_ARE_YOU)) {
+      // The console has its own colors, so there are none to report. Without an answer, Pi waits.
+      queueMicrotask(() => onInput(A_TERMINAL));
+      return;
+    }
     for (const part of data.split("\x1b[?").slice(1)) {
       const mode = String(Number.parseInt(part, 10));
       if (part.startsWith(`${mode}h`)) modes.add(mode);

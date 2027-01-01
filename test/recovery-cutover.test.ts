@@ -8,6 +8,7 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { commandNameOf } from "../src/model/index.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 import { machineFolder } from "./support/allowed-extensions.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { appOfSam } from "./support/web-app.ts";
 
@@ -29,6 +30,7 @@ const program = `
 import { startCli } from ${JSON.stringify(join(ROOT, "src", "cli.ts"))};
 import { trialMachine } from ${JSON.stringify(join(ROOT, "scripts", "trial-machine.ts"))};
 import { EMBEDDED_PLAYBOOK_BUNDLES } from ${JSON.stringify(join(ROOT, "src", "playbooks", "index.ts"))};
+import { runHere } from "./support/program.ts";
 
 if (process.argv[2] === "controller") {
   const child = Bun.spawnSync([process.execPath, import.meta.path, "recovery", "activate"]);
@@ -124,8 +126,9 @@ async function setup() {
   };
 
   const claim = async (agent: string) => {
-    const { out, err, code } = await atelier(
-      ...["listen", "--agent", agent, "--initiative", "a", "--once"],
+    const { out, err, code } = await runHere(
+      ["listen", "--agent", agent, "--initiative", "a", "--once"],
+      { cwd: project },
     );
     expect([code, err]).toEqual([0, ""]);
     return JSON.parse(out) as {
@@ -136,9 +139,12 @@ async function setup() {
 
   /** An agent of your own gets all steps at once, and finishes them one by one. */
   const finish = (claimed: Awaited<ReturnType<typeof claim>>, at = 0) =>
-    atelier(
-      ...["finish", claimed.tasks[at]?.id ?? "", "--claim", claimed.claimId],
-      ...["--as", "done", "--summary", "Done"],
+    runHere(
+      [
+        ...["finish", claimed.tasks[at]?.id ?? "", "--claim", claimed.claimId],
+        ...["--as", "done", "--summary", "Done"],
+      ],
+      { cwd: project },
     );
 
   const statusOf = async (id: string) => {
@@ -164,7 +170,7 @@ async function until(done: () => boolean | Promise<boolean>) {
   const end = Date.now() + 20_000;
   while (!(await done())) {
     if (Date.now() > end) throw new Error("It did not happen in time.");
-    await Bun.sleep(50);
+    await Bun.sleep(5);
   }
 }
 

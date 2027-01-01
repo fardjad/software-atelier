@@ -5,10 +5,11 @@ import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/i
 
 import {
   accessTo,
+  aMoment,
   cleanUpAgents,
   type FakeInstance,
   modelService,
-  realInstances,
+  piInstances,
   SLOWER,
   setUpAgents,
   until,
@@ -79,10 +80,13 @@ async function start(
     await instance.finish("done", summary);
     instance.settle();
     const { instanceId } = instance.setup;
-    await until("idle", () =>
-      running.controller
-        .state()
-        .instances.some((i) => i.id === instanceId && i.status === "idle"),
+    await until(
+      "idle",
+      () =>
+        !running.isClaiming() &&
+        running.controller
+          .state()
+          .instances.some((i) => i.id === instanceId && i.status === "idle"),
     );
   };
   return {
@@ -239,7 +243,7 @@ describe("a reply", () => {
     expect(instance.setup.role.id).toBe("hyperagentic.architect");
     // A reply waits for what comes before it in the thread.
     const early = await web.reply(root.id, "Also the price");
-    await Bun.sleep(80);
+    await aMoment();
     const snapshot = await web.user.readSnapshot.getSnapshot();
     expect(snapshot.taskHoldups?.[`${early.signal.id}.1`]).toContain(
       "After your earlier comment in this thread",
@@ -297,7 +301,7 @@ test("Pi keeps the context for a reply, and empties it for something else", asyn
   const { controller } = web.connect(
     SLOWER,
     accessTo(service.address),
-    await realInstances(),
+    await piInstances(),
   );
   const done = async (sent: Awaited<ReturnType<typeof web.comment>>) => {
     await until("done", async () => (await web.taskOf(sent))?.finishedAt);
@@ -333,7 +337,7 @@ test("a plan step starts with an empty context after the step before it", async 
   const { controller } = web.connect(
     SLOWER,
     accessTo(service.address),
-    await realInstances(),
+    await piInstances(),
   );
   const step = (id: string, dependsOn: string[] = []) => ({
     id,

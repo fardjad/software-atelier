@@ -54,6 +54,7 @@ import type {
 } from "../protocol/controller.ts";
 import { getErrorMessage } from "../shared/errors.ts";
 import { DisconnectedError } from "../shared/peer.ts";
+import { TIMERS, type Timers } from "../shared/timers.ts";
 import type { AppLink } from "./app-link.ts";
 import { filesChangedSince } from "./changed-files.ts";
 import {
@@ -223,9 +224,10 @@ export function createController(options: {
   /** Where the web app is, for agents that change Atelier itself. */
   readonly appUrl?: string;
   readonly times?: Partial<ControllerTimes>;
+  readonly timers?: Timers;
   readonly log?: (text: string) => void;
 }): Controller {
-  const { app, startInstance } = options;
+  const { app, startInstance, timers = TIMERS } = options;
   const log = options.log ?? (() => {});
   const times = { ...CONTROLLER_TIMES, ...options.times };
   let setup: ControllerSetup | undefined;
@@ -712,7 +714,7 @@ export function createController(options: {
         return { answer: await app.call(name, input), again: false };
       } catch (error) {
         if (!(error instanceof DisconnectedError) || stopped) throw error;
-        while (!app.connected() && !stopped) await Bun.sleep(50);
+        while (!app.connected() && !stopped) await timers.sleep(50);
       }
     }
   };
@@ -1020,7 +1022,7 @@ export function createController(options: {
     if (instance.paused) setPaused(instance, false);
     instance.process.tell("interrupt", null);
     void stopHelpers(work).catch(report);
-    await Promise.race([work.over.promise, Bun.sleep(times.interruptMs)]);
+    await Promise.race([work.over.promise, timers.sleep(times.interruptMs)]);
     if (instance.work === work) await remove(instance);
   };
 
@@ -1282,7 +1284,7 @@ export function createController(options: {
     fitPool(now);
     if (app.connected() && setup) sayActive().catch(ignoreDisconnect);
   };
-  const timer = setInterval(tick, times.tickMs);
+  const stopTicking = timers.every(times.tickMs, tick);
 
   const report = (error: unknown) => {
     if (!(error instanceof DisconnectedError)) log(getErrorMessage(error));
@@ -1529,7 +1531,7 @@ export function createController(options: {
       openTasks(instance.work).length === 0 &&
       Date.now() < end
     ) {
-      await Bun.sleep(20);
+      await timers.sleep(20);
     }
     if (idle && (instance.work || instance.status !== "idle")) {
       throw new Error("A task just started here. Send it again in a moment.");
@@ -2088,7 +2090,7 @@ export function createController(options: {
     stop: async () => {
       stopped = true;
       servers?.stop();
-      clearInterval(timer);
+      stopTicking();
       await Promise.all(
         [...instances.values()].map(async (instance) => {
           instance.gone = true;

@@ -30,6 +30,7 @@ export class WorkspaceLock {
   readonly #path: string;
   readonly #timeoutMs: number;
   readonly #whenAcquired: () => Promise<void>;
+  readonly #tryLock: typeof tryFileLock;
   readonly #held = new AsyncLocalStorage<{ active: boolean }>();
 
   constructor(
@@ -37,10 +38,12 @@ export class WorkspaceLock {
     timeoutMs = DEFAULT_TIMEOUT_MS,
     /** Runs right after the lock is taken, before anything else. */
     whenAcquired: () => Promise<void> = async () => {},
+    tryLock = tryFileLock,
   ) {
     this.#path = path;
     this.#timeoutMs = timeoutMs;
     this.#whenAcquired = whenAcquired;
+    this.#tryLock = tryLock;
   }
 
   /** Whether the code that asks runs while it holds the lock. */
@@ -66,11 +69,12 @@ export class WorkspaceLock {
   }
 
   async #acquire(): Promise<() => void> {
-    const deadline = Date.now() + this.#timeoutMs;
+    // Not the time of day, which can be changed meanwhile.
+    const deadline = performance.now() + this.#timeoutMs;
     for (;;) {
-      const release = tryFileLock(this.#path);
+      const release = this.#tryLock(this.#path);
       if (release) return release;
-      if (Date.now() >= deadline) {
+      if (performance.now() >= deadline) {
         throw new Error(
           `Timed out after ${this.#timeoutMs} ms waiting for another Atelier process to finish writing.`,
         );

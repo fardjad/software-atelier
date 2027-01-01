@@ -1,8 +1,5 @@
 /** The list of all chains, the tasks that close their gaps, and what agents see of them. */
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
@@ -34,27 +31,23 @@ import {
   type ProblemChain,
 } from "../src/playbooks/hyperagentic/model/chains/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-import { testProgram } from "./support/allowed-extensions.ts";
+import { runHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { signInBrowser } from "./support/signed-in-browser.ts";
 import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
+import { newWorkspace } from "./support/workspace.ts";
 
 beforeAll(signInBrowser);
 
-const dirs: string[] = [];
 afterEach(async () => {
   await closeWebApps();
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
-  }
 });
 
 /** A new initiative with the problem `slow`. */
 async function setup(
   bundles: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
 ) {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-list-"));
-  dirs.push(dir);
+  const dir = newWorkspace();
   const events = new InMemoryEventBus();
   const useCases = openAsSam(dir, events, {
     playbooks: bundles,
@@ -175,20 +168,12 @@ test("the list, the start page, and the command agree with each other", async ()
   await decide();
   await needsModel(false);
   await webAppFor(dir);
-  const child = Bun.spawn(
-    [
-      ...[process.execPath, "--no-env-file", "--config=/dev/null"],
-      ...testProgram(
-        ...["hyperagentic", "list-chains", "--format", "json"],
-        ...["--workspace", dir],
-      ),
-    ],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  const text = await new Response(child.stdout).text();
-  expect(await new Response(child.stderr).text()).toBe("");
-  expect(await child.exited).toBe(0);
-  const { data } = JSON.parse(text) as {
+  const { out, err, code } = await runHere([
+    ...["hyperagentic", "list-chains", "--format", "json"],
+    ...["--workspace", dir],
+  ]);
+  expect([code, err]).toEqual([0, ""]);
+  const { data } = JSON.parse(out) as {
     data: {
       chains: { problem: string; gap: { kind: string; text: string } }[];
     };

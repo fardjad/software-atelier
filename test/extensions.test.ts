@@ -9,6 +9,7 @@ import {
   loadExtensions,
   testProgram,
 } from "./support/allowed-extensions.ts";
+import { runHere, startHere } from "./support/program.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import {
   closeWebApps,
@@ -63,19 +64,11 @@ async function open(dir: string) {
 
 async function cli(dir: string, ...args: readonly string[]) {
   await webAppFor(dir);
-  const proc = Bun.spawn(
-    [
-      ...[process.execPath, ...testProgram(...args)],
-      ...["--format", "json", "--workspace", dir],
-    ],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
+  const { out, err, code } = await runHere([
+    ...args,
+    ...["--format", "json", "--workspace", dir],
   ]);
-  return { stdout, stderr, code };
+  return { stdout: out, stderr: err, code };
 }
 
 test("the CLI uses the Playbook of an extension, including its save check", async () => {
@@ -212,7 +205,7 @@ test("a running listener continues once a broken extension is fixed", async () =
       const until = Date.now() + 10_000;
       while (!said[key].includes(text)) {
         if (Date.now() > until) throw new Error(`Not said: ${said.err}`);
-        await Bun.sleep(50);
+        await Bun.sleep(2);
       }
     };
     return { child, said, waitFor };
@@ -223,25 +216,25 @@ test("a running listener continues once a broken extension is fixed", async () =
     return web.child;
   };
   const web = await serve();
-  const listener = start(
-    "listen",
-    ...["--agent", "tester", "--once"],
-    ...["--initiative", (await useCases.manageInitiatives.getInitiative()).id],
-  );
+  const { id } = await useCases.manageInitiatives.getInitiative();
+  const listener = startHere([
+    ...["listen", "--agent", "tester", "--once"],
+    ...["--initiative", id, "--workspace", dir],
+  ]);
+  cleanups.push(listener.stop);
   await listener.waitFor("err", "is held back");
-  expect(listener.said.err).toContain('extension "rfc" was not loaded');
+  expect(listener.err()).toContain('extension "rfc" was not loaded');
 
   // The web app reads the code of an extension when it starts, so the listener waits for that.
   await Bun.write(helper, RFC);
   await listener.waitFor("err", "runs older code");
-  expect(listener.said.out).toBe("");
+  expect(listener.out()).toBe("");
   web.kill();
   await web.exited;
   await listener.waitFor("err", "Waiting for the web app");
   await allowExtensions(dir);
   await serve();
 
-  expect(await listener.child.exited).toBe(0);
-  await listener.waitFor("out", "Do this");
-  expect(JSON.parse(listener.said.out).tasks[0].message).toBe("Do this");
+  expect(await listener.ended).toBe(0);
+  expect(JSON.parse(listener.out()).tasks[0].message).toBe("Do this");
 }, 30_000);

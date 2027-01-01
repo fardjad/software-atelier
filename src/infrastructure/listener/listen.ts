@@ -19,14 +19,13 @@ import {
   isRefusal,
   NotNowError,
 } from "../shared/connection.ts";
+import type { Program } from "../shared/program.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
 import { webAppHelp } from "../shared/web-app.ts";
 
 const POLL_MS = 400;
 /** A web app that restarts is back before this, and nothing is said about it. */
 const AWAY_MS = 1000;
-
-const say = (text: string) => console.error(`[atelier] ${text}`);
 
 const newClaimRequest = () =>
   crypto.randomUUID().replaceAll("-", "").slice(0, 16);
@@ -61,8 +60,11 @@ export async function runListener(options: {
   readonly target: SignalTarget | undefined;
   readonly once: boolean;
   readonly claimForMs: number | undefined;
+  readonly program: Program;
 }): Promise<void> {
-  const { workspaceDir, initiativeId, agentId, once } = options;
+  const { workspaceDir, initiativeId, agentId, once, program } = options;
+  const printError = (text: string) => program.err(`${text}\n`);
+  const say = (text: string) => printError(`[atelier] ${text}`);
   if (!agentId) {
     throw new Error(
       "Say which agent listens, so that the user can choose it: atelier listen --agent claude-code --initiative <id> --once. Add --role <role> if it does not take all roles.",
@@ -85,10 +87,10 @@ export async function runListener(options: {
   let localName: string | undefined;
   /** What the listener said that it waits for, to say it once. */
   let waitingFor: string | undefined;
-  let awaySince: number | undefined;
+  let awayForMs = 0;
   const warned = new Set<string>();
   const warnOnce = (text: string) => {
-    if (!warned.has(text)) console.error(text);
+    if (!warned.has(text)) printError(text);
     warned.add(text);
   };
   const waitFor = (reason: string) => {
@@ -127,7 +129,7 @@ export async function runListener(options: {
     }
 
     if (older) {
-      awaySince = undefined;
+      awayForMs = 0;
       waitFor(`The listener waits. ${older}`);
     } else if (!answer) {
       if (!initiativeId) {
@@ -135,8 +137,7 @@ export async function runListener(options: {
           `Say with --initiative for which initiative the agent works.`,
         );
       }
-      awaySince ??= Date.now();
-      if (Date.now() - awaySince >= AWAY_MS) {
+      if (awayForMs >= AWAY_MS) {
         waitFor(
           [
             `Waiting for the web app for ${workspaceDir}.`,
@@ -146,13 +147,14 @@ export async function runListener(options: {
           ].join("\n"),
         );
       }
+      awayForMs += POLL_MS;
     } else if (answer.kind === "refused") {
       throw new Error(answer.error);
     } else if (answer.kind === "waiting") {
-      awaySince = undefined;
+      awayForMs = 0;
       waitFor(answer.message);
     } else if (answer.kind !== "retry") {
-      awaySince = undefined;
+      awayForMs = 0;
       if (waitingFor) {
         say(`The initiative "${answer.initiative.id}" is here.`);
         waitingFor = undefined;
@@ -165,11 +167,11 @@ export async function runListener(options: {
         );
       }
       if (answer.kind === "claimed") {
-        console.log(answer.payload);
+        program.out(`${answer.payload}\n`);
         if (once) return;
         claimRequest = newClaimRequest();
       }
     }
-    await Bun.sleep(POLL_MS);
+    await program.timers.sleep(POLL_MS);
   }
 }
