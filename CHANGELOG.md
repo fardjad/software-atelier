@@ -7,6 +7,12 @@
   - `GET /api/web-app` is now `GET /api/server`.
   - `.local/web-app.json` in the workspace is now `.local/server.json`. You can delete the old file and `.local/web-app.lock`.
 - **See whether your tests are healthy.** The new view **Tests** of the embedded Playbook shows all tests of your project as a test pyramid: what each layer costs, where its time goes, why its tests are not lower, and what nothing tests. A button has an agent import the tests, or bring them up to date. From there you get to each test and its code. [How to fill and read it](docs/user/how-to/check-the-health-of-your-tests.md).
+- **Changes appear in place.** When an agent or somebody else saves something, only the changed paragraphs, rows, and badges are replaced, and they light up for a moment. Diagrams do not flash, the text that you read does not move, and a tab loads only what is different. New code of an extension or of the UI takes over without loading the page again. [What the browser does with a change](docs/user/explanation/architecture.md#what-the-browser-does-with-a-change).
+- **Every heading has a link**, on pages and in the documentation. Point at the heading to see it. Its address ends with the words of the heading, as on GitHub. Old links that end with `-h-` and a number open the page, but not the heading.
+- **Links lead exactly to what they name**, also below diagrams and from the search. A new page starts at the top, and **Back** leads to where you were.
+- **The bar about agents and waiting work is at the bottom**, so that it no longer pushes the page down.
+- **For extensions:** `scrollToAnchor` in `software-atelier/client` scrolls to an element. With `data-atelier-quiet`, nothing in an element lights up.
+- **For library callers:** the event `hmr-reload` is now `client-changed`, with the versions of the code, the styles, and the extensions in `clientVersion`.
 - **Extensions can read files of the project** with `readProjectFile` in `registerRoutes`. It gives out no hidden files and no secrets.
 - **Fixed: links in an exported website** led to the overview if they came from the Playbook, such as those of a chain. They now open what they name.
 - **Fixed: `page patch --section` damaged pages with code blocks.** A line such as `# install` in a code block ended the section, so a part of it stayed behind. Empty lines in code blocks are kept as well.

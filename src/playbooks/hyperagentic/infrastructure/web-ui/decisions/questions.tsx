@@ -64,7 +64,7 @@ const OpenQuestion = (props: OpenQuestionProps) =>
 const UnansweredQuestion = ({ question }: { readonly question: Question }) => (
   <div
     id={recordAnchor(question.id)}
-    className="at-subtle scroll-mt-20 space-y-2 border p-4 text-xs"
+    className="at-subtle space-y-2 border p-4 text-xs"
   >
     <div className="font-semibold">{question.title}</div>
     {question.prompt && <RecordText text={question.prompt} />}
@@ -125,7 +125,7 @@ function QuestionCard({ question: q, snapshot, onReload }: OpenQuestionProps) {
     <div
       id={recordAnchor(q.id)}
       data-atelier-artifact={recordArtifactId("questions", q.id)}
-      className="at-surface scroll-mt-20 space-y-2.5 border p-4 text-xs"
+      className="at-surface space-y-2.5 border p-4 text-xs"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[15px] font-bold">
@@ -279,7 +279,7 @@ export function QuestionPlaceholder({
   return (
     <div
       id={recordAnchor(question.id)}
-      className="at-subtle scroll-mt-20 border p-4 text-xs"
+      className="at-subtle border p-4 text-xs"
     >
       <div className="font-semibold">{question.title}</div>
       <p className="mt-1">
@@ -345,7 +345,7 @@ export const questionsView: SidebarViewSpec = {
           <div
             key={q.id}
             id={recordAnchor(q.id)}
-            className="at-surface scroll-mt-20 border p-4 text-xs"
+            className="at-surface border p-4 text-xs"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold">

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useState } from "react";
 import { InitiativeLink } from "../../../../../client.ts";
 import {
   FINDINGS,
@@ -10,6 +10,7 @@ import {
 } from "../../../model/tests/index.ts";
 import { count, time } from "./numbers.ts";
 import {
+  anchorHere,
   type FileListPlace,
   filePath,
   nameOf,
@@ -32,13 +33,10 @@ export function Screen({
   readonly about?: string | undefined;
   readonly children: ReactNode;
 }) {
-  const top = useRef<HTMLDivElement>(null);
-  // The link to it can be far down on the screen before.
-  useEffect(() => {
-    void top.current?.scrollIntoView({ block: "start" });
-  }, []);
+  // The app scrolls to what the address names.
+  const [anchor] = useState(anchorHere);
   return (
-    <div ref={top} className="scroll-mt-20 space-y-5">
+    <div id={anchor} data-atelier-screen className="space-y-5">
       <div>
         <nav aria-label="Levels above" className="flex flex-wrap gap-2 text-xs">
           <InitiativeLink path={OVERVIEW} className={LINK}>

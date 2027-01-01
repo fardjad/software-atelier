@@ -41,7 +41,7 @@ export interface NavigationSnapshotLike {
   readonly iterations: readonly Iteration[];
 }
 
-function safeDecode(segment: string): string {
+export function safeDecode(segment: string): string {
   try {
     return decodeURIComponent(segment);
   } catch {

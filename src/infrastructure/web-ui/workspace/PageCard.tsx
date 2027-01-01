@@ -33,7 +33,10 @@ import {
   reconcileArtifacts,
   savePage,
 } from "../api.ts";
+import { addressHere } from "../browser-address.ts";
+import { AtelierLink } from "../components/AtelierLink.tsx";
 import { ConfirmDialog } from "../components/ConfirmDialog.tsx";
+import { HeadingLink } from "../components/HeadingLink.tsx";
 import { HoverTip, PAGE_STATE_HELP } from "../components/HoverTip.tsx";
 import { MarkdownViewer } from "../components/MarkdownViewer.tsx";
 import { useDraft } from "../drafts.ts";
@@ -84,12 +87,8 @@ function renderMarkdownSections(
   marks?: Readonly<Record<string, string>>,
 ) {
   const tocItems = blocks.filter(
-    (
-      b,
-    ): b is ParsedSectionBlock & {
-      readonly headingId: string;
-      readonly heading: string;
-    } => Boolean(b.headingId && b.heading),
+    (b): b is ParsedSectionBlock & { readonly heading: string } =>
+      Boolean(b.heading),
   );
   const minHeadingLevel = tocItems.reduce(
     (min, item) => Math.min(min, item.headingLevel ?? 2),
@@ -116,7 +115,7 @@ function renderMarkdownSections(
               );
               return (
                 <li
-                  key={item.headingId}
+                  key={item.key}
                   style={
                     depth > 0
                       ? {
@@ -127,14 +126,8 @@ function renderMarkdownSections(
                       : undefined
                   }
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      document.getElementById(item.headingId)?.scrollIntoView({
-                        behavior: "smooth",
-                        block: "start",
-                      });
-                    }}
+                  <AtelierLink
+                    address={addressHere(item.key)}
                     className={`block w-full text-left leading-snug hover:underline ${
                       depth === 0
                         ? "font-medium"
@@ -142,7 +135,7 @@ function renderMarkdownSections(
                     }`}
                   >
                     {label}
-                  </button>
+                  </AtelierLink>
                 </li>
               );
             })}
@@ -167,7 +160,8 @@ function renderMarkdownSections(
           <div
             key={block.key}
             id={block.key}
-            className={`group scroll-mt-20 ${
+            data-atelier-section
+            className={`group ${
               isMajorSection
                 ? "at-border-subtle border-t pt-6"
                 : depth > 0
@@ -201,7 +195,8 @@ function renderMarkdownSections(
                 );
                 return (
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <h4 className={`${headingSize} tracking-tight`}>
+                    <h4 className={`at-heading ${headingSize} tracking-tight`}>
+                      <HeadingLink anchor={block.key} />
                       <span data-atelier-saved-content="true">
                         <MarkdownViewer content={block.heading} inline />
                       </span>
@@ -391,7 +386,7 @@ export function PageCard({
     <div className="space-y-6" data-atelier-component="page-view">
       <article
         id={`page-${page.slug}`}
-        className="at-surface scroll-mt-20 border p-6 lg:p-8"
+        className="at-surface border p-6 lg:p-8"
         data-atelier-component="page-card"
       >
         <div className="at-border-subtle mb-4 space-y-3 border-b pb-4">

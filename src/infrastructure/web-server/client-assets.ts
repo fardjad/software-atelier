@@ -17,6 +17,7 @@ import {
   prebuiltAssetsDir,
   skillRoot,
 } from "../adapters/prebuilt-client.ts";
+import type { ClientVersion } from "../protocol/client-version.ts";
 import type { ExtensionApprovals } from "../shared/extension-approvals.ts";
 import type { Machine } from "../shared/machine.ts";
 import { TIMERS, type Timers } from "../shared/timers.ts";
@@ -70,8 +71,8 @@ export async function clientFiles(
 export interface ClientAssets {
   readonly files: () => Promise<ClientFiles>;
   readonly extensions: () => Promise<ExtensionBundle | null>;
-  /** Changes with the code, so that an open tab knows when to reload. */
-  readonly version: () => string | null;
+  /** Says which parts an open tab has to replace. Null until the first build. */
+  readonly version: () => ClientVersion | null;
   /** Builds what changed. True if the browser gets something else now. */
   readonly refresh: () => Promise<boolean>;
 }
@@ -85,6 +86,9 @@ export interface ClientAssetsOptions {
   readonly clientDir?: string | undefined;
   readonly approvals: ExtensionApprovals;
 }
+
+const nameOf = (content: string | null | undefined): string =>
+  content ? Bun.hash(content).toString(36) : "";
 
 const rebuildsItself = ({ selfDev, assetsDir }: ClientAssetsOptions) =>
   selfDev && !assetsDir && !getEmbeddedAssets();
@@ -102,7 +106,7 @@ export function createClientAssets(
   );
   let files: ClientFiles | undefined;
   let extensions: ExtensionBundle | null = null;
-  let version: string | null = null;
+  let version: ClientVersion | null = null;
 
   const build = async (): Promise<boolean> => {
     if (assetsDir) {
@@ -115,14 +119,12 @@ export function createClientAssets(
       files ??= await clientFiles(true, { clientDir, disk });
     }
     extensions = await bundleFor(files["client.js"] ?? "");
-    const parts = [
-      files["client.js"],
-      files["styles.css"],
-      extensions?.js,
-      extensions?.css,
-    ];
-    const next = String(Bun.hash(parts.join("\0")));
-    const changed = next !== version;
+    const next: ClientVersion = {
+      code: nameOf(files["client.js"]),
+      styles: nameOf(files["styles.css"]),
+      extensions: nameOf(extensions?.js) + nameOf(extensions?.css),
+    };
+    const changed = !Bun.deepEquals(next, version);
     version = next;
     return changed;
   };
@@ -150,7 +152,7 @@ export function createClientAssets(
   };
 }
 
-/** Builds again shortly after an edit, and tells the browser to reload if something changed. */
+/** Builds again shortly after an edit, and tells the browser if something changed. */
 export async function createLiveClientAssets(
   options: ClientAssetsOptions,
   events: EventBus,
@@ -158,7 +160,7 @@ export async function createLiveClientAssets(
   disk: Disk = DISK,
 ): Promise<{
   readonly assets: ClientAssets;
-  readonly rebuild: (file: string) => void;
+  readonly rebuild: () => void;
   readonly close: () => void;
 }> {
   // Earlier versions kept builds there. Nothing reads them any more.
@@ -178,15 +180,13 @@ export async function createLiveClientAssets(
 
   let stopWaiting = () => {};
   let closed = false;
-  const rebuild = (file: string) => {
+  const rebuild = () => {
     stopWaiting();
     stopWaiting = timers.after(120, async () => {
       if (closed || !(await assets.refresh()) || closed) return;
-      events.publish({
-        type: "hmr-reload",
-        at: new Date().toISOString(),
-        file,
-      });
+      const clientVersion = assets.version();
+      if (clientVersion)
+        events.publish({ type: "client-changed", clientVersion });
     });
   };
 
@@ -195,7 +195,7 @@ export async function createLiveClientAssets(
     ? watch(join(skillRoot, "src"), { recursive: true }, (_event, file) => {
         if (file && /\.(tsx?|css)$/.test(file) && !/\.test\.ts$/.test(file)) {
           edited = true;
-          rebuild(file);
+          rebuild();
         }
       })
     : null;

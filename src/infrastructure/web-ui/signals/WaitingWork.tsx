@@ -32,7 +32,7 @@ export function WaitingWork({
   return (
     <details
       data-atelier-component="waiting-work"
-      className="shrink-0 border-b px-5 py-2 text-xs"
+      className="shrink-0 border-t px-5 py-2 text-xs"
       style={{
         backgroundColor: "var(--warn-subtle)",
         borderColor: "var(--warn-border)",

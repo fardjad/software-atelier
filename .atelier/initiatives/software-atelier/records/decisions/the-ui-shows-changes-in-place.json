@@ -1,0 +1,58 @@
+{
+  "id": "the-ui-shows-changes-in-place",
+  "collection": "decisions",
+  "data": {
+    "id": "the-ui-shows-changes-in-place",
+    "title": "The UI shows changes in place",
+    "verdict": "The UI replaces only what changed, where it is, and lights it up for a moment. A page loads again by itself only when somebody signs in or out, or if nothing else works. New code of Atelier gets ready in the background and takes over at once.",
+    "rationale": "What you read and type must not move because of something else. The page [What the browser does when something changes](page:solution-changes-in-place) says what happens for each kind of change.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-changes-make-the-screen-flash"
+    ],
+    "topic": "User interface",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-01T13:06:53.983Z",
+    "approval": {
+      "confirmedAt": "2027-01-01T13:07:02.060Z",
+      "confirmedBy": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "kind": "quote",
+      "quote": "btw I accept: \"The UI shows changes in place\"",
+      "at": "2027-01-01T13:06:53.984Z",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+      }
+    },
+    "proposedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T13:07:02.060Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

@@ -30,7 +30,10 @@ import {
   type SearchScopeFilter,
   type SignalTarget,
 } from "../../model/index.ts";
-import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
+import {
+  resolveDocsDir,
+  scanDocsExplorer,
+} from "../adapters/docs/filesystem-docs-scanner.ts";
 import type { EventBus } from "../adapters/events/event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../adapters/extensions/workspace-extensions.ts";
 import { DISK, type Disk } from "../adapters/persistence/disk.ts";
@@ -59,6 +62,7 @@ import { parseAddress } from "../shared/navigation.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
 import { TIMERS, type Timers } from "../shared/timers.ts";
 import { addAccessRoutes } from "./access-routes.ts";
+import { createAnswerWithChanges } from "./changes-since.ts";
 import {
   type ClientAssets,
   type ClientFiles,
@@ -359,6 +363,7 @@ function createCoreApp(
     return found;
   };
 
+  const answerWithChanges = createAnswerWithChanges();
   const compressResponse = compress();
   app.use("/assets/*", compressResponse);
   app.use(INITIATIVE_ROUTE, compressResponse);
@@ -452,7 +457,7 @@ function createCoreApp(
   // --- The workspace ---
 
   app.get("/api/docs", needs("read"), (c) =>
-    c.json(scanDocsExplorer(workspaceDir, { disk })),
+    answerWithChanges(c, scanDocsExplorer(workspaceDir, { disk })),
   );
 
   const openAndOthers = async () => {
@@ -504,7 +509,7 @@ function createCoreApp(
 
   own.get("/", needs("read"), async (c) => {
     const snap = await useCases.readSnapshot.getSnapshot();
-    return c.json({
+    return answerWithChanges(c, {
       ...snap,
       selfDev,
       workspaceDir: resolve(workspaceDir),
@@ -1005,7 +1010,7 @@ function watchWorkspace(
   disk: Disk,
   workspaceDir: string,
   events: EventBus,
-  onExtensionChange: (file: string) => void,
+  onExtensionChange: () => void,
   onChange: () => Promise<void>,
   timers: Timers = TIMERS,
 ): () => void {
@@ -1020,7 +1025,7 @@ function watchWorkspace(
     if (top === ".local" && second === "agents" && third !== "personal.json")
       return;
     if (file && top === "extensions") {
-      if (!/[\\/]node_modules([\\/]|$)/.test(file)) onExtensionChange(file);
+      if (!/[\\/]node_modules([\\/]|$)/.test(file)) onExtensionChange();
       return;
     }
     if (top === "initiatives" && second) initiatives.add(second);
@@ -1042,6 +1047,47 @@ function watchWorkspace(
     onError: (err) =>
       console.error("[atelier] live updates from the CLI stopped:", err),
   });
+  return () => {
+    stopWaiting();
+    stop();
+  };
+}
+
+/** Publishes a change when the documentation of the project changes, if it has any. */
+function watchDocs(
+  disk: Disk,
+  workspaceDir: string,
+  useCases: UseCases,
+  events: EventBus,
+  timers: Timers = TIMERS,
+): () => void {
+  const folder = resolveDocsDir(workspaceDir);
+  // Watching a folder creates it.
+  if (!disk.isFolder(folder)) return () => {};
+  let stopWaiting = () => {};
+  const stop = disk.watch(
+    folder,
+    () => {
+      stopWaiting();
+      stopWaiting = timers.after(80, async () => {
+        // Everybody who sees an initiative sees the documentation.
+        const all = await useCases.manageInitiatives
+          .listInitiatives()
+          .catch(() => []);
+        events.publish({
+          type: "workspace-updated",
+          at: new Date().toISOString(),
+          reason: "docs",
+          initiatives: all.map(({ id }) => id),
+        });
+      });
+    },
+    {
+      deep: true,
+      onError: (err) =>
+        console.error("[atelier] live updates of docs/ stopped:", err),
+    },
+  );
   return () => {
     stopWaiting();
     stop();
@@ -1219,8 +1265,9 @@ export async function startServer(
         // Until now, nobody knew the roles that it brings.
         await moveOldRoleNames(useCases);
         agents.onExtensionsChanged();
-        const at = new Date().toISOString();
-        options.events.publish({ type: "hmr-reload", at });
+        const clientVersion = client.assets.version();
+        if (clientVersion)
+          options.events.publish({ type: "client-changed", clientVersion });
       },
     );
     code.captureSoon();
@@ -1412,13 +1459,22 @@ export async function startServer(
         disk,
         options.workspaceDir,
         options.events,
-        (file) => {
-          client.rebuild(file);
+        () => {
+          client.rebuild();
           checkExtensions().catch((err) =>
             console.error("[atelier] an extension could not be read:", err),
           );
         },
         watchVersions(useCases, agents.stopControllers),
+        options.timers,
+      ),
+    );
+    cleanup.push(
+      watchDocs(
+        disk,
+        options.workspaceDir,
+        useCases,
+        options.events,
         options.timers,
       ),
     );

@@ -13,7 +13,7 @@ Each task keeps who sent it, and with which key. Atelier checks this again when 
 
 A key that only ran out, or that was signed out, does not hold up anything.
 
-A bar at the top of the page then says how many tasks wait. Open it to see each one with its sender. If you may send work, read the task, and choose **Send** or **Cancel**. What you send is from you, and no longer from whoever sent it before.
+A bar at the bottom of the screen then says how many tasks wait. Open it to see each one with its sender. If you may send work, read the task, and choose **Send** or **Cancel**. What you send is from you, and no longer from whoever sent it before.
 
 ## Send the comments of somebody else
 

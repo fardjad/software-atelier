@@ -87,7 +87,7 @@ In your own window, **Helper (Ann)** is now in the list. Choose it for a comment
 
 What Ann wrote is still on the page, with their name.
 
-Your comment to Ann's agent is not lost. The bar at the top of the page says that it waits for **Helper**, which is not there any more. Choose another agent there, or **Cancel**.
+Your comment to Ann's agent is not lost. The bar at the bottom of the screen says that it waits for **Helper**, which is not there any more. Choose another agent there, or **Cancel**.
 
 Close the private window and Ann's terminal. In another terminal, commands still use your own key.
 

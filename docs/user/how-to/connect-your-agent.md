@@ -38,7 +38,7 @@ What an agent gets:
 | Of somebody else who chose the agent                    | No                                                                                    | Yes                            |
 | The answer of somebody else to a question that it asked | After you [send it](send-waiting-work.md#send-or-cancel-work-that-waits-for-a-sender) | If they may send work, at once |
 
-If you make a shared agent private again, work that others gave it waits until somebody chooses another agent for it in the bar at the top of the page. An admin can remove the agent of somebody else from the list while it is not there, or end its key.
+If you make a shared agent private again, work that others gave it waits until somebody chooses another agent for it in the bar at the bottom of the screen. An admin can remove the agent of somebody else from the list while it is not there, or end its key.
 
 ## Disconnect it
 

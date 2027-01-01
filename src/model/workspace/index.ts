@@ -15,6 +15,7 @@ export {
   type DocsExplorerReport,
   type DocsTreeNode,
   extractMarkdownHeadings,
+  headingNamer,
   humanizeDocSegment,
 } from "./docs.ts";
 export type { Initiative, Iteration, Page, PhaseId } from "./initiative.ts";

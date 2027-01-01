@@ -1,5 +1,5 @@
 import { BookOpen, ChevronRight, Search } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
   type DocsDocument,
   type DocsExplorerReport,
@@ -10,7 +10,6 @@ import { MarkdownViewer } from "../components/MarkdownViewer.tsx";
 interface DocsViewProps {
   readonly report: DocsExplorerReport;
   readonly activeDocPath?: string;
-  readonly activeHeadingId?: string;
   readonly onOpenDocs: (docPath: string, headingId?: string) => void;
   readonly onOpenSearch: (docPathPrefix?: string) => void;
 }
@@ -46,7 +45,6 @@ function resolveRelativeDocPath(
 export function DocsView({
   report,
   activeDocPath,
-  activeHeadingId,
   onOpenDocs,
   onOpenSearch,
 }: DocsViewProps) {
@@ -60,16 +58,6 @@ export function DocsView({
       report.documents[0]
     );
   }, [activeDocPath, report.documents]);
-
-  useEffect(() => {
-    if (!activeHeadingId) return;
-    requestAnimationFrame(() => {
-      const el = document.getElementById(activeHeadingId);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    });
-  }, [activeHeadingId]);
 
   if (!report.configured || report.documents.length === 0) {
     return (
@@ -169,7 +157,7 @@ export function DocsView({
           onOpenDocs(resolved.docPath, resolved.headingId);
         }}
       >
-        <MarkdownViewer content={activeDoc.body} />
+        <MarkdownViewer content={activeDoc.body} linkHeadings />
       </div>
     </article>
   );

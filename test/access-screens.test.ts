@@ -206,9 +206,8 @@ describe("an extension that waits", () => {
       expect(browser.text()).not.toContain("in this browser");
       await browser.click("Allow notes");
 
-      // The page loads again, because the extension can bring code for it.
+      // The same dialog goes on with the next question.
       await browser.sees("Extensions add permissions that nobody has yet");
-      await browser.click("Show");
       await browser.sees("Who gets these permissions?");
       await browser.sees("Publish notes");
       const { permissions } = await waiting();

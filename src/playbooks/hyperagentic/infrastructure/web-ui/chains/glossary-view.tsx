@@ -6,7 +6,7 @@ import {
   type SidebarViewRenderProps,
   type SidebarViewSpec,
 } from "../../../../../client.ts";
-import { recordArtifactId } from "../../../../../model/index.ts";
+import { recordAnchor, recordArtifactId } from "../../../../../model/index.ts";
 import type { GlossaryTerm } from "../../../model/chains/index.ts";
 import { CollectionLinkStrip } from "../shared/collection-link-strip.tsx";
 
@@ -69,10 +69,10 @@ function GlossaryView({ records, onNavigatePage }: SidebarViewRenderProps) {
           {filtered.map((t) => (
             <div
               key={t.id}
-              id={`term-${t.id}`}
+              id={recordAnchor(t.id)}
               data-atelier-target={`glossary-term:${t.id}`}
               data-atelier-artifact={recordArtifactId("glossary", t.id)}
-              className="at-subtle scroll-mt-20 border p-3 text-xs"
+              className="at-subtle border p-3 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold">{t.term}</span>

@@ -615,7 +615,6 @@ function Found({ grilling }: { readonly grilling: Grilling }) {
         {rounds.map((round, i) => (
           <li
             key={round.at}
-            className="scroll-mt-20"
             {...(i === rounds.length - 1 ? { id: pointsAnchor(page) } : {})}
           >
             {round.by === "fresh" ? "Fresh check: " : ""}

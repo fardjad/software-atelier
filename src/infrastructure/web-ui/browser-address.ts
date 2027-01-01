@@ -45,6 +45,10 @@ export function currentPath(): string {
     : "/";
 }
 
+/** The address of a part of the view that is shown now. */
+export const addressHere = (anchor: string): string =>
+  `${currentPath()}#${encodeURIComponent(anchor)}`;
+
 /** Changes the address, and nothing else. */
 export function writeAddress(
   state: NavigationState,

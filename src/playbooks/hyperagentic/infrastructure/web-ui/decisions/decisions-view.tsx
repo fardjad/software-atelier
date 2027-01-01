@@ -11,6 +11,7 @@ import {
   SavedBy,
   type SidebarViewRenderProps,
   type SidebarViewSpec,
+  scrollToAnchor,
   subjectOf,
   WithAgentChoice,
 } from "../../../../../client.ts";
@@ -486,9 +487,7 @@ function DecisionsView({
     setTopic(null);
     setSearch("");
     setShown(id);
-    requestAnimationFrame(() =>
-      document.getElementById(recordAnchor(id))?.scrollIntoView(),
-    );
+    scrollToAnchor(recordAnchor(id));
   };
   const costs = (dec: Decision, wanted: typeof cost) =>
     wanted === null || dec.reversalCost === wanted;
@@ -627,7 +626,7 @@ function DecisionsView({
                       "decisions",
                       dec.id,
                     )}
-                    className="at-surface scroll-mt-20 border p-4"
+                    className="at-surface border p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-semibold">{dec.title}</span>

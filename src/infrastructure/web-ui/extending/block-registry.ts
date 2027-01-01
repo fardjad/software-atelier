@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import type {
   CollectionRecord,
   CollectionRecordsMap,
@@ -201,10 +201,56 @@ export interface WorkspaceClientExtension extends ClientParts {
 }
 
 const BLOCK = "block";
-const blocks = new Map<string, BlockRenderer>();
-const placeholders = new Map<string, PlaceholderRenderer>();
-const sidebarViews = new Map<string, SidebarViewSpec>();
-const playbookViews = new Map<string, Partial<PlaybookViewsSpec>>();
+
+interface Parts {
+  readonly blocks: Map<string, BlockRenderer>;
+  readonly placeholders: Map<string, PlaceholderRenderer>;
+  readonly sidebarViews: Map<string, SidebarViewSpec>;
+  readonly playbookViews: Map<string, Partial<PlaybookViewsSpec>>;
+}
+
+const copyOf = (parts?: Parts): Parts => ({
+  blocks: new Map(parts?.blocks),
+  placeholders: new Map(parts?.placeholders),
+  sidebarViews: new Map(parts?.sidebarViews),
+  playbookViews: new Map(parts?.playbookViews),
+});
+
+/** What the screens use. */
+let shown = copyOf();
+/** Where code registers its parts. It is the same, except while extensions load again. */
+let open = shown;
+/** What came with Atelier, before the first extension. */
+let withoutExtensions: Parts | undefined;
+const listeners = new Set<() => void>();
+
+/**
+ * Runs the code of the extensions, which replaces everything that they registered before. Until it
+ * is done, and if it fails, the screens use the parts from before.
+ */
+export async function replaceExtensions(
+  run: () => Promise<unknown>,
+): Promise<void> {
+  withoutExtensions ??= copyOf(shown);
+  open = copyOf(withoutExtensions);
+  try {
+    await run();
+    shown = open;
+  } finally {
+    open = shown;
+  }
+  for (const listener of listeners) listener();
+}
+
+/** Draws a component again once the extensions are replaced. */
+export const useExtensions = (): unknown =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => shown,
+  );
 
 /** Two extensions can use the same name, so the id of each is part of the key. */
 const keyOf = (contributorId: string, name: string) =>
@@ -215,14 +261,14 @@ export function registerBlocks(
   own: Readonly<Record<string, BlockRenderer>>,
 ): void {
   for (const [name, render] of Object.entries(own)) {
-    blocks.set(keyOf(contributorId, name), render);
+    open.blocks.set(keyOf(contributorId, name), render);
   }
 }
 
 export const resolveBlock = (
   contributorId: string,
   name: string,
-): BlockRenderer | undefined => blocks.get(keyOf(contributorId, name));
+): BlockRenderer | undefined => shown.blocks.get(keyOf(contributorId, name));
 
 export function registerPlaceholders(
   contributorId: string,
@@ -234,7 +280,7 @@ export function registerPlaceholders(
         `"${contributorId}" cannot register placeholders of the kind "${BLOCK}", because these are for its blocks.`,
       );
     }
-    placeholders.set(keyOf(contributorId, kind), render);
+    open.placeholders.set(keyOf(contributorId, kind), render);
   }
 }
 
@@ -242,37 +288,37 @@ export const resolvePlaceholder = ({
   playbook,
   kind,
 }: Pick<Placeholder, "playbook" | "kind">): PlaceholderRenderer | undefined =>
-  placeholders.get(keyOf(playbook, kind));
+  shown.placeholders.get(keyOf(playbook, kind));
 
 export function registerSidebarViews(views: readonly SidebarViewSpec[]): void {
   for (const v of views) {
-    sidebarViews.set(v.id, v);
+    open.sidebarViews.set(v.id, v);
   }
 }
 
 export function listSidebarViews(): readonly SidebarViewSpec[] {
-  return Array.from(sidebarViews.values()).sort(
+  return Array.from(shown.sidebarViews.values()).sort(
     (a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id),
   );
 }
 
 export function resolveSidebarView(id: string): SidebarViewSpec | undefined {
-  return sidebarViews.get(id);
+  return shown.sidebarViews.get(id);
 }
 
 export function registerPlaybookViews(
   playbookId: string,
   views: Partial<PlaybookViewsSpec>,
 ): void {
-  const prev = playbookViews.get(playbookId) ?? {};
-  playbookViews.set(playbookId, { ...prev, ...views });
+  const prev = open.playbookViews.get(playbookId) ?? {};
+  open.playbookViews.set(playbookId, { ...prev, ...views });
 }
 
 /** A screen can be missing, because nobody checks the types of the code of an extension. */
 export function resolvePlaybookViews(
   playbookId: string,
 ): Partial<PlaybookViewsSpec> | undefined {
-  return playbookViews.get(playbookId);
+  return shown.playbookViews.get(playbookId);
 }
 
 /** Atelier calls this for every Playbook and extension, with the id that the server uses too. */

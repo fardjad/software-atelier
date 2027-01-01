@@ -14,6 +14,12 @@ import {
   NewPermissionsDialog,
 } from "./NewPermissions.tsx";
 
+interface LiveMessage {
+  readonly type: string;
+  readonly reason?: string;
+}
+const ABOUT_THIS = new Set(["connected", "access-changed", "client-changed"]);
+
 /**
  * Asks about extensions that may not run yet. It is beside the rest of the app and not inside,
  * because an initiative can need the Playbook of such an extension before it shows anything.
@@ -34,7 +40,10 @@ export function ExtensionApproval() {
   }, [isAdmin]);
   useEffect(() => {
     void load();
-    return openSocket("/api/events", () => void load()).close;
+    return openSocket("/api/events", (data) => {
+      const { type, reason } = JSON.parse(data) as LiveMessage;
+      if (ABOUT_THIS.has(type) || reason === "extensions") void load();
+    }).close;
   }, [load]);
 
   const { waiting, restart } = answer;

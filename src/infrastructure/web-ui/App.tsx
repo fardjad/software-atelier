@@ -26,6 +26,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -45,6 +46,8 @@ import {
 } from "../../model/index.ts";
 import type { PersonHere } from "../protocol/access.ts";
 import { ACCESS_PAGE } from "../protocol/access.ts";
+import { keepSame } from "../protocol/changes.ts";
+import type { ClientVersion } from "../protocol/client-version.ts";
 import {
   findPage,
   type NavigationState,
@@ -78,6 +81,7 @@ import {
   postComment,
   savePage,
   sendQueuedComments,
+  takePreloaded,
   VersionsDiffer,
 } from "./api.ts";
 import {
@@ -85,6 +89,11 @@ import {
   currentPath,
   writeAddress,
 } from "./browser-address.ts";
+import {
+  followVersion,
+  isSuccessor,
+  startWithVersion,
+} from "./client-updates.ts";
 import { ConfirmDialog } from "./components/ConfirmDialog.tsx";
 import { GlobalSearchModal } from "./components/GlobalSearchModal.tsx";
 import { PhaseOutline } from "./components/PhaseOutline.tsx";
@@ -94,8 +103,12 @@ import {
   resolveBlock,
   resolvePlaybookViews,
   resolveSidebarView,
+  useExtensions,
 } from "./extending/block-registry.ts";
 import { MissingScreen } from "./extending/MissingScreen.tsx";
+import { forgetWaiting, lightUp, updateAndCompare } from "./light-up.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
+import { scrollToElement, stopScrolling } from "./scroll-to.ts";
 import { getShownId, getShownInitiative } from "./shown-initiative.ts";
 import { AgentActivityBar } from "./signals/AgentActivityBar.tsx";
 import {
@@ -133,28 +146,54 @@ function phaseLabelOf(snapshot: ClientSnapshot, phaseId: PhaseId): string {
   );
 }
 
-/** Waits until the view is drawn, because the target is often not there before. */
-function scrollToAnchor(anchor: string | undefined): void {
-  if (!anchor) return;
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      const target = document.getElementById(anchor);
-      // What the link leads to can be folded.
-      for (
-        let folded = target?.closest("details");
-        folded;
-        folded = folded.parentElement?.closest("details")
-      ) {
-        folded.open = true;
-      }
-      target?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  });
+/** Where the main part scrolls to once the next view is there. */
+type Arrival =
+  | { readonly top: number }
+  | {
+      readonly at: () => Element | null | undefined;
+      readonly block?: "center";
+    };
+
+const arriveAt = (anchor: string | undefined): Arrival =>
+  anchor ? { at: () => document.getElementById(anchor) } : { top: 0 };
+
+const MAIN = "atelier-main-content";
+
+/** The rows of the sidebar for what changed without being on the screen. */
+function rowsOfChanges(
+  before: ClientSnapshot,
+  after: ClientSnapshot,
+  view: PhaseViewTarget,
+): readonly Element[] {
+  const earlier = new Map(before.pages.map((p) => [p.slug, p]));
+  const pages = after.pages.filter(
+    (p) =>
+      earlier.get(p.slug) !== p &&
+      !(view.kind === "page" && view.slug === p.slug),
+  );
+  const views = listSidebarViews().filter(
+    ({ id, collection }) =>
+      collection !== undefined &&
+      before.records[collection] !== after.records[collection] &&
+      !(view.kind === "sidebar-view" && view.viewId === id),
+  );
+  return [
+    ...pages.map((p) => `page:${p.slug}`),
+    ...views.map((v) => `view:${v.id}`),
+  ].flatMap((name) => [
+    ...document.querySelectorAll(
+      `[data-atelier-outline="${CSS.escape(name)}"]`,
+    ),
+  ]);
 }
 
 export function App() {
   const me = useMe();
-  const [snapshot, setSnapshot] = useState<ClientSnapshot | null>(null);
+  useExtensions();
+  const [preloaded] = useState(takePreloaded);
+  const [snapshot, setSnapshot] = useState<ClientSnapshot | null>(
+    preloaded?.snapshot ?? null,
+  );
   const [commentAgent, setCommentAgent] = useState("");
   const [versionsDiffer, setVersionsDiffer] = useState<VersionsDiffer | null>(
     null,
@@ -167,15 +206,26 @@ export function App() {
     readonly message: string;
     readonly initiatives: FoundInitiatives["initiatives"];
   } | null>(null);
-  const [docsReport, setDocsReport] = useState<DocsExplorerReport | null>(null);
+  const [docsReport, setDocsReport] = useState<DocsExplorerReport | null>(
+    preloaded?.docs ?? null,
+  );
   const [error, setError] = useState<string | null>(null);
   /** `initiative` is the one that `view` was chosen for. */
   const [nav, setNav] = useState<
     NavigationState & { readonly initiative?: string }
-  >(() => ({
-    phase: "",
-    view: { kind: "initiative-home" },
-  }));
+  >(() =>
+    preloaded
+      ? {
+          ...resolveNavigationState(currentAddress(), preloaded.snapshot),
+          initiative: preloaded.snapshot.initiative.id,
+        }
+      : { phase: "", view: { kind: "initiative-home" } },
+  );
+  const shown = useRef({ snapshot, docsReport, nav });
+  shown.current = { snapshot, docsReport, nav };
+  const arrival = useRef<Arrival | null>(
+    isSuccessor() ? null : arriveAt(currentAddress()?.anchor),
+  );
 
   const [compact, setCompact] = useState(
     () => window.matchMedia("(max-width: 899px)").matches,
@@ -343,7 +393,7 @@ export function App() {
     [compact, setRightTab, setRightCollapsed],
   );
 
-  const load = useCallback(async () => {
+  const loadNow = useCallback(async () => {
     try {
       const [snap, docs] = await Promise.all([
         fetchSnapshot(currentAddress()?.initiative),
@@ -355,20 +405,37 @@ export function App() {
         getShownInitiative() !== localNameOf(snap.initiative)
       )
         return;
-      setSnapshot(snap);
-      if (docs) setDocsReport(docs);
       const { id } = snap.initiative;
-      setNav((prev) => ({
+      const before = shown.current;
+      const nextNav = keepSame<typeof nav>(before.nav, {
         ...resolveNavigationState(
-          prev.initiative === id ? prev : currentAddress(),
+          before.nav.initiative === id ? before.nav : currentAddress(),
           snap,
         ),
         initiative: id,
-      }));
-      setError(null);
-      setNotFound(null);
-      setVersionsDiffer(null);
-      setWithoutInitiative(null);
+      });
+      const show = () => {
+        setSnapshot(snap);
+        if (docs) setDocsReport(docs);
+        setNav(nextNav);
+        setError(null);
+        setNotFound(null);
+        setVersionsDiffer(null);
+        setWithoutInitiative(null);
+      };
+      const root = document.getElementById("root");
+      const isUpdate =
+        before.snapshot !== null &&
+        nextNav === before.nav &&
+        (snap !== before.snapshot || (docs && docs !== before.docsReport));
+      if (!isUpdate || !root || !before.snapshot) {
+        show();
+        return;
+      }
+      lightUp([
+        ...updateAndCompare(root, show),
+        ...rowsOfChanges(before.snapshot, snap, nextNav.view),
+      ]);
     } catch (err) {
       if (err instanceof NoInitiative) {
         const found = await fetchInitiatives().catch(() => null);
@@ -397,6 +464,7 @@ export function App() {
       setError(err instanceof Error ? err.message : String(err));
     }
   }, []);
+  const [load] = useState(() => oneAtATime(loadNow));
 
   const [people, setPeople] = useState<readonly PersonHere[]>([]);
 
@@ -417,11 +485,10 @@ export function App() {
     if (isStaticReadOnlyMode()) return;
     // Changes made while the connection was down were missed, so catch up on reconnect.
     let connectedBefore = false;
-    let loadedVersion: string | null = null;
     const socket = openSocket("/api/events", (data) => {
       const event = JSON.parse(data) as {
         readonly type: string;
-        readonly clientVersion?: string | null;
+        readonly clientVersion?: ClientVersion | null;
         readonly people?: readonly PersonHere[];
       };
       if (event.people) setPeople(event.people);
@@ -429,30 +496,26 @@ export function App() {
       if (event.type === "access-changed") {
         void refreshSession().catch(() => {});
       }
-      if (event.type === "hmr-reload") {
-        window.location.reload();
-        return;
-      }
-      if (event.type === "connected") {
-        const clientVersion = event.clientVersion ?? null;
-        const first = !connectedBefore;
+      const { clientVersion } = event;
+      const isFirst = event.type === "connected" && !connectedBefore;
+      if (isFirst) {
         connectedBefore = true;
-        if (!first && clientVersion && clientVersion !== loadedVersion) {
-          window.location.reload();
-          return;
-        }
-        loadedVersion = clientVersion;
-        if (first) return;
+        startWithVersion(clientVersion ?? null);
       }
-      void load();
+      if (clientVersion) void followVersion(clientVersion);
+      if (!isFirst) void load();
     });
     return socket.close;
   }, [load]);
 
   // The back button, and links to addresses of Atelier
   useEffect(() => {
-    const onPopState = () => {
+    const onPopState = (event: PopStateEvent) => {
       const address = currentAddress();
+      // Back leads to where somebody was, and a link to what it names.
+      const top = event.isTrusted && places.current.get(window.location.href);
+      arrival.current =
+        typeof top === "number" ? { top } : arriveAt(address?.anchor);
       const id = snapshot?.initiative.id;
       if (!id || (address?.initiative && address.initiative !== id)) {
         void load();
@@ -460,17 +523,30 @@ export function App() {
       }
       setNotFound(null);
       setNav({ ...resolveNavigationState(address, snapshot), initiative: id });
-      scrollToAnchor(address?.anchor);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [snapshot, load]);
 
-  // An address that is opened directly, but not each time the data loads again
-  const shownInitiative = nav.initiative;
-  useEffect(() => {
-    if (shownInitiative) scrollToAnchor(currentAddress()?.anchor);
-  }, [shownInitiative]);
+  /** How far the main part was scrolled at each address. */
+  const places = useRef(new Map<string, number>());
+  const lastView = useRef<PhaseViewTarget | null>(null);
+  const isReady = snapshot !== null && nav.initiative !== undefined;
+  useLayoutEffect(() => {
+    const to = arrival.current;
+    if (!isReady || !to) return;
+    arrival.current = null;
+    forgetWaiting();
+    stopScrolling();
+    const isOtherView =
+      keepSame(lastView.current, nav.view) !== lastView.current;
+    lastView.current = nav.view;
+    const main = document.getElementById(MAIN);
+    if (main && ("top" in to || isOtherView)) {
+      main.scrollTop = "top" in to ? to.top : 0;
+    }
+    if ("at" in to) scrollToElement(to.at, to);
+  }, [nav, isReady]);
 
   // The address always names the initiative, also after `/` or if its id changed.
   useEffect(() => {
@@ -545,6 +621,14 @@ export function App() {
             ?.focus({ preventScroll: true }),
         );
       }
+      const from = shown.current.nav.view;
+      const isTabOfSame =
+        view.kind === "iterations" &&
+        from.kind === "iterations" &&
+        view.iterationId === from.iterationId &&
+        !view.pageSlug &&
+        !from.pageSlug;
+      arrival.current = isTabOfSame ? null : arriveAt(anchor);
       setNav((prev) => {
         const next = {
           phase: phase ?? prev.phase,
@@ -555,7 +639,6 @@ export function App() {
         if (prev.initiative) writeAddress(next, prev.initiative);
         return next;
       });
-      scrollToAnchor(anchor);
     },
     [compact],
   );
@@ -590,6 +673,13 @@ export function App() {
 
   const activePhase =
     nav.phase || snapshot?.initiative.enabledPhases[0] || "default";
+
+  /** A reply is about the same place as the first comment. */
+  const comments = snapshot?.comments;
+  const firstComments = useMemo(
+    () => comments?.filter((c) => !c.replyTo) ?? [],
+    [comments],
+  );
 
   const activePage = useMemo(() => {
     if (!snapshot || nav.view.kind !== "page") return null;
@@ -831,23 +921,15 @@ export function App() {
       }
     }
 
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        if (t.kind === "text-selection") {
-          const mark = document.querySelector<HTMLElement>(
-            `mark[data-comment-id="${CSS.escape(comment.id)}"]`,
-          );
-          if (mark) {
-            mark.scrollIntoView({ behavior: "smooth", block: "center" });
-            return;
-          }
-        }
-        resolveTargetElement(t)?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-      });
-    });
+    const find = () =>
+      (t.kind === "text-selection" &&
+        document.querySelector(
+          `mark[data-comment-id="${CSS.escape(comment.id)}"]`,
+        )) ||
+      resolveTargetElement(t);
+    // After a move to another view, it is only there once that is drawn.
+    if (arrival.current) arrival.current = { at: find, block: "center" };
+    else scrollToElement(find, { block: "center" });
   };
 
   const handleMovePage = (input: {
@@ -1212,19 +1294,6 @@ export function App() {
         </div>
       )}
 
-      {/* Live Agent Activity Bar */}
-      <AgentActivityBar
-        activeSignals={activeSignals}
-        latestDone={latestDoneSignal}
-        snapshot={snapshot}
-        onOpenView={openView}
-        {...(playbookViews?.formatSignalLabel
-          ? { formatSignalLabel: playbookViews.formatSignalLabel }
-          : {})}
-        onCancelled={() => void load()}
-      />
-      <WaitingWork snapshot={snapshot} onChanged={() => void load()} />
-
       {/* Main 3-Pane Resizable Workspace */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left Resizable Sidebar */}
@@ -1486,10 +1555,16 @@ export function App() {
         {/* Center Content Surface */}
         {/* Without `relative`, hidden labels in it make the whole app scroll. */}
         <main
-          id="atelier-main-content"
+          id={MAIN}
           hidden={compact && compactPanel !== null}
           tabIndex={-1}
-          className="relative min-w-0 flex-1 overflow-y-auto p-3 sm:p-6"
+          onScroll={(event) =>
+            places.current.set(
+              window.location.href,
+              event.currentTarget.scrollTop,
+            )
+          }
+          className="relative min-w-0 flex-1 overflow-y-auto p-3 [scroll-padding-top:0.75rem] [scrollbar-gutter:stable] sm:p-6"
         >
           {nav.view.kind !== "initiative-home" && (
             <nav
@@ -2308,14 +2383,26 @@ export function App() {
         </aside>
       </div>
 
+      {/* Below the rest, so that nothing moves when one of them comes or goes. */}
+      <AgentActivityBar
+        activeSignals={activeSignals}
+        latestDone={latestDoneSignal}
+        snapshot={snapshot}
+        onOpenView={openView}
+        {...(playbookViews?.formatSignalLabel
+          ? { formatSignalLabel: playbookViews.formatSignalLabel }
+          : {})}
+        onCancelled={() => void load()}
+      />
+      <WaitingWork snapshot={snapshot} onChanged={() => void load()} />
+
       {/* Core Overlays */}
       <CommentHighlightsLayer
-        // A reply is about the same place as the first comment.
-        comments={snapshot.comments.filter((c) => !c.replyTo)}
+        comments={firstComments}
         activeCommentId={activeCommentId}
         hoveredCommentId={hoveredCommentId}
         selectedTarget={commentTarget}
-        viewKey={`${snapshot.initiative.id}:${activePhase}:${nav.view.kind}:${nav.view.kind === "page" ? nav.view.slug : nav.view.kind === "sidebar-view" ? nav.view.viewId : ""}`}
+        viewKey={`${snapshot.initiative.id}:${JSON.stringify(nav.view)}`}
         onClickMark={focusCommentInSidebar}
         onUnanchored={(ids) =>
           setUnanchoredComments((before) =>

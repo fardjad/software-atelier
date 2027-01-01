@@ -6,6 +6,7 @@ import type { ServerWebSocket } from "bun";
 import type { Caller } from "../../application/access/index.ts";
 import type { InitiativeRef } from "../../application/workspace/index.ts";
 import type { EventBus, LiveEvent } from "../adapters/events/event-bus.ts";
+import type { ClientVersion } from "../protocol/client-version.ts";
 import type { Gate } from "./gate.ts";
 import { SOCKET_NEEDS } from "./needs.ts";
 import type { Presence } from "./presence.ts";
@@ -21,8 +22,8 @@ export const EVENTS_PATH = "/api/events";
 export function openEvents(options: {
   readonly ws: ServerWebSocket<EventsSocketData>;
   readonly events: EventBus;
-  /** Changes when the browser code changes, so a tab knows that it has to reload. */
-  readonly clientVersion: string | null;
+  /** So that a tab notices code that came while it had no connection. */
+  readonly clientVersion: ClientVersion | null;
   readonly gate: Gate;
   readonly who: Who;
   readonly presence: Presence;
@@ -36,7 +37,7 @@ export function openEvents(options: {
   const mayHear = async (caller: Caller, event: LiveEvent) => {
     if (!gate.allows(caller, SOCKET_NEEDS.events)) return false;
     if (
-      event.type === "hmr-reload" ||
+      event.type === "client-changed" ||
       event.type === "access-changed" ||
       event.type === "people-changed"
     ) {

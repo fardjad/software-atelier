@@ -185,10 +185,7 @@ export function AtelierImpactView({
 
       {tab === "initiative" ? (
         <>
-          <div
-            className="at-surface scroll-mt-20 border p-6"
-            id="assessment-default"
-          >
+          <div className="at-surface border p-6" id="assessment-default">
             <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
               <MeasureScore {...ownScore} />
               <div className="min-w-0 flex-1 space-y-1.5">

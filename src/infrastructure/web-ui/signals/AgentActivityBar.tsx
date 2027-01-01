@@ -127,7 +127,8 @@ export function AgentActivityBar({
     return (
       <div
         data-atelier-component="agent-activity-bar"
-        className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-5 py-2 text-xs"
+        data-atelier-quiet
+        className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-5 py-2 text-xs"
         style={{
           backgroundColor: isWorking
             ? "var(--accent-subtle)"
@@ -223,7 +224,8 @@ export function AgentActivityBar({
     return (
       <div
         data-atelier-component="agent-activity-bar"
-        className="flex shrink-0 items-center justify-between gap-3 border-b px-5 py-2 text-xs"
+        data-atelier-quiet
+        className="flex shrink-0 items-center justify-between gap-3 border-t px-5 py-2 text-xs"
         style={{
           backgroundColor: isAsking
             ? "var(--warn-subtle)"

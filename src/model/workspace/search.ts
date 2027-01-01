@@ -1,6 +1,10 @@
 import MiniSearch from "minisearch";
-import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
-import type { DocsExplorerReport } from "./docs.ts";
+import {
+  type CollectionRecordsMap,
+  type CollectionSpec,
+  recordAnchor,
+} from "./collections.ts";
+import { type DocsExplorerReport, headingNamer } from "./docs.ts";
 import {
   type Iteration,
   listIterationPages,
@@ -111,24 +115,18 @@ interface MarkdownSectionChunk {
   readonly body: string;
 }
 
-function splitMarkdownIntoSections(
-  markdown: string,
-  options: { readonly headingIdPrefix?: string } = {},
-): MarkdownSectionChunk[] {
+function splitMarkdownIntoSections(markdown: string): MarkdownSectionChunk[] {
   const lines = markdown.split(/\r?\n/);
   const chunks: MarkdownSectionChunk[] = [];
   let currentHeading = "";
   let currentLines: string[] = [];
   let inFence = false;
-  let seq = 0;
+  const nameOf = headingNamer();
+  let anchorId: string | undefined;
 
   const flush = () => {
     const body = currentLines.join("\n").trim();
     if (!body && !currentHeading) return;
-    const anchorId =
-      currentHeading && options.headingIdPrefix
-        ? `${options.headingIdPrefix}-sec-${++seq}`
-        : undefined;
     chunks.push({
       heading: currentHeading,
       ...(anchorId ? { anchorId } : {}),
@@ -143,10 +141,12 @@ function splitMarkdownIntoSections(
       currentLines.push(line);
       continue;
     }
-    const headingMatch = !inFence ? line.match(/^#{1,4}\s+(.+?)\s*$/) : null;
-    if (headingMatch?.[1]) {
+    const headingMatch = !inFence ? line.match(/^(#{1,4})\s+(.+?)\s*$/) : null;
+    if (headingMatch?.[1] && headingMatch[2]) {
       flush();
-      currentHeading = headingMatch[1].trim();
+      currentHeading = headingMatch[2].trim();
+      // A smaller heading has no link of its own, so it uses the one above.
+      if (headingMatch[1].length < 4) anchorId = nameOf(currentHeading);
     } else {
       currentLines.push(line);
     }
@@ -195,6 +195,7 @@ export function buildSearchRecords(input: {
           body: chunk.body,
           path: `docs/${file.path}`,
           docsPath: file.path,
+          ...(chunk.anchorId ? { anchorId: chunk.anchorId } : {}),
         });
       });
     }
@@ -207,9 +208,7 @@ export function buildSearchRecords(input: {
   const pageBySlug = new Map(ws.pages.map((p) => [p.slug, p]));
   for (const page of ws.pages) {
     const ancestors = computeAncestorSlugs(page.slug, pageBySlug);
-    const chunks = splitMarkdownIntoSections(page.body, {
-      headingIdPrefix: page.slug,
-    });
+    const chunks = splitMarkdownIntoSections(page.body);
     if (chunks.length === 0) {
       records.push({
         id: `page:${ws.initiativeId}:${page.slug}:0`,
@@ -271,7 +270,7 @@ export function buildSearchRecords(input: {
         initiativeId: ws.initiativeId,
         ...(phase ? { phase } : {}),
         artifactSection: colId,
-        anchorId: `${colId}-${rec.id}`,
+        anchorId: recordAnchor(rec.id),
       });
     }
   }

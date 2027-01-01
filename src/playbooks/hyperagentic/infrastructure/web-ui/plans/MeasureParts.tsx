@@ -263,7 +263,7 @@ export function MeasureList({
           <div
             key={m.id}
             id={anchors ? `measures-${m.id}` : undefined}
-            className="at-border-subtle scroll-mt-20 py-4 first:pt-0 last:pb-0"
+            className="at-border-subtle py-4 first:pt-0 last:pb-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span

@@ -105,7 +105,7 @@ These work with every Playbook.
 | `result list [<origin-id>]`  | Print one line for each task origin, such as a plan step. With one, only those that it depends on, that depend on it, or that somebody works on |                                                                                                                                            |
 | `result get <origin-id>`     | Print what came of a task origin, such as a plan step, or what it changed                                                                       | `--changes`, `--file`                                                                                                                      |
 
-`serve` listens on `127.0.0.1` and `[::1]`, and refuses requests from other websites. Everybody signs in. See [Sign in](../how-to/sign-in.md). With `--self-dev`, it builds the browser code from the source of Atelier, and saving a file under `src/` rebuilds it and reloads open tabs.
+`serve` listens on `127.0.0.1` and `[::1]`, and refuses requests from other websites. Everybody signs in. See [Sign in](../how-to/sign-in.md). With `--self-dev`, it builds the browser code from the source of Atelier, and saving a file under `src/` rebuilds it. Open tabs take the new code [without loading the page again](../explanation/architecture.md#what-the-browser-does-with-a-change).
 
 The first time, `serve` prints a link that signs you in as an admin. It works once, in the next 10 minutes. If it does not run in a terminal, for example because an agent started it, it opens the link in your browser and does not print it. Later it gives no link, because your browser is signed in.
 

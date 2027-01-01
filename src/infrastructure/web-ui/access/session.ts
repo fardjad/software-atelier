@@ -3,6 +3,7 @@
  * because a browser sends a cookie to every program on this machine, whatever its port.
  */
 import { useSyncExternalStore } from "react";
+import { keepSame } from "../../protocol/changes.ts";
 import { keyMessage } from "../../protocol/hub-codes.ts";
 import { KEY_PATH } from "../../protocol/keys.ts";
 import {
@@ -100,12 +101,16 @@ const isOurs = (url: URL) =>
   (url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/assets/extensions."));
 
+const PLAIN = Symbol.for("atelier.plain-fetch");
+
 /**
  * Adds the key to every call to this server, so that the code of Playbooks and extensions does
  * not have to know about it. No other address gets it.
  */
 function addKeyToFetch(): void {
-  const plain = window.fetch.bind(window);
+  // A version of this code that was here before has added its own. Its key can be out of date.
+  const plain: typeof fetch =
+    Reflect.get(window.fetch, PLAIN) ?? window.fetch.bind(window);
   const withKey = async (
     input: RequestInfo | URL,
     init?: RequestInit,
@@ -120,7 +125,7 @@ function addKeyToFetch(): void {
     if (answer.status === 401) signedOut();
     return answer;
   };
-  window.fetch = Object.assign(withKey, plain);
+  window.fetch = Object.assign(withKey, plain, { [PLAIN]: plain });
 }
 
 /** A connection to this server. A browser cannot send a header with it, so the key goes first. */
@@ -162,8 +167,12 @@ export async function openSession(): Promise<void> {
 export async function refreshSession(): Promise<void> {
   if (!asksWhoYouAre()) return;
   const answer = await fetch(ME_PATH, { cache: "no-store" });
-  if (answer.ok) change({ kind: "open", me: (await answer.json()) as Me });
-  else if (answer.status === 401) {
+  if (answer.ok) {
+    const me = keepSame(meNow(), (await answer.json()) as Me);
+    if (session.kind !== "open" || session.me !== me) {
+      change({ kind: "open", me });
+    }
+  } else if (answer.status === 401) {
     change({ kind: "open", me: null });
     signedOut();
   } else {

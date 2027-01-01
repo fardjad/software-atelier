@@ -47,19 +47,31 @@ export interface DocsExplorerReport {
   readonly documents: readonly DocsDocument[];
 }
 
+/** The name that GitHub gives a heading in a link, so that a link works in both places. */
 export function slugifyHeading(text: string): string {
   return text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .toLowerCase()
-    .replace(/[`*_~[\]()]/g, "")
-    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "")
     .trim()
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-");
+    .replace(/\s/g, "-");
+}
+
+/** Names the headings of one text from top to bottom. A later one with the same words gets a number. */
+export function headingNamer(): (text: string) => string {
+  const used = new Set<string>();
+  return (text) => {
+    const name = slugifyHeading(text) || "section";
+    let free = name;
+    for (let n = 1; used.has(free); n++) free = `${name}-${n}`;
+    used.add(free);
+    return free;
+  };
 }
 
 export function extractMarkdownHeadings(markdown: string): DocsHeading[] {
   const headings: DocsHeading[] = [];
-  const counts = new Map<string, number>();
+  const nameOf = headingNamer();
   let inFence = false;
 
   for (const line of markdown.split(/\r?\n/)) {
@@ -70,13 +82,8 @@ export function extractMarkdownHeadings(markdown: string): DocsHeading[] {
     if (inFence) continue;
     const match = line.match(/^(#{1,3})\s+(.+)$/);
     if (!match?.[1] || !match[2]) continue;
-    const level = match[1].length;
     const text = match[2].replace(/\s+#+\s*$/, "").trim();
-    const base = slugifyHeading(text) || `section-${headings.length + 1}`;
-    const seen = counts.get(base) ?? 0;
-    counts.set(base, seen + 1);
-    const id = seen === 0 ? base : `${base}-${seen}`;
-    headings.push({ id, level, text });
+    headings.push({ id: nameOf(text), level: match[1].length, text });
   }
 
   return headings;

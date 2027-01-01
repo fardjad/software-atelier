@@ -1,10 +1,9 @@
 /** How the text of a page is split into the parts that the page shows one by one. */
-import type { Page } from "../../../model/index.ts";
+import { headingNamer, type Page } from "../../../model/index.ts";
 
 export interface ParsedSectionBlock {
-  /** The id of the element of the part. */
+  /** The id of the element of the part. For one with a heading, a link can end with it. */
   readonly key: string;
-  readonly headingId?: string;
   readonly heading?: string;
   readonly headingLevel?: number;
   /** The line of the text where the part starts. */
@@ -20,7 +19,6 @@ export function parseMarkdownSections(
 
   let current: {
     key: string;
-    headingId?: string;
     heading?: string;
     headingLevel?: number;
     start: number;
@@ -30,7 +28,7 @@ export function parseMarkdownSections(
     start: 0,
     lines: [],
   };
-  let headingIndex = 0;
+  const nameOf = headingNamer();
   let inCodeFence = false;
 
   for (const [at, line] of lines.entries()) {
@@ -45,11 +43,8 @@ export function parseMarkdownSections(
         blocks.push(current);
       }
       const title = h[2].trim();
-      const headingId = `${page.slug}-h-${headingIndex}`;
-      headingIndex += 1;
       current = {
-        key: headingId,
-        headingId,
+        key: nameOf(title),
         heading: title,
         headingLevel: h[1].length,
         start: at,

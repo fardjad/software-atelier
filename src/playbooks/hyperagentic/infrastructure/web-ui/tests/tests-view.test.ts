@@ -87,7 +87,7 @@ test("a layer names the files that take half of its time", () => {
   );
   const [section = ""] = half.split("</section>");
   expect(section).toContain("This file has 33% of the tests.");
-  expect(linksIn(section)).toEqual(["#layer-component/file-heavy.test.ts"]);
+  expect(linksIn(section)).toEqual(["#layer-component%2Ffile-heavy.test.ts"]);
   expect(section).toContain("1 test · 70 ms · 70%");
 });
 

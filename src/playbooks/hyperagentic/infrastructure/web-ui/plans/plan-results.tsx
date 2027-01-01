@@ -102,7 +102,7 @@ export function BuildReportBlock({
     <div
       id="plan-report"
       data-atelier-component="build-report"
-      className="at-surface scroll-mt-20 border p-6 text-xs"
+      className="at-surface border p-6 text-xs"
     >
       <h4 className="text-sm font-semibold">
         Build report: {REPORT_STATUS[report.status] ?? report.status}

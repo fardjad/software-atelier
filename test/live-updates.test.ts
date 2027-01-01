@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import type { ClientVersion } from "../src/infrastructure/protocol/client-version.ts";
 import type { ExtensionsAnswer } from "../src/infrastructure/protocol/extensions.ts";
 import { keyMessage } from "../src/infrastructure/protocol/hub-codes.ts";
 import { allowExtensions } from "./support/allowed-extensions.ts";
@@ -15,6 +16,8 @@ import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 async function startWorkspace() {
   const timers = testTimers();
   const dir = newWorkspace();
+  const doc = savedFile(dir, "../docs/guide.md");
+  await doc.write("# Guide");
   /** Another program has other events, so only the files tell the server what it does. */
   const open = () => {
     const events = new InMemoryEventBus();
@@ -32,6 +35,7 @@ async function startWorkspace() {
   });
   return {
     dir,
+    doc,
     events,
     url: server.url,
     fetch,
@@ -81,11 +85,27 @@ test("the server announces changes written by another process, and reading cause
   }
 });
 
+test("the server announces a change of the documentation", async () => {
+  const { doc, events, settle, stop } = await startWorkspace();
+  try {
+    await settle();
+    const reasons: string[] = [];
+    events.subscribe((ev) => {
+      if (ev.type === "workspace-updated") reasons.push(ev.reason);
+    });
+    await doc.write("# Another guide");
+    await settle();
+    expect(reasons).toEqual(["docs"]);
+  } finally {
+    await stop();
+  }
+});
+
 test("the browser gets an edited extension once it is allowed, and a broken edit keeps the last build", async () => {
   const { dir, events, url, fetch, settle, stop } = await startWorkspace();
-  let reloads = 0;
+  const versions: ClientVersion[] = [];
   events.subscribe((ev) => {
-    if (ev.type === "hmr-reload") reloads++;
+    if (ev.type === "client-changed") versions.push(ev.clientVersion);
   });
   const extension = savedFile(dir, "extensions/demo/client.tsx");
   const save = (label: string) =>
@@ -111,17 +131,17 @@ test("the browser gets an edited extension once it is allowed, and a broken edit
   try {
     await save("first-label");
     await settle();
-    expect(reloads).toBe(0);
+    expect(versions).toHaveLength(0);
     expect(await servedClient()).not.toContain("first-label");
     await allow();
     await settle();
-    expect(reloads).toBe(1);
+    expect(versions).toHaveLength(1);
     expect(await servedClient()).toContain("first-label");
 
     await extension.write("export default {{{");
     await allowExtensions(dir);
     await settle();
-    expect(reloads).toBe(1);
+    expect(versions).toHaveLength(1);
     expect(await servedClient()).toContain("first-label");
 
     await save("second-label");
@@ -129,8 +149,11 @@ test("the browser gets an edited extension once it is allowed, and a broken edit
     expect(await servedClient()).toContain("first-label");
     await allow();
     await settle();
-    expect(reloads).toBe(2);
+    expect(versions).toHaveLength(2);
     expect(await servedClient()).toContain("second-label");
+    // So that a tab replaces the extensions, and nothing else.
+    expect(new Set(versions.map((v) => v.extensions)).size).toBe(2);
+    expect(new Set(versions.map((v) => v.code)).size).toBe(1);
 
     await testDisk.removeTree(join(dir, "extensions/demo"));
     await settle();
@@ -166,13 +189,14 @@ test("tells every open tab about a change, but no other website", async () => {
     );
     const other = await open("https://example.com");
     expect(other.ws.readyState).toBe(WebSocket.CLOSED);
-    events.publish({ type: "hmr-reload", at: "now" });
+    const clientVersion = { code: "new", styles: "", extensions: "" };
+    events.publish({ type: "client-changed", clientVersion });
     await until("every tab knows", () =>
-      tabs.every((t) => t.messages.some((m) => m.type === "hmr-reload")),
+      tabs.every((t) => t.messages.some((m) => m.type === "client-changed")),
     );
     for (const { ws, messages } of tabs) {
       expect(messages[0]?.type).toBe("connected");
-      expect(messages.map((m) => m.type)).toContain("hmr-reload");
+      expect(messages.map((m) => m.type)).toContain("client-changed");
       ws.close();
     }
     expect(other.messages).toEqual([]);

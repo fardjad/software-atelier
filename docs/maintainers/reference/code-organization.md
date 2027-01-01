@@ -81,9 +81,28 @@ The listener and `export` are clients of the server too, with their own messages
 
 Two commands read a workspace themselves, for places where nobody can sign in: `composition/export-site.ts` is `serve --export`, and `composition/drift-of-copy.ts` is `drift --without-server`. They take no lock and save nothing. They run the code of an extension only if somebody allowed it, or if `--allow-extensions` allows it for one export.
 
-The server publishes a local address in `<workspace>/.local/server.json`, and removes it when it ends. Clients verify the workspace reported by `GET /api/server` before using it. The address can be left behind after an abrupt exit; the workspace lock, not the address file, prevents two servers from serving the same workspace. `shared/server.ts` handles discovery, and `shared/code-version.ts` compares hashes and release versions without loading the server's code. Paths of Atelier files in the response are relative to the installation so the same release can be compared across installations. The standalone build embeds those hashes. Browser assets have their own reload mechanism. The controller finds the server in the same way, unless it gets `--port`. `controller/controller-key.ts` checks who the server is before it sends a key. Every call for an agent carries a token of its role, and `web-server/hub.ts` runs it with `asRole`, which checks the permission. A new call from the controller needs this too.
+The server publishes a local address in `<workspace>/.local/server.json`, and removes it when it ends. Clients verify the workspace reported by `GET /api/server` before using it. The address can be left behind after an abrupt exit; the workspace lock, not the address file, prevents two servers from serving the same workspace. `shared/server.ts` handles discovery, and `shared/code-version.ts` compares hashes and release versions without loading the server's code. Paths of Atelier files in the response are relative to the installation so the same release can be compared across installations. The standalone build embeds those hashes. The controller finds the server in the same way, unless it gets `--port`. `controller/controller-key.ts` checks who the server is before it sends a key. Every call for an agent carries a token of its role, and `web-server/hub.ts` runs it with `asRole`, which checks the permission. A new call from the controller needs this too.
 
 `web-server/server-code.ts` keeps a hash of each file that the server loaded when it started: Atelier, Playbooks, extensions, and what these import. A command then needs none of this code itself. Code that the server reads again while it runs, such as `client.tsx`, `playbook.yaml`, and templates, stops no command, and neither does an extension that nobody allowed yet.
+
+### Changes in an open tab
+
+[What the browser does with a change](../../user/explanation/architecture.md#what-the-browser-does-with-a-change) says what people see. These parts make it so:
+
+| Part                                                     | What it does                                                                                                                           |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `protocol/changes.ts`, `web-server/changes-since.ts`     | The difference between two states. A browser sends the version that it has, and the server keeps the last few.                         |
+| `web-ui/one-at-a-time.ts`                                | One refresh at a time, and one more for all changes that came in between.                                                              |
+| `web-ui/light-up.ts`                                     | Compares the text on the screen before and after an update, and lights up what is different.                                           |
+| `web-ui/scroll-to.ts`                                    | Scrolls to an element, and keeps it in place until somebody scrolls or types. No other code scrolls to a target.                       |
+| `protocol/client-version.ts`, `web-ui/client-updates.ts` | The versions of the code, the styles, and the extensions. The server sends them in `client-changed`, and the tab replaces what is new. |
+
+- Keep what did not change the same object. `applyChange` and `keepSame` do so for what comes from the server, and `React.memo` then skips it.
+- Do not put something above the content that comes and goes, because it moves the text that somebody reads.
+- Two versions of the UI are in one tab for a moment when a new one takes over. Code that changes something outside its React root, such as a listener on `window`, has to undo it when it is unmounted.
+- `slugifyHeading` and `headingNamer` in the model name the headings for pages, the documentation, and the search. Do not make an anchor in another way.
+
+`test/real/live-ui.real.ts` checks this in Chrome, because only a browser with a layout can show it.
 
 ## Extensions in the programs
 

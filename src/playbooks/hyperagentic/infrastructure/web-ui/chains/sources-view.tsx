@@ -22,7 +22,7 @@ import {
   useDraft,
   useWarnBeforeLeaving,
 } from "../../../../../client.ts";
-import { recordArtifactId } from "../../../../../model/index.ts";
+import { recordAnchor, recordArtifactId } from "../../../../../model/index.ts";
 import type { Source, SourceAttachment } from "../../../model/chains/index.ts";
 import { CollectionLinkStrip } from "../shared/collection-link-strip.tsx";
 import { PLAYBOOK } from "../shared/contributor.ts";
@@ -380,9 +380,9 @@ function SourcesView({
                 return (
                   <li
                     key={src.id}
-                    id={`source-${src.id}`}
+                    id={recordAnchor(src.id)}
                     data-atelier-artifact={recordArtifactId("sources", src.id)}
-                    className="at-subtle scroll-mt-20 border p-3.5 text-xs"
+                    className="at-subtle border p-3.5 text-xs"
                   >
                     {isEditing ? (
                       <div className="space-y-2.5">

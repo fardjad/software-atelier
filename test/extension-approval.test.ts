@@ -161,7 +161,7 @@ describe("an extension that nobody allowed", () => {
       "tracking-widest",
     );
     expect(await web.extensions()).toEqual({ waiting: [] });
-    expect(seen).toContain("hmr-reload");
+    expect(seen).toContain("client-changed");
     // It is saved for the workspace, and nothing of it is in there.
     const saved = await testDisk.read(join(testConfigFolder, "access.json"));
     expect(saved).toContain(waiting?.digest ?? "-");

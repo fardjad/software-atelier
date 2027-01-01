@@ -28,7 +28,13 @@ import {
   Screen,
   Section,
 } from "./parts.tsx";
-import { type FileListPlace, filePath, pathOf, placeOf } from "./places.ts";
+import {
+  anchorHere,
+  type FileListPlace,
+  filePath,
+  pathOf,
+  placeOf,
+} from "./places.ts";
 import { colorOf, Pyramid } from "./pyramid.tsx";
 import { TestRow } from "./test-code.tsx";
 import { UpdateTests } from "./update-tests.tsx";
@@ -476,7 +482,7 @@ function TestsView({ records, snapshot, onReload }: SidebarViewRenderProps) {
     );
   }
   const tests = testsSchema.parse(record.data);
-  const place = placeOf(window.location.hash);
+  const place = placeOf(anchorHere());
   switch (place.on) {
     case "layer":
       return <LayerScreen key={place.id} layer={place.id} tests={tests} />;

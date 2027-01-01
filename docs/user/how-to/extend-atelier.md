@@ -378,7 +378,7 @@ const interviews: TaskOriginHandler = {
 };
 ```
 
-- With the kind `waiting`, the entry says **Needs you** and links the records in `awaits`. It does so while `awaitedRecords` says that one of them is not settled. The bar at the top says the same.
+- With the kind `waiting`, the entry says **Needs you** and links the records in `awaits`. It does so while `awaitedRecords` says that one of them is not settled. The bar at the bottom says the same.
 - With the kind `stopped`, the entry says **Stopped**. It can have records in `awaits` too.
 - `link` leads to a page, and with `anchor` to an element on it.
 - Return `null` for no entry, and `undefined` for the usual one.
@@ -732,6 +732,15 @@ Export a `PlaybookClient` if you bring a Playbook, and otherwise a `WorkspaceCli
 
 `InitiativeLink` is a link to something in the initiative that the tab shows. For example, `<InitiativeLink path="/views/decisions">Decisions</InitiativeLink>` opens `/initiatives/billing/views/decisions`. In the text of a page, write the complete address, or `page:<slug>` for another page.
 
+`scrollToAnchor(anchor)` scrolls to the element with that `id`, and waits for it if it is not there yet. An address with `#<id>` does the same when somebody opens it, so give an element an `id` if people should be able to link to it. `recordAnchor(id)` from `software-atelier/model` is the `id` for the card of a record.
+
+When something changes, Atelier compares the text on the screen, also in your screens, and lights up what is different. Two attributes change this:
+
+- `data-atelier-quiet` on an element whose text changes all the time, such as a clock. Nothing in it lights up.
+- `data-atelier-screen` on an element with an `id` that is a whole screen. A link to it scrolls there, and does not light it up.
+
+Change what is there instead of building it again: give the items of a list a stable `key`, and do not define a component inside another one. Otherwise React replaces the elements, and their scroll position and selection are lost.
+
 A placeholder has a line of its own in the page. `<id>` is the id of your extension, such as `[[reviews:reviewer:sam]]`. This way, two extensions can use the same kind.
 
 Atelier registers what you export, with the same id as on the server. If `views` are for a Playbook that your extension does not bring or extend, set `playbookId` to its id.
@@ -781,7 +790,7 @@ Your code can import `react`, `react/jsx-runtime`, `react-dom`, `react-dom/clien
 
 Each extension is built on its own, and an error in one does not stop the others. `client.tsx` and what it imports cannot use `await` at the top level of a file.
 
-While you write an extension, Atelier asks you to allow it after each change of its code. Once you do, it builds the code for the browser and reloads open browser tabs. Until then, and if the build fails, the last version that worked stays in place. The terminal shows why a build failed. After you changed `server.ts` or something that it imports, also restart the server. Until then, every command that needs the server stops and says so. This counts too if the extension failed to load: fix the mistake, and restart. To notice the fix, Atelier follows the imports as they are written. So in an extension that failed to load, it misses a change of a file that the extension only reads with `fs`, of one that it names in `import()` or in a computed `require`, and of one behind a path alias of `tsconfig.json`. Restart the server yourself then. A change of `playbook.yaml` or of the templates needs no restart. A running `atelier listen` loads no extensions, so it needs no restart either. It waits while the server runs older code than the extensions on disk. Work of an initiative whose Playbook failed to load is held back until the server was restarted with the fix.
+While you write an extension, Atelier asks you to allow it after each change of its code. Once you do, it builds the code for the browser, and open tabs replace what your extension shows. The page does not load again, and everything else stays. What your components keep in `useState` starts again. Until then, and if the build fails, the last version that worked stays in place. The terminal shows why a build failed. After you changed `server.ts` or something that it imports, also restart the server. Until then, every command that needs the server stops and says so. This counts too if the extension failed to load: fix the mistake, and restart. To notice the fix, Atelier follows the imports as they are written. So in an extension that failed to load, it misses a change of a file that the extension only reads with `fs`, of one that it names in `import()` or in a computed `require`, and of one behind a path alias of `tsconfig.json`. Restart the server yourself then. A change of `playbook.yaml` or of the templates needs no restart. A running `atelier listen` loads no extensions, so it needs no restart either. It waits while the server runs older code than the extensions on disk. Work of an initiative whose Playbook failed to load is held back until the server was restarted with the fix.
 
 ## Share an extension as a package
 

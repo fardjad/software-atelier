@@ -1,14 +1,19 @@
 import { Maximize2, Minimize2, ZoomIn, ZoomOut } from "lucide-react";
-import mermaid from "mermaid";
+import type { Root } from "mdast";
+import type { RenderResult } from "mermaid";
 import {
   type CSSProperties,
+  createContext,
+  Fragment,
+  memo,
   type ReactNode,
-  useEffect,
-  useId,
+  useContext,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import {
@@ -18,22 +23,22 @@ import {
   parsePlaceholder,
   placeholderText,
 } from "../../../model/index.ts";
+import { safeDecode } from "../../shared/navigation.ts";
 import type { ClientSnapshot } from "../api.ts";
 import {
+  addressHere,
   addressOfPageLink,
   hrefOf,
   inAtelier,
   openAddress,
 } from "../browser-address.ts";
 import { resolvePlaceholder } from "../extending/block-registry.ts";
+import { lightUp } from "../light-up.ts";
 import { AtelierLink } from "./AtelierLink.tsx";
-
-function isDarkModeActive(): boolean {
-  const explicit = document.documentElement.dataset.theme;
-  if (explicit === "dark") return true;
-  if (explicit === "light") return false;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-}
+import { drawDiagram } from "./draw-diagram.ts";
+import { HeadingLink } from "./HeadingLink.tsx";
+import { splitIntoBlocks } from "./markdown-blocks.ts";
+import { useIsDark } from "./use-is-dark.ts";
 
 /**
  * Shows a rendered diagram at its natural size times `--diagram-zoom`, and shrinks it if the
@@ -51,98 +56,81 @@ export function sizeDiagram(svg: SVGElement): void {
   svg.style.margin = "0 auto";
 }
 
-function InlineMermaidBlock({
-  source,
-  onNavigatePage,
-}: {
-  readonly source: string;
-  readonly onNavigatePage?: (slug: string) => void;
-}) {
+/** What opens a page that a text names, if it is not a link to an address. */
+const OpenPage = createContext<((slug: string) => void) | undefined>(undefined);
+
+const PAGE_LINK = /^#?page:([a-zA-Z0-9._-]+)$/;
+
+/** Lets the links in a drawing open in this tab. */
+function connectLinks(
+  container: Element,
+  openPage: ((slug: string) => void) | undefined,
+): void {
+  for (const link of container.querySelectorAll("a")) {
+    const href = link.getAttribute("href") ?? link.getAttribute("xlink:href");
+    const address = inAtelier(href ?? undefined);
+    const slug = href?.match(PAGE_LINK)?.[1];
+    if (address) {
+      link.setAttribute("href", hrefOf(address));
+      link.removeAttribute("xlink:href");
+    } else if (slug && openPage) link.style.cursor = "pointer";
+    else continue;
+    link.removeAttribute("target");
+    link.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      if (address) openAddress(address);
+      else if (slug) openPage?.(slug);
+    });
+  }
+}
+
+function InlineMermaidBlock({ source }: { readonly source: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{
+    readonly source: string;
+    readonly problem: string;
+  } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [expanded, setExpanded] = useState(false);
-  const reactId = useId().replace(/:/g, "");
+  const isDark = useIsDark();
+  const openPage = useContext(OpenPage);
 
-  useEffect(() => {
+  // Before the browser paints, so that a diagram that was drawn before is there at once.
+  useLayoutEffect(() => {
     let cancelled = false;
-    setError(null);
-    const dark = isDarkModeActive();
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: "loose",
-      theme: dark ? "dark" : "neutral",
-      fontSize: 15,
-      flowchart: {
-        useMaxWidth: true,
-        padding: 16,
-        nodeSpacing: 40,
-        rankSpacing: 48,
-      },
-      sequence: {
-        useMaxWidth: true,
-        actorFontSize: 14,
-        messageFontSize: 14,
-        noteFontSize: 13,
-      },
-    });
-    void mermaid
-      .render(`md-m-${reactId}-${Date.now()}`, source.trim())
-      .then(({ svg, bindFunctions }) => {
-        if (!cancelled && containerRef.current) {
-          containerRef.current.innerHTML = svg;
-          bindFunctions?.(containerRef.current);
-          const svgEl = containerRef.current.querySelector("svg");
-          if (svgEl) {
-            sizeDiagram(svgEl);
-          }
-          for (const link of containerRef.current.querySelectorAll("a")) {
-            const href =
-              link.getAttribute("href") ?? link.getAttribute("xlink:href");
-            const address = inAtelier(href ?? undefined);
-            if (address) {
-              link.setAttribute("href", hrefOf(address));
-              link.removeAttribute("xlink:href");
-              link.removeAttribute("target");
-              link.addEventListener("click", (ev) => {
-                ev.preventDefault();
-                openAddress(address);
-              });
-            } else if (onNavigatePage) {
-              const pageMatch = href?.match(
-                /^(?:page:|#page:)([a-zA-Z0-9._-]+)$/,
-              );
-              if (pageMatch?.[1]) {
-                const targetSlug = pageMatch[1];
-                link.removeAttribute("target");
-                link.style.cursor = "pointer";
-                link.addEventListener("click", (ev) => {
-                  ev.preventDefault();
-                  onNavigatePage(targetSlug);
-                });
-              }
-            }
-          }
-        }
-      })
-      .catch((err: unknown) => {
+    const show = ({ svg, bindFunctions }: RenderResult) => {
+      const container = containerRef.current;
+      if (cancelled || !container) return;
+      const isUpdate = container.childElementCount > 0;
+      container.innerHTML = svg;
+      bindFunctions?.(container);
+      const svgEl = container.querySelector("svg");
+      if (svgEl) sizeDiagram(svgEl);
+      connectLinks(container, openPage);
+      if (isUpdate) lightUp([container]);
+    };
+    const drawing = drawDiagram(source, isDark);
+    if (drawing instanceof Promise) {
+      drawing.then(show, (err: unknown) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : String(err));
+          const problem = err instanceof Error ? err.message : String(err);
+          setFailed({ source, problem });
         }
       });
+    } else show(drawing);
     return () => {
       cancelled = true;
     };
-  }, [source, reactId, onNavigatePage]);
+  }, [source, isDark, openPage]);
 
-  if (error) {
+  if (failed?.source === source) {
     return (
       <div className="at-subtle my-4 border p-3 text-xs">
         <div
           className="mb-1 font-mono text-[10px]"
           style={{ color: "var(--danger-text)" }}
         >
-          Mermaid render error: {error}
+          Mermaid render error: {failed.problem}
         </div>
         <pre className="whitespace-pre-wrap wrap-anywhere font-mono text-xs">
           {source}
@@ -222,7 +210,24 @@ function TextLink({
   readonly href?: string | undefined;
   readonly children?: ReactNode;
 }) {
-  const address = inAtelier(href) ?? addressOfPageLink(href);
+  const openPage = useContext(OpenPage);
+  const slug = href?.match(PAGE_LINK)?.[1];
+  if (slug && openPage) {
+    return (
+      <button
+        type="button"
+        onClick={() => openPage(slug)}
+        className="inline cursor-pointer text-left font-medium underline hover:opacity-80"
+        style={{ color: "var(--accent-text)" }}
+      >
+        {children}
+      </button>
+    );
+  }
+  const address =
+    inAtelier(href) ??
+    addressOfPageLink(href) ??
+    (href?.startsWith("#") ? addressHere(safeDecode(href.slice(1))) : null);
   return (
     <span
       className="underline hover:opacity-80"
@@ -239,16 +244,26 @@ function TextLink({
   );
 }
 
+/** A heading with a link to it, if the text that it belongs to has such links. */
+const heading =
+  (Tag: "h1" | "h2" | "h3", className: string) =>
+  ({
+    id,
+    children,
+  }: {
+    readonly id?: string | undefined;
+    readonly children?: ReactNode;
+  }) => (
+    <Tag {...(id ? { id } : {})} className={`at-heading ${className}`}>
+      {id && <HeadingLink anchor={id} />}
+      {children}
+    </Tag>
+  );
+
 const MARKDOWN_COMPONENTS: Components = {
-  h1: ({ children }) => (
-    <h1 className="mt-5 mb-2.5 text-lg font-bold tracking-tight">{children}</h1>
-  ),
-  h2: ({ children }) => (
-    <h2 className="mt-5 mb-2 text-base font-bold tracking-tight">{children}</h2>
-  ),
-  h3: ({ children }) => (
-    <h3 className="mt-4 mb-1.5 text-[15px] font-semibold">{children}</h3>
-  ),
+  h1: heading("h1", "mt-5 mb-2.5 text-lg font-bold tracking-tight"),
+  h2: heading("h2", "mt-5 mb-2 text-base font-bold tracking-tight"),
+  h3: heading("h3", "mt-4 mb-1.5 text-[15px] font-semibold"),
   h4: ({ children }) => (
     <h4 className="mt-3 mb-1 text-xs font-semibold uppercase tracking-wide">
       {children}
@@ -374,6 +389,88 @@ const MARKDOWN_COMPONENTS: Components = {
   },
 };
 
+const INLINE_COMPONENTS: Components = {
+  ...MARKDOWN_COMPONENTS,
+  p: ({ children }) => <span>{children}</span>,
+  ol: ({ children }) => <span>{children}</span>,
+  ul: ({ children }) => <span>{children}</span>,
+  li: ({ children }) => <span>{children}</span>,
+};
+
+const REMARK_PLUGINS = [remarkGfm];
+const REHYPE_PLUGINS: Options["rehypePlugins"] = [
+  [rehypeHighlight, { detect: true, ignoreMissing: true }],
+];
+/** React makes links safe itself, and would remove `page:`. */
+const keepUrl = (url: string) => url;
+
+/** Gives the headings their ids, in the order of the text. */
+const nameHeadings = (anchors: readonly string[]) => () => (tree: Root) => {
+  const left = [...anchors];
+  for (const node of tree.children) {
+    if (node.type !== "heading" || node.depth > 3) continue;
+    const id = left.shift();
+    if (id) node.data = { ...node.data, hProperties: { id } };
+  }
+};
+
+/** It is drawn again only if its text changes. */
+const Block = memo(function Block({
+  content,
+  anchors,
+}: {
+  readonly content: string;
+  /** With a space between them. */
+  readonly anchors: string;
+}) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={
+        anchors
+          ? [...REMARK_PLUGINS, nameHeadings(anchors.split(" "))]
+          : REMARK_PLUGINS
+      }
+      rehypePlugins={REHYPE_PLUGINS}
+      urlTransform={keepUrl}
+      components={MARKDOWN_COMPONENTS}
+    >
+      {content}
+    </ReactMarkdown>
+  );
+});
+
+const Blocks = memo(function Blocks({
+  content,
+  linkHeadings,
+}: {
+  readonly content: string;
+  readonly linkHeadings: boolean;
+}) {
+  return splitIntoBlocks(content).map(({ key, content: text, anchors }) => (
+    <Fragment key={key}>
+      <Block content={text} anchors={linkHeadings ? anchors.join(" ") : ""} />
+      {"\n"}
+    </Fragment>
+  ));
+});
+
+const InlineText = memo(function InlineText({
+  content,
+}: {
+  readonly content: string;
+}) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={REMARK_PLUGINS}
+      urlTransform={keepUrl}
+      components={INLINE_COMPONENTS}
+    >
+      {/* Headings such as "1. Foo" are no lists. */}
+      {content.replace(/^(\s*\d+)\.(\s+)/, "$1\\.$2")}
+    </ReactMarkdown>
+  );
+});
+
 interface MarkdownViewerProps {
   readonly content: string;
   readonly inline?: boolean;
@@ -383,6 +480,8 @@ interface MarkdownViewerProps {
   readonly onNavigatePage?: (slug: string) => void;
   /** Whether nothing that the text shows can be changed. */
   readonly readOnly?: boolean;
+  /** Whether a link can lead to each heading. Only for the main text of a view. */
+  readonly linkHeadings?: boolean;
   /** Shows a block of a page. Archived pages have none. */
   readonly renderBlock?: (name: string, playbook: string) => ReactNode;
 }
@@ -398,6 +497,7 @@ function splitPlaceholders(text: string): readonly Segment[] {
   let buf: string[] = [];
   let inFence = false;
   let seq = 0;
+  const placed = new Map<string, number>();
 
   const flush = () => {
     const content = buf.join("\n").trim();
@@ -414,10 +514,10 @@ function splitPlaceholders(text: string): readonly Segment[] {
     const placeholder = inFence ? null : parsePlaceholder(line);
     if (placeholder) {
       flush();
-      segments.push({
-        key: `${placeholderText(placeholder)}-${++seq}`,
-        content: placeholder,
-      });
+      const name = placeholderText(placeholder);
+      const before = placed.get(name) ?? 0;
+      placed.set(name, before + 1);
+      segments.push({ key: `${name}-${before}`, content: placeholder });
       continue;
     }
     buf.push(line);
@@ -434,167 +534,80 @@ export function MarkdownViewer({
   onSelectTarget,
   onNavigatePage,
   readOnly = false,
+  linkHeadings = false,
   renderBlock,
 }: MarkdownViewerProps) {
-  const components: Components = onNavigatePage
-    ? {
-        ...MARKDOWN_COMPONENTS,
-        code: ({ className, children }) => {
-          const isMermaid = Boolean(
-            className && /\blanguage-mermaid\b/.test(className),
-          );
-          if (isMermaid) {
-            return (
-              <InlineMermaidBlock
-                source={String(children)}
-                onNavigatePage={onNavigatePage}
-              />
-            );
-          }
-          const isBlock = Boolean(
-            className && /(?:language-|hljs)/.test(className),
-          );
-          if (isBlock) {
-            return (
-              <code
-                className={`hljs font-mono text-[13px] leading-relaxed ${className ?? ""}`}
-              >
-                {children}
-              </code>
-            );
-          }
-          return (
-            <code
-              className="at-subtle border px-1.5 py-0.5 font-mono text-[0.88em]"
-              style={{ color: "var(--text-default)" }}
-            >
-              {children}
-            </code>
-          );
-        },
-        pre: ({ children }) => {
-          const child = children as {
-            props?: { className?: string; children?: unknown };
-          } | null;
-          if (
-            child?.props?.className &&
-            /\blanguage-mermaid\b/.test(child.props.className)
-          ) {
-            return (
-              <InlineMermaidBlock
-                source={String(child.props.children ?? "")}
-                onNavigatePage={onNavigatePage}
-              />
-            );
-          }
-          return (
-            <pre className="at-subtle my-4 whitespace-pre-wrap wrap-anywhere border p-4 font-mono text-[13px] leading-relaxed">
-              {children}
-            </pre>
-          );
-        },
-        a: ({ href, children }) => {
-          const pageMatch = href?.match(/^(?:page:|#page:)([a-zA-Z0-9._-]+)$/);
-          if (pageMatch?.[1]) {
-            const targetSlug = pageMatch[1];
-            return (
-              <button
-                type="button"
-                onClick={() => onNavigatePage(targetSlug)}
-                className="inline cursor-pointer text-left font-medium underline hover:opacity-80"
-                style={{ color: "var(--accent-text)" }}
-              >
-                {children}
-              </button>
-            );
-          }
-          return <TextLink href={href}>{children}</TextLink>;
-        },
-      }
-    : MARKDOWN_COMPONENTS;
+  // A caller often gives a new function each time, and the text does not depend on which one.
+  const latest = useRef(onNavigatePage);
+  latest.current = onNavigatePage;
+  const opensPages = onNavigatePage !== undefined;
+  const openPage = useMemo(
+    () => (opensPages ? (slug: string) => latest.current?.(slug) : undefined),
+    [opensPages],
+  );
 
   if (inline) {
-    // Prevent headings like "1. Foo" or "- Foo" from being parsed as indented <ol>/<ul> lists.
-    const safeInline = content.replace(/^(\s*\d+)\.(\s+)/, "$1\\.$2");
     return (
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        urlTransform={(url) =>
-          /^(?:page:|#page:)[a-zA-Z0-9._-]+$/.test(url) ? url : url
-        }
-        components={{
-          ...components,
-          p: ({ children }) => <span>{children}</span>,
-          ol: ({ children }) => <span>{children}</span>,
-          ul: ({ children }) => <span>{children}</span>,
-          li: ({ children }) => <span>{children}</span>,
-        }}
-      >
-        {safeInline}
-      </ReactMarkdown>
+      <OpenPage value={openPage}>
+        <InlineText content={content} />
+      </OpenPage>
     );
   }
 
   const segments = splitPlaceholders(content);
   return (
-    <div className="at-markdown" data-atelier-component="markdown-viewer">
-      {segments.map((seg) => {
-        if (typeof seg.content !== "string") {
-          const { playbook, kind, id } = seg.content;
-          if (kind === "block") {
+    <OpenPage value={openPage}>
+      <div className="at-markdown" data-atelier-component="markdown-viewer">
+        {segments.map((seg) => {
+          if (typeof seg.content !== "string") {
+            const { playbook, kind, id } = seg.content;
+            if (kind === "block") {
+              return (
+                <div key={seg.key} className="my-3">
+                  {renderBlock?.(id, playbook) ?? (
+                    <div className="at-subtle at-text-muted border px-3 py-2 font-mono text-xs">
+                      Block <code>{id}</code> has no active items to render
+                      right now.
+                    </div>
+                  )}
+                </div>
+              );
+            }
+            const Shown = resolvePlaceholder(seg.content);
+            if (!Shown) {
+              return (
+                <div
+                  key={seg.key}
+                  className="at-subtle at-text-muted my-3 border px-3 py-2 font-mono text-xs"
+                >
+                  "{playbook}" shows nothing for{" "}
+                  <code>{placeholderText(seg.content)}</code>
+                </div>
+              );
+            }
             return (
               <div key={seg.key} className="my-3">
-                {renderBlock?.(id, playbook) ?? (
-                  <div className="at-subtle at-text-muted border px-3 py-2 font-mono text-xs">
-                    Block <code>{id}</code> has no active items to render right
-                    now.
-                  </div>
-                )}
-              </div>
-            );
-          }
-          const Shown = resolvePlaceholder(seg.content);
-          if (!Shown) {
-            return (
-              <div
-                key={seg.key}
-                className="at-subtle at-text-muted my-3 border px-3 py-2 font-mono text-xs"
-              >
-                "{playbook}" shows nothing for{" "}
-                <code>{placeholderText(seg.content)}</code>
+                <Shown
+                  kind={kind}
+                  id={id}
+                  {...(snapshot ? { snapshot } : {})}
+                  comments={comments}
+                  {...(readOnly ? { readOnly } : {})}
+                  {...(onSelectTarget ? { onSelectTarget } : {})}
+                  {...(onNavigatePage ? { onNavigatePage } : {})}
+                />
               </div>
             );
           }
           return (
-            <div key={seg.key} className="my-3">
-              <Shown
-                kind={kind}
-                id={id}
-                {...(snapshot ? { snapshot } : {})}
-                comments={comments}
-                {...(readOnly ? { readOnly } : {})}
-                {...(onSelectTarget ? { onSelectTarget } : {})}
-                {...(onNavigatePage ? { onNavigatePage } : {})}
-              />
-            </div>
+            <Blocks
+              key={seg.key}
+              content={seg.content}
+              linkHeadings={linkHeadings}
+            />
           );
-        }
-        return (
-          <ReactMarkdown
-            key={seg.key}
-            remarkPlugins={[remarkGfm]}
-            rehypePlugins={[
-              [rehypeHighlight, { detect: true, ignoreMissing: true }],
-            ]}
-            urlTransform={(url) =>
-              /^(?:page:|#page:)[a-zA-Z0-9._-]+$/.test(url) ? url : url
-            }
-            components={components}
-          >
-            {seg.content}
-          </ReactMarkdown>
-        );
-      })}
-    </div>
+        })}
+      </div>
+    </OpenPage>
   );
 }

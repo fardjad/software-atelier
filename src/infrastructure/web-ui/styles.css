@@ -199,6 +199,40 @@ mark.at-comment-mark.at-comment-mark-active {
   outline: 1px solid var(--accent-bg);
 }
 
+/* The link of a heading is in the space before it, so that the text does not move. */
+.at-heading {
+  position: relative;
+}
+
+.at-heading-link {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1.25rem;
+  display: flex;
+  width: 1.25rem;
+  align-items: center;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+/* Nobody can point at something there. */
+@media (hover: none) {
+  .at-heading-link {
+    opacity: 0.5;
+  }
+}
+
+.at-heading-link:hover {
+  color: var(--accent-text);
+}
+
+.at-heading-link:focus-visible,
+.at-heading:hover > .at-heading-link {
+  opacity: 1;
+}
+
 /* Static read-only export mode: hide write, delete, and agent-signaling controls */
 html[data-readonly="true"] button[title*="Freeze UI and draw a rectangle"],
 html[data-readonly="true"] button[title="Select multiple items to delete"],

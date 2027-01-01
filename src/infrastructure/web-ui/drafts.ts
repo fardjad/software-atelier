@@ -77,12 +77,21 @@ export function useDraft<T>(
   return [latest.current.value, set];
 }
 
+let unsavedInputs = 0;
+
+/** Whether somebody typed something that would be lost now. */
+export const hasUnsavedInput = (): boolean => unsavedInputs > 0;
+
 /** Lets the browser ask before it leaves the page with input that cannot be kept as a draft. */
 export function useWarnBeforeLeaving(unsaved: boolean): void {
   useEffect(() => {
     if (!unsaved) return;
+    unsavedInputs++;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    return () => {
+      unsavedInputs--;
+      window.removeEventListener("beforeunload", warn);
+    };
   }, [unsaved]);
 }

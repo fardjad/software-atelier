@@ -127,6 +127,18 @@ An error before preparation finishes leaves the workspace files as they were. An
 
 Older processes write without checking for a prepared change. [Turn on crash recovery](../how-to/upgrade-a-workspace.md#turn-on-crash-recovery) from outside the controller so running work can finish and the old processes can stop before the new write path starts.
 
+### What the browser does with a change
+
+An open tab shows a change a moment after it was saved, whoever saved it. The page does not load again, and what you read or type stays where it is:
+
+- **Only the difference arrives.** The server tells each tab that something changed. The tab asks for the new state and says which one it has, and gets only what is different.
+- **Only the difference is drawn.** A changed paragraph, row, or badge is replaced in its place, and lights up for a moment. A diagram that did not change is not drawn again.
+- **New code takes over in place.** New styles replace the old ones, and a changed extension is drawn again without the rest. A new version of the UI prepares itself in the background, waits until you stop typing and close a dialog, and then takes the place of the old one. Your scroll position and your drafts stay.
+
+The page loads again only when you sign in or out, because nothing that the person before could see may stay on the screen, or if new code cannot take over.
+
+A link to a heading or a record leads exactly there, and stays there if a diagram above it is drawn later. Every heading has such a link, which appears when you point at it. It is made from the words of the heading, as on GitHub, so it breaks if somebody renames the heading, but not if somebody adds another one above.
+
 ### Operations
 
 An operation is a complete piece of work that an agent does with one call. Core has `apply-change-set`, which saves edits to several pages and records together. Playbooks and extensions add their own in the same way.

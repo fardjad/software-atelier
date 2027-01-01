@@ -71,12 +71,16 @@ export function shownPlaceOf(
     : null;
 }
 
-/** Marks the text that a comment quotes. False means that the text is not there. */
+/**
+ * Marks the text that a comment quotes, and returns how to undo that. Null means that the text is
+ * not there. React still owns the text that it drew, so that text stays where it is and only gets
+ * shorter. Undo the newest mark first.
+ */
 export function markQuote(
   place: Element,
   selection: TextSelectionMetadata,
   createMark: () => HTMLElement,
-): boolean {
+): (() => void) | null {
   const onlySaved =
     selection.savedAnchor === true &&
     Boolean(place.querySelector(SAVED_CONTENT));
@@ -93,19 +97,30 @@ export function markQuote(
     text += n.nodeValue ?? "";
   }
   const found = findQuote(text, selection);
-  if (!found) return false;
+  if (!found) return null;
 
+  const undo: (() => void)[] = [];
   // A quote can go through several elements, such as text with `code` in it.
   for (const { node, start } of nodes) {
     const from = Math.max(found.start - start, 0);
     const to = Math.min(found.end - start, node.length);
     if (from >= to || !node.data.slice(from, to).trim()) continue;
     if (node.parentElement?.closest(NO_MARK)) continue;
-    const part = from > 0 ? node.splitText(from) : node;
-    if (to - from < part.length) part.splitText(to - from);
+    const whole = node.data;
+    const before = whole.slice(0, from);
     const mark = createMark();
-    part.replaceWith(mark);
-    mark.append(part);
+    mark.textContent = whole.slice(from, to);
+    const rest = place.ownerDocument.createTextNode(whole.slice(to));
+    node.data = before;
+    node.after(mark, rest);
+    undo.push(() => {
+      mark.remove();
+      rest.remove();
+      // React can have put another text there.
+      if (node.data === before) node.data = whole;
+    });
   }
-  return true;
+  return () => {
+    for (const one of undo.reverse()) one();
+  };
 }

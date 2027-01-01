@@ -1,4 +1,5 @@
 import type { Signal } from "../../../model/index.ts";
+import type { ClientVersion } from "../../protocol/client-version.ts";
 
 export type LiveEvent =
   | {
@@ -13,11 +14,8 @@ export type LiveEvent =
   | { readonly type: "people-changed" }
   /** Somebody may do more or less than before. */
   | { readonly type: "access-changed" }
-  | {
-      readonly type: "hmr-reload";
-      readonly at: string;
-      readonly file?: string;
-    };
+  /** The browser gets other code or styles than before. */
+  | { readonly type: "client-changed"; readonly clientVersion: ClientVersion };
 
 export interface EventBus {
   publish(event: LiveEvent): void;

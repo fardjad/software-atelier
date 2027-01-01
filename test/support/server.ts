@@ -167,7 +167,7 @@ async function start(
     port: 0,
     selfDev: false,
     // Commands need no UI, so it is not built.
-    assetsDir: workspaceDir,
+    ...(login.clientDir ? {} : { assetsDir: workspaceDir }),
     login,
     ...more,
   });
@@ -193,6 +193,8 @@ export async function serverWithLogin(
     readonly timers?: Timers;
     /** With the files of the workspace on the disk. */
     readonly onDisk?: boolean;
+    /** Where a built UI is, for a real browser. */
+    readonly clientDir?: string;
   } = {},
 ) {
   const machine = await testMachine();
@@ -212,7 +214,7 @@ export async function serverWithLogin(
       ? {}
       : { ssoLastsMs: options.ssoLastsMs }),
     // Not the one in `dist/`, which is there only after a build.
-    clientDir: MACHINE.clientDir,
+    clientDir: options.clientDir ?? MACHINE.clientDir,
   };
   const signingKeys = { new: 0 };
   const { publicAddress, listenAddress } = options;
@@ -282,6 +284,7 @@ export async function serverWithLogin(
     machine,
     access,
     useCases,
+    events,
     url: web.server.url,
     keys: { admin, cli, client, controller },
     /** How often the server said that there is a new one, so that `serve` gives a link. */

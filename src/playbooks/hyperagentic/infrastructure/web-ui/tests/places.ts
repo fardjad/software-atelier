@@ -22,16 +22,17 @@ export type Place =
       readonly from: FileListPlace | undefined;
     };
 
-const partOf = (on: string, id: string) => `${on}-${encodeURIComponent(id)}`;
-
 export const OVERVIEW = "/views/tests";
 
+const addressOf = (anchor: string) =>
+  `${OVERVIEW}#${encodeURIComponent(anchor)}`;
+
 export const pathOf = ({ on, id }: FileListPlace): string =>
-  `${OVERVIEW}#${partOf(on, id)}`;
+  addressOf(`${on}-${id}`);
 
 /** Names the list as well, so that the way back is the same after a reload. */
-export const filePath = (file: string, from: FileListPlace): string =>
-  `${pathOf(from)}/${partOf("file", file)}`;
+export const filePath = (file: string, { on, id }: FileListPlace): string =>
+  addressOf(`${on}-${id}/file-${file}`);
 
 export function nameOf({ on, id }: FileListPlace): string {
   if (on === "layer") return `${LAYER_INFO[id].label} tests`;
@@ -47,18 +48,19 @@ function listOf(on: string, id: string): FileListPlace | undefined {
   return undefined;
 }
 
-export function placeOf(hash: string): Place {
-  let from: FileListPlace | undefined;
-  for (const part of hash.replace(/^#/, "").split("/")) {
-    const [, on = "", coded = ""] = /^([a-z]+)-(.+)$/.exec(part) ?? [];
-    let id: string;
-    try {
-      id = decodeURIComponent(coded);
-    } catch {
-      break;
-    }
-    if (on === "file") return { on, id, from };
-    from = listOf(on, id);
+/** The end of the address, as the app decodes it. It is also the id of the screen that it opens. */
+export function anchorHere(): string {
+  try {
+    return decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    return "";
   }
+}
+
+export function placeOf(anchor: string): Place {
+  const [, on = "", id = "", file] =
+    /^(?:(?!file-)([a-z]+)-(.+?))?(?:(?:^|\/)file-(.+))?$/.exec(anchor) ?? [];
+  const from = listOf(on, id);
+  if (file) return { on: "file", id: file, from };
   return from ?? { on: "overview" };
 }

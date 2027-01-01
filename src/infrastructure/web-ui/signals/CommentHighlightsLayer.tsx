@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Comment, CommentTarget } from "../../../model/index.ts";
 import { markQuote, shownPlaceOf } from "./comment-places.ts";
 
@@ -22,22 +22,9 @@ interface CommentHighlightsLayerProps {
   readonly onUnanchored: (commentIds: readonly string[]) => void;
 }
 
-function unwrapAllCommentMarks(container: Element): void {
-  const marks = container.querySelectorAll("mark[data-comment-id]");
-  for (const mark of marks) {
-    const parent = mark.parentNode;
-    if (!parent) continue;
-    while (mark.firstChild) {
-      parent.insertBefore(mark.firstChild, mark);
-    }
-    parent.removeChild(mark);
-    parent.normalize();
-  }
-}
-
-function createMarkFor(comment: Comment, isActive: boolean): HTMLElement {
+function createMarkFor(comment: Comment): HTMLElement {
   const mark = document.createElement("mark");
-  mark.className = `at-comment-mark${isActive ? " at-comment-mark-active" : ""}`;
+  mark.className = "at-comment-mark";
   mark.dataset.commentId = comment.id;
   mark.title = `Comment (${comment.status}): ${comment.body}`;
   return mark;
@@ -53,7 +40,7 @@ export function resolveTargetElement(target: CommentTarget): Element | null {
       const pageEl = document.getElementById(`page-${slug}`);
       if (pageEl) {
         const sections = Array.from(
-          pageEl.querySelectorAll<HTMLElement>(`[id^='${slug}-h-']`),
+          pageEl.querySelectorAll<HTMLElement>("[data-atelier-section]"),
         );
         const found = sections.find((s) => {
           const h = s.querySelector("h1, h2, h3, h4");
@@ -104,38 +91,70 @@ export function CommentHighlightsLayer({
   const focusedId = hoveredCommentId ?? activeCommentId;
 
   // 1. Decorate active text-selection comments directly inside <main> as clickable <mark> highlights
-  useEffect(() => {
+  useLayoutEffect(() => {
     void viewKey;
     const main = document.querySelector("main");
     if (!main) return;
 
-    const openTextComments = comments.filter(
-      (c) => c.status !== "resolved" && c.target.kind === "text-selection",
+    const missing = new Set(
+      comments.filter(
+        (c) => c.status !== "resolved" && c.target.kind === "text-selection",
+      ),
     );
+    let marked: {
+      readonly comment: Comment;
+      readonly marks: readonly (readonly [HTMLElement, string | null])[];
+      readonly undo: () => void;
+    }[] = [];
 
-    const markAll = () => {
-      unwrapAllCommentMarks(main);
+    const removeAll = () => {
+      for (const { comment, undo } of marked.reverse()) {
+        undo();
+        missing.add(comment);
+      }
+      marked = [];
+    };
+    /** Leaves the marks alone as long as the text around them stays. */
+    const update = () => {
+      const isIntact = marked.every(({ marks }) =>
+        marks.every(
+          ([mark, text]) => mark.isConnected && mark.textContent === text,
+        ),
+      );
+      if (!isIntact) removeAll();
       const lost: string[] = [];
-      for (const c of openTextComments) {
+      for (const c of missing) {
         const selection = c.target.textSelection;
         if (!selection) continue;
         const place = shownPlaceOf(c, main);
-        const isMarked = markQuote(place ?? main, selection, () =>
-          createMarkFor(c, c.id === focusedId),
-        );
-        // Without the page or record on the screen, nobody can say whether the text is still there.
-        if (place && !isMarked) lost.push(c.id);
+        const marks: HTMLElement[] = [];
+        const undo = markQuote(place ?? main, selection, () => {
+          const mark = createMarkFor(c);
+          marks.push(mark);
+          return mark;
+        });
+        if (undo) {
+          marked.push({
+            comment: c,
+            marks: marks.map((mark) => [mark, mark.textContent]),
+            undo,
+          });
+          missing.delete(c);
+        } else if (place) {
+          // Without the page or record on the screen, nobody can say whether the text is still there.
+          lost.push(c.id);
+        }
       }
       onUnanchoredRef.current(lost);
     };
-    markAll();
+    update();
 
     // Some parts of a page, such as diagrams, appear later.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const observer = new MutationObserver(() => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        markAll();
+        update();
         observer.takeRecords();
       }, 300);
     });
@@ -159,7 +178,20 @@ export function CommentHighlightsLayer({
       clearTimeout(timer);
       observer.disconnect();
       main.removeEventListener("click", handleClick);
-      unwrapAllCommentMarks(main);
+      removeAll();
+    };
+  }, [comments, viewKey]);
+
+  useLayoutEffect(() => {
+    void comments;
+    void viewKey;
+    if (!focusedId) return;
+    const marks = document.querySelectorAll(
+      `mark[data-comment-id="${CSS.escape(focusedId)}"]`,
+    );
+    for (const mark of marks) mark.classList.add("at-comment-mark-active");
+    return () => {
+      for (const mark of marks) mark.classList.remove("at-comment-mark-active");
     };
   }, [comments, focusedId, viewKey]);
 

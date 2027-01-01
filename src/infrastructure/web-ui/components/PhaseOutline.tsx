@@ -455,6 +455,14 @@ function OutlineRow({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: draggable outline tree row with click & context menu */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner buttons handle keyboard activation */}
       <div
+        // The app lights up the row of something that changed elsewhere.
+        data-atelier-outline={
+          pageSlug
+            ? `page:${pageSlug}`
+            : node.target?.kind === "sidebar-view"
+              ? `view:${node.target.viewId}`
+              : undefined
+        }
         draggable={isPage && canDrag}
         onDragStart={(e) => {
           if (!pageSlug) return;

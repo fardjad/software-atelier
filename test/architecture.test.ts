@@ -211,8 +211,10 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     }
     expect(importing.sort()).toEqual([
       "infrastructure/adapters/extensions/run-allowed-code.ts",
+      // A newer version of the code of Atelier itself, from the same server.
+      "infrastructure/web-ui/client-updates.ts",
       // The bundle that the server made from allowed code.
-      "infrastructure/web-ui/main.tsx",
+      "infrastructure/web-ui/extending/load-extensions.ts",
     ]);
   });
 

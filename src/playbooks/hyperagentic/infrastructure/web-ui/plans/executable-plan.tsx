@@ -137,7 +137,7 @@ export function ExecutablePlanBlock({
 
   if (!plan) {
     return (
-      <div id="section-plan" className="at-surface scroll-mt-20 border p-6">
+      <div id="section-plan" className="at-surface border p-6">
         <h3 className="text-sm font-semibold">Plan</h3>
         <p className="at-text-support mt-2 text-xs">
           There are no steps yet. Choose Write the plan from the pages, or ask
@@ -266,7 +266,7 @@ export function ExecutablePlanBlock({
   return (
     <div
       id="section-plan"
-      className="space-y-5 scroll-mt-20"
+      className="space-y-5"
       data-atelier-component="plan-execution-panel"
     >
       {/* Header + Progress + Archive Done + Execute Actionable */}
@@ -416,7 +416,7 @@ export function ExecutablePlanBlock({
 
       {/* Interactive Todo Checklist */}
       {plan.steps.length > 0 && (
-        <div id="plan-steps" className="at-surface scroll-mt-20 border p-6">
+        <div id="plan-steps" className="at-surface border p-6">
           <div>
             <h4 className="text-sm font-semibold">
               Steps ({doneSteps} of {totalSteps} done)
@@ -479,7 +479,7 @@ export function ExecutablePlanBlock({
                 <div
                   key={step.id}
                   id={stepAnchor(step.id)}
-                  className="at-border-subtle flex scroll-mt-20 items-start gap-3 py-3.5 first:pt-0 last:pb-0"
+                  className="at-border-subtle flex items-start gap-3 py-3.5 first:pt-0 last:pb-0"
                 >
                   <button
                     type="button"
@@ -762,7 +762,7 @@ export function ExecutablePlanBlock({
         <div
           id="plan-archive"
           data-atelier-component="plan-archive-panel"
-          className="at-surface scroll-mt-20 border p-5"
+          className="at-surface border p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
@@ -845,10 +845,7 @@ export function ExecutablePlanBlock({
 
       {/* Domain Invariants */}
       {plan.invariants.length > 0 && (
-        <div
-          id="plan-invariants"
-          className="at-surface scroll-mt-20 border p-6"
-        >
+        <div id="plan-invariants" className="at-surface border p-6">
           <h4 className="flex items-center gap-2 text-sm font-semibold">
             <ShieldCheck
               className="h-4 w-4"
@@ -879,7 +876,7 @@ export function ExecutablePlanBlock({
 
       {/* Verification Checks */}
       {plan.checks.length > 0 && (
-        <div id="plan-checks" className="at-surface scroll-mt-20 border p-6">
+        <div id="plan-checks" className="at-surface border p-6">
           <h4 className="flex items-center gap-2 text-sm font-semibold">
             <Terminal
               className="h-4 w-4"

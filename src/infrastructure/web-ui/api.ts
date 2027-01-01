@@ -28,10 +28,19 @@ import {
 } from "../../model/index.ts";
 import type { Entry } from "../protocol/agents.ts";
 import {
+  applyChange,
+  type Change,
+  HAS_VERSION,
+  IS_CHANGE,
+  keepSame,
+  VERSION,
+} from "../protocol/changes.ts";
+import {
   EXTENSIONS_PATH,
   type ExtensionsAnswer,
   type WaitingExtension,
 } from "../protocol/extensions.ts";
+import { currentAddress } from "./browser-address.ts";
 import { renameDrafts } from "./drafts.ts";
 import {
   getShownInitiative,
@@ -159,6 +168,32 @@ async function requestJson(url: string, init?: RequestInit): Promise<Response> {
   return res;
 }
 
+/** The last state of each address, as the server and this tab both know it. */
+const states = new Map<
+  string,
+  { readonly version: string; readonly state: unknown }
+>();
+
+/**
+ * Loads only what is different since the last time. What did not change is the same object as
+ * before, so if nothing did, neither does the result.
+ */
+async function requestState<T>(url: string): Promise<T> {
+  const last = states.get(url);
+  const answer = await requestJson(url, {
+    cache: "no-store",
+    ...(last ? { headers: { [HAS_VERSION]: last.version } } : {}),
+  });
+  const body: unknown = await answer.json();
+  const state =
+    last && answer.headers.has(IS_CHANGE)
+      ? applyChange(last.state, body as Change | null)
+      : keepSame(last?.state, body);
+  const version = answer.headers.get(VERSION);
+  if (version) states.set(url, { version, state });
+  return state as T;
+}
+
 async function showOpenInitiative(): Promise<void> {
   const { initiatives, openInitiativeId } = await fetchInitiatives();
   const open = initiatives.find((i) => i.id === openInitiativeId);
@@ -184,9 +219,9 @@ export async function fetchSnapshot(id?: string): Promise<ClientSnapshot> {
   }
   if (id) showNamedInitiative(id);
   else if (!getShownInitiative()) await showOpenInitiative();
-  const load = () => requestJson(initiativeUrl(), { cache: "no-store" });
+  const load = () => requestState<ClientSnapshot>(initiativeUrl());
   let requested = getShownInitiative();
-  const res = await load().catch(async (err: unknown) => {
+  const snapshot = await load().catch(async (err: unknown) => {
     // The one that this tab showed is not there any more, or it is on another branch.
     if (!(err instanceof InitiativeNotFound) || requested === id) throw err;
     if (getShownInitiative() === requested) {
@@ -196,7 +231,6 @@ export async function fetchSnapshot(id?: string): Promise<ClientSnapshot> {
     requested = getShownInitiative();
     return load();
   });
-  const snapshot = (await res.json()) as ClientSnapshot;
   const name = localNameOf(snapshot.initiative);
   // The user can have switched while this was loading.
   if (requested && requested !== name && getShownInitiative() === requested) {
@@ -205,6 +239,33 @@ export async function fetchSnapshot(id?: string): Promise<ClientSnapshot> {
     setShownInitiative(name);
   }
   return snapshot;
+}
+
+interface Preloaded {
+  readonly snapshot: ClientSnapshot;
+  readonly docs: DocsExplorerReport | null;
+}
+
+let preloaded: Preloaded | null = null;
+
+/** Loads what the first screen needs. If that fails, the app tries again and says why. */
+export async function preloadWorkspace(): Promise<void> {
+  try {
+    const [snapshot, docs] = await Promise.all([
+      fetchSnapshot(currentAddress()?.initiative),
+      fetchDocsExplorer().catch(() => null),
+    ]);
+    preloaded = { snapshot, docs };
+  } catch {
+    preloaded = null;
+  }
+}
+
+/** Only the first screen gets it. */
+export function takePreloaded(): Preloaded | null {
+  const first = preloaded;
+  preloaded = null;
+  return first;
 }
 
 /** Works without an initiative too. */
@@ -249,8 +310,7 @@ export async function fetchValidation(): Promise<ValidationReport> {
 export async function fetchDocsExplorer(): Promise<DocsExplorerReport> {
   const staticPayload = getStaticPayload();
   if (staticPayload?.docs) return staticPayload.docs;
-  const res = await requestJson("/api/docs", { cache: "no-store" });
-  return (await res.json()) as DocsExplorerReport;
+  return requestState<DocsExplorerReport>("/api/docs");
 }
 
 export async function searchInitiative(input: {
