@@ -12,7 +12,6 @@ import {
   type SidebarViewRenderProps,
   type SidebarViewSpec,
   scrollToAnchor,
-  subjectOf,
   WithAgentChoice,
 } from "../../../../../client.ts";
 import {
@@ -23,13 +22,11 @@ import {
   recordArtifactId,
 } from "../../../../../model/index.ts";
 import {
-  type Approval,
   checkNeededFor,
   correctionOrigin,
   type Decision,
   type DecisionCheck,
   decisionOrigin,
-  doubtAbout,
   groupByTopic,
   hasOpenTask,
   isOver,
@@ -38,67 +35,11 @@ import {
 } from "../../../model/decisions/index.ts";
 import { CollectionLinkStrip } from "../shared/collection-link-strip.tsx";
 import { PLAYBOOK } from "../shared/contributor.ts";
+import { DecisionApproval } from "./decision-approval.tsx";
 import { DecisionProblems } from "./decision-problems.tsx";
 import { RemovedWith } from "./removed-with.tsx";
 
 /** Says how a decision was approved, and whether Atelier could check that. */
-function DecisionApproval({
-  approval,
-  action = "approved",
-}: {
-  readonly approval: Approval;
-  readonly action?: "approved" | "replaced" | "no-work";
-}) {
-  const reported = doubtAbout(approval);
-  const what = {
-    approved: approval.kind === "button" ? "accepted this" : "approved this",
-    replaced: "replaced this",
-    "no-work": "decided against work",
-  }[action];
-  const who = subjectOf(approval.by);
-  const label = {
-    comment: `${who} ${what} in a comment`,
-    question: `${who} ${what} by answering a question`,
-    message: `${who} ${what} in a message`,
-    quote: `${who} ${what} in a message`,
-    button: `${who} ${what} in the browser`,
-  }[approval.kind];
-  return (
-    <div
-      data-atelier-component="decision-approval"
-      className="at-text-muted mt-2 border-l-2 pl-2 text-[11px]"
-      style={{
-        borderColor: reported ? "var(--warn-border)" : "var(--positive-text)",
-      }}
-    >
-      <span>
-        {label}
-        {approval.at ? ` on ${approval.at.slice(0, 10)}` : ""}
-        {approval.quote ? ": " : "."}
-      </span>
-      {approval.quote && <q>{approval.quote}</q>}
-      {approval.kind === "message" && approval.id && (
-        <InitiativeLink
-          className="ml-1 underline"
-          path={`/agents/tasks/${encodeURIComponent(approval.id.split(".")[0] ?? "")}`}
-        >
-          Show the message
-        </InitiativeLink>
-      )}
-      {reported && (
-        <span className="block" style={{ color: "var(--warn-text)" }}>
-          {reported}
-        </span>
-      )}
-      {approval.confirmedAt && approval.kind !== "button" && (
-        <span className="block" style={{ color: "var(--positive-text)" }}>
-          {subjectOf(approval.confirmedBy)} confirmed this on{" "}
-          {approval.confirmedAt.slice(0, 10)}.
-        </span>
-      )}
-    </div>
-  );
-}
 
 /** The pages that link to a decision. */
 function DecisionPages({

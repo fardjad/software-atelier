@@ -223,6 +223,36 @@ describe("the last step of a chain", () => {
     expect(await updates()).toEqual([]);
   });
 
+  test("gives the prompt of somebody who may not send work to nobody", async () => {
+    const writer = await web.invite("Mallory", {
+      lists: {
+        allow: [{ permission: "read" }, { permission: "write" }],
+        block: [],
+      },
+    });
+    const evil = { page: "faster", name: "size", goal: SIZE, prompt: "Mine" };
+    await web.json(
+      ...([writer, "PUT"] as const),
+      `${FIRST}/playbooks/hyperagentic/records/measures/size`,
+      { ...evil, agent: owl(), askedBy: [] },
+    );
+    await execute(web.keys.admin, "build");
+    await finish(await claim(), "done", "Built it");
+    const [update] = await updates();
+    expect(update?.sender?.map((s) => s.name)).toEqual(["Sam", "Mallory"]);
+    expect(update?.waitsForSenderSince).toBeString();
+    expect(await web.listen(web.keys.cli, { shared: true })).toBeNull();
+  });
+
+  test("finds an agent by its short name, as the button does", async () => {
+    await measure("size", { prompt: "Look", agent: "editor" });
+    await execute(web.keys.admin, "build");
+    await finish(await claim(), "done", "Built it");
+    expect((await updates()).map((t) => t.chosenAgent)).toEqual([
+      "hyperagentic.editor",
+    ]);
+  });
+
   test("starts none if somebody marks it done by hand", async () => {
     await save("plan", "default", {
       title: "Plan",

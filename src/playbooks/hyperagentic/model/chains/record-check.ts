@@ -14,6 +14,7 @@ export function checkChain(ctx: RecordSaveContext): RecordSaveContext["data"] {
   }
   const {
     needsImpactBy: _claimed,
+    cameBackAt: _when,
     noNewSteps,
     ...rest
   } = data as unknown as Omit<Chain, "noNewSteps"> & {
@@ -25,6 +26,7 @@ export function checkChain(ctx: RecordSaveContext): RecordSaveContext["data"] {
   return {
     ...rest,
     ...(rest.needsImpact !== undefined && by ? { needsImpactBy: by } : {}),
+    ...(before?.cameBackAt ? { cameBackAt: before.cameBackAt } : {}),
     ...(noNewSteps
       ? { noNewSteps: noNewStepsOf(noNewSteps, before, ctx) }
       : {}),

@@ -151,7 +151,11 @@ test("every command that printed JSON prints all of it with --format json", asyn
     "page patch",
     ...["extra", "--find", "b", "--replace", "c"],
   );
-  await keys("effects keptPages ok pages preview", "page delete", "extra");
+  await keys(
+    "effects keptPages ok pages preview revision",
+    "page delete",
+    "extra",
+  );
   await keys("ok createdSlugs", "page scaffold");
   await keys("driftedCount upToDateCount drifted", "drift");
   expect((await json("drift", "--all")).nodes).not.toBeEmpty();

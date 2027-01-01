@@ -59,6 +59,59 @@ export const iterationToLeave = (
 ): Iteration | undefined =>
   [...iterations].sort(byTime).findLast((it) => hasLeftWith(it, slug));
 
+/** The iteration that a page left with after this one. If there is none, it is still in its phase. */
+const leftAfter = (
+  slug: string,
+  iteration: Iteration,
+  sorted: readonly Iteration[],
+): Iteration | undefined =>
+  sorted
+    .slice(sorted.indexOf(iteration) + 1)
+    .find((it) => hasLeftWith(it, slug));
+
+/**
+ * What the iterations keep of pages that were deleted. The newest copy of such a page is the only
+ * one now, so it counts as the page. A new page with the same slug gets none of its links.
+ */
+export function withoutDeleted(
+  iterations: readonly Iteration[],
+  slugs: readonly string[],
+): readonly Iteration[] {
+  const sorted = [...iterations].sort(byTime);
+  const isCopyOf = (it: Iteration, slug: string) =>
+    pageIn(it, slug)?.copy === true;
+  const newest = new Map(
+    slugs.flatMap((slug) => {
+      const last = sorted.findLast((it) => pageIn(it, slug));
+      return last && isCopyOf(last, slug) ? [[slug, last.id] as const] : [];
+    }),
+  );
+  const next = sorted.map((it): Iteration => {
+    if (![...newest.values()].includes(it.id)) return it;
+    return {
+      ...it,
+      pagesByPhase: Object.fromEntries(
+        Object.entries(it.pagesByPhase).map(([phase, pages]) => [
+          phase,
+          pages.map((page) => {
+            if (newest.get(page.slug) !== it.id) return page;
+            const { copy: _, ...own } = page;
+            return own;
+          }),
+        ]),
+      ),
+    };
+  });
+  return next.map((it) => {
+    const { links = [], ...rest } = it;
+    const left = links.filter(
+      (l) => !slugs.includes(l.page) || leftAfter(l.page, it, next),
+    );
+    if (left.length === links.length) return it;
+    return { ...rest, ...(left.length > 0 ? { links: left } : {}) };
+  });
+}
+
 const slugOf = (dependency: string): string => dependency.replace(/^page:/, "");
 
 /** The groups and single pages of an iteration to bring back for these slugs, or all of them. */
@@ -197,24 +250,21 @@ export function checkUnarchiveChoice(
       const origin = iterations[from];
       if (!origin) continue;
       const isCopy = !hasLeftWith(origin, slug);
+      // A page that stayed here can have left later, with another group. That text is newer.
+      const source = isCopy ? leftAfter(slug, origin, iterations) : origin;
       if (live.has(slug)) {
-        if (isCopy) continue;
+        if (!source) continue;
         throw new Error(
           `The page "${slug}" cannot come back, because another page has the same slug now. Delete or archive that one first. ${NOTHING}`,
         );
       }
-      // A page that stayed here can have left later, with another group. That text is newer.
-      const source = isCopy
-        ? (iterations.slice(from + 1).find((it) => hasLeftWith(it, slug)) ??
-          origin)
-        : origin;
       const other = sources.get(slug);
-      if (other && other !== source) {
+      if (other && source && other !== source) {
         throw new Error(
           `Iterations #${other.number} and #${source.number} both have a page "${slug}", so only one of them can come back. ${NOTHING}`,
         );
       }
-      sources.set(slug, source);
+      sources.set(slug, source ?? other ?? origin);
     }
   }
 
@@ -306,16 +356,28 @@ function linkPages(
   }
   const all = () => before.flatMap((it) => after.get(it.id) ?? []);
 
-  const placeOf = (slug: string) =>
+  /** Where a page that did not come back is, if a page of this iteration or an earlier one means it. */
+  const placeOf = (slug: string, from: Iteration, isWithin: boolean) => {
+    const it =
+      isWithin && hasLeftWith(from, slug)
+        ? from
+        : leftAfter(slug, from, before);
+    return it && sources.get(slug) !== it ? after.get(it.id) : undefined;
+  };
+  const anyPlaceOf = (slug: string) =>
     all().findLast((it) => hasLeftWith(it, slug));
-  for (const slug of sources.keys()) {
+  for (const [slug, source] of sources) {
     const page = pages.get(slug);
     if (!page) continue;
     const named = [...(page.dependsOn ?? []).map(slugOf), page.parentSlug];
     const places = new Map<Iteration, Set<string>>();
     for (const name of named) {
-      const place = name && !pages.has(name) ? placeOf(name) : undefined;
-      if (!name || !place) continue;
+      if (!name) continue;
+      // Another page can have the slug by now.
+      const place =
+        placeOf(name, source, true) ??
+        (pages.has(name) ? undefined : anyPlaceOf(name));
+      if (!place) continue;
       places.set(place, (places.get(place) ?? new Set()).add(name));
     }
     if (places.size === 0) continue;
@@ -340,18 +402,16 @@ function linkPages(
     const current = after.get(source.id);
     if (!current?.links) continue;
     for (const links of current.links.filter((l) => namesOneOf(l, back))) {
-      const page = pages.get(links.page);
+      const place = placeOf(links.page, source, false);
+      const page = place ? undefined : pages.get(links.page);
+      if (place) after.set(place.id, withLinksIn(place, links, back));
       if (page) pages.set(links.page, withLinks(page, links, back));
-      const place = page ? undefined : placeOf(links.page);
-      if (place) {
-        after.set(place.id, withLinksIn(place, links, back));
-      }
     }
     const latest = after.get(source.id) ?? current;
     const waiting = new Set(
       listIterationPages(latest)
-        .map((p) => p.slug)
-        .filter((slug) => !pages.has(slug)),
+        .filter((p) => !p.copy || !pages.has(p.slug))
+        .map((p) => p.slug),
     );
     const { links = [], ...rest } = latest;
     const kept = links.filter((l) => namesOneOf(l, waiting));

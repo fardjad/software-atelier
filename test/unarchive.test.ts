@@ -9,6 +9,7 @@ import {
   planPageIn,
 } from "../src/playbooks/hyperagentic/model/chains/index.ts";
 import { measuredOnce, open, setup, shape, step } from "./support/chains.ts";
+import { moveTime } from "./support/clock.ts";
 
 type Setup = Awaited<ReturnType<typeof setup>>;
 
@@ -63,7 +64,8 @@ async function content(all: Setup) {
   const data = Object.entries(others).map(([name, list]) => [
     name,
     list
-      .map((r) => ({ ...r.data, updatedAt: "" }))
+      // Both times only say when the chain came back.
+      .map(({ data }) => ({ ...data, updatedAt: "", cameBackAt: "" }))
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
   ]);
   return {
@@ -168,6 +170,31 @@ describe("a chain that comes back", () => {
     expect(await gapsOf(all, "a")).toEqual(["no-step"]);
     // No plan was for it, so nothing is left.
     expect(await iterationsOf(all)).toEqual([]);
+  });
+
+  test("is archived and taken back only for what the user said about it since then", async () => {
+    const all = await setup();
+    const say = async (body: string) => {
+      const { id } = await all.useCases.comments.addComment({
+        ...{ phase: "discover", author: "human", body },
+        target: { kind: "page", id: "b", label: "B" },
+      });
+      return { kind: "comment", id };
+    };
+    const archive = (basis: object) =>
+      all.useCases.archive.archive({
+        ...{ pages: ["a"], reasons: { a: "We drop it" }, basis },
+      });
+    const unarchive = (basis: object) =>
+      all.useCases.unarchive.unarchive({ pages: ["a"], basis });
+    const drop = await say("Drop it");
+    await archive(drop);
+    await expect(unarchive(drop)).rejects.toThrow("about something earlier");
+    moveTime(1000);
+    await unarchive(await say("We need it after all"));
+    await expect(archive(drop)).rejects.toThrow("about something earlier");
+    moveTime(1000);
+    await archive(await say("No, drop it"));
   });
 
   test("makes nothing that stayed drifted, such as a newer plan", async () => {
@@ -433,7 +460,7 @@ test("links come back with the page that they lead to, also in another iteration
   await all.page("detail", "discuss", "note", ["b", "about-a"]);
   await all.settle();
   await drop(all, "a");
-  await archive(all, "detail").catch(() => drop(all, "b"));
+  await drop(all, "b");
   const links = async () => (await pageOf(all, "detail"))?.dependsOn;
 
   await bringBack(all, "b");
@@ -552,4 +579,57 @@ test("a page keeps who wrote it, and when", async () => {
   await drop(all, "a");
   await bringBack(all, "a");
   expect(await pageOf(all, "a")).toEqual(before);
+});
+
+test("what was drifted because of a page still is, whatever else was archived or edited meanwhile", async () => {
+  const all = await setup();
+  await all.page("detail", "model", "note", ["a", "record:plan:default"]);
+  await all.plan([step("s", ["b"])]);
+  await all.settle();
+  await all.page("a", "discover", "problem-brief", [], { body: "Changed" });
+  const reasons = async () =>
+    (await snapshotOf(all)).drift.nodes
+      .find((n) => n.id === "page:detail")
+      ?.driftReasons.map((r) => r.upstreamId);
+  expect(await reasons()).toEqual(["page:a"]);
+  for (const page of ["a", "b"]) {
+    moveTime(1000);
+    await drop(all, page);
+  }
+  moveTime(1000);
+  await all.useCases.savePage.upsertPage({
+    ...{ slug: "detail", phase: "model", title: "Better title" },
+  });
+  await bringBack(all, "a");
+  expect(await reasons()).toEqual(["page:a"]);
+});
+
+test("archiving one chain changes nothing about the results of another", async () => {
+  const all = await setup();
+  await all.page("faster", "impact", "impact", ["b"]);
+  const goal = { kind: "text", text: "It feels fast" };
+  await all.useCases.saveRecord.upsertRecord(
+    "measures",
+    { page: "faster", name: "Speed", goal },
+    "speed",
+  );
+  await all.plan([step("s", ["a"]), step("t", ["b"])]);
+  moveTime(1000);
+  await all.useCases.runOperation.runOperation("record-result", {
+    ...{ measure: "speed", value: "Quick", met: true },
+  });
+  await all.settle();
+  moveTime(1000);
+  await drop(all, "a");
+  expect(await gapsOf(all, "b")).toEqual([]);
+});
+
+test("a step that became other work does not count as done for the chain that it left", async () => {
+  const all = await setup();
+  await all.plan([step("s", ["a", "b"], open)]);
+  await all.settle();
+  await drop(all, "a");
+  await all.plan([step("s", ["b"], { title: "Something else" })]);
+  await bringBack(all, "a");
+  expect(await gapsOf(all, "a")).not.toEqual([]);
 });

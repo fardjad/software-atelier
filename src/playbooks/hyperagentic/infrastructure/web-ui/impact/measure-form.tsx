@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef } from "react";
 import {
   AgentChoice,
   type ClientSnapshot,
+  ErrorText,
   upsertRecord,
   useDraft,
 } from "../../../../../client.ts";
@@ -12,7 +13,7 @@ import {
   type Measure,
 } from "../../../model/impact/index.ts";
 import { PLAYBOOK } from "../shared/contributor.ts";
-import { ActionError, useAction } from "../shared/use-action.tsx";
+import { useAction } from "../shared/use-action.tsx";
 import { Choice, Field, FormButtons, INPUT } from "./fields.tsx";
 
 /** What somebody typed. */
@@ -75,12 +76,13 @@ export function MeasureForm({
   readonly onSaved: () => void;
   readonly onClose: () => void;
 }) {
-  const [draft, setDraft] = useDraft<Typed | null>(
+  const [draft, setDraft] = useDraft<Partial<Typed> | null>(
     `measure-${measure?.id ?? `new-${page}`}`,
     null,
   );
-  const typed = draft ?? typedFrom(measure);
-  const set = (change: Partial<Typed>) => setDraft({ ...typed, ...change });
+  // Only what somebody typed is a draft. The rest is as it is now, also if an agent changed it.
+  const typed = { ...typedFrom(measure), ...draft };
+  const set = (change: Partial<Typed>) => setDraft({ ...draft, ...change });
   const { busy, error, run } = useAction(onSaved);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
@@ -217,7 +219,7 @@ export function MeasureForm({
           />
         )}
       </Field>
-      <ActionError error={error} />
+      <ErrorText error={error} />
       <FormButtons
         save={measure ? "Save the measure" : "Add the measure"}
         busy={busy}

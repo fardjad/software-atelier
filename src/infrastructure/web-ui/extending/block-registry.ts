@@ -124,6 +124,8 @@ export interface PlaybookViewsSpec extends PlaybookScreens {
     readonly unarchive: (slug: string) => (() => void) | null;
   }) => ReactNode;
   /** What an iteration saved for one of its pages. It appears below the text of the page. */
+  /** Where somebody decided to archive what was not ready: the `basis` that your `onArchive` returned. */
+  readonly archiveBasis?: (props: { readonly basis: unknown }) => ReactNode;
   readonly iterationPageExtras?: (props: {
     readonly iteration: Iteration;
     readonly page: IterationPage;

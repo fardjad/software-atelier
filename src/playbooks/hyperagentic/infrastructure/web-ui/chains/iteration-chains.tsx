@@ -17,6 +17,7 @@ import {
 } from "../../../model/chains/index.ts";
 import type { Decision } from "../../../model/decisions/index.ts";
 import { resultText } from "../../../model/impact/index.ts";
+import { ArchiveBasis } from "../decisions/decision-approval.tsx";
 
 type IterationProps = Parameters<
   NonNullable<PlaybookViewsSpec["iterationExtras"]>
@@ -60,7 +61,7 @@ function Part({
   );
 }
 
-/** What happened to a decision after the iteration was closed. */
+/** What happened to a decision since its iteration. */
 function laterOf(
   id: string,
   { decisions = [] }: CollectionRecordsMap,
@@ -111,6 +112,7 @@ function ChainCard({
       {reason && (
         <div style={{ color: "var(--warn-text)" }}>
           <ArchivedBecause reason={reason} />
+          <ArchiveBasis basis={reason.basis} />
         </div>
       )}
       <dl className="space-y-2">

@@ -17,6 +17,7 @@ import { IterationChains, savedRecordsOf } from "./chains/iteration-chains.tsx";
 import { iterationPhaseExtras } from "./chains/iteration-phase-extras.tsx";
 import { StartPage } from "./chains/StartPage.tsx";
 import { SourcesBlock, sourcesView } from "./chains/sources-view.tsx";
+import { ArchiveBasis } from "./decisions/decision-approval.tsx";
 import { DecisionsBlock, decisionsView } from "./decisions/decisions-view.tsx";
 import {
   PhaseQuestionsBlock,
@@ -66,6 +67,7 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
     iterationExtras: IterationChains,
     iterationRecords: savedRecordsOf,
     iterationPhaseExtras,
+    archiveBasis: ArchiveBasis,
     iterationPageExtras,
     unarchiveNote,
     // The plan of a page that came back is over.

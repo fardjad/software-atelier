@@ -1,7 +1,7 @@
 import { isReview } from "./plan-review.ts";
 import type { PlanStep } from "./schemas.ts";
 
-/** What the chains of closed iterations say about a plan. */
+/** What the chains in iterations say about a plan. */
 export interface ArchivedPlanWork {
   hasStep(id: string): boolean;
   carriedOut(page: string, step: string): boolean;

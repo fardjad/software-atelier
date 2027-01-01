@@ -56,6 +56,20 @@ function Result({ result }: { readonly result: MeasureResult }) {
   );
 }
 
+/** Shows if somebody changed the goal after the result. */
+function EarlierGoal({
+  result,
+  goal,
+}: {
+  readonly result: MeasureResult;
+  readonly goal: string;
+}) {
+  const then = goalText(result.goal);
+  return then === goal ? null : (
+    <p className="at-text-muted text-xs">The goal was then: {then}</p>
+  );
+}
+
 function Results({
   title,
   results,
@@ -81,9 +95,8 @@ function Results({
             <Result result={result} />
             <p className="at-text-muted">
               {isMet(result.goal, result) ? "Met" : "Not met"}
-              {goalText(result.goal) !== goal &&
-                `. The goal was: ${goalText(result.goal)}`}
             </p>
+            <EarlierGoal result={result} goal={goal} />
           </li>
         ))}
       </ol>
@@ -120,7 +133,12 @@ export function MeasureFacts({
         </span>
       </div>
       <p className="at-text-support text-xs">Goal: {goal}</p>
-      {result && <Result result={result} />}
+      {result && (
+        <>
+          <Result result={result} />
+          <EarlierGoal result={result} goal={goal} />
+        </>
+      )}
       {lastTry && (
         <p
           className="flex items-start gap-1.5 text-xs"

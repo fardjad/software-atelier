@@ -50,6 +50,8 @@ export const measureSchema = z.object({
   prompt: z.string().optional(),
   /** Who measures it. Missing if Atelier chooses. */
   agent: z.string().min(1).optional(),
+  /** Who wrote the prompt and chose the agent. Only Atelier sets it. */
+  askedBy: z.array(z.custom<ActorRef>()).optional(),
   /** A day such as `2027-01-15`, for what needs time. No result from before it counts. */
   notBefore: z.iso.date().optional(),
   results: z.array(resultSchema).default([]),

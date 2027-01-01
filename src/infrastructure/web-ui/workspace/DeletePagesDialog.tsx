@@ -7,9 +7,7 @@ import {
 } from "../../../model/index.ts";
 import { deletePages, previewDeletePages } from "../api.ts";
 import { Dialog } from "../components/Dialog.tsx";
-
-const messageOf = (err: unknown): string =>
-  err instanceof Error ? err.message : String(err);
+import { ErrorText, messageOf } from "../components/ErrorText.tsx";
 
 type Outcome = DeletedPages["effects"][number]["outcome"];
 
@@ -59,19 +57,22 @@ export function DeletePagesDialog({
   readonly phases?: readonly string[];
   readonly candidates: IterationCandidates;
   readonly mayTakeDecisionBack: boolean;
-  /** Opens the dialog for archiving, with the main page of what somebody wanted to delete. */
-  readonly onArchive?: ((page?: string) => void) | undefined;
+  /** Opens the dialog for archiving, with the main pages of what somebody wanted to delete. */
+  readonly onArchive?: ((pages: readonly string[]) => void) | undefined;
   readonly onCancel: () => void;
-  readonly onDone: (deleted: DeletedPages) => void;
+  /** If it fails, somebody can try again, and nothing is deleted twice. */
+  readonly onDone: (deleted: DeletedPages) => Promise<void>;
 }) {
   const [withGroups, setWithGroups] = useState(false);
   const [preview, setPreview] = useState<DeletedPages | null>(null);
+  const [deleted, setDeleted] = useState<DeletedPages | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a failed attempt asks again.
   useEffect(() => {
     let isOpen = true;
     setPreview(null);
-    setError(null);
     previewDeletePages({ pages, withGroups }).then(
       (found) => isOpen && setPreview(found),
       (err: unknown) => isOpen && setError(messageOf(err)),
@@ -79,16 +80,24 @@ export function DeletePagesDialog({
     return () => {
       isOpen = false;
     };
-  }, [pages, withGroups]);
+  }, [pages, withGroups, attempt]);
 
   const confirm = async () => {
     setBusy(true);
     setError(null);
+    let result = deleted;
     try {
-      onDone(await deletePages({ pages, withGroups }));
+      result ??= await deletePages({
+        ...{ pages, withGroups },
+        ...(preview ? { ifRevision: preview.revision } : {}),
+      });
+      setDeleted(result);
+      await onDone(result);
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
+      // Something can have changed, and nobody deletes what they did not see.
+      if (!result) setAttempt((n) => n + 1);
     }
   };
 
@@ -107,6 +116,7 @@ export function DeletePagesDialog({
     <Dialog
       title={count === 1 ? "Delete this page?" : `Delete ${count} pages?`}
       onClose={onCancel}
+      busy={busy}
       component="delete-pages-dialog"
     >
       <p className="at-text-support text-xs">
@@ -119,7 +129,10 @@ export function DeletePagesDialog({
             type="checkbox"
             checked={withGroups}
             disabled={busy}
-            onChange={(e) => setWithGroups(e.target.checked)}
+            onChange={(e) => {
+              setError(null);
+              setWithGroups(e.target.checked);
+            }}
             className="mt-0.5"
           />
           Also delete the other pages that belong together with{" "}
@@ -163,32 +176,22 @@ export function DeletePagesDialog({
           </p>
         )}
       </div>
-      {error && (
-        <p
-          role="alert"
-          className="whitespace-pre-line text-xs"
-          style={{ color: "var(--danger-text)" }}
-        >
-          {error}
-        </p>
-      )}
+      <ErrorText error={error} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
+          disabled={busy}
           onClick={onCancel}
-          className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
+          className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
         >
           Cancel
         </button>
         {onArchive && archivable.length > 0 && (
           <button
             type="button"
-            onClick={() =>
-              onArchive(
-                archivable.length === 1 ? archivable[0]?.page.slug : undefined,
-              )
-            }
-            className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
+            disabled={busy}
+            onClick={() => onArchive(archivable.map((a) => a.page.slug))}
+            className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
           >
             Archive instead
           </button>

@@ -137,7 +137,7 @@ export function withoutArchivedSteps(
 }
 
 /** What a finished step was about. If it differs, the step is other work. */
-const workOf = ({
+export const workOf = ({
   title,
   description = "",
   role = "",
@@ -162,7 +162,12 @@ function checkNewStepIds(
   }
 }
 
-const KEPT_FIELDS = ["status", "inIteration", "planInIteration"] as const;
+const KEPT_FIELDS = [
+  "status",
+  "completedAt",
+  "inIteration",
+  "planInIteration",
+] as const;
 
 /**
  * Keeps the finished steps that a new plan leaves out, if a page or a step still needs them. An
@@ -173,13 +178,22 @@ export function checkPlan(
   archive: ArchivedPlanWork,
 ): Readonly<Record<string, unknown>> {
   checkNewStepIds(data as unknown as ExecutablePlan, previous, archive);
-  if (!previous) return data;
+  const now = new Date().toISOString();
+  /** Otherwise, nobody knows which results are from before the work. */
+  const withTime = (step: PlanStep): PlanStep =>
+    step.status === "done" && !step.completedAt
+      ? { ...step, completedAt: now }
+      : step;
+  if (!previous) {
+    const { steps } = data as unknown as ExecutablePlan;
+    return { ...data, steps: steps.map(withTime) };
+  }
   const stored = previous.data as unknown as ExecutablePlan;
   const finished = new Map(finishedStepsOf(stored).map((s) => [s.id, s]));
 
   const checkStep = (step: PlanStep, sent: unknown, isArchived: boolean) => {
     const old = finished.get(step.id);
-    if (!old) return step;
+    if (!old) return withTime(step);
     const missing = old.carriesOut?.find(
       (page) =>
         !step.carriesOut?.includes(page) &&

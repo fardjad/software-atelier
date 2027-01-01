@@ -1,8 +1,8 @@
 import { type FormEvent, useEffect, useRef } from "react";
-import { useDraft } from "../../../../../client.ts";
+import { ErrorText, useDraft } from "../../../../../client.ts";
 import { goalText, type Measure } from "../../../model/impact/index.ts";
 import { runOperation } from "../shared/run-operation.ts";
-import { ActionError, useAction } from "../shared/use-action.tsx";
+import { useAction } from "../shared/use-action.tsx";
 import { Choice, Field, FormButtons, INPUT } from "./fields.tsx";
 
 const EMPTY: {
@@ -96,7 +96,7 @@ export function ResultForm({
           />
         )}
       </Field>
-      <ActionError error={error} />
+      <ErrorText error={error} />
       <FormButtons save="Save the result" busy={busy} onCancel={close} />
     </form>
   );

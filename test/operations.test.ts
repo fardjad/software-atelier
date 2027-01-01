@@ -545,7 +545,7 @@ test("validation warns about an accepted decision without a page", async () => {
   expect(await warned()).toEqual([]);
 });
 
-test("a decision that belongs to a closed iteration needs no page", async () => {
+test("a decision that belongs to an iteration needs no page", async () => {
   const [bundle] = EMBEDDED_PLAYBOOK_BUNDLES;
   const validate = bundle?.validators ?? [];
   const decision = {

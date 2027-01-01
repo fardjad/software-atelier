@@ -211,7 +211,7 @@ describe("a discussion of two chains", () => {
     await useCases.deletePages.deletePages({ pages: ["both"] });
     const [it] = await useCases.readContent.listIterations();
     if (!it) throw new Error("No iteration");
-    const copy = listIterationPages(it).find((p) => p.copy);
+    const copy = listIterationPages(it).find((p) => p.slug === "both");
     expect(copy?.body).toContain("First text");
     const { diagrams, questions } = artifactsOf(it);
     expect(diagrams?.map((d) => [d.id, d.title])).toEqual([

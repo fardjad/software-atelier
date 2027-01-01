@@ -343,9 +343,9 @@ export function IterationsView({
     });
   };
 
-  const displayedIterations = selectedIterationId
-    ? sorted.filter((i) => i.id === selectedIterationId)
-    : sorted;
+  // One is gone if everything in it came back. Then a link to it shows all others.
+  const selected = sorted.filter((i) => i.id === selectedIterationId);
+  const displayedIterations = selected.length > 0 ? selected : sorted;
 
   return (
     <div

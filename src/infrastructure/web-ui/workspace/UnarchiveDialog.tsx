@@ -4,9 +4,7 @@ import type { UnarchivePreview } from "../../../application/workspace/index.ts";
 import type { Iteration, ReturningGroup } from "../../../model/index.ts";
 import { previewUnarchive, type ToUnarchive, unarchivePages } from "../api.ts";
 import { Dialog } from "../components/Dialog.tsx";
-
-const messageOf = (err: unknown): string =>
-  err instanceof Error ? err.message : String(err);
+import { ErrorText, messageOf } from "../components/ErrorText.tsx";
 
 /** Says what comes back and what does not, and why if nothing can, before it changes anything. */
 export function UnarchiveDialog({
@@ -61,7 +59,12 @@ export function UnarchiveDialog({
   const titleOf = (slug: string) =>
     pages.find((p) => p.slug === slug)?.title ?? slug;
   return (
-    <Dialog title="Unarchive" onClose={onCancel} component="unarchive-dialog">
+    <Dialog
+      title="Unarchive"
+      onClose={onCancel}
+      busy={busy}
+      component="unarchive-dialog"
+    >
       <div className="space-y-3 text-xs" aria-live="polite">
         {!preview && !error && (
           <p className="at-text-muted">Looking at what comes back…</p>
@@ -107,20 +110,13 @@ export function UnarchiveDialog({
           </>
         )}
       </div>
-      {error && (
-        <p
-          role="alert"
-          className="whitespace-pre-line text-xs"
-          style={{ color: "var(--danger-text)" }}
-        >
-          {error}
-        </p>
-      )}
+      <ErrorText error={error} />
       <div className="flex items-center justify-end gap-2">
         <button
           type="button"
+          disabled={busy}
           onClick={onCancel}
-          className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
+          className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
         >
           Cancel
         </button>

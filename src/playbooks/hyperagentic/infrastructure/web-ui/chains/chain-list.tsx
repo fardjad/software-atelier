@@ -4,6 +4,7 @@ import { type ReactNode, useId } from "react";
 import {
   type ClientSnapshot,
   contributorUrl,
+  ErrorText,
   InitiativeLink,
   mayDo,
   type SidebarViewRenderProps,
@@ -35,7 +36,7 @@ import {
 } from "../../../model/chains/index.ts";
 import { EarlierPlanLinks } from "../plans/archived-plan.tsx";
 import { PLAYBOOK } from "../shared/contributor.ts";
-import { ActionError, useAction } from "../shared/use-action.tsx";
+import { useAction } from "../shared/use-action.tsx";
 
 const STATE_ICONS = {
   done: Check,
@@ -395,7 +396,7 @@ function ChainRow({
             Archive anyway
           </button>
         )}
-        <ActionError error={error} />
+        <ErrorText error={error} />
       </td>
     </tr>
   );

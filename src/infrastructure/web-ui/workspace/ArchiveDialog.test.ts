@@ -59,13 +59,13 @@ test("selects what is settled, says which page stays, and what is missing elsewh
 });
 
 test("asks why somebody archives a group that is not ready", () => {
-  const html = show(grouped, { page: "b" });
+  const html = show(grouped, { pages: ["b"] });
   expect(html.split("Why do you archive it anyway?")).toHaveLength(2);
   expect(html).toContain('required=""');
 });
 
 test("somebody who may not decide cannot select what needs a reason", () => {
-  const html = show(grouped, { page: "b", mayGiveReason: false });
+  const html = show(grouped, { pages: ["b"], mayGiveReason: false });
   expect(html).not.toContain("Why do you archive it anyway?");
   expect(html).toContain("Only somebody with the permission to decide");
   expect(html).toContain("Archive 0 pages");

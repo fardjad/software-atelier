@@ -12,7 +12,7 @@ test("many questions during a run lead to one more run, which also starts after 
   const later = [ask(), ask(), ask()];
   expect(runs).toHaveLength(1);
   runs[0]?.reject(new Error("The server is away."));
-  expect(first).rejects.toThrow("The server is away.");
+  await expect(first).rejects.toThrow("The server is away.");
   await Bun.sleep(0);
   expect(runs).toHaveLength(2);
   runs[1]?.resolve();

@@ -23,7 +23,8 @@ export const MEASURES_COLLECTION: CollectionSpec = {
   idFrom: "name",
   validate: (data) => measureSchema.parse(data),
   // A result changes nothing that somebody wrote.
-  contentOf: ({ results: _, lastTry: _try, ...written }) => written,
+  contentOf: ({ results: _, lastTry: _try, askedBy: _by, ...written }) =>
+    written,
   summarize: (raw, id) => {
     const measure = measureSchema.safeParse({ ...raw, id }).data;
     return {
@@ -94,6 +95,18 @@ export function withResultsOf(measure: Measure, copy: Measure): Measure {
   return { ...measure, results };
 }
 
+/** Whoever chooses another agent for a prompt asks it too, next to whoever wrote the prompt. */
+function whoAsks(
+  { prompt = "", agent }: Measure,
+  before: Measure | undefined,
+  actor: RecordSaveContext["actor"],
+): NonNullable<Measure["askedBy"]> {
+  const own = actor ? [actor] : [];
+  if (prompt !== (before?.prompt ?? "")) return own;
+  const known = before?.askedBy ?? [];
+  return agent === before?.agent ? known : [...known, ...own];
+}
+
 /** Results are only added. Atelier says when, by whom, and for which goal. */
 export function checkMeasure(
   { input, data, previous, pages, actor }: RecordSaveContext,
@@ -131,10 +144,12 @@ export function checkMeasure(
       ...(actor ? { by: actor } : {}),
     };
   });
-  const { lastTry, ...rest } = measure;
+  const { lastTry, askedBy: _claimed, ...rest } = measure;
+  const askedBy = whoAsks(measure, before, actor);
   const failed = input.lastTry === undefined ? before?.lastTry : lastTry;
   return {
     ...rest,
+    ...(askedBy.length > 0 ? { askedBy } : {}),
     results: [...old, ...added],
     ...(failed && added.length === 0 ? { lastTry: failed } : {}),
   };

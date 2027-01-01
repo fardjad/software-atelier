@@ -2,9 +2,12 @@ import {
   checkPagesToDelete,
   type DeleteEffect,
   type DeletePagesResult,
+  fingerprintText,
   listIterationPages,
   type Page,
   recordArchived,
+  withoutDeleted,
+  withoutLinksTo,
 } from "../../../model/index.ts";
 import { dependencyInput } from "../dependencies.ts";
 import {
@@ -25,6 +28,8 @@ export interface DeletePagesInput {
   readonly withGroups?: boolean | undefined;
   /** Where the user decided that, in the form of the Playbook. */
   readonly basis?: unknown;
+  /** The `revision` of what somebody saw before. If something else would happen now, nothing does. */
+  readonly ifRevision?: string | undefined;
 }
 
 type PageName = Pick<Page, "slug" | "title">;
@@ -36,6 +41,8 @@ export interface DeletedPages
   /** Pages of the same groups that stay, because something else needs them. */
   readonly keptPages: readonly PageName[];
   readonly effects: readonly DeleteEffect[];
+  /** Changes with everything above. */
+  readonly revision: string;
 }
 
 export class DeletePages {
@@ -66,15 +73,29 @@ export class DeletePages {
   deletePages(input: DeletePagesInput): Promise<DeletedPages> {
     return this.#host.changeSource(async () => {
       const { snap, result, deleted } = await this.#choose(input, false);
+      if (
+        input.ifRevision !== undefined &&
+        input.ifRevision !== deleted.revision
+      ) {
+        throw new Error(
+          "Something changed since you saw what would be deleted. Look at the new list first. Nothing was changed.",
+        );
+      }
       const { mayDecide } = await this.#host.author();
       if (result?.takesDecisionBack && !mayDecide) {
         throw new Error(
           "This takes back what somebody decided, and you need the permission `decide` for that. Nothing was changed.",
         );
       }
+      const gone = new Set(deleted.pages.map((p) => p.slug));
       for (const page of deleted.pages) {
         await this.#store.deletePage(page.slug);
         this.#host.notify("page-updated", pageDeleted(page));
+      }
+      for (const page of snap.pages.filter((p) => !gone.has(p.slug))) {
+        // A new page with one of these slugs would otherwise get their links.
+        const next = withoutLinksTo(gone, page);
+        if (next !== page) await this.#store.savePage(next);
       }
       await this.#saveRecords(snap, result ?? { effects: [] });
       await this.#saveIterations(snap, deleted.pages, result?.iterations);
@@ -111,12 +132,16 @@ export class DeletePages {
         records: snap.records,
       });
     const nameOf = ({ slug, title }: Page): PageName => ({ slug, title });
-    const deleted: DeletedPages = {
+    const shown = {
       pages: pages.map(nameOf),
       keptPages: kept.map(nameOf),
       effects: result?.effects ?? [],
       ...(result?.takesDecisionBack ? { takesDecisionBack: true } : {}),
       ...(result?.needsBasis ? { needsBasis: true } : {}),
+    };
+    const deleted: DeletedPages = {
+      ...shown,
+      revision: fingerprintText(JSON.stringify(shown)),
     };
     return { snap, result, deleted };
   }
@@ -155,13 +180,10 @@ export class DeletePages {
     deleted: readonly PageName[],
     changed: DeletePagesResult["iterations"] = {},
   ): Promise<void> {
-    const isGone = (slug: string) => deleted.some((p) => p.slug === slug);
-    for (const iteration of iterations) {
+    const slugs = deleted.map((p) => p.slug);
+    for (const iteration of withoutDeleted(iterations, slugs)) {
       const change = changed[iteration.id];
-      const { links, ...rest } = iteration;
-      // A new page with the slug of a deleted one must not get its links back.
-      const left = links?.filter((l) => !isGone(l.page));
-      if (!change && left?.length === links?.length) continue;
+      if (!change && iterations.includes(iteration)) continue;
       if (
         change &&
         !change.isNeeded &&
@@ -171,8 +193,7 @@ export class DeletePages {
         continue;
       }
       await this.#store.saveIteration({
-        ...rest,
-        ...(left?.length ? { links: left } : {}),
+        ...iteration,
         ...(change ? { artifacts: change.artifacts } : {}),
       });
     }

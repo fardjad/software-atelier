@@ -1,5 +1,6 @@
 import {
   type ClientSnapshot,
+  ErrorText,
   InitiativeLink,
   mayDo,
   WithAgentChoice,
@@ -9,7 +10,7 @@ import {
   UPDATE_TESTS_ACTION,
 } from "../../../model/tests/index.ts";
 import { runOperation } from "../shared/run-operation.ts";
-import { ActionError, useAction } from "../shared/use-action.tsx";
+import { useAction } from "../shared/use-action.tsx";
 
 /** Has an agent run the tests and save what it found out. */
 export function UpdateTests({
@@ -59,7 +60,7 @@ export function UpdateTests({
           </button>
         )}
       </WithAgentChoice>
-      <ActionError error={error} />
+      <ErrorText error={error} />
     </div>
   );
 }

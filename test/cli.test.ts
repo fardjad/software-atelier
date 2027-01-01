@@ -80,17 +80,20 @@ test("page delete lists what goes first, and needs the user for what they accept
   );
   const drop = (...args: readonly string[]) =>
     runHere(["page", "delete", "slow", ...args, "--workspace", dir]);
-  expect((await drop("--preview")).out).toBe(
+  const { out } = await drop("--preview");
+  const revision = out.match(/--if-revision (\w+)/)?.[1] ?? "";
+  expect(out).toBe(
     `Nothing was changed. This would happen:
 Deleted:
 - Page "Slow" (slow)
 - Decision "Use a cache"
 The user accepted some of this, so it needs --basis.
+To delete exactly this, pass --if-revision ${revision}.
 `,
   );
   expect((await drop()).err).toContain("--basis");
   const basis = JSON.stringify({ kind: "quote", quote: "Delete it" });
-  expect((await drop("--basis", basis)).out).toBe(
+  expect((await drop("--basis", basis, "--if-revision", revision)).out).toBe(
     `Deleted:
 - Page "Slow" (slow)
 - Decision "Use a cache"

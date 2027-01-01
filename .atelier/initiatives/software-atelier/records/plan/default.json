@@ -841,7 +841,9 @@
         "id": "impact-review-code",
         "title": "Review the code",
         "description": "Look for ways to lose data or to get around an approval: archive and unarchive in every order, shared pages, two people at once, a crash in between, and a prompt or a result that tries to do more than it should. Check the code against the code organization page, and the tests with the skill `test-hygiene`.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T16:43:24.939Z",
+        "note": "Three reviewers who had not seen the code looked for lost data, for ways around approvals, and at the code, the screens, and the tests. They found nothing severe, and no unused code of the old Impact or of closing an iteration. Almost every finding is fixed, each real one with a test. The most important: a new page with the slug of an archived or deleted one could get its links, or replace its last copy; a person without the right to send work could get a prompt to the private agent of somebody else; deleting a page could make a replaced decision apply again without an approval; and deleting could take more than the preview showed. Answered and not changed: (1) a built-in agent that may decide can take back an accepted decision before it deletes the page, as it could before this plan; (2) somebody with write access can turn a problem into a note and archive it without a reason, which can be undone; (3) comments on a deleted page stay, and a new page with the same slug shows them, as before; (4) four small things in the screens have no test. Old descriptions in the docs and in SKILL.md are left for the documentation step. check, typecheck, all 1287 tests, and the check of the built program pass, and the random runs of the reviewer with archive, unarchive, and delete find nothing any more.",
         "role": "hyperagentic.reviewer",
         "dependsOn": [
           "delete-with-decisions"
@@ -853,9 +855,65 @@
           "Every finding is fixed or answered.",
           "No unused code of the old Impact or of closing an iteration is left."
         ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "src/application/agents/route-tasks/route-tasks.ts",
+              "src/application/signals/finish-tasks/ports/routing.ts",
+              "src/application/signals/finish-tasks/settlement.ts",
+              "src/application/signals/send-signal/ports/host.ts",
+              "src/application/signals/send-signal/send-signal.ts",
+              "src/application/workspace/delete-pages/delete-pages.ts",
+              "src/application/workspace/delete-pages/ports/store.ts",
+              "src/client.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-server/run-command.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/api.ts",
+              "src/infrastructure/web-ui/components/Dialog.tsx",
+              "src/infrastructure/web-ui/components/ErrorText.tsx",
+              "src/infrastructure/web-ui/extending/block-registry.ts",
+              "src/infrastructure/web-ui/one-at-a-time.test.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.test.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.tsx",
+              "src/infrastructure/web-ui/workspace/ArchivedPage.tsx",
+              "src/infrastructure/web-ui/workspace/DeletePagesDialog.tsx",
+              "src/infrastructure/web-ui/workspace/IterationsView.tsx",
+              "src/infrastructure/web-ui/workspace/UnarchiveDialog.tsx",
+              "src/model/extending/validation.ts",
+              "src/model/signals/tasks.ts",
+              "src/model/workspace/drift.ts"
+            ],
+            "fileCount": 76,
+            "artifacts": [],
+            "size": 129958
+          },
+          "checks": [
+            {
+              "check": "Every finding is fixed or answered.",
+              "result": "not-run"
+            },
+            {
+              "check": "No unused code of the old Impact or of closing an iteration is left.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.9"
+        },
         "rounds": {
           "max": 3,
           "sent": []
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
         }
       },
       {
@@ -3123,9 +3181,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T16:25:42.881Z"
+    "updatedAt": "2027-01-01T16:43:24.939Z"
   },
-  "updatedAt": "2027-01-01T16:25:43.023Z",
+  "updatedAt": "2027-01-01T16:43:25.069Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

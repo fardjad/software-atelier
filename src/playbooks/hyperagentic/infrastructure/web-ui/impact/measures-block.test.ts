@@ -61,7 +61,7 @@ test("an earlier result says which goal it was for, if that changed", () => {
   });
   expect(text).toContain("Goal: At most 10 KB");
   expect(text).toContain("Not met");
-  expect(text).toContain("The goal was: At most 20 KB");
+  expect(text).toContain("The goal was then: At most 20 KB");
 });
 
 test("a failed try says when and why, next to the last result", () => {

@@ -93,21 +93,20 @@ export function deleteWithPages(ctx: DeletePagesContext): DeletePagesResult {
     decisions: going.filter(isDecision).map(decisionOf),
   });
 
-  const needsBasis = going.some(isAccepted);
+  const decisions = decisionsWithout(ctx, going.filter(isDecision));
+  const needsBasis = going.some(isAccepted) || decisions.restored.length > 0;
   const approval =
     needsBasis && !ctx.isPreview
-      ? archiveApproval(ctx, "delete an accepted decision with its page")
+      ? archiveApproval(
+          ctx,
+          "delete an accepted decision with its page, or make one apply again that it had replaced",
+          { used: going.filter(isDecision).map((b) => decisionOf(b).approval) },
+        )
       : undefined;
   const isDeleted = ({ record }: Belonging) => !pointedTo.has(record);
   const removed = going
     .filter((b) => !isDeleted(b) && !isRemoved(b.record.data))
     .map((b) => markRemoved(b, ctx, isAccepted(b) ? approval : undefined));
-  const decisions = changedDecisions(
-    ctx,
-    going.filter(isDecision).map((b) => b.record.id),
-    removed,
-  );
-
   return {
     effects: [
       ...belongings.map((b) => effectOf(b, pointedTo.get(b.record))),
@@ -131,11 +130,15 @@ export function deleteWithPages(ctx: DeletePagesContext): DeletePagesResult {
     ],
     saveRecords: [
       ...decisions.saved,
-      ...removed.filter((r) => r.collection !== "decisions"),
+      ...removed.map((r) =>
+        r.collection === "decisions"
+          ? { ...r, data: { ...decisions.change(r.id, r.data) } }
+          : r,
+      ),
       ...(plan.saved ? [plan.saved] : []),
     ],
     iterations: iterationsWithout(ctx, gone),
-    takesDecisionBack: going.some(isSaid),
+    takesDecisionBack: going.some(isSaid) || decisions.restored.length > 0,
     needsBasis,
   };
 }
@@ -186,43 +189,47 @@ function markRemoved(
 }
 
 /** The decisions that stay, without what is gone. Another page can get the slug of a deleted one. */
-function changedDecisions(
+function decisionsWithout(
   { records, iterations, pages }: DeletePagesContext,
-  going: readonly string[],
-  removed: readonly Saved[],
+  going: readonly Belonging[],
 ): {
   readonly saved: readonly Saved[];
   readonly restored: readonly Decision[];
+  /** The same for one that is marked as removed. */
+  readonly change: (id: string, data: Saved["data"]) => Decision;
 } {
-  const gone = new Set(going);
+  const gone = new Map(going.map((b) => [b.record.id, decisionOf(b)]));
   const slugs = new Set(pages.map((p) => p.slug));
-  const restored: Decision[] = [];
-  const saved = (records.decisions ?? []).flatMap((record): Saved[] => {
-    const marked = removed.find(
-      (r) => r.collection === "decisions" && r.id === record.id,
+  /** An archived chain needs the decision to name its problem when it comes back. */
+  const isArchived = (problem: string, id: string) =>
+    iterations.some((it) =>
+      artifactsOf(it).chains?.some(
+        (c) => c.problem === problem && c.decisions.some((d) => d.id === id),
+      ),
     );
-    if (gone.has(record.id) && !marked) return [];
-    const before = (marked ?? record).data as unknown as Decision;
-    const applies = withoutReplacements(before, gone);
-    if (isOver(before) && !isOver(applies)) restored.push(applies);
-    /** An archived chain needs the decision to name its problem when it comes back. */
-    const isArchived = (problem: string) =>
-      iterations.some((it) =>
-        artifactsOf(it).chains?.some(
-          (c) =>
-            c.problem === problem &&
-            c.decisions.some((d) => d.id === record.id),
-        ),
-      );
-    const next = withoutProblems(
-      applies,
-      (problem) => slugs.has(problem) && !isArchived(problem),
+  const change = (id: string, data: Saved["data"]) =>
+    withoutProblems(
+      withoutReplacements(data as unknown as Decision, gone),
+      (problem) => slugs.has(problem) && !isArchived(problem, id),
     );
-    return marked || next !== before
-      ? [{ collection: "decisions", id: record.id, data: { ...next } }]
-      : [];
-  });
-  return { saved, restored };
+  const changed = (records.decisions ?? [])
+    .filter(({ id }) => !gone.has(id))
+    .map(({ id, data }) => ({
+      id,
+      before: data as unknown as Decision,
+      after: change(id, data),
+    }))
+    .filter(({ before, after }) => before !== after);
+  return {
+    change,
+    saved: changed.map(({ id, after }) => ({
+      ...{ collection: "decisions", id },
+      data: { ...after },
+    })),
+    restored: changed
+      .filter(({ before, after }) => isOver(before) && !isOver(after))
+      .map(({ after }) => after),
+  };
 }
 
 interface PlanChange {

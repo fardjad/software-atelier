@@ -33,7 +33,13 @@ export async function unarchiveChains(
 ): Promise<UnarchiveResult> {
   const { iterations, remaining, returning, groups } = ctx;
   if (ctx.reasons.length > 0) {
-    archiveApproval(ctx, "take back that something was archived with a reason");
+    archiveApproval(
+      ctx,
+      "take back that something was archived with a reason",
+      {
+        used: ctx.reasons.map((r) => r.basis),
+      },
+    );
   }
   const byId = new Map(iterations.map((it) => [it.id, it]));
   const partsOf = (id: string): IterationArtifacts => {
@@ -60,7 +66,7 @@ export async function unarchiveChains(
     const { needsModel, needsImpact, needsImpactBy, noNewSteps } = chain;
     const id = chainIdOf(problem);
     await ctx.restoreRecord("chains", id, {
-      ...{ id, problem, updatedAt: now },
+      ...{ id, problem, cameBackAt: now, updatedAt: now },
       ...(needsModel === undefined ? {} : { needsModel }),
       ...(needsImpact === undefined ? {} : { needsImpact }),
       ...(needsImpactBy ? { needsImpactBy } : {}),

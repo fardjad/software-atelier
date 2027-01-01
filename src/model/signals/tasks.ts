@@ -365,7 +365,8 @@ export interface TaskOriginHandler {
   /**
    * The work that follows after an agent finished a task as done, whoever did the other tasks. It
    * is asked once all results that were reported together are saved. The tasks are from whoever
-   * sent this one. If they may not send work any more, nothing is sent.
+   * sent this one. If they may not send work any more, nothing is sent. They are also from
+   * everybody in `askedBy`, whose words the agent gets.
    */
   readonly afterTask?: (
     originId: string,
@@ -376,7 +377,7 @@ export interface TaskOriginHandler {
       /** Whether an origin of any kind has an unfinished task. */
       readonly isBusy: (origin: TaskOrigin) => boolean;
     },
-  ) => readonly NewTask[];
+  ) => readonly (NewTask & { readonly askedBy?: readonly ActorRef[] })[];
   /**
    * The last task of a series, once none of its tasks is unfinished. No agent sees that end if
    * several of them shared the work. Core sets the id of its origin to the series.

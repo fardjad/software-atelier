@@ -32,6 +32,10 @@ export {
 } from "./infrastructure/web-ui/api.ts";
 export { InitiativeLink } from "./infrastructure/web-ui/components/AtelierLink.tsx";
 export { ConfirmDialog } from "./infrastructure/web-ui/components/ConfirmDialog.tsx";
+export {
+  ErrorText,
+  messageOf,
+} from "./infrastructure/web-ui/components/ErrorText.tsx";
 export { HoverTip } from "./infrastructure/web-ui/components/HoverTip.tsx";
 export { MarkdownViewer } from "./infrastructure/web-ui/components/MarkdownViewer.tsx";
 export {

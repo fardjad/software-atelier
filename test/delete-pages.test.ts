@@ -125,7 +125,9 @@ describe("a decision", () => {
     expect(await gapsOf(all, "a")).toContain("no-decision");
 
     const drop = () => all.useCases.saveRecord.deleteRecord("decisions", "d-a");
-    expect(drop()).rejects.toThrow('The decision "Decision next" still points');
+    await expect(drop()).rejects.toThrow(
+      'The decision "Decision next" still points',
+    );
     await all.decide("next", ["b"], { dependsOn: [], approval: basis });
     expect(await drop()).toEqual({ deleted: true });
   });
@@ -139,14 +141,17 @@ describe("a decision", () => {
     expect(await decision(all, "d-a")).toMatchObject({
       ...{ topic: "Lists", removal: { page: "Page a" } },
     });
-    expect(save({})).rejects.toThrow("before the decision was removed");
+    await expect(save({})).rejects.toThrow("before the decision was removed");
+    await expect(save({ status: "proposed" })).rejects.toThrow(
+      "Accept it again with a new approval",
+    );
     await save({ approval: { kind: "quote", quote: "Yes, again" } });
     const again = await decision(all, "d-a");
     expect(again?.status).toBe("accepted");
     expect(again?.removal).toBeUndefined();
-    expect(all.decide("d-b", ["b"], { status: "removed" })).rejects.toThrow(
-      "only removed when its page is deleted",
-    );
+    await expect(
+      all.decide("d-b", ["b"], { status: "removed" }),
+    ).rejects.toThrow("only removed when its page is deleted");
   });
 
   test("that two others replaced applies again only when both are gone", async () => {
@@ -173,6 +178,46 @@ describe("a decision", () => {
     expect(restored?.replacement).toBeUndefined();
   });
 
+  test("in between two others leaves the older one replaced by the newest", async () => {
+    const all = await setup();
+    await all.problem("c");
+    for (const [id, next] of [
+      ["d-b", "middle"],
+      ["middle", "newest"],
+    ] as const) {
+      await all.decide(next, [next === "middle" ? "c" : "a"]);
+      const { title, verdict, problems } = (await decision(all, id)) ?? {};
+      await all.decide(id, problems ?? [], {
+        ...{ title, verdict, status: "replaced" },
+        replacement: { by: [next], approval: basis },
+      });
+    }
+    expect(await remove(all, ["c"])).toEqual([
+      "deleted: Decision Decision middle",
+    ]);
+    expect(await decision(all, "d-b")).toMatchObject({
+      ...{ status: "replaced", replacement: { by: ["newest"] } },
+    });
+  });
+
+  test("needs the user if another one would apply again", async () => {
+    const all = await setup();
+    await all.decide("next", ["a"]);
+    await all.decide("d-b", ["b"], {
+      status: "replaced",
+      replacement: { by: ["next"], approval: basis },
+    });
+    await all.decide("next", ["a"], { status: "proposed" });
+    await all.decide("d-a", ["a"], { status: "proposed" });
+    const { deletePages } = all.useCases;
+    expect(await deletePages.preview({ pages: ["a"] })).toMatchObject({
+      ...{ needsBasis: true, takesDecisionBack: true },
+    });
+    await expect(deletePages.deletePages({ pages: ["a"] })).rejects.toThrow(
+      "--basis",
+    );
+  });
+
   test("about no work says nothing any more without its problem", async () => {
     const all = await setup();
     await all.decide("none", ["a"], { noWork: true });
@@ -189,7 +234,7 @@ describe("a decision", () => {
     expect(await deletePages.preview({ pages: ["a"] })).toMatchObject({
       ...{ needsBasis: true, takesDecisionBack: true },
     });
-    expect(deletePages.deletePages({ pages: ["a"] })).rejects.toThrow(
+    await expect(deletePages.deletePages({ pages: ["a"] })).rejects.toThrow(
       "--basis",
     );
     expect(await all.slugs()).toContain("a");
@@ -242,7 +287,7 @@ describe("a question", () => {
       ...{ status: "removed", removal: { page: "Page extra" } },
     });
     expect(await gapsOf(all, "b")).not.toContain("open-question");
-    expect(ask(all, "which", { status: "open" })).rejects.toThrow(
+    await expect(ask(all, "which", { status: "open" })).rejects.toThrow(
       "only removed when its page is deleted",
     );
   });
@@ -279,8 +324,10 @@ describe("the plan", () => {
     ]);
     const input = { pages: ["a"], basis };
     const why = /"Step then" stays .* depends on the step "Step first"/;
-    expect(all.useCases.deletePages.preview(input)).rejects.toThrow(why);
-    expect(all.useCases.deletePages.deletePages(input)).rejects.toThrow(why);
+    await expect(all.useCases.deletePages.preview(input)).rejects.toThrow(why);
+    await expect(all.useCases.deletePages.deletePages(input)).rejects.toThrow(
+      why,
+    );
     expect(await all.slugs()).toContain("a");
   });
 });
@@ -306,6 +353,20 @@ test("a whole chain goes with its measures and what was said about it, but not w
   expect(await all.slugs()).toContain("both");
 });
 
+test("nothing is deleted if something else would go than somebody saw", async () => {
+  const all = await setup();
+  const { deletePages } = all.useCases;
+  const input = { pages: ["about-a"], withGroups: true, basis };
+  const { revision: ifRevision } = await deletePages.preview(input);
+  await all.decide("late", ["a"]);
+  await expect(
+    deletePages.deletePages({ ...input, ifRevision }),
+  ).rejects.toThrow("Something changed since you saw");
+  expect(await all.slugs()).toContain("about-a");
+  const { revision } = await deletePages.preview(input);
+  await deletePages.deletePages({ ...input, ifRevision: revision });
+});
+
 test("nothing is deleted while an agent works on a page", async () => {
   const all = await setup();
   await all.useCases.sendSignal.send({
@@ -317,7 +378,7 @@ test("nothing is deleted while an agent works on a page", async () => {
       },
     ],
   });
-  expect(
+  await expect(
     all.useCases.deletePages.deletePages({ pages: ["a"], basis }),
   ).rejects.toThrow('An agent works on the page "a"');
   expect(await all.slugs()).toContain("a");

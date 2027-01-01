@@ -36,4 +36,4 @@ export const updateAfterStep: NonNullable<TaskOriginHandler["afterTask"]> = (
 ) =>
   measuresAfterStep(stepId, state)
     .filter((m) => !isBusy(measureOrigin(m)))
-    .map((m) => measureTask(m));
+    .map((m) => ({ ...measureTask(m), askedBy: m.askedBy ?? [] }));

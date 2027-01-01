@@ -15,6 +15,8 @@ export interface Chain {
   readonly needsImpactBy?: ActorRef;
   /** That a change after the chain came back needs no new steps. Whoever says it sends `true`. */
   readonly noNewSteps?: NoNewSteps;
+  /** When it came back from an iteration. Atelier sets it. */
+  readonly cameBackAt?: string;
   readonly updatedAt: string;
 }
 
@@ -45,6 +47,8 @@ export const chainSchema = z.object({
       }),
     ])
     .optional(),
+  /** When the chain came back from an iteration. Only Atelier sets it. */
+  cameBackAt: z.string().optional(),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
 

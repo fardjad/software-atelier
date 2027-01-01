@@ -294,7 +294,6 @@ export function createUseCases(
       change,
       inInitiative,
       currentPlaybook,
-      roles,
       assertWritable,
     },
     lifecycle: settlement,

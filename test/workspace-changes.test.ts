@@ -179,7 +179,7 @@ const CHANGES: ReadonlyArray<
   ]
 > = [
   [
-    "closing an iteration",
+    "archiving",
     (useCases) =>
       useCases.contentChanges.inInitiative("a", () =>
         useCases.archive.archive({

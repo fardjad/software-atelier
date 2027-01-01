@@ -895,6 +895,7 @@ function createCoreApp(
   const toDelete = z.object({
     pages: z.array(z.string()),
     withGroups: z.boolean().optional(),
+    ifRevision: z.string().optional(),
     basis,
   });
   own.post("/delete-pages", needs("write"), async (c) => {

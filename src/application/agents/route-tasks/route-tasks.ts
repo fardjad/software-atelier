@@ -91,9 +91,12 @@ export class RouteTasks {
 
   /**
    * The id of the agent that somebody means. An agent calls itself and others by the name of its
-   * commands, and that is the one of the person who sends the work.
+   * commands, and that is the one of the person who sends the work. The code of an extension can
+   * use the short names of roles.
    */
   async findAgent(name: string, sending: Sending): Promise<string> {
+    const role = findRoleId((await this.#host.roles()).roles, name);
+    if (role) return role;
     const login = this.#host.login();
     if (!login) return name;
     const [initiativeId, self] = [

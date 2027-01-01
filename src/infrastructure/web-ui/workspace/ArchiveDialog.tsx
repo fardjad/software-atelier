@@ -8,6 +8,7 @@ import {
   previewArchive,
 } from "../../../model/index.ts";
 import { Dialog } from "../components/Dialog.tsx";
+import { ErrorText, messageOf } from "../components/ErrorText.tsx";
 
 const LEGEND = "at-text-muted mb-1 text-[11px] font-semibold";
 
@@ -88,20 +89,20 @@ function Choice({
 
 /**
  * Asks what to archive: groups as a whole, and pages without a group. Everything settled is selected
- * at first, or only the page that somebody started with.
+ * at first, or only the pages that somebody started with.
  */
 export function ArchiveDialog({
   candidates,
   playbook,
-  page: start,
+  pages: start,
   mayGiveReason,
   onCancel,
   onConfirm,
 }: {
   readonly candidates: IterationCandidates;
   readonly playbook: Pick<Playbook, "phases">;
-  /** The slug of the main page of a group, or of a page that is in none. */
-  readonly page?: string | undefined;
+  /** The slugs of main pages of groups, or of pages that are in none. */
+  readonly pages?: readonly string[] | undefined;
   readonly mayGiveReason: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: (request: ArchiveRequest) => Promise<void>;
@@ -115,7 +116,7 @@ export function ArchiveDialog({
 
   const all = listArchivables(candidates);
   const isSelected = ({ page: { slug }, isSettled, missing }: Archivable) =>
-    (chosen[slug] ?? (start === undefined ? isSettled : slug === start)) &&
+    (chosen[slug] ?? start?.includes(slug) ?? isSettled) &&
     (!missing || mayGiveReason);
   const selected = all.filter(isSelected);
   const choice = previewArchive(candidates, selected);
@@ -147,7 +148,7 @@ export function ArchiveDialog({
         ),
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(messageOf(err));
       setBusy(false);
     }
   };
@@ -185,7 +186,12 @@ export function ArchiveDialog({
   const settled = all.filter((a) => !a.isGroup && a.isSettled);
   const others = all.filter((a) => !a.isGroup && !a.isSettled);
   return (
-    <Dialog title="Archive" onClose={onCancel} component="archive-dialog">
+    <Dialog
+      title="Archive"
+      onClose={onCancel}
+      busy={busy}
+      component="archive-dialog"
+    >
       <form onSubmit={(e) => void confirm(e)} className="space-y-4">
         <p className="at-text-support text-xs">
           What you select moves into a new iteration, where you can read it and
@@ -218,7 +224,7 @@ export function ArchiveDialog({
             );
           })}
           {others.length > 0 && (
-            <details open={others.some((a) => a.page.slug === start)}>
+            <details open={others.some((a) => start?.includes(a.page.slug))}>
               <summary className={`${LEGEND} cursor-pointer`}>
                 Other pages ({others.length})
               </summary>
@@ -243,21 +249,14 @@ export function ArchiveDialog({
           />
         </label>
 
-        {error && (
-          <p
-            role="alert"
-            className="whitespace-pre-line text-xs"
-            style={{ color: "var(--danger-text)" }}
-          >
-            {error}
-          </p>
-        )}
+        <ErrorText error={error} />
 
         <div className="flex items-center justify-end gap-2">
           <button
             type="button"
+            disabled={busy}
             onClick={onCancel}
-            className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
+            className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
           >
             Cancel
           </button>

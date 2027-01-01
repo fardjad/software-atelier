@@ -23,7 +23,6 @@ export {
   chainPages,
   chainsOf,
   chainsWithPage,
-  impactPagesOf,
   modelsOf,
   namedSourcesOf,
   openQuestionsOn,

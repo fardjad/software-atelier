@@ -57,6 +57,7 @@ test("an iteration shows its reasons and impact pages, and a website has no butt
   const snapshot = await snapshotOf(all);
   const html = iterationsOf(snapshot);
   expect(html).toContain("Nobody asked for it");
+  expect(html).toContain("Reported by an agent. Check that you said this.");
   expect(html).toContain("1 of 2 steps done");
   expect(html).toContain("Step t</span> (not done)");
   expect(html).not.toContain("Unarchive");
@@ -65,6 +66,10 @@ test("an iteration shows its reasons and impact pages, and a website has no butt
   });
   expect(page).toContain("Goal: ");
   expect(page).toContain("Quick");
+  const problem = iterationsOf(snapshot, {
+    ...{ selectedIterationId: all.id, selectedPageSlug: "a" },
+  });
+  expect(problem).toContain("Check that you said this.");
 });
 
 test("a page can only be unarchived from the newest iteration that it left with", async () => {

@@ -47,7 +47,7 @@ export interface ValidationInput {
   readonly comments?: readonly Comment[];
   /** Comment IDs whose task is currently running (excluded from lost-text warnings). */
   readonly runningCommentIds?: ReadonlySet<string>;
-  /** Closed iterations, so that a validator can tell finished content from missing content. */
+  /** The iterations, so that a validator can tell finished content from missing content. */
   readonly iterations?: readonly Iteration[];
   readonly mermaidFailures?: readonly MermaidParseFailure[];
   /** The rules of the Playbook and of its extensions. */

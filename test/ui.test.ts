@@ -15,10 +15,10 @@ afterEach(async () => {
 });
 
 const PROBLEM = "01-problem-brief";
-const browse = async (path: string) => {
+const browse = async (path: string, token = web.keys.admin.token) => {
   for (const earlier of open.splice(0)) await earlier.close();
   const address = `/initiatives/first${path}`;
-  const browser = await openBrowser(web.url, address, web.keys.admin.token);
+  const browser = await openBrowser(web.url, address, token);
   open.push(browser);
   return browser;
 };
@@ -27,6 +27,23 @@ const textOf = async (slug: string) =>
   (await snapshot()).pages.find((p) => p.slug === slug)?.body;
 const save = (collection: string, id: string, data: object) =>
   web.useCases.saveRecord.upsertRecord(collection, data as never, id);
+
+/** Only the problem "Slow", with an impact page if this names one. */
+const problemWith = async (impact?: string) => {
+  const { deletePages, savePage } = web.useCases;
+  const pages = (await snapshot()).pages.map((p) => p.slug);
+  await deletePages.deletePages({ pages });
+  const text = { summary: "", body: "Text" };
+  await savePage.upsertPage({
+    ...{ slug: "slow", pageType: "problem-brief", phase: "discover" },
+    ...{ ...text, title: "Slow" },
+  });
+  if (!impact) return;
+  await savePage.upsertPage({
+    ...{ slug: impact, pageType: "impact", phase: "impact" },
+    ...{ ...text, title: "Faster", dependsOn: ["slow"] },
+  });
+};
 
 const firstComment = () =>
   until("the comment", async () => (await snapshot()).comments[0]);
@@ -265,14 +282,7 @@ test("archives pages with a reason, and brings them back unless a slug is taken"
 });
 
 test("a page is only deleted after a list of what goes with it", async () => {
-  for (const { slug } of (await snapshot()).pages) {
-    await web.useCases.deletePages.deletePages({ pages: [slug] });
-  }
-  const page = { summary: "", body: "Text" };
-  await web.useCases.savePage.upsertPage({
-    ...{ slug: "slow", pageType: "problem-brief", phase: "discover" },
-    ...{ ...page, title: "Slow" },
-  });
+  await problemWith();
   await web.useCases.saveRecord.upsertRecord(
     "decisions",
     { title: "Use a cache", verdict: "Yes", problems: ["slow"] },
@@ -289,4 +299,81 @@ test("a page is only deleted after a list of what goes with it", async () => {
   await browser.click("Delete 1 page");
   await until("deleted", async () => (await snapshot()).pages.length === 0);
   expect((await snapshot()).records.decisions ?? []).toEqual([]);
+});
+
+test("a measure gets its goal and its results in the browser, and keeps what an agent changed meanwhile", async () => {
+  await problemWith("faster");
+  const measure = async () =>
+    (await snapshot()).records.measures?.[0]?.data as
+      | { readonly name: string; readonly goal: unknown; readonly results: [] }
+      | undefined;
+  const browser = await browse("/pages/faster");
+  await browser.click("Add a measure");
+  await browser.fill("Name", "Speed");
+  await browser.click("A text");
+  await browser.fill("Goal", "It feels fast");
+  await browser.click("Add the measure");
+  await until("the measure", measure);
+  expect(await measure()).toMatchObject({
+    ...{ name: "Speed", goal: { kind: "text", text: "It feels fast" } },
+  });
+
+  await browser.click(/^Enter a result/);
+  await browser.fill("Result", "Still slow");
+  await browser.click("No");
+  await browser.click("Save the result");
+  await until("the result", async () => (await measure())?.results.length);
+  expect((await measure())?.results).toMatchObject([
+    { value: "Still slow", met: false },
+  ]);
+
+  await browser.click(/^Edit Speed/);
+  await browser.fill("Name", "Speed of the list");
+  const goal = { kind: "text", text: "Nobody waits" };
+  await save("measures", "speed", { page: "faster", name: "Speed", goal });
+  await until(
+    "the new goal",
+    async () => (await browser.valueOf("Goal")) === "Nobody waits",
+  );
+  await browser.click("Save the measure");
+  await until("the name", async () => (await measure())?.name !== "Speed");
+  expect(await measure()).toMatchObject({ name: "Speed of the list", goal });
+});
+
+test("a whole chain is deleted together, and the page that is open closes", async () => {
+  await problemWith("faster");
+  const browser = await browse("/pages/faster");
+  await browser.click("Delete Faster");
+  await browser.click(/^Also delete the other pages/);
+  await browser.click("Delete 2 pages");
+  await until("deleted", async () => (await snapshot()).pages.length === 0);
+  await browser.gone("No measures");
+  expect(browser.address()).not.toContain("faster");
+});
+
+test("the list of chains saves what a chain needs", async () => {
+  await problemWith();
+  const browser = await browse("/views/chains");
+  await browser.fill("Model for Slow", "yes");
+  const chain = async () => (await snapshot()).records.chains?.[0]?.data;
+  await until("the model", async () => (await chain())?.needsModel);
+  await browser.fill("Impact page for Slow", "no");
+  await until("the impact", async () => (await chain())?.needsImpact === false);
+  expect(await chain()).toMatchObject({ needsModel: true, needsImpact: false });
+});
+
+test("somebody who may not decide archives and deletes nothing that somebody decided", async () => {
+  await problemWith();
+  await save("decisions", "use-a-cache", {
+    ...{ title: "Use a cache", verdict: "Yes", problems: ["slow"] },
+    ...{ status: "accepted", approval: { kind: "quote", quote: "Yes" } },
+  });
+  const allow = ["read", "write"].map((permission) => ({ permission }));
+  const writer = await web.invite("Writer", { lists: { allow, block: [] } });
+  const browser = await browse("/views/chains", writer.token);
+  await browser.click("Delete Slow");
+  await browser.sees("only somebody with the permission to decide");
+  await browser.click("Cancel");
+  expect(await browser.has("Delete Slow")).toBe(true);
+  expect(await browser.has("Archive Slow")).toBe(false);
 });

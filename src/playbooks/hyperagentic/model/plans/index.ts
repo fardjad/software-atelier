@@ -9,6 +9,7 @@ export {
   neededSteps,
   openStepsLeaving,
   withoutArchivedSteps,
+  workOf,
 } from "./needed-steps.ts";
 export { PLAN } from "./plan-id.ts";
 export { isReview, lacksReview, REVIEW_ORDER_RULE } from "./plan-review.ts";

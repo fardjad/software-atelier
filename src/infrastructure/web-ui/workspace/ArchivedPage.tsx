@@ -78,6 +78,7 @@ export function ArchivedPage({
 }) {
   const views = resolvePlaybookViews(playbook.id);
   const PageExtras = views?.iterationPageExtras;
+  const Basis = views?.archiveBasis;
   const saved = views?.iterationRecords?.(iteration);
   const shownSnapshot =
     page.copy && snapshot && saved
@@ -135,6 +136,9 @@ export function ArchivedPage({
             data-atelier-component="archive-reason"
           >
             <ArchivedBecause reason={reason} />
+            {reason.basis !== undefined && Basis && (
+              <Basis basis={reason.basis} />
+            )}
           </div>
         )}
         {page.summary && (

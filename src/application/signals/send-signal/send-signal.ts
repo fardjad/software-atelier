@@ -1,7 +1,6 @@
 /** Sends work to agents, sends it again, chooses who gets it, and withdraws it. */
 import {
   asNewTask,
-  findRoleId,
   isTaskClaimable,
   type NewTask,
   type Signal,
@@ -74,7 +73,6 @@ export class SendSignal {
     },
     follows?: TaskOrigin,
   ): Promise<Signal> {
-    const { roles } = await this.#host.roles();
     const signals = await this.#store.listSignals();
     const initiativeId = await this.#store.currentInitiativeId();
     const sending = await (follows
@@ -83,11 +81,7 @@ export class SendSignal {
     const tasks: NewTask[] = [];
     for (const task of input.tasks) {
       const { chosenAgent: name } = task;
-      const chosenAgent =
-        name &&
-        // The code of an extension can use the short names of roles.
-        (findRoleId(roles, name) ??
-          (await this.#agents.findAgent(name, sending)));
+      const chosenAgent = name && (await this.#agents.findAgent(name, sending));
       tasks.push(chosenAgent ? { ...task, chosenAgent } : task);
     }
     const signal = newSignal({ ...input, tasks }, initiativeId, sending);

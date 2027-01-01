@@ -2,6 +2,7 @@
 import { useState } from "react";
 import {
   type BlockRenderProps,
+  ErrorText,
   mayDo,
   WithAgentChoice,
 } from "../../../../../client.ts";
@@ -15,7 +16,7 @@ import {
   measuresOf,
 } from "../../../model/impact/index.ts";
 import { runOperation } from "../shared/run-operation.ts";
-import { ActionError, useAction } from "../shared/use-action.tsx";
+import { useAction } from "../shared/use-action.tsx";
 import { useFocusBack } from "../shared/use-focus-back.ts";
 import { MeasureCard } from "./measure-card.tsx";
 import { MeasureForm } from "./measure-form.tsx";
@@ -82,7 +83,7 @@ export function MeasuresBlock({ page, snapshot, onReload }: BlockRenderProps) {
           </WithAgentChoice>
         )}
       </div>
-      <ActionError error={error} />
+      <ErrorText error={error} />
       {goals.length === 0 && !isAdding && (
         <p className="at-text-muted text-xs">
           No measures yet. A measure says how you see that something got better.

@@ -3,6 +3,7 @@ import {
   type ClientSnapshot,
   ConfirmDialog,
   deleteRecord,
+  ErrorText,
   InitiativeLink,
   mayDo,
 } from "../../../../../client.ts";
@@ -15,7 +16,7 @@ import {
 } from "../../../model/impact/index.ts";
 import { PLAYBOOK } from "../shared/contributor.ts";
 import { runOperation } from "../shared/run-operation.ts";
-import { ActionError, useAction } from "../shared/use-action.tsx";
+import { useAction } from "../shared/use-action.tsx";
 import { useFocusBack } from "../shared/use-focus-back.ts";
 import { MeasureFacts } from "./measure-facts.tsx";
 import { MeasureForm } from "./measure-form.tsx";
@@ -113,7 +114,8 @@ export function MeasureCard({
             <button
               ref={buttonOf("edit")}
               type="button"
-              aria-describedby={titleId}
+              // A page with measures has a button with this text, too.
+              aria-label={`Edit ${measure.name}`}
               onClick={() => setOpen("edit")}
               className={BUTTON}
             >
@@ -131,7 +133,7 @@ export function MeasureCard({
           </>
         )}
       </div>
-      <ActionError error={error} />
+      <ErrorText error={error} />
       {open === "result" && (
         <ResultForm measure={measure} onSaved={onReload} onClose={close} />
       )}

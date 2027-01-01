@@ -1,7 +1,9 @@
-import type { Signal, Task } from "../../../../model/index.ts";
+import type { Sending, Signal, Task } from "../../../../model/index.ts";
 
 /** Which agents there are for the tasks of these signals. */
 export interface FinishRouting {
+  /** The id of the agent that somebody names, for the people behind the work. */
+  findAgent(name: string, sending: Sending): Promise<string>;
   of(signals: readonly Signal[]): Promise<{
     assign(
       signal: Signal,

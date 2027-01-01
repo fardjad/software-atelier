@@ -723,7 +723,7 @@ export async function runCommand(
       const { basis, chain: withGroups, preview } = values;
       const input = {
         pages,
-        withGroups,
+        ...{ withGroups, ifRevision },
         ...(basis === undefined ? {} : { basis: JSON.parse(basis) }),
       };
       const { deletePages } = useCases;

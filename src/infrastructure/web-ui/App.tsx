@@ -328,7 +328,7 @@ export function App() {
     readonly driftedPages: readonly ArtifactDriftNode[];
   } | null>(null);
   const [archiving, setArchiving] = useState<{
-    readonly page?: string | undefined;
+    readonly pages?: readonly string[];
   } | null>(null);
   const [unarchiving, setUnarchiving] = useState<ToUnarchive | null>(null);
   const [deleting, setDeleting] = useState<{
@@ -818,7 +818,10 @@ export function App() {
   const canArchive =
     canWrite && archivables.some((a) => !a.missing || mayDo("decide"));
   const archiveProps = canArchive
-    ? { onArchive: (page?: string) => setArchiving({ page }) }
+    ? {
+        onArchive: (page?: string) =>
+          setArchiving(page === undefined ? {} : { pages: [page] }),
+      }
     : {};
 
   /** Also finds a page that is in an iteration now. */
@@ -2376,7 +2379,9 @@ export function App() {
           newInitiativeOpen ||
           Boolean(newPagePhase) ||
           Boolean(pendingConfirm) ||
-          Boolean(deleting)
+          Boolean(deleting) ||
+          Boolean(archiving) ||
+          Boolean(unarchiving)
         }
         activePhase={activePhase}
         snapshot={snapshot}
@@ -2412,7 +2417,7 @@ export function App() {
         <ArchiveDialog
           candidates={snapshot}
           playbook={snapshot.playbook}
-          page={archiving.page}
+          pages={archiving.pages}
           mayGiveReason={mayDo("decide")}
           onCancel={() => setArchiving(null)}
           onConfirm={async (request) => {
@@ -2431,15 +2436,16 @@ export function App() {
           mayTakeDecisionBack={mayDo("decide")}
           onArchive={
             canArchive
-              ? (page) => {
+              ? (pages) => {
                   setDeleting(null);
-                  setArchiving({ page });
+                  setArchiving({ pages });
                 }
               : undefined
           }
           onCancel={() => setDeleting(null)}
           onDone={async ({ pages }) => {
             const { phases = [] } = deleting;
+            if (phases.length > 0) await hidePhases(phases);
             setDeleting(null);
             const { view } = nav;
             if (
@@ -2448,7 +2454,6 @@ export function App() {
             ) {
               navigate({ kind: "initiative-home" });
             }
-            if (phases.length > 0) await hidePhases(phases);
             await load();
           }}
         />

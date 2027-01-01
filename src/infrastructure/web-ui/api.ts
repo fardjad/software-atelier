@@ -539,6 +539,8 @@ export interface ToDelete {
   readonly pages: readonly string[];
   /** Whether the pages that belong together with them go too. */
   readonly withGroups?: boolean;
+  /** The `revision` of the preview that somebody saw. */
+  readonly ifRevision?: string;
 }
 
 /** Deletes pages for good, with what only belongs to them. */

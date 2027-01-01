@@ -75,7 +75,7 @@ export function modelsOf<P extends LinkedPage>(
 }
 
 /** The impact pages that name the problem. */
-export const impactPagesOf = <P extends LinkedPage>(
+const impactPagesOf = <P extends LinkedPage>(
   problem: string,
   pages: readonly P[],
 ): readonly P[] => pages.filter((p) => isImpactPage(p) && names(p, problem));

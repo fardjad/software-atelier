@@ -87,11 +87,12 @@ Pages:
     Creates a page, or changes the one with this slug. An option that you leave out stays as it is.
   page patch <slug> [--section <heading> [--append] --replace <text> | --find <old> --replace <new> | --json <edits>]
              [--if-revision <rev>] [--verbose]
-  page delete <slug>... [--chain] [--basis <json>] [--preview]
+  page delete <slug>... [--chain] [--basis <json>] [--preview] [--if-revision <revision>]
     Deletes pages for good, with everything that only belongs to them. To keep it, archive the pages instead.
     --chain: also the pages that belong to them, unless something else needs these.
     --basis: where the user decided that, if something goes that they accepted.
-    --preview: only lists what would happen.
+    --preview: only lists what would happen, with its revision.
+    --if-revision: deletes nothing if something else would happen now.
   page archive [<slug>...] [--keep <slug>]... [--summary <text>] [--reason <slug>=<text>]... [--basis <json>]
                [--verbose]
     Moves these pages into a new iteration, or everything that is settled. Pages that the Playbook

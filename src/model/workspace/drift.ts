@@ -225,7 +225,7 @@ function updateBaseline(
     artifacts[id] = {
       contentHash,
       reconciledInputs: inputs ?? prev?.reconciledInputs ?? {},
-      updatedAt: inputs || !prev ? now : prev.updatedAt,
+      updatedAt: (inputs && reconciler) || !prev ? now : prev.updatedAt,
       ...(reconciledBy ? { reconciledBy } : {}),
     };
   }

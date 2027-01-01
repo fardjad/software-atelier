@@ -419,7 +419,41 @@ export class Settlement {
         open.some((t) => t.origin?.kind === kind && t.origin.id === id),
     });
     if (tasks.length === 0) return;
-    signals.push(newSignal({ signalTarget, tasks }, initiativeId, sending));
+    const sent = newSignal(
+      {
+        signalTarget,
+        tasks: await Promise.all(
+          tasks.map(async ({ askedBy: _, chosenAgent: name, ...task }) =>
+            name
+              ? {
+                  ...task,
+                  chosenAgent: await this.#routing.findAgent(name, sending),
+                }
+              : task,
+          ),
+        ),
+      },
+      initiativeId,
+      sending,
+    );
+    signals.push(
+      withTasks(
+        sent,
+        await Promise.all(
+          sent.tasks.map((task, i) => {
+            const askedBy = tasks[i]?.askedBy ?? [];
+            return askedBy.length > 0
+              ? this.#senders.withReply(
+                  task,
+                  askedBy,
+                  initiativeId,
+                  () => false,
+                )
+              : task;
+          }),
+        ),
+      ),
+    );
     this.#host.notify("signal-emitted");
   }
 

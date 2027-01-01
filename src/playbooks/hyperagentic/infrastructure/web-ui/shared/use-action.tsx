@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { messageOf } from "../../../../../client.ts";
 
 /** Runs one change at a time, and keeps why the last one failed. */
 export function useAction(onDone: () => void): {
@@ -17,25 +18,11 @@ export function useAction(onDone: () => void): {
       onDone();
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(messageOf(err));
       return false;
     } finally {
       setBusy(false);
     }
   };
   return { busy, error, run };
-}
-
-export function ActionError({ error }: { readonly error: string | null }) {
-  return (
-    error && (
-      <p
-        role="alert"
-        className="text-xs"
-        style={{ color: "var(--danger-text)" }}
-      >
-        {error}
-      </p>
-    )
-  );
 }

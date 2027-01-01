@@ -356,6 +356,10 @@ const iterationText = (iteration: Iteration, complete: boolean): string => {
         (p) => `    ${p.slug}  ${oneLine(p.title)}${p.copy ? " (copy)" : ""}`,
       ),
     ]),
+    ...(iteration.reasons ?? []).flatMap(({ page, missing, reason, basis }) => [
+      `  ${page} was not ready (${missing.join(", ") || "not settled"}): ${oneLine(reason)}`,
+      ...(basis ? [`    decided in: ${JSON.stringify(basis)}`] : []),
+    ]),
     ...Object.entries(iteration.collections ?? {}).map(
       ([name, ids]) => `  ${name}: ${ids.join(", ")}`,
     ),
@@ -403,7 +407,7 @@ const OUTCOMES: readonly (readonly [
 ];
 
 export const deletedText = (
-  { pages, keptPages, effects, needsBasis }: DeletedPages,
+  { pages, keptPages, effects, needsBasis, revision }: DeletedPages,
   isPreview: boolean,
 ): string => {
   const all = [
@@ -433,6 +437,9 @@ export const deletedText = (
     }),
     ...(isPreview && needsBasis
       ? ["The user accepted some of this, so it needs --basis."]
+      : []),
+    ...(isPreview
+      ? [`To delete exactly this, pass --if-revision ${revision}.`]
       : []),
   ].join("\n");
 };

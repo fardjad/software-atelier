@@ -146,7 +146,14 @@ function checkDecision(ctx: RecordSaveContext): Data {
   if (status === "replaced") {
     return replaceDecision(ctx, data, previous, replacement);
   }
-  if (status !== "accepted") return { ...data, status };
+  if (status !== "accepted") {
+    if (previous?.status === "removed" || previous?.status === "replaced") {
+      throw new Error(
+        `This decision was ${previous.status}. Accept it again with a new approval, or propose a new one.`,
+      );
+    }
+    return { ...data, status };
+  }
   if (
     (previous?.status === "replaced" || previous?.status === "removed") &&
     given &&

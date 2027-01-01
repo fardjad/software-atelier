@@ -163,7 +163,7 @@ describe("what drifts", () => {
   });
 });
 
-describe("closing an iteration", () => {
+describe("archiving", () => {
   const SLOW = ["slow", "about-slow", "slow-model"];
 
   /** A finished plan. Its page names one model, and only `slow` names a source. */

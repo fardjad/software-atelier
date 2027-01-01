@@ -6,7 +6,12 @@ import {
   pageFingerprint,
 } from "../../../../model/index.ts";
 import { type MeasuredGoal, measuredGoal } from "../impact/index.ts";
-import { type ExecutablePlan, type PlanStep, stepsOf } from "../plans/index.ts";
+import {
+  type ExecutablePlan,
+  type PlanStep,
+  stepsOf,
+  workOf,
+} from "../plans/index.ts";
 import {
   artifactsOf,
   type CameBack,
@@ -123,9 +128,15 @@ export function earlierWorkOf(
     | ExecutablePlan
     | undefined;
   // Another chain can have needed a step too, so that it was done later.
-  const isDoneNow = (id: string) =>
-    plan?.archivedSteps?.some((s) => s.id === id) ||
-    plan?.steps.some((s) => s.id === id && s.status === "done");
+  const isDoneNow = (step: PlanStep) => {
+    // One that was not done can have become other work.
+    const isSame = (s: PlanStep) =>
+      s.id === step.id && workOf(s) === workOf(step);
+    return (
+      plan?.archivedSteps?.some(isSame) ||
+      plan?.steps.some((s) => s.status === "done" && isSame(s))
+    );
+  };
   return state.iterations
     .flatMap((iteration) =>
       (artifactsOf(iteration).cameBack ?? [])
@@ -142,7 +153,7 @@ export function earlierWorkOf(
         steps: (earlier?.steps ?? [])
           .filter((s) => steps.includes(s.id))
           .map((s) =>
-            s.status !== "done" && isDoneNow(s.id)
+            s.status !== "done" && isDoneNow(s)
               ? { ...s, status: "done" as const }
               : s,
           ),

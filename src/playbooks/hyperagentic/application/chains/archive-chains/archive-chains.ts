@@ -80,6 +80,19 @@ function saidAbout(
   };
 }
 
+/** When the last of the chains that are not ready came back. */
+const lastComeBack = ({
+  unready,
+  records,
+}: Pick<ArchiveContext, "unready" | "records">): string =>
+  (records.chains ?? [])
+    .map(({ data }) => data as Partial<Chain>)
+    .filter((c) => unready.some((u) => u.page === c.problem))
+    .reduce(
+      (last, { cameBackAt = "" }) => (cameBackAt > last ? cameBackAt : last),
+      "",
+    );
+
 /**
  * Whether what somebody wrote about a plan is about these steps. It is about an earlier plan if it
  * is older than all of them. A step without a time was done after the last iteration at the earliest.
@@ -158,7 +171,9 @@ export async function archiveChains(
   );
   const approval =
     ctx.unready.length > 0
-      ? archiveApproval(ctx, "archive something that is not ready")
+      ? archiveApproval(ctx, "archive something that is not ready", {
+          since: lastComeBack(ctx),
+        })
       : undefined;
 
   const pageSteps = Object.fromEntries(

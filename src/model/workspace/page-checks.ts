@@ -147,7 +147,7 @@ export interface PageCheckInput {
   readonly templates: readonly PageTemplate[];
   readonly playbook?: Pick<WorkspacePlaybook, "id" | "phases" | "templates">;
   readonly records?: CollectionRecordsMap;
-  /** Closed iterations, whose pages can still be linked to. */
+  /** The iterations, whose pages can still be linked to. */
   readonly iterations?: readonly Iteration[];
 }
 
