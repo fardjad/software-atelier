@@ -19,17 +19,25 @@ const SHOP = "shop-1000";
 
 /** A web app whose role has the lists that `file` has now. */
 async function withRole(machine: TestMachine) {
-  const file: { lists: RoleLists } = { lists: {} };
+  const file: {
+    lists: RoleLists;
+    /** What happens right after somebody read the file the next time. */
+    meanwhile?: (() => Promise<void>) | undefined;
+  } = { lists: {} };
   const access = await machine.open(undefined, {
     roles: {
       ...NO_ROLES,
       save: async (_initiative, _id, lists) => {
         file.lists = lists;
       },
-      find: async (_initiative, id): Promise<RoleHere | null> =>
-        id === EDITOR
-          ? { id, name: "Editor", lists: file.lists, startsWith: [EDIT] }
-          : null,
+      find: async (_initiative, id): Promise<RoleHere | null> => {
+        const { lists, meanwhile } = file;
+        file.meanwhile = undefined;
+        await meanwhile?.();
+        return id === EDITOR
+          ? { id, name: "Editor", lists, startsWith: [EDIT] }
+          : null;
+      },
     },
   });
   const you = await signInAsYou(access);
@@ -137,6 +145,23 @@ describe("the file of a role", () => {
     file.lists = { allow: [{ set: EDIT }, { permission: "decide" }] };
     expect(await can(access, role, "comment")).toBe(false);
     expect(await can(access, role, "decide")).toBe(true);
+  });
+
+  test("takes nothing away that an admin gave back while somebody read it", async () => {
+    await using machine = await testMachine();
+    const { access, you, file, token } = await withRole(machine);
+    const { speakForRoles } = access;
+    const role = await token();
+    const starts = { allow: [{ set: EDIT }], block: [] };
+    const limited = { ...starts, block: ["comment"] };
+    const change = (seen: Lists, next: Lists | null) =>
+      speakForRoles.changeLists(you.key.id, SHOP, EDITOR, seen, next);
+    await change(starts, limited);
+    expect(await can(access, role, "comment")).toBe(false);
+    file.meanwhile = () => change(limited, null);
+    const { counts } = await speakForRoles.permissionsOf(SHOP, EDITOR);
+    expect(counts.has("comment")).toBe(true);
+    expect(await can(access, role, "comment")).toBe(true);
   });
 
   test("counts for one initiative, also after its id changed", async () => {

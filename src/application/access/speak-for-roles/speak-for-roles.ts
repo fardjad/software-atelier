@@ -55,6 +55,12 @@ export interface ShellBlock {
   readonly more: readonly PermissionName[];
 }
 
+/** What the permissions of a role depend on, apart from its own lists. */
+interface Moment {
+  readonly catalog: PermissionCatalog;
+  readonly startsWith: readonly SetName[];
+}
+
 export class SpeakForRoles {
   readonly #registry: KeyRegistry;
   readonly #signing: CurrentSigningKey;
@@ -122,19 +128,29 @@ export class SpeakForRoles {
   ): Promise<RolePermissions & { readonly lists: Lists }> {
     const role = await this.#find(initiative, roleId);
     const registry = await this.#registry.read();
-    const catalog = catalogIn(registry, this.#here);
-    const startsWith = startIn(registry, this.#here, role);
-    const allowed = this.#allowed(registry, initiative, roleId);
-    const remembered = rememberTaken(catalog, role.lists, allowed, startsWith);
-    if (!Bun.deepEquals(remembered, allowed)) {
-      await this.#change(initiative, role, (latest, now) =>
-        rememberTaken(now.catalog, role.lists, latest, now.startsWith),
-      );
-    }
-    return {
-      ...rolePermissions(catalog, role.lists, remembered, startsWith),
-      lists: listsOfRole(role.lists, startsWith),
+    const look = (
+      { lists }: RoleHere,
+      allowed: RoleLists,
+      { catalog, startsWith }: Moment,
+    ) => {
+      const remembered = rememberTaken(catalog, lists, allowed, startsWith);
+      return {
+        remembered,
+        permissions: {
+          ...rolePermissions(catalog, lists, remembered, startsWith),
+          lists: listsOfRole(lists, startsWith),
+        },
+      };
     };
+    const allowed = this.#allowed(registry, initiative, roleId);
+    let found = look(role, allowed, this.#momentIn(registry, role));
+    if (!Bun.deepEquals(found.remembered, allowed)) {
+      await this.#change(initiative, roleId, (latest, allowed, now) => {
+        found = look(latest, allowed, now);
+        return found.remembered;
+      });
+    }
+    return found.permissions;
   }
 
   /**
@@ -147,12 +163,10 @@ export class SpeakForRoles {
     roleId: string,
     seen: readonly PermissionName[],
   ): Promise<void> {
-    const role = await this.#find(initiative, roleId);
-    const { lists } = role;
     await this.#change(
       initiative,
-      role,
-      (allowed, { catalog, startsWith }) => {
+      roleId,
+      ({ lists }, allowed, { catalog, startsWith }) => {
         const { waiting } = rolePermissions(
           catalog,
           lists,
@@ -181,12 +195,11 @@ export class SpeakForRoles {
     seen: Lists,
     next: Lists | null,
   ): Promise<void> {
-    const role = await this.#find(initiative, roleId);
     const after: RoleLists = next ?? {};
     await this.#change(
       initiative,
-      role,
-      async (allowed, { catalog, startsWith }) => {
+      roleId,
+      async (role, allowed, { catalog, startsWith }) => {
         if (!Bun.deepEquals(listsOfRole(role.lists, startsWith), seen)) {
           throw new Error(
             "What the role may do changed in the meantime. Look at it again.",
@@ -249,25 +262,36 @@ export class SpeakForRoles {
     );
   }
 
+  #momentIn(registry: Registry, role: RoleHere): Moment {
+    return {
+      catalog: catalogIn(registry, this.#here),
+      startsWith: startIn(registry, this.#here, role),
+    };
+  }
+
+  /**
+   * It reads the file of the role only once nobody else changes what is allowed. What it read
+   * before could be from before an admin gave something back, and would take that away again.
+   */
   #change(
     initiative: InitiativeName,
-    role: RoleHere,
+    roleId: string,
     change: (
+      role: RoleHere,
       allowed: RoleLists,
-      now: {
-        readonly catalog: PermissionCatalog;
-        readonly startsWith: readonly SetName[];
-      },
+      now: Moment,
     ) => RoleLists | Promise<RoleLists>,
     /** The admin who does it. Missing if it follows from the file of the role. */
     by?: KeyId,
   ): Promise<void> {
     return this.#registry.change(async (registry) => {
       if (by) requireAdmin(registry, by, this.#here);
-      const next = await change(this.#allowed(registry, initiative, role.id), {
-        catalog: catalogIn(registry, this.#here),
-        startsWith: startIn(registry, this.#here, role),
-      });
+      const role = await this.#find(initiative, roleId);
+      const next = await change(
+        role,
+        this.#allowed(registry, initiative, roleId),
+        this.#momentIn(registry, role),
+      );
       return [
         changeAccess(registry, this.#here.workspace, ({ allowed }) => {
           const name =
