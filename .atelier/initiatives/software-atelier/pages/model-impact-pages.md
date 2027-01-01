@@ -11,7 +11,7 @@ dependsOn:
 title: Impact pages, measures, and the archive
 summary: The records for measures and their results, when a goal counts as met,
   the states of a chain, and the rules for archiving, unarchiving, and deleting.
-updatedAt: 2027-01-01T14:30:24.271Z
+updatedAt: 2027-01-01T15:06:56.938Z
 createdBy:
   actorId: b8329a93-700f-469e-9f50-03184f081c4f
   name: Fardjad Davari
@@ -33,7 +33,7 @@ Follows from [Impact as a page of each chain](page:solution-impact-pages). It de
 | Impact page | A page in the phase Impact that says what should get better for one or more problems |
 | Measure | One thing on an impact page that somebody can find out, with a goal |
 | Goal | The result that you want: a number with a direction and a unit, or a text |
-| Result | What a measure came to at one moment, with its evidence. Earlier ones stay |
+| Measure result | What a measure came to at one moment, with its evidence. Earlier ones stay. This page says *result* for short, but the glossary has this name, because a result is already what came of a task |
 | Update | Runs the prompts of the measures, and adds a result to each |
 | Ready | A chain in which nothing is missing. It can be archived without a reason |
 | Archive | To move chains and pages out of their phases into a new iteration |
@@ -49,7 +49,7 @@ Follows from [Impact as a page of each chain](page:solution-impact-pages). It de
 classDiagram
   direction LR
   class Problem { page }
-  class Chain { needsModel; needsImpact }
+  class Chain { needsModel; needsImpact; noNewSteps }
   class ImpactPage { page }
   class Measure { name; goal; prompt; agent; notBefore; lastTry }
   class Result { at; by; value; met; evidence }
@@ -79,25 +79,30 @@ A measure is a record in `measures`:
 - `prompt`, `agent`, and `notBefore` can be missing. `notBefore` is for what needs time, such as "no complaints in two weeks". Without it, an update right after the work would find none, and call the goal met.
 - `lastTry` is there only if the last update failed. It says when and why.
 - `results` and `lastTry` are left out when Atelier looks for drift, as the progress of steps is. A new result changes nothing that somebody wrote.
-- For drift, an impact page builds on its measures. So a changed goal or prompt makes drifted what builds on the page.
+- For drift, an impact page builds on its measures. So a changed goal or prompt makes drifted what builds on the page. By its phase, it builds on Discover, and not on Plan: `phaseFlow` gets `discover` to `impact`. So a change of a plan page does not make it drifted.
 
-The record of a chain in `chains` gets one field next to `needsModel`: `needsImpact`, whether the chain needs an impact page. It is missing as long as nobody said it, and an impact page for the problem answers it with yes.
+The record of a chain in `chains` gets two fields next to `needsModel`:
+
+- `needsImpact`: whether the chain needs an impact page. It is missing as long as nobody said it, and an impact page for the problem answers it with yes.
+- `noNewSteps`: that a change of a chain that came back needs no new steps, with the time, who said it, and what its pages said then. A later change opens the gap again.
+
+An agent may say both by itself, as with the model, and the chain shows who said it ([your answer](/initiatives/software-atelier/views/questions#record-q-impact-who-waives)).
 
 An iteration keeps for each chain what it needs to bring it back:
 
 | Field | What it has |
 | --- | --- |
-| `pages` | The pages that left, and copies of those that stayed |
+| `pages` | The whole pages that left, and copies of those that stayed, also with their `dependsOn`, `parentSlug`, and `order`. Today, these three are not kept |
 | `plan` | The title, intent, constraints, and checks of the plan, and the whole steps of these pages with their status and results. Steps that were not done are only here, because Atelier counts each archived step of a plan as done |
 | `cameBack` | The pages that were unarchived, and what they said then. This is the link between a page and its earlier plan |
-
-When a chain comes back, its entry in `chains` of the iteration goes, because Atelier ignores decisions and steps of a problem that an iteration lists. The list of its finished steps stays with the earlier plan.
 | `measures` | The whole measures, with all results |
 | `needsModel`, `needsImpact` | What the record of the chain said |
 | `links` | Which remaining page depended on a page that left, or was below it. Archiving takes these links out, and unarchiving puts them back |
 | `builtOn` | What each page was compared with for drift, so that an unarchived page is drifted only if it was before, or if something changed since |
 | `grillings` | The grillings of its pages, which are deleted today |
 | `missing`, `reason` | Only if something was missing: what, your reason, and your approval |
+
+When a chain comes back, its entry in `chains` of the iteration goes, because Atelier ignores decisions and steps of a problem that an iteration lists. The list of its finished steps stays with the earlier plan.
 
 ## When a goal is met
 
@@ -109,10 +114,11 @@ The state of a measure follows from its records, and nobody sets it:
 | Waits | No result counts yet, and `notBefore` is in the future |
 | Met, or not met | What the last result that counts says |
 
-A result counts only if both are true:
+A result counts only if all of this is true:
 
-- **It is from after the work.** It is not older than the last finished step of the chains of the page. You can measure before the work too. Such a result shows how it was, and never makes a chain ready.
-- **It is for the goal of now.** If you change a number in a goal, Atelier compares the last result again. If you change the unit or a text, the measure needs a new result.
+- **It is from after the work.** It is not older than the last finished step of the chains of the page. You can measure before the work too. Such a result shows how it was, and never makes a chain ready. A finished step without a time counts from when its iteration was closed. In a chain that came back, results that its iteration already had count for the steps of its earlier plan.
+- **It is for the goal of now.** If you change a number in a goal, Atelier compares the last result again. If you change the unit or a text, the measure needs a new result. So each result keeps the goal that it was for.
+- **It is not too early.** It is not older than `notBefore`, also if you press **Update** before that or enter a result by hand.
 
 For a number, Atelier compares. For a text, whoever measured says if it is met, and why.
 
@@ -164,7 +170,8 @@ sequenceDiagram
 
 - Without a chosen agent, the task goes to the role `editor`, as the button **Check measures** does today. It can have the researcher run commands.
 - A measure that an agent works on already gets no second task. One without a prompt gets none at all, and the page asks you for its result.
-- When the last step of a chain is done, Atelier starts an update of its impact pages. It is sent by whoever sent that step, and not by the agent that did it, because most agents may not send work. Without the permission to send work, nothing starts, and the page says that it waits for an update. Core gets a hook `afterTask` of a task origin for this, because `afterSeries` does not run if one external agent did every step. Measures that wait are left out.
+- When the last step of a chain is done, Atelier starts an update of its impact pages. It is sent by whoever sent that step, and not by the agent that did it, because most agents may not send work. Without the permission to send work, nothing starts, and the page says that it waits for an update. Core gets a hook `afterTask` of a task origin for this, because `afterSeries` does not run if one external agent did every step. Measures that wait are left out. If somebody marks the last step as done by hand, no update starts either, and the page says that it waits for one.
+- Nobody is told when `notBefore` has passed. From then on, the chain shows the measure as not measured, and the start page lists it with what waits for you.
 - If a task ends without a result, Atelier saves its summary as the failed try.
 
 ## Rules
@@ -173,21 +180,26 @@ Each of these gets a test:
 
 1. Results are only added. Saving a measure as a record cannot change or remove one.
 2. A result with another unit, or with a text for a number, is refused, and nothing is saved.
-3. Archiving a chain that is not ready needs a reason and your approval: what you write in the dialog, a comment, an answer, or your words, as for a decision. An agent can archive ready chains. Core hands over who it was, if they may decide, and what `--basis` says, and the Playbook checks it in `onArchive`, before anything is saved. The same applies to rule 14 and `onUnarchive`.
+3. Archiving a chain that is not ready needs a reason and your approval: what you write in the dialog, a comment, an answer, or your words, as for a decision. An agent can archive ready chains, also if an agent said that they need no impact page or no new steps. A page without a chain and without open steps, such as a note, needs no reason, as today. One that open steps still need, such as the page of a plan, needs a reason in the same way. Core hands over who it was, if they may decide, and what `--basis` says, and the Playbook checks it in `onArchive`, before anything is saved. The same applies to rule 14 and `onUnarchive`.
 4. If several chains are archived together, each one that is not ready needs its own reason. If one is missing, nothing is archived, and Atelier names all that need one.
-5. A chain cannot be archived while an agent works on one of its steps or measures, or while an open step of another chain depends on one of its open steps. Atelier names the step.
-6. Open steps of an archived chain leave the plan with it, unless another chain needs them. They never count as done, and they do not come back.
+5. A chain cannot be archived while an agent works on one of its steps, measures, pages, or decisions, or while one of its pages is being grilled, or while an open step of another chain depends on one of its open steps. Atelier names what it is.
+6. Open steps of an archived chain leave the plan with it, unless another chain needs them. They never count as done, and they do not come back. If only the page of the plan is archived, with a reason, the open steps of chains that stay remain in the plan.
 7. The records of the measures leave their collection with the chain, and their ids stay taken, as those of decisions and steps do.
 8. An impact page that another chain still needs stays, and the iteration gets a copy with the measures as they were.
-9. Archiving a chain and unarchiving it again gives the same pages, measures, results, links, and drift as before, and does not change the current plan. The reason is gone, and the steps are in the earlier plan.
-10. Unarchiving changes nothing if a page with the same slug or a measure with the same id exists. Atelier names it.
-11. The finished steps of an earlier plan count for a chain as long as its pages say the same as when they came back. After that, the chain has the gap *Changed since its last plan*, in the part Plan. New steps close it, or your word that none are needed. Steps that were not done leave the chain with the gap *No steps in the plan yet*. For iterations that only list the ids and titles of their steps, these count as finished, because only finished ones were listed.
+9. Archiving a chain and unarchiving it again gives the same pages, measures, results, links, and drift as before, and does not change the current plan. The reason is gone, and the steps are in the earlier plan. A page that comes back does not make a newer plan, or anything else that stayed, drifted.
+10. Unarchiving changes nothing if another page has the same slug, or another measure the same id. Atelier names it. A page that two chains share is not another page.
+11. The finished steps of an earlier plan count for a chain as long as its pages say the same as when they came back. After that, the chain has the gap *Changed since its last plan*, in the part Plan. New steps close it, or `noNewSteps`. Steps that were not done leave the chain with the gap *No steps in the plan yet*. For iterations that only list the ids and titles of their steps, these count as finished, because only finished ones were listed.
 12. A task that plans the work of such a chain names the earlier plan, with the results of its steps and what was not done. Its step ids stay taken.
-13. If a page of the chain also belongs to another archived chain, it comes back, and the iteration of the other one keeps a copy. If the page never left, the one in the phase stays, and the copy goes away.
+13. For a page that two chains share, the newest version counts, and no result is lost:
+    - If the page never left, the one in the phase stays, and the copy goes away.
+    - If it left with another chain, the version from that iteration comes back, and not the older copy. That iteration keeps a copy, and is marked as one that the page did not leave from any more.
+    - If the other chain comes back later, its page is there already, and stays as it is.
+    - Before a copy goes away, results that the remaining measure does not have are added to it.
 14. Unarchiving a chain that has a reason needs your approval too, because it takes back your decision.
 15. An iteration without anything left in it is removed. One that is the earlier plan of a page stays. The numbers of the others stay, and if the last one was removed, the next one gets its number.
 16. Core names neither impact nor measure. For Core, a group of pages is settled or needs a reason, and the Playbook says what is missing.
 17. The page of a plan that came back shows its earlier plan, and nobody can execute or change that. It never counts as the page of the current plan: no link or button for the current plan leads to it, and archiving it again moves no step of the current plan.
+18. Open questions and proposed decisions that only belong to archived chains rest: they are not on the start page, not in the numbers of the sidebar, and no gap of another chain. The iteration shows them, and they wait again after unarchiving ([your answer](/initiatives/software-atelier/views/questions#record-q-impact-open-in-archive)).
 
 ## What is deleted with a page
 
@@ -195,7 +207,7 @@ A record belongs to a page in one of these ways:
 
 | Record | Belongs to a page if |
 | --- | --- |
-| Decision | The page names it in `dependsOn` or links to it, or the page is a problem that the decision names in `problems` |
+| Decision | The page names it in `dependsOn`, or links to it and the decision names the problem of this page in `problems`, or the page is that problem |
 | Question | The page shows it, or depends on it, or the grilling of the page asked it |
 | Measure | It is on this impact page |
 | Open step of the plan | It names the page in `carriesOut` |
@@ -203,14 +215,16 @@ A record belongs to a page in one of these ways:
 
 These rules are about deleting, and get tests too:
 
-1. A record is deleted with the last page that it belongs to. A page in an iteration counts as well, so a decision that an iteration has is never deleted this way. As long as one such page remains, for example a second discussion that links to the decision, the decision is neither deleted nor marked as removed.
+1. A record is deleted with the last page that it belongs to. A page in an iteration counts as well, so a decision that an iteration has is never deleted this way. As long as one such page remains, for example a second discussion that links to the decision, the decision is neither deleted nor marked as removed. Each link from a remaining page protects a decision, but a link alone never deletes one. An entry in `cameBack` is no page of an iteration in this sense.
 2. A problem that a decision only names in `problems` does not keep it, if the deleted page was the last one that links to it. So you can delete a discussion, and its decisions go although the problem stays. If you delete a whole chain, pages that another chain needs stay, and so does what belongs to them.
-3. If something that remains still points to such a decision, for example another decision, a finished step, a question, or a comment, it gets the status `removed` instead of being deleted. It keeps its text and its approval, and gets `removal` with the time, who did it, and the title of the deleted page. The same applies to a question.
+3. If something that remains still points to such a decision, for example another decision, a finished step, a question, or a comment, it gets the status `removed` instead of being deleted. It keeps its text and its approval, and gets `removal` with the time, who did it, and the title of the deleted page. The same applies to a question: it keeps its answer, and counts as settled for a step that waits for it, as a deleted one does today.
 4. A removed decision counts as one that was replaced by nothing: it does not apply, no task brings it along, and it closes no gap of a chain. `validate` warns about what builds on it. It can be deleted when nothing points to it.
-5. If a deleted or removed decision had replaced another one, that one loses its `replacement` and has the status from before. Its first approval still counts.
+5. If a deleted or removed decision had replaced another one, its id goes out of `replacement.by` of that one. Only if no id and no `reason` is left there, the older decision has the status from before, and its first approval still counts.
 6. Everything is deleted or marked in one change, or nothing is.
 7. Deleting an accepted decision needs the permission to decide, as today, and so does marking it as removed. An agent also has to say with `--basis` where the user decided it, as for archiving. Without that, the page is not deleted either.
 8. Nothing is deleted while an agent works on one of the steps, measures, or pages.
+9. Nothing is deleted if an open step that stays depends on an open step that would go. Atelier names both, as for archiving. Reviews that only check steps that go are deleted with them.
+10. Finished steps stay in the plan, but lose the deleted page in `carriesOut`. So a new page with the same slug does not get their work. Decisions that stay lose it in `problems`, for the same reason. If a decision with `noWork` has no problem left, `noWork` goes too.
 
 Core asks the Playbook what goes with a page, with a new hook `onDeletePages`, and knows no decisions itself. The browser and the CLI ask for the same list first.
 
@@ -229,9 +243,9 @@ Archiving is a part of Core, for every Playbook:
 | `page archive [<slug>...] [--keep <slug>] [--summary <text>] [--reason <slug>=<text>]... [--basis <json>]` | Archives the chains of these pages, or everything that is ready without what `--keep` names. It replaces `iteration close`. Without a reason that is needed, it lists what is missing and changes nothing |
 | `page unarchive <slug>... [--basis <json>]` | Brings the chains of these pages back, or pages without a chain |
 | `iteration unarchive <id> [--basis <json>]` | Brings all pages of an iteration back |
-
-All three need the permission `write`. With a reason, or to take one back, they also need `decide`. `--basis` says where the user decided it, in the form that the Playbook knows, such as `{"kind":"quote","quote":"…"}`. Without it, an agent gets an error that explains this. In the browser, the dialog is enough.
 | `page delete <slug> [--chain] [--basis <json>]` | Deletes a page, or its whole chain, with what only belongs to it. With `--preview`, it only lists that |
+
+All four need the permission `write`. With a reason, to take one back, or if an accepted decision goes, they also need `decide`. `--basis` says where the user decided it, in the form that the Playbook knows, such as `{"kind":"quote","quote":"…"}`. Without it, an agent gets an error that explains this. In the browser, the dialog is enough.
 
 ## Where the code goes
 
@@ -244,9 +258,13 @@ The embedded Playbook gets an area `impact`, as you approved, in `model/`, `appl
 | `impactView`, `impactBadge`, and `onOpenImpact` for Playbooks, and the exports for the screen in `src/client.ts` | Go |
 | `measures` in the plan, `assessment`, `record-measures/`, `AtelierImpactView.tsx` | Go |
 | Page type `solution-measures` | Becomes `solution-direction`, because its measures move to the impact page |
-| Iterations | Have whole steps and measures instead of ids. `artifacts.assessment` of old ones stays as a text, and the search still finds it |
+| Iterations | Have whole steps and measures instead of ids. `artifacts.assessment` of old ones stays as a text, and the search still finds it. Search also finds measures, their goals, and their results in iterations |
 
-Both data versions rise by one. The instructions for the upgrade follow one rule: if a result was recorded, its chain gets an impact page with it, also in an iteration. In an iteration without a result, no impact is defined, and no text is made up: its chains get `needsImpact: false`, and if it lists no chains, the UI says so because it has no impact page. In a chain that is not archived, nobody has decided that, so `needsImpact` stays missing, and measures of its plan without a result move to an impact page with their goals. An iteration also gets the steps of its pages that the plan still has, as its earlier plan. [The list for this initiative](page:solution-impact-pages) names each iteration. The upgrade also turns on the phase Impact in each initiative, because `enabledPhases` lists the phases that it shows. Iterations that do not list their chains can be unarchived page by page. What an older iteration did not keep, such as the links of other pages, does not come back, and Atelier says so first.
+Both data versions rise by one. The instructions for the upgrade follow one rule: if a result was recorded, its chain gets an impact page with it, also in an iteration. In an iteration without a result, no impact is defined, and no text is made up: its chains get `needsImpact: false`, and if it lists no chains, the UI says so because it has no impact page. In a chain that is not archived, nobody has decided that, so `needsImpact` stays missing, and measures of its plan without a result move to an impact page with their goals. An iteration also gets the steps of its pages that the plan still has, as its earlier plan. [The list for this initiative](page:solution-impact-pages) names each iteration. The upgrade also turns on the phase Impact in each initiative, because `enabledPhases` lists the phases that it shows. Each iteration that gets an impact page also gets the phase in its `phaseSnapshots`, because the UI takes the phases of an iteration from there. Iterations that do not list their chains can be unarchived page by page. The upgrade adds what older iterations did not keep: the links between their pages from Git, and `needsModel`, which is true if the chain has a page in the phase Model. Without Git, the pages of a chain are linked in the order of the phases: discussions to the problem, and models to the discussions. Links that other pages had to them do not come back, and Atelier says so first.
+
+Results that belong to no problem stay in their iteration as a text, with their measure, goal, and evidence. If there is no iteration for them, the instructions tell the agent to ask the user where they belong. The summary and the outcome of the current `assessment` go as a text onto the impact page of the plan that it is about, or into its iteration.
+
+If a result was recorded, but no goal, the impact page has it as a text and has no measure, and it says that no goal was recorded. If that chain comes back, it has the gap that its impact page has no measure, and nobody made up a goal. A result that is taken over keeps the time and the author of its record. If that time is missing, or later than the closing of its iteration, because an earlier upgrade wrote it, the result gets the time of the closing. Without an author, it has none.
 
 The fields of a measure from before:
 
@@ -254,6 +272,7 @@ The fields of a measure from before:
 | --- | --- |
 | `name` | `name` |
 | `target` | `goal`: a number if it says one with a unit and a direction, and otherwise a text |
+| `numericTarget`, `numericValue`, `unit` | The numbers and the unit of the goal and of the result. They come before what the texts say |
 | `observed`, `evidence` | A result with its evidence |
 | Status met or missed | `met` of the result. At risk becomes not met, and the evidence says that it was at risk |
 | `timeframe` | `notBefore` if it names a date, and otherwise a sentence on the page |

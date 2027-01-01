@@ -1,0 +1,71 @@
+{
+  "id": "q-impact-results-without-goal",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-results-without-goal",
+    "phase": "discuss",
+    "title": "What should an old iteration show if it has results, but nobody wrote down a goal?",
+    "prompt": "You said that an old iteration gets an impact page if its impact was recorded, and that nothing is made up.\n\n**Example:** in iteration 15, about changes in place, we measured that an update of a tab takes about 3 KB instead of about 1 MB. Nobody wrote down beforehand what would be good enough. A measure needs a goal, for example \"at most 10 KB\". That number is only from an example in the proposal, and nobody decided it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "text",
+        "label": "An impact page with the results as text",
+        "description": "The page says what was measured, before and after, and that no goal was recorded. Nothing is made up. If you unarchive the chain, Atelier asks for a goal, as for a new one.",
+        "recommended": true
+      },
+      {
+        "id": "example-goals",
+        "label": "Use the goals from the example",
+        "description": "At most 10 KB for an update, and at most 0 diagrams that are drawn again. The page then shows Met, and says that you set the goals afterwards."
+      },
+      {
+        "id": "none",
+        "label": "No impact page",
+        "description": "The iteration says that no impact is defined, although something was measured. The numbers stay on its discussion page."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "text"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T14:46:24.844Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "You said that an old iteration gets an impact page if its impact was recorded, and that nothing is made up.\n\n**Example:** in iteration 15, about changes in place, we measured that an update of a tab takes about 3 KB instead of about 1 MB. Nobody wrote down beforehand what would be good enough. A measure needs a goal, for example \"at most 10 KB\". That number is only from an example in the proposal, and nobody decided it.",
+      "selectedLabels": [
+        "An impact page with the results as text"
+      ]
+    },
+    "createdAt": "2027-01-01T14:43:19.333Z",
+    "updatedAt": "2027-01-01T14:46:24.844Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:46:24.964Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

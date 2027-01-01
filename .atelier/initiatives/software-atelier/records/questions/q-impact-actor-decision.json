@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-actor-decision",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-actor-decision",
+    "phase": "discuss",
+    "title": "May I correct one outdated word in an older decision?",
+    "prompt": "This is only about wording. It changes nothing in how Atelier works.\n\n**What the older decision says.** Atelier saves who did something, so that you see for example \"Accepted by Sam\" at a decision. You accepted that in [Models record actor identity](/initiatives/software-atelier/views/decisions#record-models-record-actor-identity). It has a list of the things for which Atelier saves this: comments, decisions, questions, steps of a plan, and so on. One entry in this list is \"measures/assessment\".\n\n**Why it gets outdated.** The *assessment* is the one text in the old Atelier Impact that sums up the measures of all plans. It goes away, because each problem gets an impact page of its own instead. So the list would name something that does not exist any more.\n\n| | The entry in the list |\n| --- | --- |\n| Now | measures/assessment |\n| Afterwards | measures and their results |\n\nSo Atelier also saves who entered or measured a result, for example \"3 KB, by Claude Code\". The rest of the decision stays word for word.\n\n**Why I ask:** the text of a decision that you accepted can only change with your approval.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "yes",
+        "label": "Yes, correct it",
+        "description": "The entry changes when the workspace is upgraded, together with the other decisions that you approved.",
+        "recommended": true
+      },
+      {
+        "id": "no",
+        "label": "No, leave it",
+        "description": "The decision keeps a word for something that is gone. Nothing breaks."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "yes"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T14:37:49.767Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "This is only about wording. It changes nothing in how Atelier works.\n\n**What the older decision says.** Atelier saves who did something, so that you see for example \"Accepted by Sam\" at a decision. You accepted that in [Models record actor identity](/initiatives/software-atelier/views/decisions#record-models-record-actor-identity). It has a list of the things for which Atelier saves this: comments, decisions, questions, steps of a plan, and so on. One entry in this list is \"measures/assessment\".\n\n**Why it gets outdated.** The *assessment* is the one text in the old Atelier Impact that sums up the measures of all plans. It goes away, because each problem gets an impact page of its own instead. So the list would name something that does not exist any more.\n\n| | The entry in the list |\n| --- | --- |\n| Now | measures/assessment |\n| Afterwards | measures and their results |\n\nSo Atelier also saves who entered or measured a result, for example \"3 KB, by Claude Code\". The rest of the decision stays word for word.\n\n**Why I ask:** the text of a decision that you accepted can only change with your approval.",
+      "selectedLabels": [
+        "Yes, correct it"
+      ]
+    },
+    "createdAt": "2027-01-01T14:35:21.690Z",
+    "updatedAt": "2027-01-01T14:37:49.767Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:37:49.891Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

@@ -14,7 +14,7 @@ title: Impact as a page of each chain
 summary: Each chain gets a page with its goals, which an agent measures with
   your prompts. You archive the chain when they are met, or with a reason, and
   you can bring it back.
-updatedAt: 2027-01-01T14:30:24.830Z
+updatedAt: 2027-01-01T15:00:43.938Z
 createdBy:
   actorId: b8329a93-700f-469e-9f50-03184f081c4f
   name: Fardjad Davari
@@ -68,7 +68,7 @@ Each measure is a record with these parts:
 
 ## How an update works
 
-1. You press **Update** on the page, or on one measure. Atelier also does it by itself after the last step of the plan is done.
+1. You press **Update** on the page, or on one measure. Atelier also does it by itself after the last step of its chain is done.
 2. Each measure becomes a task. The agent gets your prompt, and after it from Atelier the form of the answer. It can use all tools that it has, such as MCP servers or a shell.
 3. The agent saves the result with the operation `record-result`:
 
@@ -95,17 +95,18 @@ There is no step between work and archive. A chain is archived, or it is not.
 
 **Example:** you archive three chains together. Two have met their goals. The third still has a measure at 5 complaints instead of 0. The dialog asks for one reason, next to the third: "The customer left, so nobody can measure it."
 
-- **The reason is your decision**, like accepting one: you write it in the dialog, or an agent quotes your words. An agent cannot archive an unfinished chain by itself.
+- **The reason is your decision**, like accepting one: you write it in the dialog, or an agent quotes your words. An agent cannot archive an unfinished chain by itself. It can say that a chain needs no impact page, as it can with the model today. Then nothing is missing, and the chain shows who said it.
 - **The reason belongs to what is archived.** The iteration shows it on the impact page, or at the chain if there is none.
 - **Steps that are not done** go into the iteration with the chain, and it says that they were not done. If an agent works on one, it has to finish first, or you cancel it.
 - **An iteration** is what you archived together. It keeps the impact pages with their measures, prompts, and all results.
+- **Open questions and proposed decisions** of an archived chain do not wait for you any more. They are in the iteration, and wait again if you unarchive the chain.
 
 **Unarchive** is as easy to reach. It is in the iteration, at each chain and each page without a chain, and for the whole iteration:
 
 - The pages come back into their phases, and the measures with all their results to the impact page.
 - **The plan does not come back.** It stays in the iteration with its steps, and the pages link to it as their earlier plan. The plan that you have now does not change.
 - **If you change nothing**, the finished steps still count, so you can archive the chain again without a new plan.
-- **If you change a page**, the chain asks for new steps, or for your word that none are needed. Whoever writes them gets the earlier plan: what was done, with the results, and what was not done. So the new plan only has what is still to do.
+- **If you change a page**, the chain asks for new steps, or that somebody says that none are needed. Whoever writes them gets the earlier plan: what was done, with the results, and what was not done. So the new plan only has what is still to do.
 - The reason is removed, because it is only for what is archived. If you archive the chain again, Atelier asks again if something is still missing.
 - The rest of the iteration stays as it is. If nothing is left in it, not even an earlier plan, it goes away.
 - If a new page has taken the same slug, Atelier says so and changes nothing.
@@ -122,6 +123,7 @@ Archive is for work that you want to remember. Delete is for an idea that you wa
 | --- | --- | --- |
 | One key per payment | Nobody | Deleted with the page |
 | Keys expire after a day | A second discussion, "Sessions", also uses it | Stays accepted, and is not marked. Only if you delete "Sessions" later too, it goes |
+| The sidebar shows payments first | Nobody, but it is about another problem, and the page only mentions it | Stays |
 | Retry three times | No page, but the decision "Wait longer after each retry" depends on it | Marked as removed |
 
 - **Removed** is for a decision that cannot be deleted without breaking something that points to it. It stays readable, so that its links work, but it does not apply any more, and agents do not follow it. Atelier warns about decisions and steps that still build on it. When nothing points to it any more, you can delete it.
@@ -163,6 +165,7 @@ These do not hold as they were. The first four are changed already. You approved
 | [Playbooks define what the archive keeps](/initiatives/software-atelier/views/decisions#record-playbooks-define-what-the-archive-keeps) | `onArchive` and `onUnarchive` instead of `onCloseIteration` |
 | [Commands start with the thing](/initiatives/software-atelier/views/decisions#record-commands-start-with-the-thing) | Only its example `iteration close` |
 | [The embedded Playbook has four areas](/initiatives/software-atelier/views/decisions#record-the-playbook-has-four-areas) | It has an area for each thing that it works with, now also `impact` and `tests`. You approved this in [May the decision about the four areas of the embedded Playbook change?](/initiatives/software-atelier/views/questions#record-q-impact-playbook-areas) |
+| [Models record actor identity](/initiatives/software-atelier/views/decisions#record-models-record-actor-identity) | Its list names measures and their results, and not the assessment. You approved this in [May I correct one outdated word in an older decision?](/initiatives/software-atelier/views/questions#record-q-impact-actor-decision) |
 | [Validation finds broken links](/initiatives/software-atelier/views/decisions#record-validation-finds-broken-links), and [Replaced decisions have their own status](/initiatives/software-atelier/views/decisions#record-replaced-decisions-have-their-own-status) | A decision can also be removed |
 | [A finished plan settles only the pages it names](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names), and [The chain of a problem is visible in three places](/initiatives/software-atelier/views/decisions#record-the-chain-of-a-problem-is-visible-in-three-places) | Finished steps are not enough for a finished chain |
 | [Current work comes first](/initiatives/software-atelier/views/decisions#record-current-work-comes-first), [Playbooks define their own phases](/initiatives/software-atelier/views/decisions#record-playbooks-define-their-own-phases), and [Search includes archived iterations](/initiatives/software-atelier/views/decisions#record-search-includes-archived-iterations) | They mention the screen Atelier Impact |
@@ -184,9 +187,9 @@ As you said on 1 January 2027: an iteration gets an impact page only if its impa
 | 11 | `problem-reload-misses-skill` | 480 of 480 runs without a miss, in the build report. Its second measure has no result and is left out |
 | 13 | `problem-code-and-domain` | 4 measures. The goals are in the history of Git, and the results in the build report |
 | 14 | `problem-web-app-does-not-know-who-asks` | 4 measures with results |
-| 15 | `problem-changes-make-the-screen-flash` | What was measured before and after, on its discussion page |
+| 15 | `problem-changes-make-the-screen-flash` | What was measured before and after, on its discussion page. No goal was recorded, so the page has the results as text, as you decided in [What should an old iteration show if it has results, but nobody wrote down a goal?](/initiatives/software-atelier/views/questions#record-q-impact-results-without-goal) |
 
-An old iteration can have a goal that was not met, such as iteration 4. It has no reason, and says that it was archived before reasons existed.
+The same applies to each other iteration in the list for which no goal can be found in its pages, its plan, or the history of Git. An old iteration can have a goal that was not met, such as iteration 4. It has no reason, and says that it was archived before reasons existed.
 
 **No impact is defined** for iterations 5, 7, 8, 9, and 12:
 

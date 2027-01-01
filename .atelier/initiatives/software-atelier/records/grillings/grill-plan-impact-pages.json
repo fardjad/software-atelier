@@ -10,87 +10,12 @@
       "page:plan-impact-pages",
       "record:plan:default"
     ],
-    "status": "running",
+    "status": "stopped",
+    "reason": "user",
     "repeat": true,
     "maxRounds": 20,
     "startedAt": "2027-01-01T14:05:27.014Z",
-    "start": {
-      "round": 6,
-      "items": [
-        {
-          "id": "impact-leave-core",
-          "hash": "493b3196a046",
-          "title": "Take Atelier Impact out of Core"
-        },
-        {
-          "id": "impact-measures",
-          "hash": "3edf9ffde9ef",
-          "title": "Add the phase Impact, measures, and the gaps of a chain"
-        },
-        {
-          "id": "impact-update",
-          "hash": "6f7dd94ae9c4",
-          "title": "Update an impact page with agents"
-        },
-        {
-          "id": "impact-screen",
-          "hash": "6ca2dea7ce56",
-          "title": "Build the impact page in the UI"
-        },
-        {
-          "id": "archive-core",
-          "hash": "c9b55baa3902",
-          "title": "Archive chains and pages"
-        },
-        {
-          "id": "unarchive-core",
-          "hash": "2c24c2470db8",
-          "title": "Unarchive, and link pages to their earlier plan"
-        },
-        {
-          "id": "archive-screen",
-          "hash": "ad02e5480471",
-          "title": "Archive and unarchive in the UI"
-        },
-        {
-          "id": "delete-with-decisions",
-          "hash": "4900e5577644",
-          "title": "Delete a page with its decisions"
-        },
-        {
-          "id": "impact-review-code",
-          "hash": "69cbabaef2eb",
-          "title": "Review the code"
-        },
-        {
-          "id": "impact-upgrade",
-          "hash": "9b609f9674fc",
-          "title": "Write the upgrade and try it"
-        },
-        {
-          "id": "impact-review-upgrade",
-          "hash": "27c5047c16ed",
-          "title": "Review the upgrade on a copy"
-        },
-        {
-          "id": "impact-this-workspace",
-          "hash": "418c3acc9ca0",
-          "title": "Upgrade this workspace"
-        },
-        {
-          "id": "impact-docs",
-          "hash": "0d2e74a5fe9c",
-          "title": "Write the documentation"
-        },
-        {
-          "id": "impact-review-docs",
-          "hash": "36eec7cf044a",
-          "title": "Review the data and the documentation"
-        }
-      ],
-      "plan": "8fa9dc61574d",
-      "text": "65a5f01b4d05"
-    },
+    "finishedAt": "2027-01-01T15:08:35.945Z",
     "rounds": [
       {
         "by": "interview",
@@ -485,6 +410,409 @@
           "kind": "cli",
           "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
         }
+      },
+      {
+        "by": "fresh",
+        "summary": "A third agent that had not seen the plan compared it with the code and the decisions. It found four points and ten small ones. Three questions are for the user. The rest has one right answer and is corrected in the next round.",
+        "found": [
+          "A measure that waits for a date could count as met before it, if somebody presses Update or enters a result by hand. A result may only count from that date on.",
+          "A mere link makes a decision belong to a page. So deleting the proposal for impact pages would also delete the decision about the order of the sidebar, which it only mentions.",
+          "The second prompt of this chain asks for a finished chain, and there is none. An agent would also need a key for the copy, for which the user has to type a code.",
+          "The upgrade has no place for results that belong to no problem, and for the summary of the assessment that is not in an iteration yet. No trial would notice that."
+        ],
+        "minor": [
+          "A result does not keep the goal that it was for, so nobody can see that a text changed.",
+          "A finished step without a time, as in iteration 15, does not say from when results count.",
+          "Old names and the parts of the glossary page have to change in the step that changes the glossary.",
+          "Changed decisions make pages of this chain drifted, and they have to be reconciled.",
+          "The tutorial is run by a test, so it changes earlier than in the documentation step.",
+          "The documentation step does not name the changelog and the page on code organization.",
+          "The diagram of the domain model mentions the old screen.",
+          "Nothing says who hears that a waiting measure can be measured.",
+          "The decision about the identity of actors names the assessment.",
+          "Two tables on the model page were cut by a paragraph."
+        ],
+        "questions": [
+          "q-impact-decision-of-page",
+          "q-impact-round-trip-prompt",
+          "q-impact-actor-decision"
+        ],
+        "at": "2027-01-01T14:35:21.690Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the four points and ten small ones of the third fresh check, and took in the three answers. I went through all steps again, and found nothing else that is important.",
+        "found": [],
+        "minor": [
+          "The script `scripts/try-archive.ts` has to show that it finds a loss, and not only print 0."
+        ],
+        "questions": [],
+        "at": "2027-01-01T14:39:16.070Z",
+        "changes": {
+          "items": [
+            {
+              "before": "3edf9ffde9ef",
+              "after": "93bf273b4186",
+              "id": "impact-measures"
+            },
+            {
+              "before": "2c24c2470db8",
+              "after": "8e2908be4bf4",
+              "id": "unarchive-core"
+            },
+            {
+              "before": "4900e5577644",
+              "after": "294e2f9a32ff",
+              "id": "delete-with-decisions"
+            },
+            {
+              "before": "9b609f9674fc",
+              "after": "b274dde2d45f",
+              "id": "impact-upgrade"
+            },
+            {
+              "before": "418c3acc9ca0",
+              "after": "18a595900e63",
+              "id": "impact-this-workspace"
+            },
+            {
+              "before": "0d2e74a5fe9c",
+              "after": "62fe7b6a1226",
+              "id": "impact-docs"
+            }
+          ],
+          "plan": {
+            "before": "8fa9dc61574d",
+            "after": "7b027997ebfc"
+          },
+          "text": {
+            "before": "65a5f01b4d05",
+            "after": "af1074f98f46"
+          }
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A fourth agent that had not seen the plan compared it with the code and the decisions. It found six points and three small ones, most of them about iterations from before this work. One question is for the user. The rest has one right answer and is corrected in the next round.",
+        "found": [
+          "Iterations do not keep which page depends on which. A problem from an old iteration would come back without its discussion and its model. Iterations have to keep whole pages, and the upgrade has to restore these links for old ones from Git.",
+          "Old iterations do not say if a chain needed a model, so a chain that comes back would ask again. The upgrade has to set it.",
+          "Results of iterations 6 and 15 are from shortly before their iteration was closed. By the rule for steps without a time, they would not count, and their chains would not be ready. It was also not said which time and author a result gets that is taken over.",
+          "`scripts/try-archive.ts` compares only the first return with the second, so it would not notice what the first one lost.",
+          "Iteration 15 has measured results, but nobody recorded a goal for them. The step would have to make goals up.",
+          "The architecture test compares the glossary with a list, and fails after the upgrade of the workspace until somebody changes that list.",
+          "Search has to find measures and their results in iterations, as the user approved, and no step says so."
+        ],
+        "minor": [
+          "Result is already a term for what came of a task. The new term has to be Measure result.",
+          "The steps for the archive have to adapt the tutorial too, because a test runs it.",
+          "The corrections of the plan have to be in Git before the first step."
+        ],
+        "questions": [
+          "q-impact-results-without-goal"
+        ],
+        "at": "2027-01-01T14:43:19.333Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the six points and three small ones of the fourth fresh check, and took in the answer about results without a goal. Nothing else that is important was found.",
+        "found": [],
+        "minor": [
+          "The script for the round trip must use a chain in which nothing was missing, because iteration 15 has no measure after the upgrade."
+        ],
+        "questions": [],
+        "at": "2027-01-01T14:46:56.511Z",
+        "changes": {
+          "items": [
+            {
+              "before": "c9b55baa3902",
+              "after": "901a2aa8b3b6",
+              "id": "archive-core"
+            },
+            {
+              "before": "8e2908be4bf4",
+              "after": "2edd01c72571",
+              "id": "unarchive-core"
+            },
+            {
+              "before": "b274dde2d45f",
+              "after": "6b23895c071d",
+              "id": "impact-upgrade"
+            },
+            {
+              "before": "18a595900e63",
+              "after": "f7db267571c7",
+              "id": "impact-this-workspace"
+            }
+          ]
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A fifth agent that had not seen the plan compared it with the code and the decisions, and tried how old chains would come back. It found five points and seven small ones. Two questions are for the user. The rest has one right answer and is corrected in the next round.",
+        "found": [
+          "If two chains share a page and are archived one after the other, unarchiving them could bring back the older copy, lose newer results, or be refused. The version from the iteration that the page really left has to come back.",
+          "An agent could make an unfinished chain ready by saying that it needs no impact page, or that a change needs no new steps. Then it could archive the chain without the user.",
+          "The word that no new steps are needed is saved nowhere, so a later change would not ask again.",
+          "Open questions and proposed decisions of an archived unfinished chain would still wait for the user on the start page.",
+          "The results of iteration 3 would get the time of an earlier upgrade, two days after the iteration was closed."
+        ],
+        "minor": [
+          "The script for the round trip has to look at the content of an old iteration, because it does not say if something was missing.",
+          "The table of old fields lacks `numericValue`, `numericTarget`, and `unit`.",
+          "The note about a page that came back must not protect its decisions when the page is deleted.",
+          "The rules for reasons do not name unfinished pages without a chain.",
+          "A running grilling, and a task that applies a decision, have to stop archiving too.",
+          "The upgrade instructions have to name saved links to the old screen, and open tasks that check measures.",
+          "The upgrade already moves the two measures of this plan, so the step must not create them twice."
+        ],
+        "questions": [
+          "q-impact-who-waives",
+          "q-impact-open-in-archive"
+        ],
+        "at": "2027-01-01T14:52:19.288Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the five points and seven small ones of the fifth fresh check, and took in both answers: an agent may say by itself that a chain needs no impact page, and open questions of archived chains rest.",
+        "found": [],
+        "questions": [],
+        "at": "2027-01-01T14:55:26.913Z",
+        "changes": {
+          "items": [
+            {
+              "before": "901a2aa8b3b6",
+              "after": "6f6ad77e9ae6",
+              "id": "archive-core"
+            },
+            {
+              "before": "2edd01c72571",
+              "after": "a63a2e66493a",
+              "id": "unarchive-core"
+            },
+            {
+              "before": "6b23895c071d",
+              "after": "7bd9126164ed",
+              "id": "impact-upgrade"
+            },
+            {
+              "before": "f7db267571c7",
+              "after": "f1d060cdf659",
+              "id": "impact-this-workspace"
+            }
+          ],
+          "plan": {
+            "before": "7b027997ebfc",
+            "after": "1a49a8dcb5b4"
+          }
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A sixth agent that had not seen the plan compared it with the code and the decisions, and tried some cases with small scripts. It found five points and five small ones. Each has one right answer, so there is no question for the user. They are corrected in the next round.",
+        "found": [
+          "A simple note without a chain would need a reason to be archived, because such a page is never settled. The user approved that this stays as easy as today.",
+          "Deleting an open step that another step depends on would block that other step for good. As with archiving, Atelier has to refuse and name the step. Reviews that only check deleted steps have to go too.",
+          "A new page with the slug of a deleted one would get its finished steps, and its work would count as done.",
+          "Impact pages that the upgrade adds to old iterations would not be shown, because the list of an iteration takes its phases from a field of its own.",
+          "It was not said what an impact page depends on by its phase. If it followed the plan, each change of a plan page would make it drifted."
+        ],
+        "minor": [
+          "The proposal says that an update starts after the last step of the plan, and the model says of a chain. The model is right.",
+          "Steps for chains that stay remain in the plan if the page of the plan is archived with a reason.",
+          "A page that comes back must not make a newer plan drifted.",
+          "The reference of permissions is compared with the commands by a test, so each step that changes a command has to write it anew.",
+          "The plan does not say who commits it before the first step."
+        ],
+        "questions": [],
+        "at": "2027-01-01T15:00:19.581Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the five points and five small ones of the sixth fresh check. Nothing else that is important was found.",
+        "found": [],
+        "questions": [],
+        "at": "2027-01-01T15:00:46.017Z",
+        "changes": {
+          "items": [
+            {
+              "before": "93bf273b4186",
+              "after": "8d2ce2a8bd88",
+              "id": "impact-measures"
+            },
+            {
+              "before": "6f6ad77e9ae6",
+              "after": "a3ee42a2cc1e",
+              "id": "archive-core"
+            },
+            {
+              "before": "a63a2e66493a",
+              "after": "3230d5ca7e18",
+              "id": "unarchive-core"
+            },
+            {
+              "before": "294e2f9a32ff",
+              "after": "13eb3397396a",
+              "id": "delete-with-decisions"
+            },
+            {
+              "before": "7bd9126164ed",
+              "after": "6a3eb7289f13",
+              "id": "impact-upgrade"
+            }
+          ],
+          "plan": {
+            "before": "1a49a8dcb5b4",
+            "after": "fce1a8ac10ec"
+          },
+          "text": {
+            "before": "af1074f98f46",
+            "after": "c31f5bcbd3a1"
+          }
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A seventh agent that had not seen the plan compared it with the code and the decisions. It found four points and eight small ones. Each has a right answer that follows from how Atelier works today, so there is no question for the user. They are corrected in the next round.",
+        "found": [
+          "The step that upgrades this workspace wants to save with commands before a server with the new code runs. The server has to start right after the files are upgraded.",
+          "A question that is marked as removed would never count as settled, so a step that waits for it would wait forever. Today, deleting the question lets the step go on.",
+          "If one of several decisions that replaced an older one is deleted, the older one would apply again, although the others still replace it.",
+          "A new problem with the slug of a deleted one would get the decisions that stayed, because they still name that slug."
+        ],
+        "minor": [
+          "The step for deleting speaks of eight rules, and there are ten.",
+          "The script for the round trip has to copy what pages were compared with for drift, or that comparison proves nothing.",
+          "A condition of the step for measures needs commands of the next step.",
+          "A step that somebody marks as done by hand starts no update.",
+          "The dialog for closing an iteration has to work until the new one is there.",
+          "The example in the guide for extensions names the old screen, and has to change in the first step.",
+          "One more page describes Atelier Impact.",
+          "The decision that you say if a chain needs an impact page does not say yet that an agent may say it too."
+        ],
+        "questions": [],
+        "at": "2027-01-01T15:06:49.004Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the four points and eight small ones of the seventh fresh check.",
+        "found": [],
+        "questions": [],
+        "at": "2027-01-01T15:07:05.638Z",
+        "changes": {
+          "items": [
+            {
+              "before": "493b3196a046",
+              "after": "d685d7abdf4a",
+              "id": "impact-leave-core"
+            },
+            {
+              "before": "8d2ce2a8bd88",
+              "after": "07810c79de76",
+              "id": "impact-measures"
+            },
+            {
+              "before": "6f7dd94ae9c4",
+              "after": "5a6fba0c5eac",
+              "id": "impact-update"
+            },
+            {
+              "before": "a3ee42a2cc1e",
+              "after": "0c3ecab4ae90",
+              "id": "archive-core"
+            },
+            {
+              "before": "3230d5ca7e18",
+              "after": "13d33edba403",
+              "id": "unarchive-core"
+            },
+            {
+              "before": "13eb3397396a",
+              "after": "e9a49caa72a2",
+              "id": "delete-with-decisions"
+            },
+            {
+              "before": "f1d060cdf659",
+              "after": "14466a135de9",
+              "id": "impact-this-workspace"
+            }
+          ]
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       }
     ],
     "startedBy": {
@@ -494,7 +822,7 @@
       "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
     }
   },
-  "updatedAt": "2027-01-01T14:30:35.745Z",
+  "updatedAt": "2027-01-01T15:08:36.157Z",
   "createdBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

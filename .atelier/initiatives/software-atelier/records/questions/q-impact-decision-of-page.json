@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-decision-of-page",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-decision-of-page",
+    "phase": "discuss",
+    "title": "When does a decision belong to a page, so that it is deleted with it?",
+    "prompt": "If you delete a page, its own decisions go too. But pages also mention decisions of others.\n\n**Example:** the proposal [Impact as a page of each chain](page:solution-impact-pages) mentions [Current work comes first](/initiatives/software-atelier/views/decisions#record-current-work-comes-first), which is about the sidebar. No other page links to that decision. With the rule so far, it would be deleted with the proposal.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "builds-on",
+        "label": "Only if the page builds on it, or both are about the same problem",
+        "description": "The page names it in `dependsOn`, or it links to it and the decision names the problem of that page in `problems`. In the example, the decision about the sidebar stays. A link from another page still protects a decision.",
+        "recommended": true
+      },
+      {
+        "id": "links",
+        "label": "Each link counts, and the dialog warns",
+        "description": "Simpler, but such decisions are on the list of what is deleted, and you have to notice them there each time."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "builds-on"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T14:37:38.627Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "If you delete a page, its own decisions go too. But pages also mention decisions of others.\n\n**Example:** the proposal [Impact as a page of each chain](page:solution-impact-pages) mentions [Current work comes first](/initiatives/software-atelier/views/decisions#record-current-work-comes-first), which is about the sidebar. No other page links to that decision. With the rule so far, it would be deleted with the proposal.",
+      "selectedLabels": [
+        "Only if the page builds on it, or both are about the same problem"
+      ]
+    },
+    "createdAt": "2027-01-01T14:35:21.690Z",
+    "updatedAt": "2027-01-01T14:37:38.627Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:37:38.745Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

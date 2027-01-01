@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-round-trip-prompt",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-round-trip-prompt",
+    "phase": "discuss",
+    "title": "May the second prompt of the impact page change?",
+    "prompt": "The prompt that you chose asks an agent to archive a finished chain in a copy of the workspace. After this work, there is no other finished chain. The agent would also need a key for the copy, so you would have to type a code each time.\n\n| | Prompt |\n| --- | --- |\n| Before | Copy the workspace to a temporary folder. In the copy, archive a finished chain, and unarchive it. Compare its pages, measures, links, and drift with before, without times of saving, and give the number of differences. Delete the copy. |\n| Afterwards | Run `bun scripts/try-archive.ts`, and give the number of differences that it prints. |\n\nThe plan adds this script. It works on a copy in a temporary folder without a server: it brings an unchanged chain back from its newest iteration, archives it, brings it back again, and compares. The goal stays at most 0.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "yes",
+        "label": "Use the new prompt",
+        "description": "An agent can run it without you, as you wanted.",
+        "recommended": true
+      },
+      {
+        "id": "drop",
+        "label": "Leave this measure out",
+        "description": "Tests check the same on small examples, but nothing checks it on the data of this workspace."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "yes"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T14:38:34.370Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "The prompt that you chose asks an agent to archive a finished chain in a copy of the workspace. After this work, there is no other finished chain. The agent would also need a key for the copy, so you would have to type a code each time.\n\n| | Prompt |\n| --- | --- |\n| Before | Copy the workspace to a temporary folder. In the copy, archive a finished chain, and unarchive it. Compare its pages, measures, links, and drift with before, without times of saving, and give the number of differences. Delete the copy. |\n| Afterwards | Run `bun scripts/try-archive.ts`, and give the number of differences that it prints. |\n\nThe plan adds this script. It works on a copy in a temporary folder without a server: it brings an unchanged chain back from its newest iteration, archives it, brings it back again, and compares. The goal stays at most 0.",
+      "selectedLabels": [
+        "Use the new prompt"
+      ]
+    },
+    "createdAt": "2027-01-01T14:35:21.690Z",
+    "updatedAt": "2027-01-01T14:38:34.370Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:38:34.507Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

@@ -7,18 +7,19 @@
     "constraints": [
       "The workspace in `.atelier/` is upgraded only in `impact-this-workspace`. Before that, new code runs only on copies.",
       "Tests and trials never touch the real account, its keys, or its password store.",
-      "Nothing is pushed or released."
+      "Nothing is pushed or released.",
+      "A step that adds, changes, or removes a command or a route also writes the reference of permissions anew, with `WRITE_NEEDS=1 bun test test/gate.test.ts`."
     ],
     "invariants": [
       "No recorded result is ever changed or lost by an update, an archive, an unarchive, or the upgrade.",
-      "No agent archives an unfinished chain, or deletes an accepted decision, without the user.",
+      "No agent archives a chain in which something is missing, or deletes an accepted decision, without the user. Whoever said that a chain needs no impact page or no new steps is visible.",
       "Core names neither impact nor measure."
     ],
     "steps": [
       {
         "id": "impact-leave-core",
         "title": "Take Atelier Impact out of Core",
-        "description": "First run Atelier from a known-good worktree, as `docs/maintainers/how-to/run-atelier-while-working-on-it.md` says. The state of the workspace has to be in Git before that. Then remove the common screen everywhere: in Core the sidebar entry, `impact get`, its route, the address `/impact`, `impact` in the snapshot, `impactView`, `impactBadge`, `onOpenImpact`, and what `src/client.ts` exports for it, and in the Playbook `AtelierImpactView.tsx`. The list is in the last part of [Impact pages, measures, and the archive](page:model-impact-pages). Also remove what only it used: `activityForImpact`, the place `impact` of comments, and its part of the exported site. Recorded measures stay readable as records, and the build report works as before. Also change `scripts/check-agents-binary.ts`, which looks for the old screen. While the glossary still has the old terms, the check of terms in `test/architecture.test.ts` names the new ones itself. An agent that runs inside Atelier cannot do this step, because it stops with Atelier. It needs an external agent, with the controller stopped, that renews its claim before and after the restart.",
+        "description": "First run Atelier from a known-good worktree, as `docs/maintainers/how-to/run-atelier-while-working-on-it.md` says. The state of the workspace has to be in Git before that. Then remove the common screen everywhere: in Core the sidebar entry, `impact get`, its route, the address `/impact`, `impact` in the snapshot, `impactView`, `impactBadge`, `onOpenImpact`, and what `src/client.ts` exports for it, and in the Playbook `AtelierImpactView.tsx`. The list is in the last part of [Impact pages, measures, and the archive](page:model-impact-pages). Also remove what only it used: `activityForImpact`, the place `impact` of comments, and its part of the exported site. Recorded measures stay readable as records, and the build report works as before. Also change `scripts/check-agents-binary.ts`, which looks for the old screen. While the glossary still has the old terms, the check of terms in `test/architecture.test.ts` names the new ones itself. An agent that runs inside Atelier cannot do this step, because it stops with Atelier. It needs an external agent, with the controller stopped, that renews its claim before and after the restart. Correct the example in `docs/user/how-to/extend-atelier.md`, which uses the old screen.",
         "status": "pending",
         "role": "hyperagentic.engineer",
         "dependsOn": [],
@@ -36,7 +37,7 @@
       {
         "id": "impact-measures",
         "title": "Add the phase Impact, measures, and the gaps of a chain",
-        "description": "Build the area `impact` of the Playbook: the page type `impact`, the collection `measures` with goals and results, and when a goal is met, as [Impact pages, measures, and the archive](page:model-impact-pages) says. Chains get the part Impact, `needsImpact`, and the four new gaps, and the states of pages follow from them. The old measures of the plan, the `assessment`, and `record-measures/` go, and `solution-measures` becomes `solution-direction`. Raise both data versions, with instructions that are finished in `impact-upgrade`.",
+        "description": "Build the area `impact` of the Playbook: the page type `impact`, the collection `measures` with goals and results, and when a goal is met, as [Impact pages, measures, and the archive](page:model-impact-pages) says. Chains get the part Impact, `needsImpact`, and the four new gaps, and the states of pages follow from them. The old measures of the plan, the `assessment`, and `record-measures/` go, and `solution-measures` becomes `solution-direction`. Raise both data versions, with instructions that are finished in `impact-upgrade`. `test/tutorial.test.ts` runs the commands of the tutorial, so adapt the tutorial here as far as the new gaps need it, and in the steps for the archive again.",
         "status": "pending",
         "role": "hyperagentic.engineer",
         "dependsOn": [
@@ -50,6 +51,8 @@
           "Each new gap has a test, and the gaps before the steps stop no work.",
           "A new initiative has five phases, and a chain that needs no impact page can become ready.",
           "Adding a result causes no drift, and changing a goal does.",
+          "A result from before `notBefore` never makes a chain ready.",
+          "A change of a plan page does not make an impact page drifted.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
         ]
       },
@@ -71,6 +74,7 @@
           "Finishing the last step starts one update, without measures that wait, and a measure never has two tasks at once.",
           "Somebody who may not send work cannot start an update.",
           "The update also starts if a built-in engineer or a single external agent did the last step.",
+          "**Update** and a result by hand before `notBefore` do not make a chain ready.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
         ]
       },
@@ -97,7 +101,7 @@
       {
         "id": "archive-core",
         "title": "Archive chains and pages",
-        "description": "Replace closing an iteration with `page archive` in Core and the CLI, with the hook `onArchive` for a Playbook. Reasons, `--basis`, and what an iteration keeps are in [Impact pages, measures, and the archive](page:model-impact-pages). The Playbook checks in its hook where the user decided it, and Core only hands that over. Nothing is unarchived yet, but everything that it needs is kept.",
+        "description": "Replace closing an iteration with `page archive` in Core and the CLI, with the hook `onArchive` for a Playbook. Reasons, `--basis`, and what an iteration keeps are in [Impact pages, measures, and the archive](page:model-impact-pages). The Playbook checks in its hook where the user decided it, and Core only hands that over. Nothing is unarchived yet, but everything that it needs is kept, also which page depends on which. Search finds measures and their results in iterations. Adapt the tutorial, because `test/tutorial.test.ts` runs its commands. The dialog for closing an iteration works for ready chains until `archive-screen` replaces it.",
         "status": "pending",
         "role": "hyperagentic.engineer",
         "dependsOn": [
@@ -107,18 +111,22 @@
           "problem-impact-without-a-problem"
         ],
         "acceptance": [
-          "Rules 3 to 8 and 16 of the model each have a test.",
+          "Rules 3 to 8, 16, and 18 of the model each have a test.",
           "Without a reason that is needed, nothing changes, and the message names every chain that needs one.",
           "An agent that gives only a reason, without `--basis`, is refused, and so is somebody who may not decide.",
           "A step that was archived without being done never counts as done for a step that depends on it.",
           "**Delete archived steps** in the plan removes nothing from an iteration.",
+          "An iteration has the whole pages, with what they depend on, their parent, and their order.",
+          "`atelier search` finds an archived measure by its name and by its result.",
+          "The start page and the sidebar do not count an open question of an archived chain, unless another chain needs it.",
+          "An agent can archive a note without a chain, without a reason.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
         ]
       },
       {
         "id": "unarchive-core",
         "title": "Unarchive, and link pages to their earlier plan",
-        "description": "Add `page unarchive` and `iteration unarchive` with the hook `onUnarchive`. The plan does not come back: pages point to it in its iteration. Build rules 9 to 15 and 17 of [Impact pages, measures, and the archive](page:model-impact-pages): what comes back, when finished steps still count, the gap *Changed since its last plan*, the page of an earlier plan, and what the task for planning says about it. Iterations that do not list their chains can be unarchived page by page.",
+        "description": "Add `page unarchive` and `iteration unarchive` with the hook `onUnarchive`. The plan does not come back: pages point to it in its iteration. Build rules 9 to 15 and 17 of [Impact pages, measures, and the archive](page:model-impact-pages): what comes back, when finished steps still count, the gap *Changed since its last plan*, the page of an earlier plan, and what the task for planning says about it. Iterations that do not list their chains can be unarchived page by page. Add `scripts/try-archive.ts`: on a copy of the workspace in a temporary folder and without a server, it brings back the newest archived chain that has everything, which it finds by its content, because old iterations do not say what was missing, archives it, and brings it back again. The copy has what the pages were compared with for drift, which is in `.local/`, and no address of a server. It compares the first return with what the iteration had, and with the second return, and checks that the chain is ready. It prints each difference, and their number.",
         "status": "pending",
         "role": "hyperagentic.engineer",
         "dependsOn": [
@@ -132,8 +140,11 @@
           "Archiving and unarchiving a chain gives the same pages, measures, links, and drift as before, also with several results, a grilling, and a page that two chains share.",
           "Unarchiving does not change the current plan, also if the page of an old plan comes back and is archived again.",
           "An unchanged chain that came back is as ready as before, also from an iteration that only lists the ids of its steps.",
-          "After a change of one of its pages, a chain asks for new steps, and new steps or the word of the user close that.",
+          "After a change of one of its pages, a chain asks for new steps, and new steps or `noNewSteps` close that. A second change opens it again, and the chain shows who said it.",
           "The task for planning such a chain names finished steps with their results, and steps that were not done.",
+          "`scripts/try-archive.ts` prints 0 for a prepared workspace, and more than 0 if a result or a link is lost in either return, or if the chain is not ready. It leaves no files behind, and never changes the original.",
+          "Two chains share an impact page. Archive the first, add a result, archive the second, unarchive the first, and then the second: the page has the newest text, and each result once.",
+          "A newer plan is not drifted after an old model page comes back.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
         ]
       },
@@ -173,12 +184,16 @@
           "problem-impact-without-a-problem"
         ],
         "acceptance": [
-          "Each of the eight rules about deleting has a test.",
+          "Each rule about deleting has a test.",
           "A removed decision reaches no agent and closes no gap, its links still work, and `validate` warns about what builds on it.",
           "The browser and `--preview` show the same list, and exactly that happens.",
-          "A decision that a second discussion uses stays accepted, and a new page with the slug of a deleted one gets neither its grilling nor its chain record.",
+          "A decision that a second discussion uses stays accepted, and so does one that the page only mentions, and a new page with the slug of a deleted one gets neither its grilling nor its chain record.",
           "An agent that deletes a page with an accepted decision is refused without `--basis`.",
           "Open questions that the grilling of a deleted page asked leave no gap in another chain.",
+          "Deleting is refused if a step that stays depends on one that would go, and the message names both.",
+          "A new page with the slug of a deleted one has no finished steps and no decisions.",
+          "A step that waits for a question goes on if the question is marked as removed.",
+          "A decision that two others replaced applies again only when both are gone.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
         ]
       },
@@ -202,7 +217,7 @@
       {
         "id": "impact-upgrade",
         "title": "Write the upgrade and try it",
-        "description": "Finish the instructions for both data versions: recorded results go to impact pages, also in iterations, and iterations where nothing was recorded have none defined. Chains that are not archived stay undecided, and keep the goals of a running plan. Turn on the phase Impact in each initiative, and move the old fields of measures as the table in the model says. Cover Playbooks and extensions of others that used the removed screens, hooks, and commands.",
+        "description": "Finish the instructions for both data versions: recorded results go to impact pages, also in iterations, and iterations where nothing was recorded have none defined. Chains that are not archived stay undecided, and keep the goals of a running plan. Turn on the phase Impact in each initiative, and move the old fields of measures as the table in the model says. Add to old iterations the links between their pages and `needsModel`. Cover Playbooks and extensions of others that used the removed screens, hooks, and commands, saved links to the old screen, and open tasks that check measures.",
         "status": "pending",
         "role": "hyperagentic.engineer",
         "dependsOn": [
@@ -216,6 +231,11 @@
           "The same works for a workspace without any measure, and for one from version 0.5.0.",
           "An execution that runs during the upgrade of a copy goes on afterwards: its claimed step can be finished, and the next one starts.",
           "The phase Impact is visible in the upgraded copy.",
+          "A workspace with results that belong to no problem, and with an assessment that is in no iteration, loses nothing.",
+          "In the upgraded copy, a chain from before that had everything, such as the one of iteration 14, comes back with its discussion and model, and is ready.",
+          "Without Git, the links of old iterations follow the phases, and a trial shows it.",
+          "The results of iteration 3 are not newer than the closing of iteration 3.",
+          "The list of each iteration in the browser shows its impact page under the phase Impact.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
         ]
       },
@@ -239,7 +259,7 @@
       {
         "id": "impact-this-workspace",
         "title": "Upgrade this workspace",
-        "description": "Copy `.atelier/`, without `.env` files, to a folder outside the project, because `.local/` is not in Git. Upgrade `.atelier/` as tried on the copy, with the list of iterations in [Impact as a page of each chain](page:solution-impact-pages). Remove the wrong build reports from iterations 7 and 9. Create an impact page for this problem with the goals and prompts that the user chose in the question `q-impact-first-prompts`. Change the glossary, and adapt the decisions that the list *Decisions that change* names, with the answers to the questions `q-impact-change-decisions` and `q-impact-playbook-areas` as their approval, and the page `solution-delivery-cost-and-outcomes`. Write the glossary page of the documentation anew from the glossary, because tests compare them. Then run Atelier from the working tree again, and remove the worktree. An agent that runs inside Atelier cannot do this step, because it stops with Atelier. It needs an external agent, with the controller stopped, that renews its claim before and after the restart.",
+        "description": "Copy `.atelier/`, without `.env` files, to a folder outside the project, because `.local/` is not in Git. Upgrade `.atelier/` as tried on the copy, with the list of iterations in [Impact as a page of each chain](page:solution-impact-pages). Remove the wrong build reports from iterations 7 and 9. Then start Atelier from the working tree, because only a server with the new code can save in the upgraded workspace. With its commands, and not by hand, do the rest. Complete the impact page that the upgrade makes for this problem from the two measures of this plan, and do not add them twice: it has the goals and prompts that the user chose in the questions `q-impact-first-prompts` and `q-impact-round-trip-prompt`. Change the glossary with `PARTS` in `test/support/glossary-page.ts` and the entries of removed terms in `test/support/old-names.ts`, move the new terms from the additional ones to `glossaryTerms` in `test/architecture.test.ts`, correct the diagram `diag-domain-model`, and adapt the decisions that the list *Decisions that change* names, with the answers to the questions `q-impact-change-decisions`, `q-impact-playbook-areas`, and `q-impact-actor-decision` as their approval, and the pages `solution-delivery-cost-and-outcomes` and `problem-brief-delivery-cost-and-outcomes`. Write the glossary page of the documentation anew from the glossary, because tests compare them. At the end, remove the worktree. An agent that runs inside Atelier cannot do this step, because it stops with Atelier. It needs an external agent, with the controller stopped, that renews its claim before and after the restart.",
         "status": "pending",
         "role": "hyperagentic.engineer",
         "dependsOn": [
@@ -249,16 +269,16 @@
           "problem-impact-without-a-problem"
         ],
         "acceptance": [
-          "The ten iterations of the list have an impact page that says where its results are from, and the other five say that none is defined.",
-          "`validate` shows no errors, and there is no new drift.",
+          "The ten iterations of the list have an impact page that says where its results are from, and the other five say that none is defined. No page has a goal that nobody recorded.",
+          "`validate` shows no errors, and there is no new drift: what the changed decisions made drifted was read and reconciled. `bun scripts/try-archive.ts` prints 0.",
           "The address of the server opens the workspace, and the listener gets signals.",
-          "`test/docs.test.ts` and `test/names.test.ts` pass."
+          "`test/architecture.test.ts`, `test/docs.test.ts`, and `test/names.test.ts` pass."
         ]
       },
       {
         "id": "impact-docs",
         "title": "Write the documentation",
-        "description": "Follow the skill `diataxis-documentation`. Tutorial: getting started goes as far as an impact page and the archive. How-to guides: measure impact with prompts of your own, and archive, unarchive, or delete. Reference: commands, permissions, and hooks for Playbooks. Explanation: why impact belongs to a chain, and when a result counts. Add the old terms and commands to `test/support/old-names.ts`, so that the test of names finds them. Also update the README, the skill text for agents, the architecture page, and the page on releasing.",
+        "description": "Follow the skill `diataxis-documentation`. Tutorial: getting started goes as far as an impact page and the archive. How-to guides: measure impact with prompts of your own, and archive, unarchive, or delete. Reference: commands, permissions, and hooks for Playbooks. Explanation: why impact belongs to a chain, and when a result counts. Add the old commands to `test/support/old-names.ts`, so that the test of names finds them. Also update the changelog, the page on code organization, the README, the skill text for agents, the architecture page, and the page on releasing.",
         "status": "pending",
         "role": "hyperagentic.implementer",
         "dependsOn": [
@@ -2447,13 +2467,13 @@
         "name": "Differences after archiving and unarchiving",
         "target": "At most 0",
         "timeframe": "After the last step",
-        "dataSource": "Copy the workspace to a temporary folder. In the copy, archive a finished chain, and unarchive it. Compare its pages, measures, links, and drift with before, without times of saving, and give the number of differences. Delete the copy."
+        "dataSource": "Run `bun scripts/try-archive.ts`, and give the number of differences that it prints."
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
     "updatedAt": "2027-01-01T14:04:49.949Z"
   },
-  "updatedAt": "2027-01-01T14:30:25.816Z",
+  "updatedAt": "2027-01-01T15:06:57.402Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

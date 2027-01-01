@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-open-in-archive",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-open-in-archive",
+    "phase": "discuss",
+    "title": "Should open questions of an archived chain still wait for you?",
+    "prompt": "You can now archive a chain that is not finished, with a reason. It can have open questions, or proposed decisions that you have not accepted.\n\n**Example:** you archive \"Refunds for a customer\" with the reason \"The customer left\". It still has the question \"How long do refunds take?\". The start page lists what waits for you, and today it does not look at whether a question belongs to something archived.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "hide",
+        "label": "No, they rest until you unarchive the chain",
+        "description": "They are not on the start page, and not in the numbers of the sidebar. You see them in the iteration. If you unarchive the chain, they wait for you again. Questions that another chain needs too stay.",
+        "recommended": true
+      },
+      {
+        "id": "keep",
+        "label": "Yes, they stay on the list",
+        "description": "Nothing open gets forgotten, but you have to answer or delete questions about work that you gave up."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "hide"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T14:52:55.182Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "You can now archive a chain that is not finished, with a reason. It can have open questions, or proposed decisions that you have not accepted.\n\n**Example:** you archive \"Refunds for a customer\" with the reason \"The customer left\". It still has the question \"How long do refunds take?\". The start page lists what waits for you, and today it does not look at whether a question belongs to something archived.",
+      "selectedLabels": [
+        "No, they rest until you unarchive the chain"
+      ]
+    },
+    "createdAt": "2027-01-01T14:52:19.288Z",
+    "updatedAt": "2027-01-01T14:52:55.182Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:52:55.276Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

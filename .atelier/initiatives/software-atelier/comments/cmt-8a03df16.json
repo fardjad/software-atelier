@@ -1,0 +1,36 @@
+{
+  "id": "cmt-8a03df16",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myd3j76a",
+    "label": "\"Models record actor identity lists where Atelier…\"",
+    "artifactId": "record:questions:q-impact-actor-decision",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "Models record actor identity lists where Atelier saves who did something, among them \"measures/assessment\". The assessment goes away. Afterwards, it says \"measures and their results\" there. Nothing else in it changes.",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "actor": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  },
+  "body": "I didn't understand this please explain it better",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "Models record actor identity lists where Atelier saves who did something, among them \"measures/assessment\". The assessment goes away. Afterwards, it says \"measures and their results\" there. Nothing else in it changes."
+  },
+  "createdAt": "2027-01-01T14:36:44.473Z",
+  "signalId": "sig-2946b9ce",
+  "resolutionNote": "I wrote the question anew, with an example. In short: an older decision lists the things for which Atelier saves who did them. One entry names the assessment, which is the one text that sums up all measures in the old Atelier Impact. That text goes away, so the entry would be outdated. May I change it to \"measures and their results\"? Nothing in how Atelier works changes.",
+  "resolvedAt": "2027-01-01T14:37:01.252Z",
+  "handledBy": "claude-code@b8329a93-700f-469e-9f50-03184f081c4f"
+}

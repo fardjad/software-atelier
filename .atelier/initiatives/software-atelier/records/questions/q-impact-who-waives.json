@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-who-waives",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-who-waives",
+    "phase": "discuss",
+    "title": "May an agent decide by itself that a chain needs no impact page, or no new steps?",
+    "prompt": "An agent cannot archive an unfinished chain without you. But there is a way around it.\n\n**Example:** an agent has done all steps for \"Customers are charged twice\", but nobody measured anything. It saves that the chain needs no impact page. Now nothing is missing, so it can archive the chain without asking you. The same works if you changed a page of a chain that came back, and the agent says that no new steps are needed.\n\nToday, an agent can say by itself that a chain needs no *model*. You decided that impact works [as with the model](/initiatives/software-atelier/views/decisions#record-you-say-if-a-chain-needs-an-impact-page), so this is a choice.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "user",
+        "label": "Only you, or an agent that quotes you",
+        "description": "As for accepting a decision. An agent can still create an impact page by itself, because that skips nothing. It asks you more often, about once for each small problem.",
+        "recommended": true
+      },
+      {
+        "id": "agent",
+        "label": "An agent may say it, as with the model",
+        "description": "Fewer questions for you. The chain shows who said it, and you can unarchive it if you disagree. But an agent can then finish and archive a chain that nobody measured."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "agent"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T14:54:51.325Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "An agent cannot archive an unfinished chain without you. But there is a way around it.\n\n**Example:** an agent has done all steps for \"Customers are charged twice\", but nobody measured anything. It saves that the chain needs no impact page. Now nothing is missing, so it can archive the chain without asking you. The same works if you changed a page of a chain that came back, and the agent says that no new steps are needed.\n\nToday, an agent can say by itself that a chain needs no *model*. You decided that impact works [as with the model](/initiatives/software-atelier/views/decisions#record-you-say-if-a-chain-needs-an-impact-page), so this is a choice.",
+      "selectedLabels": [
+        "An agent may say it, as with the model"
+      ]
+    },
+    "createdAt": "2027-01-01T14:52:19.288Z",
+    "updatedAt": "2027-01-01T14:54:51.325Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:54:51.437Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}
