@@ -1,6 +1,6 @@
 ---
 slug: solution-delivery-cost-and-outcomes
-type: solution-measures
+type: solution-direction
 phase: discuss
 order: 40
 dependsOn:

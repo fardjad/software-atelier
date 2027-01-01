@@ -3261,22 +3261,6 @@
         "kind": "acceptance"
       }
     ],
-    "measures": [
-      {
-        "id": "meas-impact-own-page",
-        "name": "Recorded results without an impact page",
-        "target": "At most 0",
-        "timeframe": "After the last step",
-        "dataSource": "Compare the iterations of this workspace with the list on the page `solution-impact-pages`. Count the iterations in the list that have no impact page, or whose page lacks a recorded result. Name them."
-      },
-      {
-        "id": "meas-impact-round-trip",
-        "name": "Differences after archiving and unarchiving",
-        "target": "At most 0",
-        "timeframe": "After the last step",
-        "dataSource": "Run `bun scripts/try-archive.ts`, and give the number of differences that it prints."
-      }
-    ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
     "updatedAt": "2027-01-01T16:59:58.672Z"
   },

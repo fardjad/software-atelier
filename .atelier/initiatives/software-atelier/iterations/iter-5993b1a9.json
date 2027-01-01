@@ -11,7 +11,9 @@
         "pageType": "problem-brief",
         "title": "The way from a problem to its solution is not visible",
         "summary": "You cannot see what belongs to a problem, or what is missing.",
-        "body": "You can see all problems, all discussions, and the plan. But you cannot see which of them belong together, or what is missing on the way from a problem to finished work.\n\n## Example\n\n\"Pages about open work count as settled\" has a discussion, and you made the decision. Nobody has planned the work. Atelier shows nothing about this: the problem and its discussion look the same as before, and the plan is empty. You only notice it if you remember it.\n\n## What we know\n\n- The discussion of a problem links to it, and a decision links to the question that it answers. Atelier uses these links only to find what is drifted.\n- A step of the plan has no link to a problem or a discussion (`PlanStep` in `src/playbooks/hyperagentic/schemas.ts`). The chain breaks there.\n- The list in What is left is written by hand, so it can become wrong.\n- You choose the pages for an iteration one by one. Nothing says which of them belong together.\n\n## Continue\n\nThe proposal and the decisions are in [Show the chain of each problem](page:solution-visible-chain)."
+        "body": "You can see all problems, all discussions, and the plan. But you cannot see which of them belong together, or what is missing on the way from a problem to finished work.\n\n## Example\n\n\"Pages about open work count as settled\" has a discussion, and you made the decision. Nobody has planned the work. Atelier shows nothing about this: the problem and its discussion look the same as before, and the plan is empty. You only notice it if you remember it.\n\n## What we know\n\n- The discussion of a problem links to it, and a decision links to the question that it answers. Atelier uses these links only to find what is drifted.\n- A step of the plan has no link to a problem or a discussion (`PlanStep` in `src/playbooks/hyperagentic/schemas.ts`). The chain breaks there.\n- The list in What is left is written by hand, so it can become wrong.\n- You choose the pages for an iteration one by one. Nothing says which of them belong together.\n\n## Continue\n\nThe proposal and the decisions are in [Show the chain of each problem](page:solution-visible-chain).",
+        "order": 10,
+        "updatedAt": "2026-12-28T10:17:44.326Z"
       },
       {
         "slug": "problem-no-permissions",
@@ -19,7 +21,13 @@
         "pageType": "problem-brief",
         "title": "Every agent can do everything",
         "summary": "Only instructions keep an agent to its work.",
-        "body": "Any agent that can run the CLI can use every command. An agent that should correct a word can also delete a page, change a plan, or close an iteration. Only its instructions stop it.\n\nThis matters more when a smaller model does routine work, because it is more likely to misread a request.\n\n## What we know\n\n- Only `atelier listen` says which agent calls. The commands that change something do not.\n- Accepting a decision is the only change that is checked. It needs a link to your approval (`src/playbooks/hyperagentic/approvals.ts`), but Atelier cannot check a quote of your message.\n- Agents usually have shell access. They can edit the files in `.atelier/` directly, although the instructions tell them not to. Checks in the CLI cannot prevent that.\n- You can already turn off the shell for each role.\n\n## Continue\n\nThe options and the decision are in [Limit what an agent can change](page:solution-no-permissions)."
+        "body": "Any agent that can run the CLI can use every command. An agent that should correct a word can also delete a page, change a plan, or close an iteration. Only its instructions stop it.\n\nThis matters more when a smaller model does routine work, because it is more likely to misread a request.\n\n## What we know\n\n- Only `atelier listen` says which agent calls. The commands that change something do not.\n- Accepting a decision is the only change that is checked. It needs a link to your approval (`src/playbooks/hyperagentic/approvals.ts`), but Atelier cannot check a quote of your message.\n- Agents usually have shell access. They can edit the files in `.atelier/` directly, although the instructions tell them not to. Checks in the CLI cannot prevent that.\n- You can already turn off the shell for each role.\n\n## Continue\n\nThe options and the decision are in [Limit what an agent can change](page:solution-no-permissions).",
+        "order": 14,
+        "updatedAt": "2026-12-28T10:17:48.331Z",
+        "dependsOn": [
+          "accepted-decisions-link-to-your-approval",
+          "instructions-set-the-scope-of-an-agent"
+        ]
       },
       {
         "slug": "problem-settled-too-early",
@@ -27,7 +35,12 @@
         "pageType": "problem-brief",
         "title": "Pages about open work count as settled",
         "summary": "The state comes from the last plan, and not from what is still open.",
-        "body": "A page is settled when the last plan is finished, whatever the page says. This also applies to pages that were written after the plan, and to pages with an open question.\n\n## Example\n\nAll pages about open problems show the sign for settled, also this one. **Close iteration** offers to archive them, so you have to clear them by hand each time.\n\n## What we know\n\n- The rule is `evaluateAlignment` in `src/playbooks/hyperagentic/policies.ts`. It looks at the steps of the plan and at drift, but not at questions.\n- The sign settled is explained as \"This page is carried out\", which is wrong for these pages.\n\n## Continue\n\nThe decision and the alternatives are in [When a page is settled](page:solution-settled-too-early)."
+        "body": "A page is settled when the last plan is finished, whatever the page says. This also applies to pages that were written after the plan, and to pages with an open question.\n\n## Example\n\nAll pages about open problems show the sign for settled, also this one. **Close iteration** offers to archive them, so you have to clear them by hand each time.\n\n## What we know\n\n- The rule is `evaluateAlignment` in `src/playbooks/hyperagentic/policies.ts`. It looks at the steps of the plan and at drift, but not at questions.\n- The sign settled is explained as \"This page is carried out\", which is wrong for these pages.\n\n## Continue\n\nThe decision and the alternatives are in [When a page is settled](page:solution-settled-too-early).",
+        "order": 15,
+        "updatedAt": "2026-12-28T10:17:46.068Z",
+        "dependsOn": [
+          "a-finished-plan-settles-only-the-pages-it-names"
+        ]
       }
     ],
     "discuss": [
@@ -37,7 +50,17 @@
         "pageType": "note",
         "title": "Show the chain of each problem",
         "summary": "From the problem to its discussion, its model, its steps in the plan, and the archive.",
-        "body": "Solves [The way from a problem to its solution is not visible](page:problem-visible-chain).\n\n[[hyperagentic:question:q-chain-where]]\n\n[[hyperagentic:question:q-chain-model]]\n\n[[hyperagentic:question:q-chain-no-work]]\n\n## What you said\n\n- Each problem in Discover needs a discussion, and at some point steps in the plan.\n- A model or design between them is possible, but not always needed. Each discussion says if it needs one.\n- If a part is missing, you want to see that: [in a list, on each page, and in the sidebar](/initiatives/software-atelier/views/decisions#record-the-chain-of-a-problem-is-visible-in-three-places).\n- When all steps of a chain are done, the chain is done. You can then archive it, together with other finished chains.\n\n## What you would see\n\nThis is the state of four real problems today, and one invented row that is finished:\n\n| Problem | Discuss | Model | Plan | Next |\n| --- | --- | --- | --- | --- |\n| Pages about open work count as settled | Decided | **Not said yet** | Missing | **Say if it needs a model** |\n| A crash can save half a change | **1 open question** | Not said yet | Missing | **Answer the question** |\n| Every agent can do everything | **1 open question** | Not said yet | Missing | **Answer the question** |\n| Pages can keep an old decision | **1 open question** | Not said yet | Missing | **Answer the question** |\n| *Links to old pages are broken (invented)* | Decided | Not needed | 3 of 3 steps done | **Archive it** |\n\nThe last column is the important one. It names the first gap in the chain, and a click takes you there or gives the work to an agent.\n\n## How it works\n\n```mermaid\nflowchart LR\n  P[Problem] --> D[Discussion]\n  D --> M[Model, if needed]\n  D --> S[Steps in the plan]\n  M --> S\n  S --> A[Archive]\n```\n\n| Part | It belongs to the chain if | It is done if |\n| --- | --- | --- |\n| Problem | It is a page of the type problem brief. Other pages in Discover, such as Small jobs, have no chain | The page is there |\n| Discussion | It names the problem in `dependsOn`. The decision log is not one, because it lists the decisions of all problems | It shows no open question, and at least one accepted decision names the problem. A link in the text is not enough, because a discussion also links to older decisions. **This link is new** |\n| Model | It names the discussion in `dependsOn` | The discussion says that none is needed, or the page is there and not drifted. If the discussion [says nothing about it](/initiatives/software-atelier/views/decisions#record-each-discussion-says-if-it-needs-a-model), this is a gap |\n| Steps | They name the problem as a page that they carry out. A review of these steps counts as well. What is already in an iteration does not count. **This link is new** | All of them are done, or the decision says that [there is no work](/initiatives/software-atelier/views/decisions#record-a-decision-not-to-act-ends-the-chain) |\n\n- **Nobody sets the state.** Atelier works it out from the links, as it does for drift.\n- **One step can solve several problems**, and one problem can have many steps.\n- **A step without a problem is allowed**, for example a final review. A review still counts for each chain whose steps it checks. A step can also name another page that it carries out, such as a proposal.\n- `atelier validate` warns if a step names a problem that does not exist.\n\n## What it changes\n\n- **Settled pages:** you decided that [a finished plan settles only the pages it names](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names). With this proposal, the steps name the pages that they carry out, usually a problem, so the pages of a chain are settled when its own steps are done. They do not have to wait for the rest of the plan. The decision says so now.\n- **Close iteration:** you choose chains and not single pages. A page that belongs to two chains stays until both are done, and [the iteration of the first one keeps a copy of it](/initiatives/software-atelier/views/decisions#record-an-iteration-keeps-a-copy-of-a-shared-page). [You can add a page without a chain](/initiatives/software-atelier/views/decisions#record-you-can-archive-a-page-without-a-chain) yourself. The finished steps of a chain move with it, also if the plan has other work left.\n- **Drift:** a changed problem marks only its own chain, because [a page depends only on the pages it names](/initiatives/software-atelier/views/decisions#record-a-page-depends-only-on-the-pages-it-names).\n- **Agents:** the architect names the problem in each step that it writes. An agent that gets a step can read the problem and the decision behind it.\n- **Our own open problems:** their pages become problem briefs, and the list of all chains replaces the one in What is left.\n\n## Does it need a model\n\nI would say no. The tables above already say what a chain consists of and when it is done, and the glossary gets the new term.\n\n## Continue\n\nThe work is planned in [Plan: show the chain of each problem](page:visible-chain-plan).\n\n## Words\n\nI suggest **chain** as the term in the glossary: \"A problem with everything that belongs to it: its discussion, its model if it needs one, and its steps in the plan.\""
+        "body": "Solves [The way from a problem to its solution is not visible](page:problem-visible-chain).\n\n[[hyperagentic:question:q-chain-where]]\n\n[[hyperagentic:question:q-chain-model]]\n\n[[hyperagentic:question:q-chain-no-work]]\n\n## What you said\n\n- Each problem in Discover needs a discussion, and at some point steps in the plan.\n- A model or design between them is possible, but not always needed. Each discussion says if it needs one.\n- If a part is missing, you want to see that: [in a list, on each page, and in the sidebar](/initiatives/software-atelier/views/decisions#record-the-chain-of-a-problem-is-visible-in-three-places).\n- When all steps of a chain are done, the chain is done. You can then archive it, together with other finished chains.\n\n## What you would see\n\nThis is the state of four real problems today, and one invented row that is finished:\n\n| Problem | Discuss | Model | Plan | Next |\n| --- | --- | --- | --- | --- |\n| Pages about open work count as settled | Decided | **Not said yet** | Missing | **Say if it needs a model** |\n| A crash can save half a change | **1 open question** | Not said yet | Missing | **Answer the question** |\n| Every agent can do everything | **1 open question** | Not said yet | Missing | **Answer the question** |\n| Pages can keep an old decision | **1 open question** | Not said yet | Missing | **Answer the question** |\n| *Links to old pages are broken (invented)* | Decided | Not needed | 3 of 3 steps done | **Archive it** |\n\nThe last column is the important one. It names the first gap in the chain, and a click takes you there or gives the work to an agent.\n\n## How it works\n\n```mermaid\nflowchart LR\n  P[Problem] --> D[Discussion]\n  D --> M[Model, if needed]\n  D --> S[Steps in the plan]\n  M --> S\n  S --> A[Archive]\n```\n\n| Part | It belongs to the chain if | It is done if |\n| --- | --- | --- |\n| Problem | It is a page of the type problem brief. Other pages in Discover, such as Small jobs, have no chain | The page is there |\n| Discussion | It names the problem in `dependsOn`. The decision log is not one, because it lists the decisions of all problems | It shows no open question, and at least one accepted decision names the problem. A link in the text is not enough, because a discussion also links to older decisions. **This link is new** |\n| Model | It names the discussion in `dependsOn` | The discussion says that none is needed, or the page is there and not drifted. If the discussion [says nothing about it](/initiatives/software-atelier/views/decisions#record-each-discussion-says-if-it-needs-a-model), this is a gap |\n| Steps | They name the problem as a page that they carry out. A review of these steps counts as well. What is already in an iteration does not count. **This link is new** | All of them are done, or the decision says that [there is no work](/initiatives/software-atelier/views/decisions#record-a-decision-not-to-act-ends-the-chain) |\n\n- **Nobody sets the state.** Atelier works it out from the links, as it does for drift.\n- **One step can solve several problems**, and one problem can have many steps.\n- **A step without a problem is allowed**, for example a final review. A review still counts for each chain whose steps it checks. A step can also name another page that it carries out, such as a proposal.\n- `atelier validate` warns if a step names a problem that does not exist.\n\n## What it changes\n\n- **Settled pages:** you decided that [a finished plan settles only the pages it names](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names). With this proposal, the steps name the pages that they carry out, usually a problem, so the pages of a chain are settled when its own steps are done. They do not have to wait for the rest of the plan. The decision says so now.\n- **Close iteration:** you choose chains and not single pages. A page that belongs to two chains stays until both are done, and [the iteration of the first one keeps a copy of it](/initiatives/software-atelier/views/decisions#record-an-iteration-keeps-a-copy-of-a-shared-page). [You can add a page without a chain](/initiatives/software-atelier/views/decisions#record-you-can-archive-a-page-without-a-chain) yourself. The finished steps of a chain move with it, also if the plan has other work left.\n- **Drift:** a changed problem marks only its own chain, because [a page depends only on the pages it names](/initiatives/software-atelier/views/decisions#record-a-page-depends-only-on-the-pages-it-names).\n- **Agents:** the architect names the problem in each step that it writes. An agent that gets a step can read the problem and the decision behind it.\n- **Our own open problems:** their pages become problem briefs, and the list of all chains replaces the one in What is left.\n\n## Does it need a model\n\nI would say no. The tables above already say what a chain consists of and when it is done, and the glossary gets the new term.\n\n## Continue\n\nThe work is planned in [Plan: show the chain of each problem](page:visible-chain-plan).\n\n## Words\n\nI suggest **chain** as the term in the glossary: \"A problem with everything that belongs to it: its discussion, its model if it needs one, and its steps in the plan.\"",
+        "order": 10,
+        "updatedAt": "2026-12-28T07:29:52.761Z",
+        "dependsOn": [
+          "problem-visible-chain",
+          "a-finished-plan-settles-only-the-pages-it-names",
+          "pages-are-open-or-aligned-or-settled",
+          "you-choose-the-pages-of-an-iteration",
+          "each-plan-step-has-its-own-task",
+          "an-iteration-keeps-a-copy-of-a-shared-page"
+        ]
       },
       {
         "slug": "solution-no-permissions",
@@ -45,7 +68,16 @@
         "pageType": "note",
         "title": "Limit what an agent can change",
         "summary": "Whether Atelier enforces the scope of a role.",
-        "body": "Solves [Every agent can do everything](page:problem-no-permissions).\n\n[[hyperagentic:question:q-no-permissions]]\n\n## Decision\n\nNothing changes for now: [instructions set the scope of an agent](/initiatives/software-atelier/views/decisions#record-instructions-set-the-scope-of-an-agent). You confirmed this on 2026-12-28. The options below stay here for later.\n\n## What is already decided\n\n- [Instructions set the scope of an agent](/initiatives/software-atelier/views/decisions#record-instructions-set-the-scope-of-an-agent)\n- [Agents have shell access by default](/initiatives/software-atelier/views/decisions#record-agents-have-shell-access-by-default)\n- [A limited agent reports what it may not do](/initiatives/software-atelier/views/decisions#record-a-limited-agent-reports-what-it-may-not-do)\n- [Accepted decisions link to your approval](/initiatives/software-atelier/views/decisions#record-accepted-decisions-link-to-your-approval)\n\n## Options\n\nYou said that better security comes later. These are the ways to do it then:\n\n| Option | What it limits | What it does not limit |\n| --- | --- | --- |\n| Only the tools of the role | A built-in agent gets only the tools of Atelier that its role needs, and roles such as the editor run without a shell | Your own agents, such as Claude Code, because they use the CLI |\n| Check each change by its claim | Each command that changes something names the claim of its task, and Atelier compares it with the role | An agent with a shell, which can edit the files directly |\n| Instructions only | Nothing | Everything, as today |\n\n## Recommendation\n\nOnly the tools of the role, when you want to start with this. It is a real limit, because these agents have no other way in. Checking claims alone looks safe but is not."
+        "body": "Solves [Every agent can do everything](page:problem-no-permissions).\n\n[[hyperagentic:question:q-no-permissions]]\n\n## Decision\n\nNothing changes for now: [instructions set the scope of an agent](/initiatives/software-atelier/views/decisions#record-instructions-set-the-scope-of-an-agent). You confirmed this on 2026-12-28. The options below stay here for later.\n\n## What is already decided\n\n- [Instructions set the scope of an agent](/initiatives/software-atelier/views/decisions#record-instructions-set-the-scope-of-an-agent)\n- [Agents have shell access by default](/initiatives/software-atelier/views/decisions#record-agents-have-shell-access-by-default)\n- [A limited agent reports what it may not do](/initiatives/software-atelier/views/decisions#record-a-limited-agent-reports-what-it-may-not-do)\n- [Accepted decisions link to your approval](/initiatives/software-atelier/views/decisions#record-accepted-decisions-link-to-your-approval)\n\n## Options\n\nYou said that better security comes later. These are the ways to do it then:\n\n| Option | What it limits | What it does not limit |\n| --- | --- | --- |\n| Only the tools of the role | A built-in agent gets only the tools of Atelier that its role needs, and roles such as the editor run without a shell | Your own agents, such as Claude Code, because they use the CLI |\n| Check each change by its claim | Each command that changes something names the claim of its task, and Atelier compares it with the role | An agent with a shell, which can edit the files directly |\n| Instructions only | Nothing | Everything, as today |\n\n## Recommendation\n\nOnly the tools of the role, when you want to start with this. It is a real limit, because these agents have no other way in. Checking claims alone looks safe but is not.",
+        "order": 14,
+        "updatedAt": "2026-12-28T06:03:00.357Z",
+        "dependsOn": [
+          "problem-no-permissions",
+          "instructions-set-the-scope-of-an-agent",
+          "agents-have-shell-access-by-default",
+          "a-limited-agent-reports-what-it-may-not-do",
+          "accepted-decisions-link-to-your-approval"
+        ]
       },
       {
         "slug": "solution-settled-too-early",
@@ -53,7 +85,31 @@
         "pageType": "note",
         "title": "When a page is settled",
         "summary": "What keeps a page open after a plan is finished.",
-        "body": "Solves [Pages about open work count as settled](page:problem-settled-too-early).\n\n[[hyperagentic:question:q-settled-too-early]]\n\n## Decision\n\n[Each plan step names the pages it carries out](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names). When the steps for a page are done, only this page and its chain can become settled. A drifted page stays open.\n\nFor example, a plan that fixes lost comments leaves the page about Windows commands open. Answering its question does not fix the commands. Close iteration therefore leaves that page out.\n\n## Related decisions\n\n- [Pages are open or aligned or settled](/initiatives/software-atelier/views/decisions#record-pages-are-open-or-aligned-or-settled)\n- [You choose the pages of an iteration](/initiatives/software-atelier/views/decisions#record-you-choose-the-pages-of-an-iteration)\n- [Playbooks define when a page is aligned](/initiatives/software-atelier/views/decisions#record-playbooks-define-when-a-page-is-aligned)\n\n## Options considered\n\n| Option | What it does | Limit |\n| --- | --- | --- |\n| Questions keep a page open | A page that shows an unanswered question is open, and so is each page that its links name as the problem | After your answer, the pages are only right if a plan with the work exists |\n| Only the pages of the plan | The finished plan can settle only the pages it names | Each plan has to name its pages |\n| Leave it | You clear the pages in the dialog | You can archive open work by accident |"
+        "body": "Solves [Pages about open work count as settled](page:problem-settled-too-early).\n\n[[hyperagentic:question:q-settled-too-early]]\n\n## Decision\n\n[Each plan step names the pages it carries out](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names). When the steps for a page are done, only this page and its chain can become settled. A drifted page stays open.\n\nFor example, a plan that fixes lost comments leaves the page about Windows commands open. Answering its question does not fix the commands. Close iteration therefore leaves that page out.\n\n## Related decisions\n\n- [Pages are open or aligned or settled](/initiatives/software-atelier/views/decisions#record-pages-are-open-or-aligned-or-settled)\n- [You choose the pages of an iteration](/initiatives/software-atelier/views/decisions#record-you-choose-the-pages-of-an-iteration)\n- [Playbooks define when a page is aligned](/initiatives/software-atelier/views/decisions#record-playbooks-define-when-a-page-is-aligned)\n\n## Options considered\n\n| Option | What it does | Limit |\n| --- | --- | --- |\n| Questions keep a page open | A page that shows an unanswered question is open, and so is each page that its links name as the problem | After your answer, the pages are only right if a plan with the work exists |\n| Only the pages of the plan | The finished plan can settle only the pages it names | Each plan has to name its pages |\n| Leave it | You clear the pages in the dialog | You can archive open work by accident |",
+        "order": 15,
+        "updatedAt": "2026-12-28T06:08:10.215Z",
+        "dependsOn": [
+          "problem-settled-too-early",
+          "pages-are-open-or-aligned-or-settled",
+          "you-choose-the-pages-of-an-iteration",
+          "playbooks-define-when-a-page-is-aligned",
+          "a-finished-plan-settles-only-the-pages-it-names"
+        ]
+      }
+    ],
+    "impact": [
+      {
+        "slug": "impact-problem-visible-chain",
+        "phase": "impact",
+        "pageType": "impact",
+        "order": 70,
+        "dependsOn": [
+          "problem-visible-chain"
+        ],
+        "title": "Impact: the next action of each problem is visible",
+        "summary": "Everybody sees for each open problem what is missing first.",
+        "body": "## What should get better\n\nEverybody sees for each open problem what is missing first.\n\n## Where this is from\n\nThis page was written on 1 January 2027, long after the work, when Atelier got impact pages. The goal and the result are from the measure that was recorded then. The plan had more measures, but no results of them were recorded.",
+        "updatedAt": "2026-12-28T11:31:09.305Z"
       }
     ]
   },
@@ -80,6 +136,12 @@
       "label": "4. Plan",
       "order": 40,
       "connectorLabel": "leads to a plan"
+    },
+    {
+      "id": "impact",
+      "label": "5. Impact",
+      "order": 50,
+      "connectorLabel": "leads to an impact"
     }
   ],
   "collections": {
@@ -125,7 +187,8 @@
         "problem": "problem-visible-chain",
         "pages": [
           "problem-visible-chain",
-          "solution-visible-chain"
+          "solution-visible-chain",
+          "impact-problem-visible-chain"
         ],
         "decisions": [
           {
@@ -220,7 +283,8 @@
             "id": "chain-review",
             "title": "Review the whole chain"
           }
-        ]
+        ],
+        "needsModel": false
       },
       {
         "problem": "problem-no-permissions",
@@ -236,7 +300,9 @@
             "noWork": true
           }
         ],
-        "steps": []
+        "steps": [],
+        "needsImpact": false,
+        "needsModel": false
       },
       {
         "problem": "problem-settled-too-early",
@@ -284,10 +350,38 @@
             "id": "chain-review",
             "title": "Review the whole chain"
           }
-        ]
+        ],
+        "needsImpact": false,
+        "needsModel": false
       }
     ],
     "reportStatus": "passed",
-    "reportSummary": "Atelier shows the chain of each problem: its discussion, its model, its steps in the plan, and what is missing first. All 15 steps are done, and all 6 checks pass. A separate agent reviewed the work twice. The first review found four defects, which are corrected. All 14 open problems of this workspace have chains, and three of them are finished."
+    "reportSummary": "Atelier shows the chain of each problem: its discussion, its model, its steps in the plan, and what is missing first. All 15 steps are done, and all 6 checks pass. A separate agent reviewed the work twice. The first review found four defects, which are corrected. All 14 open problems of this workspace have chains, and three of them are finished.",
+    "measures": [
+      {
+        "id": "m-chain-gaps",
+        "page": "impact-problem-visible-chain",
+        "name": "Open problems whose next action is wrong or missing in the list",
+        "goal": {
+          "kind": "number",
+          "compare": "at-most",
+          "value": 0,
+          "unit": "problems"
+        },
+        "results": [
+          {
+            "goal": {
+              "kind": "number",
+              "compare": "at-most",
+              "value": 0,
+              "unit": "problems"
+            },
+            "value": 0,
+            "at": "2026-12-28T11:29:43.945Z",
+            "evidence": "0 of 14. The final review compared all ten gaps in four places"
+          }
+        ]
+      }
+    ]
   }
 }

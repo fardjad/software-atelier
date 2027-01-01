@@ -11,7 +11,9 @@
         "pageType": "problem-brief",
         "title": "The published version is old",
         "summary": "Version 0.2.0 on npm has the old names and commands.",
-        "body": "Version 0.2.0 on npm still has the old names, commands, and data format. The work since then is on GitHub, but not in a release.\n\n## What goes wrong\n\n- Whoever installs Atelier today learns words and commands that no longer exist here.\n- Each further change makes the next release larger and harder to check.\n\n## What we know\n\n- A release starts by itself when a new version in `package.json` reaches the branch `main` on GitHub (`.github/workflows/publish.yml`).\n- Version 0.3.0 only knows the new names, so existing workspaces need the upgrade. Atelier stops and prints a prompt for a coding agent.\n\n## Continue\n\nThe options and the decision are in [When to release version 0.3.0](page:solution-old-release)."
+        "body": "Version 0.2.0 on npm still has the old names, commands, and data format. The work since then is on GitHub, but not in a release.\n\n## What goes wrong\n\n- Whoever installs Atelier today learns words and commands that no longer exist here.\n- Each further change makes the next release larger and harder to check.\n\n## What we know\n\n- A release starts by itself when a new version in `package.json` reaches the branch `main` on GitHub (`.github/workflows/publish.yml`).\n- Version 0.3.0 only knows the new names, so existing workspaces need the upgrade. Atelier stops and prints a prompt for a coding agent.\n\n## Continue\n\nThe options and the decision are in [When to release version 0.3.0](page:solution-old-release).",
+        "order": 11,
+        "updatedAt": "2026-12-28T10:17:46.586Z"
       }
     ],
     "discuss": [
@@ -21,7 +23,14 @@
         "pageType": "note",
         "title": "When to release version 0.3.0",
         "summary": "Release now, or solve the data problems first.",
-        "body": "Solves [The published version is old](page:problem-old-release).\n\n[[hyperagentic:question:q-old-release]]\n\n## Decision\n\nThe earlier decision, [Commits are pushed and the release waits](/initiatives/software-atelier/views/decisions#record-commits-are-pushed-and-the-release-waits), was about the first 57 commits only. On 2026-12-28 you wrote that it is no longer valid and that you want to plan and release, and you chose to plan the release:\n\n[[hyperagentic:question:q-7cb61360]]\n\n[It is replaced by Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0). The release is planned and checked, but nothing is pushed and nothing is published to npm until you give a separate go-ahead after the checks.\n\nOn 2026-12-28 you wrote on this page that there is no need for another gate after the checks: bump the version to 0.3.0, run the steps of [the plan](page:release-0-3-0), then push and keep watching until CI is green, the binaries are released, npm has 0.3.0, and the run logs no error or warning. Asked whether that is already the separate go-ahead that Plan the release of 0.3.0 asks for, you chose \"Yes, push after the plan without asking again\":\n\n[[hyperagentic:question:q-1b95f6ce]]\n\nThat is [Push 0.3.0 after the plan without asking again](/initiatives/software-atelier/views/decisions#record-push-0-3-0-after-the-plan).\n\nThe problem is still open: npm has the old names until 0.3.0 is published.\n\n## What is already decided\n\n- [Old names are removed at once](/initiatives/software-atelier/views/decisions#record-old-names-are-removed-at-once)\n- [Upgrades are a gate with a prompt](/initiatives/software-atelier/views/decisions#record-upgrades-are-a-gate-with-a-prompt)\n\n## Options\n\n| Option | Good | Bad |\n| --- | --- | --- |\n| Release now | The work is safe, and new users get the current names | The two problems with saved data are still in it. They are in 0.2.0 as well |\n| Solve the data problems first | Version 0.3.0 has fewer known problems | The work stays on this machine for longer |\n| Push without a release | The work is safe, and the version can wait | npm keeps the old names |\n\nBefore a release, I would check for sensitive data, try the upgrade on a workspace from 0.2.0, and write release notes about the new names.\n\nThe plan for the release is in [the plan section of this line](page:release-0-3-0)."
+        "body": "Solves [The published version is old](page:problem-old-release).\n\n[[hyperagentic:question:q-old-release]]\n\n## Decision\n\nThe earlier decision, [Commits are pushed and the release waits](/initiatives/software-atelier/views/decisions#record-commits-are-pushed-and-the-release-waits), was about the first 57 commits only. On 2026-12-28 you wrote that it is no longer valid and that you want to plan and release, and you chose to plan the release:\n\n[[hyperagentic:question:q-7cb61360]]\n\n[It is replaced by Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0). The release is planned and checked, but nothing is pushed and nothing is published to npm until you give a separate go-ahead after the checks.\n\nOn 2026-12-28 you wrote on this page that there is no need for another gate after the checks: bump the version to 0.3.0, run the steps of [the plan](page:release-0-3-0), then push and keep watching until CI is green, the binaries are released, npm has 0.3.0, and the run logs no error or warning. Asked whether that is already the separate go-ahead that Plan the release of 0.3.0 asks for, you chose \"Yes, push after the plan without asking again\":\n\n[[hyperagentic:question:q-1b95f6ce]]\n\nThat is [Push 0.3.0 after the plan without asking again](/initiatives/software-atelier/views/decisions#record-push-0-3-0-after-the-plan).\n\nThe problem is still open: npm has the old names until 0.3.0 is published.\n\n## What is already decided\n\n- [Old names are removed at once](/initiatives/software-atelier/views/decisions#record-old-names-are-removed-at-once)\n- [Upgrades are a gate with a prompt](/initiatives/software-atelier/views/decisions#record-upgrades-are-a-gate-with-a-prompt)\n\n## Options\n\n| Option | Good | Bad |\n| --- | --- | --- |\n| Release now | The work is safe, and new users get the current names | The two problems with saved data are still in it. They are in 0.2.0 as well |\n| Solve the data problems first | Version 0.3.0 has fewer known problems | The work stays on this machine for longer |\n| Push without a release | The work is safe, and the version can wait | npm keeps the old names |\n\nBefore a release, I would check for sensitive data, try the upgrade on a workspace from 0.2.0, and write release notes about the new names.\n\nThe plan for the release is in [the plan section of this line](page:release-0-3-0).",
+        "order": 11,
+        "updatedAt": "2026-12-28T20:16:34.173Z",
+        "dependsOn": [
+          "problem-old-release",
+          "old-names-are-removed-at-once",
+          "upgrades-are-a-gate-with-a-prompt"
+        ]
       }
     ],
     "plan": [
@@ -31,7 +40,28 @@
         "pageType": "executable-plan",
         "title": "Plan the release of version 0.3.0",
         "summary": "Check for sensitive data, try the upgrade from 0.2.0, write the release notes, and release 0.3.0 after the user's go-ahead.",
-        "body": "Solves [The published version is old](page:problem-old-release). Follows [When to release version 0.3.0](page:solution-old-release) and [Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0).\n\n## Intent & Scope\n\nRelease version 0.3.0: push the commits on this machine, set `version` in `package.json` to 0.3.0, and let `.github/workflows/publish.yml` publish to npm and create the GitHub Release `v0.3.0`.\n\nNothing is pushed and nothing is published until the user gives a separate go-ahead after the checks. The steps before that go-ahead prepare and check the release.\n\nOn 2026-12-28 the user wrote on [When to release version 0.3.0](page:solution-old-release) that they want to keep this simple: bump the version to 0.3.0, run the steps of this plan, then push and wait until CI is green, the binaries are released, npm has 0.3.0, and the run logs no error or warning. Asked whether that is already the separate go-ahead, you chose \"Yes, push after the plan without asking again\": [Push 0.3.0 after the plan without asking again](/initiatives/software-atelier/views/decisions#record-push-0-3-0-after-the-plan). When the checks of this plan pass, step 6 pushes to `main` and watches the release without another question. The steps of this plan are unchanged.\n\n## Explicit Constraints & Non-Goals\n\n- No push, npm publish, or tag until the user says so after the checks.\n- Before pushing: check for sensitive data, try the upgrade on a workspace from version 0.2.0, and write release notes about the new names.\n- Keep the verdict of a replaced decision; the replacement is `plan-release-0-3-0`.\n- Do not change the steps of other problems.\n\n## Implementation Slices\n\n1. `release-checks`: check for sensitive data in the files that would be published and pushed.\n2. `release-upgrade-trial`: try the upgrade on a workspace from 0.2.0, on this machine.\n3. `release-notes`: write the release notes about the new names.\n4. `release-version`: set `version` to 0.3.0 in `package.json`, update the data versions if needed, and verify locally.\n5. `release-review`: a reviewer checks the preparation with a fresh context.\n6. `release-push-and-publish`: after the user's go-ahead, push to `main` and let the workflow publish.\n\n## Documentation Impact\n\n- `docs/maintainers/how-to/releasing.md` and the release notes.\n\n## Deterministic Verification Checks\n\n- `bun run check`, `bun run typecheck`, and the scoped tests of the changed files.\n- The full `bun test` suite runs once, in the final report, with a command timeout of at least 600s.\n- The upgrade trial passes on a workspace from 0.2.0.\n\n## Build Report\n\nWhen all steps are done, submit the build report with `atelier hyperagentic record upsert report`."
+        "body": "Solves [The published version is old](page:problem-old-release). Follows [When to release version 0.3.0](page:solution-old-release) and [Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0).\n\n## Intent & Scope\n\nRelease version 0.3.0: push the commits on this machine, set `version` in `package.json` to 0.3.0, and let `.github/workflows/publish.yml` publish to npm and create the GitHub Release `v0.3.0`.\n\nNothing is pushed and nothing is published until the user gives a separate go-ahead after the checks. The steps before that go-ahead prepare and check the release.\n\nOn 2026-12-28 the user wrote on [When to release version 0.3.0](page:solution-old-release) that they want to keep this simple: bump the version to 0.3.0, run the steps of this plan, then push and wait until CI is green, the binaries are released, npm has 0.3.0, and the run logs no error or warning. Asked whether that is already the separate go-ahead, you chose \"Yes, push after the plan without asking again\": [Push 0.3.0 after the plan without asking again](/initiatives/software-atelier/views/decisions#record-push-0-3-0-after-the-plan). When the checks of this plan pass, step 6 pushes to `main` and watches the release without another question. The steps of this plan are unchanged.\n\n## Explicit Constraints & Non-Goals\n\n- No push, npm publish, or tag until the user says so after the checks.\n- Before pushing: check for sensitive data, try the upgrade on a workspace from version 0.2.0, and write release notes about the new names.\n- Keep the verdict of a replaced decision; the replacement is `plan-release-0-3-0`.\n- Do not change the steps of other problems.\n\n## Implementation Slices\n\n1. `release-checks`: check for sensitive data in the files that would be published and pushed.\n2. `release-upgrade-trial`: try the upgrade on a workspace from 0.2.0, on this machine.\n3. `release-notes`: write the release notes about the new names.\n4. `release-version`: set `version` to 0.3.0 in `package.json`, update the data versions if needed, and verify locally.\n5. `release-review`: a reviewer checks the preparation with a fresh context.\n6. `release-push-and-publish`: after the user's go-ahead, push to `main` and let the workflow publish.\n\n## Documentation Impact\n\n- `docs/maintainers/how-to/releasing.md` and the release notes.\n\n## Deterministic Verification Checks\n\n- `bun run check`, `bun run typecheck`, and the scoped tests of the changed files.\n- The full `bun test` suite runs once, in the final report, with a command timeout of at least 600s.\n- The upgrade trial passes on a workspace from 0.2.0.\n\n## Build Report\n\nWhen all steps are done, submit the build report with `atelier hyperagentic record upsert report`.",
+        "order": 60,
+        "updatedAt": "2026-12-28T20:16:34.173Z",
+        "dependsOn": [
+          "problem-old-release",
+          "solution-old-release"
+        ]
+      }
+    ],
+    "impact": [
+      {
+        "slug": "impact-problem-old-release",
+        "phase": "impact",
+        "pageType": "impact",
+        "order": 70,
+        "dependsOn": [
+          "problem-old-release"
+        ],
+        "title": "Impact: people get what was built",
+        "summary": "Everybody can install what was built, and upgrade a workspace from 0.2.0.",
+        "body": "## What should get better\n\nEverybody can install what was built, and upgrade a workspace from 0.2.0.\n\n## Where this is from\n\nThis page was written on 1 January 2027, long after the work, when Atelier got impact pages. The goal is from the plan, in the history of Git. The result is from the build report of this iteration.",
+        "updatedAt": "2026-12-28T23:02:19.580Z"
       }
     ]
   },
@@ -58,6 +88,12 @@
       "label": "4. Plan",
       "order": 40,
       "connectorLabel": "leads to a plan"
+    },
+    {
+      "id": "impact",
+      "label": "5. Impact",
+      "order": 50,
+      "connectorLabel": "leads to an impact"
     }
   ],
   "collections": {
@@ -84,7 +120,8 @@
         "problem": "problem-old-release",
         "pages": [
           "problem-old-release",
-          "solution-old-release"
+          "solution-old-release",
+          "impact-problem-old-release"
         ],
         "decisions": [
           {
@@ -128,13 +165,34 @@
             "id": "release-push-and-publish",
             "title": "Push and publish 0.3.0 after the user's go-ahead"
           }
-        ]
+        ],
+        "needsModel": false
       }
     ],
     "reportStatus": "passed",
     "reportSummary": "Release 0.3.0 was prepared, reviewed, pushed to `origin/main` (`9a79902`, matching `origin/main`), and published. The push happened after the user's go-ahead in the accepted decision `push-0-3-0-after-the-plan`. GitHub Actions workflow run `52400037409` (`Release`, https://github.com/fardjad/software-atelier/actions/runs/52400037409) succeeded in all jobs: `detect`, `npm` (full test suite green, then `npm publish --provenance --access public` for `software-atelier@0.3.0`), and `binaries` (GitHub Release `v0.3.0` with 6 platform archives and `checksums.txt`). All six steps of the plan are done. Final checks pass: typecheck, lint/format, strict workspace validation (`13 pages, 457 records`), and the full `bun test` suite (690 pass, 0 fail; green in CI run `52398399108` and Release run `52400037409`, and locally under a clean environment). Earlier blocking issues in CI were fixed in `ca30920`, `81051c4`, and `9a79902`; run `52391921543` had failed in the npm job before publishing.",
     "measures": [
-      "meas-release-0-3-0-20261228"
+      {
+        "id": "meas-release-0-3-0-20261228",
+        "page": "impact-problem-old-release",
+        "name": "Version 0.3.0 is published and works for a workspace from 0.2.0",
+        "goal": {
+          "kind": "text",
+          "text": "npm has 0.3.0, the GitHub Release v0.3.0 exists, and a workspace from 0.2.0 reaches the upgrade prompt"
+        },
+        "results": [
+          {
+            "goal": {
+              "kind": "text",
+              "text": "npm has 0.3.0, the GitHub Release v0.3.0 exists, and a workspace from 0.2.0 reaches the upgrade prompt"
+            },
+            "value": "npm has `software-atelier@0.3.0`, and the GitHub Release `v0.3.0` exists with 6 platform archives",
+            "met": true,
+            "at": "2026-12-28T23:02:19.580Z",
+            "evidence": "The workflow run 52400037409 succeeded in all jobs. The report does not say separately that a workspace from 0.2.0 reached the upgrade prompt."
+          }
+        ]
+      }
     ]
   }
 }

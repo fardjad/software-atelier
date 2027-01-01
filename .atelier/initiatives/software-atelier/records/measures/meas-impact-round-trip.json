@@ -1,0 +1,17 @@
+{
+  "id": "meas-impact-round-trip",
+  "collection": "measures",
+  "data": {
+    "id": "meas-impact-round-trip",
+    "page": "impact-of-impact-pages",
+    "name": "Differences after archiving and unarchiving",
+    "goal": {
+      "kind": "number",
+      "compare": "at-most",
+      "value": 0,
+      "unit": "differences"
+    },
+    "results": []
+  },
+  "updatedAt": "2027-01-01T16:59:58.672Z"
+}

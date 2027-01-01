@@ -1,0 +1,17 @@
+{
+  "id": "meas-impact-own-page",
+  "collection": "measures",
+  "data": {
+    "id": "meas-impact-own-page",
+    "page": "impact-of-impact-pages",
+    "name": "Recorded results without an impact page",
+    "goal": {
+      "kind": "number",
+      "compare": "at-most",
+      "value": 0,
+      "unit": "results"
+    },
+    "results": []
+  },
+  "updatedAt": "2027-01-01T16:59:58.672Z"
+}
