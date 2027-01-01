@@ -31,6 +31,8 @@ export class WorkspaceLock {
   readonly #timeoutMs: number;
   readonly #whenAcquired: () => Promise<void>;
   readonly #tryLock: typeof tryFileLock;
+  /** Whoever asked first is first, so that nobody waits forever while others come and go. */
+  readonly #waiting: symbol[] = [];
   readonly #held = new AsyncLocalStorage<{ active: boolean }>();
 
   constructor(
@@ -71,15 +73,22 @@ export class WorkspaceLock {
   async #acquire(): Promise<() => void> {
     // Not the time of day, which can be changed meanwhile.
     const deadline = performance.now() + this.#timeoutMs;
-    for (;;) {
-      const release = this.#tryLock(this.#path);
-      if (release) return release;
-      if (performance.now() >= deadline) {
-        throw new Error(
-          `Timed out after ${this.#timeoutMs} ms waiting for another Atelier process to finish writing.`,
-        );
+    const own = Symbol();
+    this.#waiting.push(own);
+    try {
+      for (;;) {
+        const release =
+          this.#waiting[0] === own ? this.#tryLock(this.#path) : null;
+        if (release) return release;
+        if (performance.now() >= deadline) {
+          throw new Error(
+            `Timed out after ${this.#timeoutMs} ms waiting for another Atelier process to finish writing.`,
+          );
+        }
+        await Bun.sleep(5 + Math.random() * 15);
       }
-      await Bun.sleep(5 + Math.random() * 15);
+    } finally {
+      this.#waiting.splice(this.#waiting.indexOf(own), 1);
     }
   }
 }

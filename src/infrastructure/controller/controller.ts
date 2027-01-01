@@ -343,7 +343,10 @@ export function createController(options: {
         )
       : [];
 
+  let saying: Promise<unknown> | undefined;
   const sayActive = async () => {
+    // One after the other, because the web app can take longer to save it than a tick.
+    while (saying) await saying;
     const found = problems();
     const active = {
       roles: activeRoles().map(({ id }) => ({
@@ -355,7 +358,13 @@ export function createController(options: {
     const text = JSON.stringify(active);
     const now = Date.now();
     if (text === saidActive && now - saidActiveAt < times.activeMs / 3) return;
-    await app.call("active", { ...active, ttlMs: times.activeMs });
+    const call = app.call("active", { ...active, ttlMs: times.activeMs });
+    saying = call.catch(() => {});
+    try {
+      await call;
+    } finally {
+      saying = undefined;
+    }
     saidActive = text;
     saidActiveAt = now;
   };
@@ -1282,7 +1291,9 @@ export function createController(options: {
       }
     }
     fitPool(now);
-    if (app.connected() && setup) sayActive().catch(ignoreDisconnect);
+    if (app.connected() && setup && !saying) {
+      sayActive().catch(ignoreDisconnect);
+    }
   };
   const stopTicking = timers.every(times.tickMs, tick);
 

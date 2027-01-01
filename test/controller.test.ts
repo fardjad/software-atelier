@@ -16,6 +16,21 @@ import { signInTo } from "./support/signed-in.ts";
 afterEach(cleanUpAgents);
 
 describe("controller", () => {
+  test("says which agents run only once while the web app is slow to save it", async () => {
+    const { connect, comment, moveOn } = await setUp();
+    const slow = Promise.withResolvers<void>();
+    const web = connect({ tickMs: 1000 });
+    await until("first", () => web.calls.includes("claim"));
+    web.holdActive(slow.promise);
+    web.calls.length = 0;
+    await moveOn(5000);
+    expect(web.calls.filter((name) => name === "active")).toHaveLength(1);
+    slow.resolve();
+    await comment("Shorten the goals");
+    const editor = await web.instance();
+    await until("task", () => editor.taskIds().length === 1);
+  });
+
   test("gives a comment to its agent, and saves the result", async () => {
     const { connect, comment, taskOf, watch } = await setUp();
     const tab = await watch();

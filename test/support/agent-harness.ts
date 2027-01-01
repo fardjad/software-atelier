@@ -38,6 +38,7 @@ import { newWorkspace, repositoryOf } from "./workspace.ts";
 export { accessTo, SLOWER } from "./agent-setup.ts";
 
 import { startModelService } from "./model-service.ts";
+import { PATIENCE_MS } from "./patience.ts";
 
 /** What a test has to undo. */
 export const cleanups: (() => Promise<unknown>)[] = [];
@@ -67,7 +68,7 @@ export const FAST: Partial<ControllerTimes> = {
 /** Long enough for whatever would happen next. Its timers do not wait in a test. */
 export const aMoment = (): Promise<void> => Bun.sleep(10);
 
-let patienceMs = 4000;
+let patienceMs = PATIENCE_MS;
 
 export async function until<T>(
   what: string,
@@ -255,12 +256,18 @@ export async function setUpAgents(
     const logged: string[] = [];
     let refused: string | undefined;
     let claims = 0;
+    const calls: string[] = [];
+    let held: Promise<unknown> | undefined;
+    let setup: ControllerSetup | undefined;
     const link = linkToApp({
       find: async () => ({ url: url(), key: controllerKey.token }),
       ...(code ? { code } : {}),
       initiativeId,
       controllerId: crypto.randomUUID(),
-      hear: (name, data) => controller.hear(name, data),
+      hear: (name, data) => {
+        controller.hear(name, data);
+        if (name === "setup") setup = data as ControllerSetup;
+      },
       onConnection: (connected) => controller.onConnection(connected),
       onRefused: (reason) => {
         refused = reason;
@@ -270,6 +277,8 @@ export async function setUpAgents(
     const app: typeof link = {
       ...link,
       call: async (name, input) => {
+        calls.push(name);
+        if (name === "active") await held;
         if (name !== "claim") return link.call(name, input);
         claims++;
         try {
@@ -297,6 +306,14 @@ export async function setUpAgents(
       controller,
       app,
       refused: () => refused,
+      /** What the controller knows, which can be later than what a browser shows. */
+      setup: () => setup,
+      /** The names of everything that it asked the web app. */
+      calls,
+      /** Until this is over, the web app does not get to know which agents run. */
+      holdActive: (over: Promise<unknown>) => {
+        held = over;
+      },
       /** A claim on its way knows only who was free when it left. */
       isClaiming: () => claims > 0,
       logged,
@@ -476,9 +493,9 @@ export async function realInstances(
   env: Readonly<Record<string, string>> = {},
 ): Promise<StartInstance> {
   // On a busy machine, their start alone can take seconds. These tests have a higher limit.
-  patienceMs = 15_000;
+  patienceMs = Math.max(PATIENCE_MS, 15_000);
   cleanups.push(async () => {
-    patienceMs = 4000;
+    patienceMs = PATIENCE_MS;
   });
   const home = await mkdtemp(join(tmpdir(), "atelier-home-"));
   const start = createStartInstance({

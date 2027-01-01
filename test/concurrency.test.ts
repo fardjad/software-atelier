@@ -363,6 +363,28 @@ describe("concurrent writes", () => {
     );
   });
 
+  test("whoever asks first gets the lock first", async () => {
+    let locked = false;
+    const lock = new WorkspaceLock("lock", undefined, undefined, () => {
+      if (locked) return null;
+      locked = true;
+      return () => {
+        locked = false;
+      };
+    });
+    const order: number[] = [];
+    const numbers = Array.from({ length: 20 }, (_, i) => i);
+    await Promise.all(
+      numbers.map((i) =>
+        lock.run(async () => {
+          order.push(i);
+          await Bun.sleep(1);
+        }),
+      ),
+    );
+    expect(order).toEqual(numbers);
+  });
+
   test("saves leave no temporary files", async () => {
     const { dir, useCases } = await makeWorkspace();
     await useCases.savePage.upsertPage({ ...pageInput, body: "one" });
