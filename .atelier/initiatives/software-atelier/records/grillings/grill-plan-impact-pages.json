@@ -1,0 +1,186 @@
+{
+  "id": "grill-plan-impact-pages",
+  "collection": "grillings",
+  "data": {
+    "id": "grill-plan-impact-pages",
+    "page": "plan-impact-pages",
+    "title": "Plan: impact pages and an archive that you can undo",
+    "phase": "plan",
+    "dependsOn": [
+      "page:plan-impact-pages",
+      "record:plan:default"
+    ],
+    "status": "running",
+    "repeat": true,
+    "maxRounds": 20,
+    "startedAt": "2027-01-01T14:05:27.014Z",
+    "start": {
+      "round": 2,
+      "items": [
+        {
+          "id": "impact-leave-core",
+          "hash": "2dd5311ed639",
+          "title": "Take Atelier Impact out of Core"
+        },
+        {
+          "id": "impact-measures",
+          "hash": "fb25c1b94386",
+          "title": "Add the phase Impact, measures, and the gaps of a chain"
+        },
+        {
+          "id": "impact-update",
+          "hash": "d633d7cf7ee7",
+          "title": "Update an impact page with agents"
+        },
+        {
+          "id": "impact-screen",
+          "hash": "7069fe2ec336",
+          "title": "Build the impact page in the UI"
+        },
+        {
+          "id": "archive-core",
+          "hash": "ef38ee4a77b8",
+          "title": "Archive and unarchive chains and pages"
+        },
+        {
+          "id": "archive-screen",
+          "hash": "4af170d7f9a8",
+          "title": "Archive and unarchive in the UI"
+        },
+        {
+          "id": "delete-with-decisions",
+          "hash": "1e525a13dd6c",
+          "title": "Delete a page with its decisions"
+        },
+        {
+          "id": "impact-review-code",
+          "hash": "69cbabaef2eb",
+          "title": "Review the code"
+        },
+        {
+          "id": "impact-upgrade",
+          "hash": "613bf9528413",
+          "title": "Write the upgrade and try it"
+        },
+        {
+          "id": "impact-this-workspace",
+          "hash": "5f52fc57f48b",
+          "title": "Upgrade this workspace"
+        },
+        {
+          "id": "impact-docs",
+          "hash": "fc8514005df3",
+          "title": "Write the documentation"
+        },
+        {
+          "id": "impact-review-docs",
+          "hash": "36eec7cf044a",
+          "title": "Review the data and the documentation"
+        }
+      ],
+      "plan": "303b95ab39c4",
+      "text": "0fb65b06871b"
+    },
+    "rounds": [
+      {
+        "by": "interview",
+        "summary": "Compared the plan and its model with the code for closing an iteration, drift, plan steps, and commands, and with all accepted decisions. Corrected the steps, the model, and the list of decisions that change. No choice is left for the user.",
+        "found": [
+          "Unfinished steps of an archived chain would count as done for steps that depend on them, because Atelier treats each archived step of a plan as done. They now go only into the iteration.",
+          "Archiving removes the links of remaining pages to the pages that leave, and deletes grillings. Nothing kept them, so unarchiving could not bring everything back. The iteration now keeps links, grillings, and what each page was compared with for drift.",
+          "Each new result of a measure would have made its page drifted. Results are now left out when Atelier looks for drift.",
+          "The upgrade did not turn on the phase Impact in existing initiatives, so impact pages would have been hidden.",
+          "The plan is executed while its own workspace is upgraded. No step checked that a running execution goes on afterwards.",
+          "The commands `atelier archive` and `atelier unarchive` contradicted the decision that commands start with the thing. They are now `page archive`, `page unarchive`, and `iteration unarchive`. `--keep` was also missing.",
+          "Steps for archiving and for the impact page could run at the same time, although they change the same files. They now come one after the other.",
+          "One condition could not be met: no file of Core may contain the word measure, but Core measures the size of elements. It now names the check of terms.",
+          "Seven accepted decisions that mention the old screen or closing an iteration were in no step. They are in the list of decisions that change now.",
+          "The exported site, signal times that only the old Impact used, the place `impact` of comments, and the test of old names were in no step."
+        ],
+        "minor": [
+          "It was not said which number a new iteration gets after the last one was removed.",
+          "The proposal still said that it waits for a decision that is accepted."
+        ],
+        "questions": [],
+        "at": "2027-01-01T14:07:20.513Z",
+        "changes": {
+          "items": [
+            {
+              "before": "573b628bd535",
+              "after": "2dd5311ed639",
+              "id": "impact-leave-core"
+            },
+            {
+              "before": "83086d5d9c05",
+              "after": "fb25c1b94386",
+              "id": "impact-measures"
+            },
+            {
+              "before": "22da559d906c",
+              "after": "7069fe2ec336",
+              "id": "impact-screen"
+            },
+            {
+              "before": "c7f0d8ca75d5",
+              "after": "ef38ee4a77b8",
+              "id": "archive-core"
+            },
+            {
+              "before": "46c3d47523c9",
+              "after": "4af170d7f9a8",
+              "id": "archive-screen"
+            },
+            {
+              "before": "db4dc6ef105e",
+              "after": "613bf9528413",
+              "id": "impact-upgrade"
+            },
+            {
+              "before": "28790a97e0e0",
+              "after": "5f52fc57f48b",
+              "id": "impact-this-workspace"
+            },
+            {
+              "before": "92ca71a29446",
+              "after": "fc8514005df3",
+              "id": "impact-docs"
+            }
+          ],
+          "plan": {
+            "before": "f3a020ae4c94",
+            "after": "303b95ab39c4"
+          },
+          "text": {
+            "before": "7ab74093a599",
+            "after": "0fb65b06871b"
+          }
+        },
+        "actor": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
+      }
+    ],
+    "startedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "user",
+      "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+    }
+  },
+  "updatedAt": "2027-01-01T14:07:20.702Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

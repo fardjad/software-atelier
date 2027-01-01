@@ -1,0 +1,53 @@
+{
+  "id": "core-counts-no-impact",
+  "collection": "decisions",
+  "data": {
+    "id": "core-counts-no-impact",
+    "title": "Core counts nothing for Impact",
+    "verdict": "Core no longer calculates in which phases you commented, how long signals waited, and how much is drifted for Atelier Impact. Drift stays visible in the sidebar and with `atelier drift`.",
+    "rationale": "These numbers are about the work in Atelier, and not about a problem. Core gets simpler. A measure can still ask for such a number, because an agent can read comments and signals with the commands.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-impact-without-a-problem"
+    ],
+    "topic": "Atelier Impact",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-01T13:47:04.938Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-impact-core-numbers",
+      "quote": "Remove them",
+      "at": "2027-01-01T13:46:45.191Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      }
+    },
+    "proposedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T13:47:04.938Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

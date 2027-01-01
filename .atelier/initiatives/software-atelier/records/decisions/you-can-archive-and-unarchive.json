@@ -1,0 +1,51 @@
+{
+  "id": "you-can-archive-and-unarchive",
+  "collection": "decisions",
+  "data": {
+    "id": "you-can-archive-and-unarchive",
+    "title": "You can archive and unarchive",
+    "verdict": "Atelier has Archive and Unarchive instead of closing an iteration. What you archive together is an iteration. Something unfinished needs a reason for each chain, which is saved with what is archived. Unarchive brings a chain, a page, or a whole iteration back as it was, and removes the reason.",
+    "rationale": "Archiving is no longer final, so nobody has to be sure that a problem never comes back. There is no extra state between finished and archived.",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "problem-impact-without-a-problem"
+    ],
+    "topic": "Drift and iterations",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-01T13:57:47.152Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "I think we should allow unarchiving too as first class. then close can become archive and open can become unarchive. for archiving when impact is not proved we can still store the reason. Unarchiving would remove the reason",
+      "at": "2027-01-01T13:57:47.152Z",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+      }
+    },
+    "proposedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T13:57:57.399Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

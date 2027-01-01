@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-needed",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-needed",
+    "phase": "discuss",
+    "title": "Whether a chain needs an impact page",
+    "prompt": "Not every problem has something to measure, such as a wrong label on a button. What should happen when you close a chain without an impact page?\n\n**Today, the model works like this:** you say for each chain that it needs one, or that it needs none. Until then, the chain is not finished.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "say-it",
+        "label": "You say that it needs none",
+        "description": "As with the model. Without an impact page and without this answer, closing warns that nobody said how to see whether it helped. So nobody forgets it, and it takes one click for a small problem.",
+        "recommended": true
+      },
+      {
+        "id": "optional",
+        "label": "It is optional",
+        "description": "A chain without an impact page closes without a warning. That is less work, but chains can end as today, without a result."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "say-it"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T13:46:24.685Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "Not every problem has something to measure, such as a wrong label on a button. What should happen when you close a chain without an impact page?\n\n**Today, the model works like this:** you say for each chain that it needs one, or that it needs none. Until then, the chain is not finished.",
+      "selectedLabels": [
+        "You say that it needs none"
+      ]
+    },
+    "createdAt": "2027-01-01T13:44:19.517Z",
+    "updatedAt": "2027-01-01T13:46:24.685Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T13:46:24.780Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

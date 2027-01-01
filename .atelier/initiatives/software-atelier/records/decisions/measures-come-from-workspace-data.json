@@ -7,7 +7,7 @@
     "verdict": "Core calculates its measures only from data in the workspace: in which phase you comment, and how long a signal waits until an agent claims it. Nobody has to estimate how they spend their time.",
     "rationale": "Atelier Impact needs no analytics service and no stopwatch. Anyone can check its numbers in the workspace.\n\n**Example:** Atelier counts in which phase you wrote your comments. It also measures how long a signal waits until an agent takes it. It knows both already, because comments and signals are its own data.\n\n**Data from outside is still possible.** This is only about the measures that Core calculates itself. An agent or an extension can read another system, such as Jira or a monitoring tool, and save the result in the workspace as a measure or a source. Core does not know these systems and does not connect to them. The decision Agents bring their own integrations says the same for agents. The only outside service that Core contacts itself is the provider of the models for the built-in agents.\n\nNo page has to mention this, because it is about Atelier Impact and not about the measures for agents.",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "affectsNoPage": true,
     "topic": "Workspace and initiatives",
     "dependsOn": [
@@ -22,7 +22,31 @@
       "kind": "quote",
       "quote": "and do this check and fix things",
       "at": "2026-12-27T18:31:01.072Z"
+    },
+    "replacement": {
+      "by": [
+        "core-counts-no-impact"
+      ],
+      "approval": {
+        "kind": "question",
+        "id": "q-impact-core-numbers",
+        "quote": "Remove them",
+        "at": "2027-01-01T13:46:45.191Z",
+        "answeredIn": "browser",
+        "by": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "user",
+          "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+        }
+      }
     }
   },
-  "updatedAt": "2026-12-28T05:30:01.629Z"
+  "updatedAt": "2027-01-01T13:47:05.768Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

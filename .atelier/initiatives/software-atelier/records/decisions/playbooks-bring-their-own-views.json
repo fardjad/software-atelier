@@ -4,8 +4,8 @@
   "data": {
     "id": "playbooks-bring-their-own-views",
     "title": "Playbooks bring their own screens",
-    "verdict": "A Playbook has to bring three screens: the overview of an initiative, the cover of a phase, and Atelier Impact. Core has no plain screens for a Playbook that leaves one out. Instead, Atelier says which one is missing. Core provides only what is around them, such as the header, the sidebar, and the addresses.",
-    "rationale": "Every Playbook works in its own way, so it shows its work in its own way. Core stays simpler, because it does not need a second version of each screen.\n\n**What each screen shows**, for example in the Hyperagentic Playbook, which you use:\n\n- **Overview:** the title and goal, a bar that shows how much is completed, a notice about drift, and a card for each phase.\n- **Cover of a phase:** the goal, the pages, a button for a new page, and the completion criteria, such as no open questions left.\n- **Atelier Impact:** the measures, and how many one-way decisions are accepted.\n\n**Example of a missing screen:** somebody writes a Playbook for meeting notes and forgets the cover of a phase. When they open the phase Follow up, Atelier says that the Playbook has no cover for its phases. They add it, and the phase opens.\n\n**What this costs:** a new Playbook always needs a little code. A file with its phases and page types is not enough. An extension that only adds to an existing Playbook is not affected, because that Playbook already has the screens.\n\n**In the code:** The screens are `initiativeHome`, `phaseCover`, and `impactView` in `views` of the `client.tsx`. `MissingScreen.tsx` shows which one is missing.",
+    "verdict": "A Playbook has to bring two screens: the overview of an initiative, and the cover of a phase. Core has no plain screens for a Playbook that leaves one out. Instead, Atelier says which one is missing. Core provides only what is around them, such as the header, the sidebar, and the addresses.",
+    "rationale": "Every Playbook works in its own way, so it shows its work in its own way. Core stays simpler, because it does not need a second version of each screen.\n\n**What each screen shows**, for example in the Hyperagentic Playbook, which you use:\n\n- **Overview:** the title and goal, a bar that shows how much is completed, a notice about drift, and a card for each phase.\n- **Cover of a phase:** the goal, the pages, a button for a new page, and the completion criteria, such as no open questions left.\n\n**Example of a missing screen:** somebody writes a Playbook for meeting notes and forgets the cover of a phase. When they open the phase Follow up, Atelier says that the Playbook has no cover for its phases. They add it, and the phase opens.\n\n**What this costs:** a new Playbook always needs a little code. A file with its phases and page types is not enough. An extension that only adds to an existing Playbook is not affected, because that Playbook already has the screens.\n\n**In the code:** The screens are `initiativeHome` and `phaseCover` in `views` of the `client.tsx`. `MissingScreen.tsx` shows which one is missing.",
     "reversalCost": "one-way",
     "status": "accepted",
     "topic": "Playbooks and extensions",
@@ -18,11 +18,22 @@
     ],
     "updatedAt": "2026-12-25T23:58:01.064Z",
     "approval": {
-      "kind": "comment",
-      "id": "cmt-47517a35",
-      "quote": "to make it simpler we should enforce playbooks to define these so we won't have to concern core with fallbacks and such",
-      "at": "2026-12-27T18:24:52.151Z"
+      "kind": "quote",
+      "quote": "I think impact should not be part of the core",
+      "at": "2027-01-01T13:49:40.601Z",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+      }
     }
   },
-  "updatedAt": "2026-12-28T05:30:14.958Z"
+  "updatedAt": "2027-01-01T13:49:40.601Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

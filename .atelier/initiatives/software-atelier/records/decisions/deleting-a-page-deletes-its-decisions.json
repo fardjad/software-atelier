@@ -1,0 +1,51 @@
+{
+  "id": "deleting-a-page-deletes-its-decisions",
+  "collection": "decisions",
+  "data": {
+    "id": "deleting-a-page-deletes-its-decisions",
+    "title": "Deleting a page deletes its decisions",
+    "verdict": "If you delete a page, the decisions that only belong to it are deleted too. If deleting one would break something that still points to it, it is marked as removed instead, and does not apply any more. Decisions that another page still uses stay. If you want to keep the page and its decisions, archive the chain instead.",
+    "rationale": "A deleted page means that the idea was bad. Its decisions would otherwise stay accepted, and agents would still follow them.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-impact-without-a-problem"
+    ],
+    "topic": "Drift and iterations",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-01T13:59:44.773Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "if removing causes issues we can mark them as removed too",
+      "at": "2027-01-01T14:00:15.763Z",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+      }
+    },
+    "proposedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:00:15.763Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

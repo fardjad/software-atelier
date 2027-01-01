@@ -2,13 +2,247 @@
   "id": "default",
   "collection": "plan",
   "data": {
-    "title": "Show changes in place",
-    "intent": "When something changes, the UI replaces only that, as [What the browser does when something changes](page:solution-changes-in-place) says.",
-    "constraints": [],
-    "invariants": [
-      "A page loads again by itself only when somebody signs in or out, or if nothing else works."
+    "title": "Impact pages and an archive that you can undo",
+    "intent": "Each chain gets an impact page that agents update with your prompts, and you archive, unarchive, or delete it, as [Impact as a page of each chain](page:solution-impact-pages) says.",
+    "constraints": [
+      "The workspace in `.atelier/` is upgraded only in `impact-this-workspace`. Before that, new code runs only on copies.",
+      "Tests and trials never touch the real account, its keys, or its password store.",
+      "Nothing is pushed or released."
     ],
-    "steps": [],
+    "invariants": [
+      "No recorded result is ever changed or lost by an update, an archive, an unarchive, or the upgrade.",
+      "No agent archives an unfinished chain, or deletes an accepted decision, without the user.",
+      "Core names neither impact nor measure."
+    ],
+    "steps": [
+      {
+        "id": "impact-leave-core",
+        "title": "Take Atelier Impact out of Core",
+        "description": "First run Atelier from a known-good worktree, as `docs/maintainers/how-to/run-atelier-while-working-on-it.md` says. The state of the workspace has to be in Git before that. Then remove the common screen everywhere: in Core the sidebar entry, `impact get`, its route, the address `/impact`, `impact` in the snapshot, `impactView`, `impactBadge`, `onOpenImpact`, and what `src/client.ts` exports for it, and in the Playbook `AtelierImpactView.tsx`. The list is in the last part of [Impact pages, measures, and the archive](page:model-impact-pages). Also remove what only it used: `activityForImpact`, the place `impact` of comments, and its part of the exported site. Recorded measures stay readable as records, and the build report works as before.",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Atelier and its listener run from the worktree, and the workspace opens in the browser.",
+          "The check of terms in `test/architecture.test.ts` finds neither Impact nor a measure as a term in Core, apart from upgrade instructions. Measuring the size of an element is not meant.",
+          "A Playbook with only the overview and the phase cover has no missing screen.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ]
+      },
+      {
+        "id": "impact-measures",
+        "title": "Add the phase Impact, measures, and the gaps of a chain",
+        "description": "Build the area `impact` of the Playbook: the page type `impact`, the collection `measures` with goals and results, and when a goal is met, as [Impact pages, measures, and the archive](page:model-impact-pages) says. Chains get the part Impact, `needsImpact`, and the four new gaps, and the states of pages follow from them. The old measures of the plan, the `assessment`, and `record-measures/` go, and `solution-measures` becomes `solution-direction`. Raise both data versions, with instructions that are finished in `impact-upgrade`.",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [
+          "impact-leave-core"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Rules 1 and 2 of the model, and each state of a measure, have a test, also for a result from before the work and for a goal that changed.",
+          "Each new gap has a test, and the gaps before the steps stop no work.",
+          "A new initiative has five phases, and a chain that needs no impact page can become ready.",
+          "Adding a result causes no drift, and changing a goal does.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ]
+      },
+      {
+        "id": "impact-update",
+        "title": "Update an impact page with agents",
+        "description": "Add `update-impact` and `record-result`: one task for each measure with its prompt and the form of the result, the check of the answer, the comparison with the goal, the failed try, and the update that starts after the last step of a chain. See *An update* in [Impact pages, measures, and the archive](page:model-impact-pages). The prompts run only for somebody who may send work.",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [
+          "impact-measures"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "A wrong form is refused with a message that says what is expected, and saves nothing.",
+          "A failed update keeps the last result, and says when and why it failed.",
+          "Finishing the last step starts one update, without measures that wait, and a measure never has two tasks at once.",
+          "Somebody who may not send work cannot start an update.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ]
+      },
+      {
+        "id": "impact-screen",
+        "title": "Build the impact page in the UI",
+        "description": "Show each measure with its goal, last result, evidence, and earlier results, and **Update** for the page and for one measure. Add editing of measures with their prompts, entering a result by hand, the question whether a chain needs an impact page, and the part Impact in the chains. See [Impact as a page of each chain](page:solution-impact-pages).",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [
+          "impact-update"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "In a real browser: add a measure with a prompt, update it, see the result arrive in place, and enter another one by hand.",
+          "Somebody who may only read sees everything, and no buttons that they cannot use.",
+          "It works with the keyboard, on a narrow screen, and in dark mode, with screenshots.",
+          "The exported site shows measures with their results, and no buttons.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ]
+      },
+      {
+        "id": "archive-core",
+        "title": "Archive and unarchive chains and pages",
+        "description": "Replace closing an iteration with `page archive`, `page unarchive`, and `iteration unarchive` in Core and the CLI, with the hooks `onArchive` and `onUnarchive` for a Playbook. Reasons, what an iteration keeps, and what comes back are in [Impact pages, measures, and the archive](page:model-impact-pages). Iterations from before this can be unarchived page by page.",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [
+          "impact-screen"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Rules 3 to 14 of the model each have a test.",
+          "Archiving and unarchiving a chain gives the same pages, records, links, and drift as before, apart from times of saving, also with open steps, several results, a grilling, and a page that two chains share.",
+          "Without a reason that is needed, nothing changes, and the message names every chain that needs one.",
+          "An agent cannot archive an unfinished chain without words of the user.",
+          "A step that was archived without being done never counts as done for a step that depends on it.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ]
+      },
+      {
+        "id": "archive-screen",
+        "title": "Archive and unarchive in the UI",
+        "description": "Replace the dialog for closing an iteration: choose chains, see what is missing in each, and write a reason next to each one that needs it. Add **Unarchive** to the iteration, its chains, and its pages, and show reasons and impact pages there.",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [
+          "archive-core"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "In a real browser: archive three chains of which one is unfinished, with one reason, and unarchive one of them.",
+          "An unarchived chain shows no reason any more, and asks again if it is still unfinished.",
+          "A conflict, such as a slug that is taken, is explained in the dialog.",
+          "The exported site shows iterations with their reasons and impact pages.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ]
+      },
+      {
+        "id": "delete-with-decisions",
+        "title": "Delete a page with its decisions",
+        "description": "Add the hook `onDeletePages`, the status `removed`, and `page delete` with `--chain` and `--preview`. The dialog lists what is deleted, marked as removed, or stays, and offers **Archive instead**. The rules are under *What is deleted with a page* in [Impact pages, measures, and the archive](page:model-impact-pages).",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [
+          "archive-screen"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Each of the eight rules about deleting has a test.",
+          "A removed decision reaches no agent and closes no gap, its links still work, and `validate` warns about what builds on it.",
+          "The browser and `--preview` show the same list, and exactly that happens.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ]
+      },
+      {
+        "id": "impact-review-code",
+        "title": "Review the code",
+        "description": "Look for ways to lose data or to get around an approval: archive and unarchive in every order, shared pages, two people at once, a crash in between, and a prompt or a result that tries to do more than it should. Check the code against the code organization page, and the tests with the skill `test-hygiene`.",
+        "status": "pending",
+        "role": "hyperagentic.reviewer",
+        "dependsOn": [
+          "delete-with-decisions"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Every finding is fixed or answered.",
+          "No unused code of the old Impact or of closing an iteration is left."
+        ]
+      },
+      {
+        "id": "impact-upgrade",
+        "title": "Write the upgrade and try it",
+        "description": "Finish the instructions for both data versions: recorded results go to impact pages, also in iterations, and where nothing was recorded, no impact is defined. Turn on the phase Impact in each initiative. Cover Playbooks and extensions of others that used the removed screens, hooks, and commands.",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [
+          "impact-review-code"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Following the printed instructions on a copy of this workspace ends with `validate` without errors, and every recorded result is still there.",
+          "The same works for a workspace without any measure, and for one from version 0.5.0.",
+          "An execution that runs during the upgrade of a copy goes on afterwards: its claimed step can be finished, and the next one starts.",
+          "The phase Impact is visible in the upgraded copy.",
+          "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
+        ]
+      },
+      {
+        "id": "impact-this-workspace",
+        "title": "Upgrade this workspace",
+        "description": "Upgrade `.atelier/` as tried on the copy, with the list of iterations in [Impact as a page of each chain](page:solution-impact-pages). Remove the wrong build reports from iterations 7 and 9. Move the measures of this plan to an impact page for this problem. Change the glossary, and adapt the decisions that the list *Decisions that change* names and the page `solution-delivery-cost-and-outcomes`. Then run Atelier from the working tree again, and remove the worktree.",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [
+          "impact-upgrade"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "The ten iterations of the list have an impact page that says where its results are from, and the other five say that none is defined.",
+          "`validate` shows no errors, and there is no new drift.",
+          "The address of the server opens the workspace, and the listener gets signals."
+        ]
+      },
+      {
+        "id": "impact-docs",
+        "title": "Write the documentation",
+        "description": "Follow the skill `diataxis-documentation`. Tutorial: getting started goes as far as an impact page and the archive. How-to guides: measure impact with prompts of your own, and archive, unarchive, or delete. Reference: commands, the glossary page from the workspace, permissions, and hooks for Playbooks. Explanation: why impact belongs to a chain, and when a result counts. Add the old terms and commands to `test/support/old-names.ts`, so that the test of names finds them. Also update the README, the skill text for agents, the architecture page, and the page on releasing.",
+        "status": "pending",
+        "role": "hyperagentic.architect",
+        "dependsOn": [
+          "impact-this-workspace"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "Every command and every button in the new text was tried as written.",
+          "No page mentions the old screen or closing an iteration, apart from upgrade texts.",
+          "`bun run check` passes, and so do `test/docs.test.ts` and `test/names.test.ts`."
+        ]
+      },
+      {
+        "id": "impact-review-docs",
+        "title": "Review the data and the documentation",
+        "description": "Compare the upgraded iterations with the Git history from before, and follow the new tutorial and guides as a new user, in a real browser.",
+        "status": "pending",
+        "role": "hyperagentic.reviewer",
+        "dependsOn": [
+          "impact-docs"
+        ],
+        "carriesOut": [
+          "problem-impact-without-a-problem"
+        ],
+        "acceptance": [
+          "No result, page, or decision was lost or made up.",
+          "Every finding is fixed or answered."
+        ]
+      }
+    ],
     "archivedSteps": [
       {
         "id": "align-glossary",
@@ -2116,35 +2350,69 @@
     ],
     "checks": [
       {
-        "id": "chk-ui-lint",
+        "id": "chk-impact-lint",
         "label": "Lint and format",
         "command": "bun run check",
         "kind": "invariant"
       },
       {
-        "id": "chk-ui-types",
+        "id": "chk-impact-types",
         "label": "Typecheck",
         "command": "bun run typecheck",
         "kind": "invariant"
       },
       {
-        "id": "chk-ui-tests",
+        "id": "chk-impact-tests",
         "label": "Tests",
         "command": "bun run test",
         "kind": "acceptance"
       },
       {
-        "id": "chk-ui-real",
+        "id": "chk-impact-real",
         "label": "Tests with the real outside, also in Chrome",
         "command": "bun run test:real",
         "kind": "acceptance"
+      },
+      {
+        "id": "chk-impact-binary",
+        "label": "The standalone program works",
+        "command": "bun run check:binary",
+        "kind": "acceptance"
+      },
+      {
+        "id": "chk-impact-workspace",
+        "label": "The workspace is valid",
+        "command": "bun run src/bin.ts validate --workspace .atelier",
+        "kind": "acceptance"
       }
     ],
-    "measures": [],
-    "reportInstruction": "",
-    "updatedAt": "2027-01-01T13:32:02.463Z"
+    "measures": [
+      {
+        "id": "meas-impact-own-page",
+        "name": "Chains with recorded results that show them on an impact page of their own",
+        "target": "All, instead of none",
+        "timeframe": "After this workspace is upgraded",
+        "dataSource": "The iterations and chains of this workspace, compared with the Git history"
+      },
+      {
+        "id": "meas-impact-by-prompt",
+        "name": "Measures of this chain that an agent updated from a prompt, without help",
+        "target": "All that have a prompt",
+        "timeframe": "After the last step",
+        "dataSource": "The results on the impact page of this chain"
+      },
+      {
+        "id": "meas-impact-round-trip",
+        "name": "Differences in pages, records, links, and drift after a chain of this workspace is archived and unarchived",
+        "target": "None",
+        "timeframe": "After this workspace is upgraded",
+        "dataSource": "`diff -r` on a copy of the workspace, without times of saving"
+      }
+    ],
+    "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the two reviews found, which iterations got an impact page, and what is still open.",
+    "updatedAt": "2027-01-01T14:04:49.949Z"
   },
-  "updatedAt": "2027-01-01T13:32:02.542Z",
+  "updatedAt": "2027-01-01T14:07:10.287Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

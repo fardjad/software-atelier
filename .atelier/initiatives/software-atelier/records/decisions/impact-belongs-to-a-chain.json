@@ -1,0 +1,51 @@
+{
+  "id": "impact-belongs-to-a-chain",
+  "collection": "decisions",
+  "data": {
+    "id": "impact-belongs-to-a-chain",
+    "title": "Impact is a page of a chain",
+    "verdict": "Impact leaves Core. In the embedded Playbook, an impact page belongs to one or more chains and has their goals. Each measure can have a prompt of yours, which an agent runs, and Atelier checks and keeps each result. When its work is done and all goals are met, a chain can be archived without a reason. Otherwise, each such chain needs a reason of yours, and no agent can give it by itself. The iteration keeps the impact page with all results.",
+    "rationale": "You then see for each problem whether the work helped. The page [Impact as a page of each chain](page:solution-impact-pages) says how it works. If you accept this, it replaces \"Core owns Atelier Impact, and Hyperagentic adds to it\", and a Playbook has to bring two screens instead of three. It is hard to take back once released, because it changes the data of workspaces and what a Playbook has to bring.",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "problem-impact-without-a-problem"
+    ],
+    "topic": "Atelier Impact",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-01T13:47:25.181Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "I think we should allow unarchiving too as first class. then close can become archive and open can become unarchive. for archiving when impact is not proved we can still store the reason. Unarchiving would remove the reason",
+      "at": "2027-01-01T13:57:48.081Z",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+      }
+    },
+    "proposedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T13:57:48.081Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

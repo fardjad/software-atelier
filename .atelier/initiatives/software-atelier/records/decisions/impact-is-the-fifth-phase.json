@@ -1,0 +1,53 @@
+{
+  "id": "impact-is-the-fifth-phase",
+  "collection": "decisions",
+  "data": {
+    "id": "impact-is-the-fifth-phase",
+    "title": "Impact is the fifth phase",
+    "verdict": "The embedded Playbook has a fifth phase, Impact, after Plan. The impact pages of the chains are in it.",
+    "rationale": "The sidebar and the view Chains then show in the right order what came of each problem: discover, discuss, model, plan, measure. An impact page is mostly for one problem, while the plan can be for several. The cost is one more phase to look at, also while nothing is measured yet.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-impact-without-a-problem"
+    ],
+    "topic": "Atelier Impact",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-01T13:46:35.850Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-impact-phase",
+      "quote": "In a fifth phase, Impact",
+      "at": "2027-01-01T13:46:14.020Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      }
+    },
+    "proposedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T13:46:35.850Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

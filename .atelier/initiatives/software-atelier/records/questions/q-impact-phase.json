@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-phase",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-phase",
+    "phase": "discuss",
+    "title": "Where the impact pages are",
+    "prompt": "An impact page belongs to a chain. In which phase should it be?\n\n**Example:** the problem is in Discover, its discussion in Discuss, and its steps are on the page of the plan in Plan. The plan can be for several problems, while an impact page is mostly for one.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "own-phase",
+        "label": "In a fifth phase, Impact",
+        "description": "The sidebar and the view Chains show after Plan what came of each problem. The order says what happens: discover, discuss, model, plan, measure. There is one more phase to look at, also while nothing is measured yet.",
+        "recommended": true
+      },
+      {
+        "id": "plan",
+        "label": "In Plan",
+        "description": "The phases stay as they are. Plan then has pages about what to do, and pages about what came of it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "own-phase"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T13:46:14.020Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "An impact page belongs to a chain. In which phase should it be?\n\n**Example:** the problem is in Discover, its discussion in Discuss, and its steps are on the page of the plan in Plan. The plan can be for several problems, while an impact page is mostly for one.",
+      "selectedLabels": [
+        "In a fifth phase, Impact"
+      ]
+    },
+    "createdAt": "2027-01-01T13:44:19.090Z",
+    "updatedAt": "2027-01-01T13:46:14.020Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T13:46:14.114Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

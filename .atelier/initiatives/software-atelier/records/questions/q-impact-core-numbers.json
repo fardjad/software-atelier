@@ -1,0 +1,71 @@
+{
+  "id": "q-impact-core-numbers",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-core-numbers",
+    "phase": "discuss",
+    "title": "What happens to the numbers of Core",
+    "prompt": "Atelier Impact also shows what Core counts: in which phases you commented, how long a signal waited for an agent, and how much is drifted. These numbers are about the work in Atelier, and not about a problem. Where should they go when Atelier Impact leaves Core?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "remove",
+        "label": "Remove them",
+        "description": "Core gets simpler. Drift is visible in the sidebar and with `atelier drift` anyway. A measure can still ask for such a number, because an agent can read comments and signals with the commands.",
+        "recommended": true
+      },
+      {
+        "id": "agents",
+        "label": "Show them on the page Agents",
+        "description": "How fast agents take and finish work stays visible there. The comments for each phase go away."
+      },
+      {
+        "id": "playbook",
+        "label": "Move them into Hyperagentic",
+        "description": "They stay in a view of the Playbook, as today. Core still has to give the Playbook the data about signals."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "remove"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T13:46:45.191Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "Atelier Impact also shows what Core counts: in which phases you commented, how long a signal waited for an agent, and how much is drifted. These numbers are about the work in Atelier, and not about a problem. Where should they go when Atelier Impact leaves Core?",
+      "selectedLabels": [
+        "Remove them"
+      ]
+    },
+    "createdAt": "2027-01-01T13:44:19.984Z",
+    "updatedAt": "2027-01-01T13:46:45.191Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T13:46:45.284Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}
