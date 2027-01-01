@@ -55,6 +55,8 @@ The data of Core (version 10) and of the embedded Playbook (version 7) changed. 
 - `serve` also listens on `[::1]`, so `localhost` works in programs that try this address first. A port that another program has on one of the two addresses counts as taken.
 - Commands answer faster, and so does the browser after an edit of an extension: the web app looks at its own files less often, and builds only what changed.
 - A built-in agent starts a little sooner, because it does not wait for the colors of the terminal. Its commands end at once when its controller is killed.
+- On a slow or busy machine, nothing waits forever to save any more: whoever asks first is first, and the controller no longer repeats that its agents run while that is still being saved.
+- `atelier listen` no longer ends with an error if its initiative is created at the moment when it looks for it.
 - The standalone program finds every package that an extension imports. Before, it missed those whose `package.json` names another file than `index.js`.
 
 ## 0.4.0
