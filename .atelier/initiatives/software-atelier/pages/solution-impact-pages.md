@@ -14,7 +14,7 @@ title: Impact as a page of each chain
 summary: Each chain gets a page with its goals, which an agent measures with
   your prompts. You archive the chain when they are met, or with a reason, and
   you can bring it back.
-updatedAt: 2027-01-01T15:00:43.938Z
+updatedAt: 2027-01-01T16:59:34.232Z
 createdBy:
   actorId: b8329a93-700f-469e-9f50-03184f081c4f
   name: Fardjad Davari
@@ -178,10 +178,10 @@ As you said on 1 January 2027: an iteration gets an impact page only if its impa
 
 | Iteration | Problem that gets the impact page | What was recorded |
 | --- | --- | --- |
-| 1 | `01c-iteration-lifecycle-and-status-problem` | 2 measures, in its summary |
+| 1 | `01c-iteration-lifecycle-and-status-problem` | 2 measures, in its summary. One more result, about forbidden imports, belongs to no problem and stays in the iteration as a text |
 | 2 | `discover-problem-brief-current-reality-07dp` | 3 measures, in its summary |
 | 3 | `01-core-vs-playbook-problem` | 4 measures with results |
-| 4 | `problem-expensive-context` | The goal of 40% less cost, which was not met: $0.46 instead of $0.29 |
+| 4 | `problem-expensive-context`, and the three other problems that the same plans solved | 6 measures with results, from the two build reports. One goal was not met: 40% less cost, with $0.46 instead of $0.29. A review found the other five on 1 January 2027, three of them only in the history of Git |
 | 6 | `problem-visible-chain` | 1 measure with a result. The other two chains have none |
 | 10 | `problem-old-release` | That 0.3.0 was published, in the build report |
 | 11 | `problem-reload-misses-skill` | 480 of 480 runs without a miss, in the build report. Its second measure has no result and is left out |

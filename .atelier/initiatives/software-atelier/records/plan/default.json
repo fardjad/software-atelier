@@ -1011,7 +1011,9 @@
         "id": "impact-review-upgrade",
         "title": "Review the upgrade on a copy",
         "description": "Follow the instructions on a new copy of this workspace, without help from whoever wrote them, and compare everything with the original. Look for data that is lost, made up, or in the wrong iteration.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T16:59:58.672Z",
+        "note": "A reviewer who had seen none of the work followed the printed text on a new copy and on two small workspaces. No recorded measure was lost, and both of us restored exactly the same links between pages. The nine findings are fixed in the text. The most important: for iteration 15, the text led to the plan of the iteration before; a report or an assessment that an older version copied into a later iteration could look like a result; and results that are only in Git were not mentioned. Each of the 15 iterations was compared with the list on solution-impact-pages. Iterations 1 and 4 differed. In iteration 4 the list was incomplete: five more results were recorded, two on its plan page and three in Git, so I completed the list. In iteration 1, the goals are on its plan page, so its two measures stay, and one more old result stays there as a text because it belongs to no problem. Afterwards I upgraded a new copy again: validate has no errors or warnings, every iteration can be unarchived, and the plan goes on. check, typecheck, and 1288 tests pass.",
         "role": "hyperagentic.reviewer",
         "dependsOn": [
           "impact-upgrade"
@@ -1023,9 +1025,38 @@
           "Every finding is fixed or answered, before the real workspace is changed.",
           "Each of the 15 iterations was compared with the list on the page `solution-impact-pages`."
         ],
+        "result": {
+          "changes": {
+            "files": [
+              "src/playbooks/hyperagentic/model/impact/upgrades.ts"
+            ],
+            "fileCount": 1,
+            "artifacts": [
+              "page:solution-impact-pages"
+            ],
+            "size": 16174
+          },
+          "checks": [
+            {
+              "check": "Every finding is fixed or answered, before the real workspace is changed.",
+              "result": "not-run"
+            },
+            {
+              "check": "Each of the 15 iterations was compared with the list on the page `solution-impact-pages`.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.11"
+        },
         "rounds": {
           "max": 3,
           "sent": []
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
         }
       },
       {
@@ -3247,9 +3278,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T16:52:34.958Z"
+    "updatedAt": "2027-01-01T16:59:58.672Z"
   },
-  "updatedAt": "2027-01-01T16:52:35.080Z",
+  "updatedAt": "2027-01-01T16:59:58.793Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
