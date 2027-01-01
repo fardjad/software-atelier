@@ -83,7 +83,8 @@ Pages:
   page list [--phase <p>] [--verbose]
   page get <slug> [--no-guidance]
   page upsert --slug <s> --phase <p> --title <t> [--type <page type>] [--order <n>] [--parent <slug>] [--depends-on a,b]
-              --summary <s> --body <b> [--if-revision <rev>] [--verbose]
+              [--summary <s>] [--body <b>] [--if-revision <rev>] [--verbose]
+    Creates a page, or changes the one with this slug. An option that you leave out stays as it is.
   page patch <slug> [--section <heading> [--append] --replace <text> | --find <old> --replace <new> | --json <edits>]
              [--if-revision <rev>] [--verbose]
   page delete --slug <s>

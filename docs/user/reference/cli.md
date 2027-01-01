@@ -199,7 +199,7 @@ In a workspace without an initiative, you can start the server and a listener, l
 | `outline`           | Print a short map of the initiative: phases, pages, and numbers of records | `--phase`                                                                                                                   |
 | `page list`         | List the pages                                                             | `--phase`                                                                                                                   |
 | `page get <slug>`   | Print one page completely, with its revision                               | `--no-guidance`                                                                                                             |
-| `page upsert`       | Create or replace a page                                                   | `--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--if-revision` |
+| `page upsert`       | Create a page, or change the one with this slug                            | `--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--if-revision` |
 | `page patch <slug>` | Change a part of a page                                                    | `--find` and `--replace`, `--section` and `--replace`, `--append`, `--json`, `--if-revision`                                |
 | `page delete`       | Delete a page                                                              | `--slug`                                                                                                                    |
 | `page scaffold`     | Create the pages that the templates of the Playbook suggest                | `--phase`                                                                                                                   |
@@ -208,7 +208,7 @@ In a workspace without an initiative, you can start the server and a listener, l
 
 Reading and saving a page or a record prints its `revision`. Pass it with `--if-revision` when you save, and the command fails if somebody else changed the content in between.
 
-Pass `--depends-on ""` to `page upsert` to clear its list of dependencies; omitting `--depends-on` keeps the existing list.
+`page upsert` always needs `--slug`, `--phase`, and `--title`. If the page exists, it keeps everything that you leave out, such as its text. Pass an empty value to clear something, for example `--body ""` or `--depends-on ""`.
 
 ### Pages and records
 

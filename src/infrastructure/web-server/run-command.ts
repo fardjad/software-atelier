@@ -627,8 +627,8 @@ export async function runCommand(
             }
           : {}),
         title: values.title,
-        summary: values.summary ?? "",
-        body: values.body ?? "",
+        ...(values.summary !== undefined ? { summary: values.summary } : {}),
+        ...(values.body !== undefined ? { body: values.body } : {}),
         ...(ifRevision !== undefined ? { ifRevision } : {}),
       });
       await print(

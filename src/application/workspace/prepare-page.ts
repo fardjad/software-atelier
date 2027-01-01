@@ -14,12 +14,12 @@ export interface PageInput {
   readonly parentSlug?: string | null;
   readonly dependsOn?: readonly string[];
   readonly title: string;
-  readonly summary: string;
+  readonly summary?: string;
   readonly guidance?: string;
-  readonly body: string;
+  readonly body?: string;
 }
 
-/** Fills in everything the caller left out. */
+/** Fills in everything the caller left out, with what the stored page has. */
 export function preparePage(
   input: PageInput,
   existing: Page | undefined,
@@ -40,7 +40,7 @@ export function preparePage(
     ...(nextParent ? { parentSlug: nextParent } : {}),
     ...(nextDeps && nextDeps.length > 0 ? { dependsOn: nextDeps } : {}),
     title: input.title,
-    summary: input.summary,
+    summary: input.summary ?? existing?.summary ?? "",
     ...(input.guidance !== undefined
       ? input.guidance
         ? { guidance: input.guidance }
@@ -48,7 +48,7 @@ export function preparePage(
       : existing?.guidance
         ? { guidance: existing.guidance }
         : {}),
-    body: input.body,
+    body: input.body ?? existing?.body ?? "",
     updatedAt: new Date().toISOString(),
     ...authoredBy(actor, existing),
   };

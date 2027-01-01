@@ -50,6 +50,23 @@ test("page upsert --depends-on '' clears dependencies while omitting it keeps th
   expect(await dependencies()).toBeUndefined();
 });
 
+test("page upsert keeps the text and the summary that it does not get, and clears empty ones", async () => {
+  const { cli, save } = await setup();
+  const saved = async () => {
+    const { title, summary, body } = await cli("page", "get", "a");
+    return { title, summary, body };
+  };
+  await save("a", "A", "--summary", "About A", "--body", "Text of A");
+  await save("a", "A2");
+  expect(await saved()).toEqual({
+    title: "A2",
+    summary: "About A",
+    body: "Text of A",
+  });
+  await save("a", "A2", "--summary", "", "--body", "");
+  expect(await saved()).toEqual({ title: "A2", summary: "", body: "" });
+});
+
 test("an empty value for an option that takes a list is refused", async () => {
   const { cli, save, run } = await setup();
   await save("a", "A", "--body", "Body of A");

@@ -168,7 +168,6 @@ export class ApplyChangeSet {
               slug,
               phase,
               title,
-              summary: fields.summary ?? stored?.summary ?? "",
               body: patches ? applyMarkdownPatches(body, patches).body : body,
             },
             stored,

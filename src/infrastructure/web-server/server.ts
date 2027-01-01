@@ -140,9 +140,9 @@ const pageUpsertSchema = z.object({
   parentSlug: z.string().nullable().optional(),
   dependsOn: z.array(z.string()).optional(),
   title: z.string().min(1),
-  summary: z.string().default(""),
+  summary: z.string().optional(),
   guidance: z.string().optional(),
-  body: z.string().default(""),
+  body: z.string().optional(),
 });
 
 const pageMoveSchema = z.object({
@@ -619,9 +619,9 @@ function createCoreApp(
         : {}),
       ...(parsed.dependsOn ? { dependsOn: parsed.dependsOn } : {}),
       title: parsed.title,
-      summary: parsed.summary,
+      ...(parsed.summary !== undefined ? { summary: parsed.summary } : {}),
       ...(parsed.guidance !== undefined ? { guidance: parsed.guidance } : {}),
-      body: parsed.body,
+      ...(parsed.body !== undefined ? { body: parsed.body } : {}),
       ...ifMatch(c),
     });
     return c.json(saved);
