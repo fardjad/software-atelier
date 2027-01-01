@@ -245,7 +245,7 @@
             "value": "7/7 collections (decisions, diagrams, glossary, plan, questions, report, sources) verified; live outline 3193 bytes",
             "met": true,
             "at": "2026-12-26T01:37:25.088Z",
-            "evidence": "bun test m-uniform-record-cli-parity passed"
+            "evidence": "bun test m-uniform-record-cli-parity passed. It was recorded as met, although 3193 bytes is a bit more than 3 KB."
           }
         ]
       },

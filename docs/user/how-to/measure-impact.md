@@ -66,4 +66,6 @@ You can also measure before the work, to see how things are now. As soon as a st
 
 Press **Edit** at the measure. Earlier results stay and keep the goal that they were for, so everybody can see that it changed. If you only change the number, Atelier compares the last result with the new one. If you change the unit or a text, the measure needs a new result.
 
-When every goal is met, the row under **Chains** says **Archive it**. [Archive, bring back, or delete](archive-and-delete.md) goes on from there.
+A changed goal can make the impact page drifted, because its text may not fit any more. Read the page, and reconcile it.
+
+When every goal is met and no page is drifted, the row under **Chains** says **Archive it**. [Archive, bring back, or delete](archive-and-delete.md) goes on from there.

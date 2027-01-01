@@ -8,7 +8,7 @@ dependsOn:
 title: Delivery cost and outcome measures
 summary: Proposed way to attribute model cost and time to work and to measure
   delivery outcomes.
-updatedAt: 2027-01-01T17:02:14.757Z
+updatedAt: 2027-01-01T17:28:59.088Z
 updatedBy:
   actorId: b8329a93-700f-469e-9f50-03184f081c4f
   name: Fardjad Davari
@@ -58,7 +58,7 @@ Extensions can work together today, but only in a limited way. An extension of a
 
 | Where | Gain | Cost |
 | --- | --- | --- |
-| Inside Hyperagentic | Simplest to build, with one Impact screen. | Collection code gets mixed with chain code, and no other Playbook can use it. |
+| Inside Hyperagentic | Simplest to build, because its measures are there already. | Collection code gets mixed with chain code, and no other Playbook can use it. |
 | Extension of Hyperagentic (recommended) | Separate code that uses only the public interface, and could be detached later. | A record format to keep in step. Other Playbooks cannot use it yet. |
 | Extension for every Playbook | Reusable by any Playbook. | Core work before the first measure, with no second user so far. |
 
@@ -90,7 +90,7 @@ Effort estimates describe product changes. XS uses an existing feature with a su
 ## Solution direction, constraints, and scope
 
 - Record who did the work even when cost cannot be reported. Work done by an external agent on a seat or subscription is attributed to that agent, and its cost is shown as unknown rather than zero.
-- A team connects a service once and chooses which releases count as production and where evidence lives. Writing a prompt, defining a formula or adding a measure to every plan should be optional.
+- A team connects a service once and chooses which releases count as production and where evidence lives. Writing a prompt, defining a formula or adding a measure to every impact page should be optional.
 - New plans inherit the initiative's service selection and can override it for work that spans services. Service history continues across iterations.
 - An impact page gets a delivery measure only when the work aims to change it; goals with a text stay available for other outcomes.
 - Do not run a deployment and incident management system in Atelier; keep rollout, incident, and recovery records at their source.

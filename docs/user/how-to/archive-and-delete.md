@@ -55,9 +55,9 @@ atelier iteration unarchive <id>
 
 `atelier iteration list` shows the ids. If something was archived with a reason, bringing it back takes back what you decided. It needs the permission `decide`, and a command needs `--basis`.
 
-The plan stays in the iteration, and the pages link to it. Its finished steps still count, until somebody changes one of the pages. Then the chain says **Changed since its last plan**. Press **Add steps to the plan**, or **No new steps** if the change needs none.
+The plan stays in the iteration, and the pages link to it. Its finished steps still count, until somebody changes one of the pages. Then the pages that build on it are drifted. Once somebody has checked and reconciled them, the chain says **Changed since its last plan**. Press **Add steps to the plan**, or **No new steps** if the change needs none.
 
-Atelier brings nothing back if another page has one of the slugs now. Give that page another slug, or delete it, and try again.
+Atelier brings nothing back if another page has one of the slugs now. Archive or delete that page first, and try again.
 
 ## Delete a page
 

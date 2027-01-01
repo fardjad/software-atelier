@@ -539,7 +539,7 @@ One thing on an impact page that somebody can find out, with a goal. It can have
 What a measure came to at one moment, with its evidence and who found it. In the browser, it is called result for short.
 
 - Earlier results stay, with the goal that they were for.
-- Only a result from after the work counts.
+- Once a step for the problem is done, only a result from after it counts.
 
 #### Update
 

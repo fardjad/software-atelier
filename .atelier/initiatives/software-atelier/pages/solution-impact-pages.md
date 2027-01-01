@@ -14,7 +14,7 @@ title: Impact as a page of each chain
 summary: Each chain gets a page with its goals, which an agent measures with
   your prompts. You archive the chain when they are met, or with a reason, and
   you can bring it back.
-updatedAt: 2027-01-01T17:02:41.243Z
+updatedAt: 2027-01-01T17:28:59.697Z
 createdBy:
   actorId: b8329a93-700f-469e-9f50-03184f081c4f
   name: Fardjad Davari
@@ -178,7 +178,7 @@ As you said on 1 January 2027: an iteration gets an impact page only if its impa
 
 | Iteration | Problem that gets the impact page | What was recorded |
 | --- | --- | --- |
-| 1 | `01c-iteration-lifecycle-and-status-problem` | 2 measures, in its summary. One more result, about forbidden imports, belongs to no problem and stays in the iteration as a text |
+| 1 | `01c-iteration-lifecycle-and-status-problem` | 2 measures, in its summary. Four older results, one of them missed, belong to no problem and stay in the iteration as a text. A review found three of them on 1 January 2027, only in the history of Git |
 | 2 | `discover-problem-brief-current-reality-07dp` | 3 measures, in its summary |
 | 3 | `01-core-vs-playbook-problem` | 4 measures with results |
 | 4 | `problem-expensive-context`, and the three other problems that the same plans solved | 6 measures with results, from the two build reports. One goal was not met: 40% less cost, with $0.46 instead of $0.29. A review found the other five on 1 January 2027, three of them only in the history of Git |

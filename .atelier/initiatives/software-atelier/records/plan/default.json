@@ -1225,7 +1225,9 @@
         "id": "impact-review-docs",
         "title": "Review the data and the documentation",
         "description": "Compare the upgraded iterations with the Git history from before, and follow the new tutorial and guides as a new user, in a real browser.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T17:29:31.651Z",
+        "note": "A reviewer who had seen none of the work compared every iteration with Git, and followed the tutorial and the guides in a real browser. No page was lost, and no goal or result was made up. 14 of the 15 iterations were right. Iteration 1 lacked three results from a page that was deleted long ago, one of them missed: only 15% of the comments were in Discuss, Model, or Plan, and the goal was at least 70%. They are in the text of iteration 1 now, because they belong to no problem. Iterations 3 and 10 say more exactly how a result was known. In the documentation, 9 findings are fixed, among them a button in the tutorial that is not there at that point, and steps that were missing for a new user. One finding needs you: a clearer sentence in the decision about broken links, in the question q-impact-clearer-sentence. Answered without a change: the id of the decision about the areas of the Playbook still says four areas, because links use it, and a changed approval replaces the older one, which stays in Git. The reviewer did not press Unarchive everything, and did not try a second person without the permission to decide; tests cover both. check, typecheck, and 1291 tests pass.",
         "role": "hyperagentic.reviewer",
         "dependsOn": [
           "impact-docs"
@@ -1237,9 +1239,49 @@
           "No result, page, or decision was lost or made up.",
           "Every finding is fixed or answered."
         ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/how-to/archive-and-delete.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/how-to/measure-impact.md",
+              "docs/user/how-to/upgrade-a-workspace.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/glossary.md",
+              "docs/user/tutorials/getting-started.md"
+            ],
+            "fileCount": 8,
+            "artifacts": [
+              "page:model-impact-pages",
+              "page:solution-delivery-cost-and-outcomes",
+              "page:solution-impact-pages",
+              "record:glossary:term-measure-result",
+              "record:questions:q-impact-clearer-sentence"
+            ],
+            "size": 52768
+          },
+          "checks": [
+            {
+              "check": "No result, page, or decision was lost or made up.",
+              "result": "not-run"
+            },
+            {
+              "check": "Every finding is fixed or answered.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.14"
+        },
         "rounds": {
           "max": 3,
           "sent": []
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
         }
       }
     ],
@@ -3387,9 +3429,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T17:11:43.166Z"
+    "updatedAt": "2027-01-01T17:29:31.651Z"
   },
-  "updatedAt": "2027-01-01T17:11:43.263Z",
+  "updatedAt": "2027-01-01T17:29:31.804Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

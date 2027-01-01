@@ -41,7 +41,7 @@ If you let `atelier` through a sandbox, replace your rules with the [new ones](r
 
 Measures used to belong to the plan, and one text summed them up for the whole initiative. Now they are on impact pages, next to their problem. Your agent moves what you recorded, also in old iterations, and makes nothing up:
 
-- An iteration with recorded results gets an impact page that says where they are from. One without says "No impact is defined."
+- An iteration with recorded results gets an impact page that says where they are from. Results that belong to no problem stay in the iteration as a text. If nothing was recorded, it says "No impact is defined."
 - A goal becomes a number only if the old text says one with a limit. Everything else stays a text.
 - It lists what it could not place. Read this list first.
 

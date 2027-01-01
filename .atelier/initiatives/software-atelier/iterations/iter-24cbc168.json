@@ -189,7 +189,7 @@
             "value": "npm has `software-atelier@0.3.0`, and the GitHub Release `v0.3.0` exists with 6 platform archives",
             "met": true,
             "at": "2026-12-28T23:02:19.580Z",
-            "evidence": "The workflow run 52400037409 succeeded in all jobs. The report does not say separately that a workspace from 0.2.0 reached the upgrade prompt."
+            "evidence": "The workflow run 52400037409 succeeded in all jobs. The step before the release had tried the workspace of 0.2.0: it reached the upgrade prompt, and `validate --strict` passed after the upgrade."
           }
         ]
       }

@@ -38,13 +38,13 @@ You see the overview of the initiative. It says what waits for you, such as open
 
 ## 3. Connect your agent
 
-Open **Agents**, and copy the prompt under **Connect an agent**. Give it to your coding agent in the folder of your project. First, the agent needs a key:
+Open **Agents**, and type a name for your agent under **Connect an agent**, such as "Claude Code". Copy the prompt that appears. Give it to your coding agent in the folder of your project. First, the agent needs a key:
 
 ```bash
 atelier auth request
 ```
 
-The command prints a code such as `BCDF-GHJK` and waits. Your agent shows you the code. Open `http://localhost:4173/allow`, type it, and choose **Allow**. All commands on this machine can use this key from then on, so this happens only once for the workspace.
+The command prints a code such as `BCDF-GHJK` and waits. Your agent shows you the code. Open `http://localhost:4173/allow`, type it, press **Continue**, and choose **Allow**. All commands on this machine can use this key from then on, so this happens only once for the workspace.
 
 Then the agent reads the instructions of Atelier and starts a listener like this one:
 
@@ -57,7 +57,7 @@ atelier listen --agent claude-code --initiative payment-retries --once
 ## 4. Send a comment
 
 1. Open the page **Problem Brief & Current Reality** in the phase Discover.
-2. Select a sentence. A field for a comment opens.
+2. Select a sentence, and press **Add comment**. A field opens.
 3. Write what you want, for example "Add that customers are charged twice if a payment is retried", and press **Send now**.
 
 The listener prints a signal as JSON, which your agent reads. This is the part that matters:
@@ -85,13 +85,13 @@ atelier finish sig-9f2c41d7.1 --claim clm-7b1e13b1 --as done --summary "Added th
 atelier listen --agent claude-code --initiative payment-retries --once
 ```
 
-The browser shows the new text without a reload, and the summary at your comment. If the result is not right, reply to the comment, and the agent gets it again.
+The browser shows the new text without a reload, and your comment is under **Resolved** with the summary. If the result is not right, reply to the comment, and the agent gets it again.
 
 ## 6. Follow the problem to its solution
 
 Open **Chains**, the first entry under Discover. Each problem has a chain: its discussion, a model if it needs one, the steps of the plan, and its impact. The list has one row for your problem, and its last column says what comes next. You press buttons there and decide, and your agent does the work in between. The commands below show what it runs. You can also run them yourself, while `atelier serve` is still running. They use the same key as your agent, so what you run counts as yours.
 
-1. **Describe the problem.** Press **Describe the problem**, and say what is wrong today. You can edit the page yourself, or ask your agent with a comment:
+1. **Describe the problem.** Your page already says something, so the row goes on with the discussion. For a page that nobody has written yet, it has the button **Describe the problem**. Write the rest now: edit the page yourself, or ask your agent with a comment:
 
    ```bash
    atelier page upsert --slug 01-problem-brief --phase discover --type problem-brief --title "Customers are charged twice" --body "If a payment times out, the shop sends it again. About 3 customers a week pay twice."
@@ -103,7 +103,7 @@ Open **Chains**, the first entry under Discover. Each problem has a chain: its d
    atelier page upsert --slug retry-once --phase discuss --type note --title "Retry without charging twice" --depends-on 01-problem-brief --body "Send one key with each payment, or stop retrying. I recommend the key."
    ```
 
-3. **Say what it needs.** A model describes terms, flows, or a structure before somebody builds them. This problem is small, so choose **Needs none** in the column Model. An impact page says what should get better and how to see it. You want to know if customers still pay twice, so choose **Needs an impact page** in the column Impact. Both are in one record:
+3. **Say what it needs.** A model describes terms, flows, or a structure before somebody builds them. This problem is small, so choose **Needs none** in the column Model. An impact page says what should get better and how to see it. Your agent may have answered both already, with the discussion. Here, you want to know if customers still pay twice, so choose **Needs an impact page** in the column Impact. Both are in one record:
 
    ```bash
    atelier hyperagentic record upsert chains --id chain-01-problem-brief --json '{"problem": "01-problem-brief", "needsModel": false, "needsImpact": true}'

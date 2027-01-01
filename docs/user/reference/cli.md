@@ -271,30 +271,6 @@ atelier page archive old-export --reason old-export="Nobody uses it any more" --
 atelier page unarchive old-export --basis '{"kind": "quote", "quote": "We need the export again"}'
 ```
 
-### Measures and results
-
-A measure is a record in `measures`. It belongs to an impact page:
-
-| Field       | What it says                                                                                                                                                                      |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `page`      | The slug of the impact page                                                                                                                                                       |
-| `name`      | What somebody can find out                                                                                                                                                        |
-| `goal`      | A number: `{"kind": "number", "compare": "at-most", "value": 10, "unit": "KB"}`, with `at-most` or `at-least`. Or a text: `{"kind": "text", "text": "Nobody asks how to export"}` |
-| `prompt`    | How an agent finds it. Optional                                                                                                                                                   |
-| `agent`     | Who measures it. Without it, Atelier chooses                                                                                                                                      |
-| `notBefore` | A day such as `2027-02-01`. Earlier results do not count                                                                                                                          |
-| `results`   | What was found so far. Only `record-result` adds to it, so leave it out if you change something else                                                                              |
-
-```sh
-atelier hyperagentic record upsert measures --id complaints --json '{"page": "fewer-complaints", "name": "Complaints", "goal": {"kind": "number", "compare": "at-most", "value": 0, "unit": "a week"}}'
-atelier hyperagentic update-impact --json '{"page": "fewer-complaints"}'
-atelier hyperagentic record-result --json '{"measure": "complaints", "value": 1, "unit": "a week", "evidence": "Ticket 4711, from Monday"}'
-```
-
-`update-impact` sends one task for each measure with a `prompt`. `"measures": ["complaints"]` limits it to these, and `agent` names who gets them. `record-result` adds a result. For a goal with a text, it also needs `"met": true` or `"met": false`. If nobody could find it out, pass `reason` instead of `value`.
-
-[Measure whether your work helped](../how-to/measure-impact.md) shows how to use them.
-
 ### Agents
 
 [How built-in agents behave](built-in-agents.md) explains what the settings mean.
@@ -367,10 +343,36 @@ Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`,
 | `save-grilling-round`   | Save what a round found, ask its questions, and send the next round                                                 |
 | `continue-grilling`     | Send the next round once all questions have an answer. The browser does this itself                                 |
 | `stop-grilling`         | Stop the grilling of a page                                                                                         |
+| `update-impact`         | Ask agents for new results of an impact page, one task for each measure with a prompt                               |
+| `record-result`         | Add a result to a measure, with its evidence, or say why there is none                                              |
 | `import-tests`          | Save what a run of all tests found out: each test with its time, and which code they run                            |
 | `describe-tests`        | Say what the tests of a file protect, in which layer of the test pyramid they are, and why no lower one can show it |
 | `show-tests`            | Show the test pyramid, what each layer costs, and what to look at. It needs no `--json`                             |
 | `request-tests-task`    | Send a task to run all tests, and to fill the view **Tests** or bring it up to date. It needs no `--json`           |
+
+#### Measures and results
+
+A measure is a record in `measures`. It belongs to an impact page:
+
+| Field       | What it says                                                                                                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`      | The slug of the impact page                                                                                                                                                       |
+| `name`      | What somebody can find out                                                                                                                                                        |
+| `goal`      | A number: `{"kind": "number", "compare": "at-most", "value": 10, "unit": "KB"}`, with `at-most` or `at-least`. Or a text: `{"kind": "text", "text": "Nobody asks how to export"}` |
+| `prompt`    | How an agent finds it. Optional                                                                                                                                                   |
+| `agent`     | Who measures it. Without it, Atelier chooses                                                                                                                                      |
+| `notBefore` | A day such as `2027-02-01`. Earlier results do not count                                                                                                                          |
+| `results`   | What was found so far. Only `record-result` adds to it, so leave it out if you change something else                                                                              |
+
+```sh
+atelier hyperagentic record upsert measures --id complaints --json '{"page": "fewer-complaints", "name": "Complaints", "goal": {"kind": "number", "compare": "at-most", "value": 0, "unit": "a week"}}'
+atelier hyperagentic update-impact --json '{"page": "fewer-complaints"}'
+atelier hyperagentic record-result --json '{"measure": "complaints", "value": 1, "unit": "a week", "evidence": "Ticket 4711, from Monday"}'
+```
+
+`update-impact` sends one task for each measure with a `prompt`. `"measures": ["complaints"]` limits it to these, and `agent` names who gets them. `record-result` adds a result. For a goal with a text, it also needs `"met": true` or `"met": false`. If nobody could find it out, pass `reason` instead of `value`.
+
+[Measure whether your work helped](../how-to/measure-impact.md) shows how to use them.
 
 #### Tests
 

@@ -1,0 +1,48 @@
+{
+  "id": "q-impact-clearer-sentence",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-clearer-sentence",
+    "phase": "discuss",
+    "title": "May one sentence in the decision about broken links be clearer?",
+    "prompt": "This changes only the wording. When I added what you approved to [Validation finds broken links](/initiatives/software-atelier/views/decisions#record-validation-finds-broken-links), one sentence became hard to read. A review noticed it. The text of an accepted decision can only change with your approval.\n\n| | Text |\n| --- | --- |\n| Now | There is one exception. If a page is deleted, and only something else than a page still points to a decision of it, such as another decision or a finished step, the decision is marked as removed. If another page uses it, such as a second discussion, it stays accepted. `atelier validate` finds what still points to it: links in pages, dependencies, and open comments on deleted pages, diagrams, or questions. |\n| Afterwards | Instead, `atelier validate` finds what still points to something deleted: links in pages, dependencies, and open comments on deleted pages, diagrams, or questions. There is one exception, for the decisions of a deleted page. If another page uses such a decision, for example a second discussion, it stays accepted. If no page uses it any more, but something else still points to it, such as another decision or a finished step, it is marked as removed. |",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "yes",
+        "label": "Use the clearer text",
+        "description": "The meaning stays the same.",
+        "recommended": true
+      },
+      {
+        "id": "no",
+        "label": "Leave it",
+        "description": "Nothing breaks. The sentence stays hard to read."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2027-01-01T17:29:29.353Z",
+    "updatedAt": "2027-01-01T17:29:29.351Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T17:29:29.351Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}
