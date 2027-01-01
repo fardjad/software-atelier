@@ -345,3 +345,33 @@ test("distinguishes releases, changed processes, and copies built from different
     ),
   });
 });
+
+test("with --watch, the first Ctrl+C ends the program", async () => {
+  const dir = await temporaryFolder();
+  const workspaceDir = join(dir, ".atelier");
+  await prepareWebApp(workspaceDir);
+  const program = Bun.spawn(
+    [
+      process.execPath,
+      "--no-env-file",
+      "--config=/dev/null",
+      "--watch",
+      join(import.meta.dir, "support/test-program.ts"),
+      join(dir, "machine"),
+      "serve",
+      "--port=0",
+      `--workspace=${workspaceDir}`,
+    ],
+    { cwd: dir, stdout: "ignore", stderr: "ignore" },
+  );
+  cleanups.push(async () => {
+    program.kill("SIGKILL");
+    await program.exited;
+  });
+  await until("the web app runs", () =>
+    Bun.file(webAppAddressFile(workspaceDir)).exists(),
+  );
+  program.kill("SIGINT");
+  expect(await Promise.race([program.exited, Bun.sleep(10_000)])).toBe(0);
+  expect(await Bun.file(webAppAddressFile(workspaceDir)).exists()).toBe(false);
+}, 60_000);

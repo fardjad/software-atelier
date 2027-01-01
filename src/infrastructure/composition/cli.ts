@@ -49,6 +49,8 @@ export async function startCli(
     console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
   }
+  // With `--watch`, Bun keeps a program that has ended until a file changes or you press Ctrl+C again.
+  if (process.execArgv.includes("--watch")) process.exit();
 }
 
 export async function runCli(
