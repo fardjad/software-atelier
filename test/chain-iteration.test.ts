@@ -30,6 +30,7 @@ import type {
 
 import type { PlanMeasure } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { moveTime } from "./support/clock.ts";
 import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 const step = (
@@ -480,6 +481,32 @@ describe("what an iteration keeps", () => {
       measures: [{ id: "speed", name: "Speed" }],
     });
     expect(await warnings()).toEqual(["plan-measure-id-reused"]);
+  });
+
+  test("the assessment and the report of an earlier plan stay out", async () => {
+    const { useCases, plan, savedPlan, settle } = await setup();
+    const upsertRecord = (collection: string, data: object) =>
+      useCases.saveRecord.upsertRecord(collection, data as never);
+    const close = async () =>
+      artifactsOf(await useCases.closeIteration.closeIteration());
+    await plan([step("s", ["a"]), step("t", ["b"], open)]);
+    await upsertRecord("assessment", { summary: "Faster" });
+    await upsertRecord("report", { status: "passed", summary: "Built" });
+    await settle();
+    moveTime(1000);
+    expect(await close()).toMatchObject({
+      assessment: { summary: "Faster" },
+      reportSummary: "Built",
+    });
+
+    moveTime(1000);
+    const { archivedSteps = [] } = await savedPlan();
+    await plan([step("t", ["b"])], { archivedSteps });
+    await upsertRecord("report", { status: "passed", summary: "Built b" });
+    await settle();
+    const second = await close();
+    expect(second.assessment).toBeUndefined();
+    expect(second).toMatchObject({ reportSummary: "Built b" });
   });
 
   test("search finds the Impact summary archived with an iteration", async () => {

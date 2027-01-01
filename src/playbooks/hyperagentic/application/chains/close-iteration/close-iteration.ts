@@ -69,6 +69,20 @@ function shownRecords(
   };
 }
 
+/**
+ * Whether what somebody wrote about a plan is about these steps. It is about an earlier plan if it
+ * is older than all of them. A step without a time was done after the last iteration at the earliest.
+ */
+function isAboutSteps(
+  writtenAt: string,
+  steps: readonly PlanStep[],
+  iterations: IterationCloseContext["iterations"],
+): boolean {
+  const closed = iterations.map((i) => i.closedAt).sort();
+  const lastClosed = closed.at(-1) ?? "";
+  return steps.some((s) => (s.completedAt ?? lastClosed) <= writtenAt);
+}
+
 export async function closeIteration(
   ctx: CloseIterationContext,
 ): Promise<IterationCloseResult> {
@@ -136,10 +150,19 @@ export async function closeIteration(
   ]);
   const { diagrams, questions } = shownRecords(copies, records);
   const openQuestions = openQuestionsPlacedOn(pagesToArchive, { records });
-  const report = records.report?.[0]?.data as unknown as
-    | BuildReport
-    | undefined;
-  const assessment = assessmentOf(records);
+  const leavingSteps = finished.filter(
+    (s) => moved.has(s.id) || (planLeaves && !s.planInIteration),
+  );
+  const ifAboutThese = <T extends { readonly updatedAt: string }>(
+    written: T | undefined,
+  ) =>
+    written && isAboutSteps(written.updatedAt, leavingSteps, iterations)
+      ? written
+      : undefined;
+  const report = ifAboutThese(
+    records.report?.[0]?.data as unknown as BuildReport | undefined,
+  );
+  const assessment = ifAboutThese(assessmentOf(records));
   const measures = planLeaves ? (plan?.measures ?? []).map((m) => m.id) : [];
 
   if (plan && planRecord && (moved.size > 0 || planLeaves)) {

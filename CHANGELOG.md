@@ -17,6 +17,7 @@
 - **Fixed: links in an exported website** led to the overview if they came from the Playbook, such as those of a chain. They now open what they name.
 - **Fixed: `page patch --section` damaged pages with code blocks.** A line such as `# install` in a code block ended the section, so a part of it stayed behind. Empty lines in code blocks are kept as well.
 - **Fixed: "Restart now" was ignored** for an agent that already had a task but was still starting. It now stops the task and starts again.
+- **Fixed: an iteration could keep the assessment and the build report of an earlier plan.** It now keeps them only if they are about its own steps.
 - **The fields of the page editor have names**, so a screen reader can say what each one is.
 - **Saving waits less** when several parts of Atelier save at the same time. Whoever waits goes on as soon as the one before is done.
 
