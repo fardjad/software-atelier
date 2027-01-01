@@ -18,7 +18,7 @@ import {
   chainsOf,
   type ProblemChain,
   stepAnchor,
-  stepsCarryingOut,
+  stepFinder,
 } from "./chains.ts";
 
 /** Says for each page if it is open, aligned, or settled. */
@@ -45,6 +45,30 @@ const chainStateOf = ({
   templates: playbook?.templates ?? [],
 });
 
+const known = new WeakMap<
+  AlignmentEvalContext["records"],
+  {
+    readonly ctx: AlignmentEvalContext;
+    readonly chains: readonly ProblemChain[];
+  }
+>();
+
+/** The chains of a snapshot. Every rule in this file asks for them, and nothing changes a snapshot. */
+function chainsIn(ctx: AlignmentEvalContext): readonly ProblemChain[] {
+  const before = known.get(ctx.records);
+  if (
+    before?.ctx.pages === ctx.pages &&
+    before.ctx.drift === ctx.drift &&
+    before.ctx.iterations === ctx.iterations &&
+    before.ctx.playbook === ctx.playbook
+  ) {
+    return before.chains;
+  }
+  const chains = chainsOf(chainStateOf(ctx));
+  known.set(ctx.records, { ctx, chains });
+  return chains;
+}
+
 const planOf = ({
   records,
 }: Pick<AlignmentEvalContext, "records">): ExecutablePlan | undefined =>
@@ -55,7 +79,7 @@ export function groupByProblem(ctx: AlignmentEvalContext): PageGrouping {
   const planPage = ctx.pages.find((p) => p.pageType === "executable-plan");
   return {
     label: "By problem",
-    groups: chainsOf(chainStateOf(ctx)).map((chain) => {
+    groups: chainsIn(ctx).map((chain) => {
       const gap = gapText(chain);
       return {
         id: chain.problem.slug,
@@ -75,19 +99,16 @@ export function groupByProblem(ctx: AlignmentEvalContext): PageGrouping {
 
 /** Pages that are in no chain and that no step names. The page of a plan with open steps is not. */
 export function pagesWithoutWork(ctx: AlignmentEvalContext): readonly string[] {
-  const state = chainStateOf(ctx);
+  const stepsFor = stepFinder(ctx);
   const inChains = new Set(
-    chainsOf(state).flatMap((c) => chainPages(c).map((p) => p.slug)),
+    chainsIn(ctx).flatMap((c) => chainPages(c).map((p) => p.slug)),
   );
   const openSteps = (planOf(ctx)?.steps ?? []).filter(
     (s) => s.status !== "done",
   );
   return ctx.pages
     .filter(({ slug, pageType }) => {
-      if (
-        inChains.has(slug) ||
-        stepsCarryingOut(new Set([slug]), state).length > 0
-      ) {
+      if (inChains.has(slug) || stepsFor(slug).length > 0) {
         return false;
       }
       return pageType === "executable-plan"
@@ -101,12 +122,12 @@ export function evaluatePageStates(
   ctx: AlignmentEvalContext,
 ): Readonly<Record<string, PageState>> {
   const { pages, drift } = ctx;
-  const state = chainStateOf(ctx);
-  const { templates } = state;
+  const { templates } = chainStateOf(ctx);
+  const stepsFor = stepFinder(ctx);
   const drifted = new Set(
     drift.nodes.filter((n) => n.drifted).map((n) => n.id),
   );
-  const chains = chainsOf(state).map((chain) => ({
+  const chains = chainsIn(ctx).map((chain) => ({
     slugs: new Set(chainPages(chain).map((p) => p.slug)),
     state: stateOfChain(chain),
   }));
@@ -127,7 +148,7 @@ export function evaluatePageStates(
         const least = FROM_LEAST_ADVANCED.find((s) => inChains.includes(s));
         return [slug, least ?? "open"];
       }
-      const steps = stepsCarryingOut(new Set([slug]), state);
+      const steps = stepsFor(slug);
       if (steps.length === 0) return [slug, "open"];
       return [slug, areDone(steps) ? "settled" : "aligned"];
     }),

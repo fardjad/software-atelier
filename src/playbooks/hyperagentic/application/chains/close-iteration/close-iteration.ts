@@ -14,7 +14,7 @@ import {
   type IterationArtifacts,
   openQuestionsPlacedOn,
   type ProblemChain,
-  stepsCarryingOut,
+  stepFinder,
 } from "../../../model/chains/index.ts";
 import type { Question } from "../../../model/decisions/index.ts";
 import { grillingIdOf } from "../../../model/grilling/index.ts";
@@ -111,9 +111,8 @@ export async function closeIteration(
     remainingPages,
     archivedPlanWork(iterations),
   );
-  const touched = new Set(
-    stepsCarryingOut(leaving, { records, iterations }).map((s) => s.id),
-  );
+  const stepsFor = stepFinder({ records, iterations });
+  const touched = new Set(stepsFor(...leaving).map((s) => s.id));
   const moved = new Set(
     finished
       .filter((s) => !s.inIteration && !needed.has(s.id))
@@ -124,12 +123,7 @@ export async function closeIteration(
   const pageSteps = Object.fromEntries(
     pagesToArchive
       .filter((p) => !inChains.has(p.slug))
-      .map(({ slug }) => [
-        slug,
-        stepsCarryingOut(new Set([slug]), { records, iterations }).map(
-          (s) => s.id,
-        ),
-      ])
+      .map(({ slug }) => [slug, stepsFor(slug).map((s) => s.id)])
       .filter(([, ids]) => ids?.length),
   ) as Record<string, readonly string[]>;
 

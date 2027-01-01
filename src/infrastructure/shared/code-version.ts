@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -22,8 +22,25 @@ export interface AtelierCode {
 export const sourceFolder = (): string | undefined =>
   getEmbeddedAssets() ? undefined : ROOT;
 
+/** A file that changed this recently can change again without getting another time. */
+const SETTLED_MS = 2000;
+
+const known = new Map<
+  string,
+  { readonly stamp: string; readonly hash: string }
+>();
+
+/** Reads a file again only if it changed, because the web app asks for all of them at each command. */
 export function fileHash(path: string): string {
-  return Bun.CryptoHasher.hash("sha256", readFileSync(path), "hex");
+  const { mtimeMs, ctimeMs, size, ino } = statSync(path);
+  const stamp = `${mtimeMs} ${ctimeMs} ${size} ${ino}`;
+  const before = known.get(path);
+  if (before?.stamp === stamp) return before.hash;
+  const hash = Bun.CryptoHasher.hash("sha256", readFileSync(path), "hex");
+  if (Date.now() - Math.max(mtimeMs, ctimeMs) > SETTLED_MS) {
+    known.set(path, { stamp, hash });
+  } else known.delete(path);
+  return hash;
 }
 
 export function hashOnDisk(path: string): string | undefined {
@@ -52,8 +69,42 @@ export function atelierFileHashes(folder: string): FileHashes {
   );
 }
 
-/** Capture the caller's installation before it waits or sends requests. */
+let ownCode: AtelierCode | undefined;
+
+/**
+ * The code that this process runs, as it was when somebody asked first. Ask before you wait or send
+ * requests, because the files can change meanwhile.
+ */
 export function captureAtelierCode(installation?: string): AtelierCode {
+  if (installation !== undefined) return codeIn(installation);
+  ownCode ??= looksRarely(codeIn());
+  return ownCode;
+}
+
+const LOOKS_EVERY_MS = 1000;
+
+/**
+ * There are hundreds of files, and a web app is asked at each command. What it misses for a moment,
+ * the command finds itself, because it compares the files that it just read.
+ */
+function looksRarely(code: AtelierCode): AtelierCode {
+  const looks = new Map<string, { readonly at: number; changed: boolean }>();
+  return {
+    ...code,
+    changed: (keys) => {
+      const now = performance.now();
+      return keys.some((key) => {
+        const last = looks.get(key);
+        if (last && now - last.at < LOOKS_EVERY_MS) return last.changed;
+        const changed = code.changed([key]);
+        looks.set(key, { at: now, changed });
+        return changed;
+      });
+    },
+  };
+}
+
+function codeIn(installation?: string): AtelierCode {
   const embedded = installation === undefined ? getEmbeddedAssets() : null;
   const folder = installation ?? (embedded ? dirname(process.execPath) : ROOT);
   const files = embedded?.atelierFiles ?? atelierFileHashes(folder);

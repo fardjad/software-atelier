@@ -53,12 +53,20 @@ function entryOfChange(
   };
 }
 
+/**
+ * By path. Each web app and command of this process has an object of its own for the same file, and
+ * nobody changes what was read.
+ */
+const lastRead = new Map<
+  string,
+  { readonly version: string; readonly registry: Registry }
+>();
+
 export class RegistryFile implements KeyRegistry {
   readonly #folder: string;
   readonly #path: string;
   readonly #lock: WorkspaceLock;
   readonly #log: ActivityLog;
-  #last: { readonly version: string; readonly registry: Registry } | undefined;
 
   constructor(folder: string) {
     this.#folder = folder;
@@ -71,9 +79,10 @@ export class RegistryFile implements KeyRegistry {
   async read(): Promise<Registry> {
     const version = await this.#version();
     if (version === null) return EMPTY_REGISTRY;
-    if (this.#last?.version === version) return this.#last.registry;
+    const last = lastRead.get(this.#path);
+    if (last?.version === version) return last.registry;
     const registry = parse(await readFile(this.#path, "utf8"), this.#path);
-    this.#last = { version, registry };
+    lastRead.set(this.#path, { version, registry });
     return registry;
   }
 
@@ -128,6 +137,8 @@ export class RegistryFile implements KeyRegistry {
         await file.close();
       }
       await rename(temporary, this.#path);
+      const version = await this.#version();
+      if (version) lastRead.set(this.#path, { version, registry });
     } finally {
       await rm(temporary, { force: true });
     }

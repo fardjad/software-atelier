@@ -26,7 +26,7 @@ export {
   openQuestionsOn,
   type ProblemChain,
   stepAnchor,
-  stepsCarryingOut,
+  stepFinder,
 } from "./chains.ts";
 export {
   CHAINS_COLLECTION,

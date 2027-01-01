@@ -240,6 +240,26 @@ function wordsIn(source: string): ReadonlySet<string> {
   return words;
 }
 
+let lastClient:
+  | { readonly js: string; words: ReadonlySet<string>; classes?: true }
+  | undefined;
+/** The app itself is large, and stays the same while extensions change. */
+function wordsInClient(js: string): NonNullable<typeof lastClient> {
+  if (lastClient?.js !== js) lastClient = { js, words: wordsIn(js) };
+  return lastClient;
+}
+
+/** The names of the classes in styles, without the escapes of CSS. */
+const classesIn = (css: string): ReadonlySet<string> =>
+  new Set(
+    [...css.matchAll(/\.((?:\\[0-9a-f]{1,6} |\\.|[\w-]|[^\0-\x7f])+)/gi)].map(
+      ([, name = ""]) =>
+        name.replace(/\\(?:([0-9a-f]{1,6}) |(.))/gi, (_, hex, char) =>
+          hex ? String.fromCodePoint(Number.parseInt(hex, 16)) : char,
+        ),
+    ),
+  );
+
 /**
  * The styles have the classes of Atelier too. They come after its own, and a class such as
  * `md:p-4` only works if it is behind `p-2`.
@@ -249,7 +269,8 @@ async function bundle(
   clientJs: string,
 ): Promise<ExtensionBundle | null> {
   if (built.length === 0) return null;
-  const words = new Set(wordsIn(clientJs));
+  const client = wordsInClient(clientJs);
+  const words = new Set(client.words);
   for (const one of built) for (const word of one.words) words.add(word);
   const embedded = getEmbeddedAssets();
   const sheet = (name: "theme" | "utilities"): Promise<string> =>
@@ -272,8 +293,15 @@ async function bundle(
       },
     },
   );
-  return {
-    js: built.map(({ js }) => js).join("\n"),
-    css: compiler.build([...words]),
-  };
+  const css = compiler.build([...words]);
+  if (!client.classes) {
+    // Most words are no classes, so the next build does not try them again.
+    const classes = classesIn(css);
+    client.words = new Set(
+      // A name of a variable keeps it in the styles.
+      [...client.words].filter((w) => classes.has(w) || w.startsWith("--")),
+    );
+    client.classes = true;
+  }
+  return { js: built.map(({ js }) => js).join("\n"), css };
 }

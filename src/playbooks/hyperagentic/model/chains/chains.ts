@@ -222,15 +222,16 @@ export function archivedPlanWork(
   };
 }
 
-/** The steps that carry out one of these pages, and their reviews. */
-export const stepsCarryingOut = (
-  pages: ReadonlySet<string>,
+/** Finds the steps that carry out one of some pages, and their reviews. */
+export const stepFinder = (
   state: Pick<ChainState, "records" | "iterations">,
-): readonly PlanStep[] => {
+): ((...pages: readonly string[]) => readonly PlanStep[]) => {
   const archive = archivedPlanWork(state.iterations);
-  return stepsOf(currentSteps(state), (step) =>
-    [...pages].some((page) => carriesOut(step, page, archive)),
-  );
+  const steps = currentSteps(state);
+  return (...pages) =>
+    stepsOf(steps, (step) =>
+      pages.some((page) => carriesOut(step, page, archive)),
+    );
 };
 
 /** Works out the chain of each problem, in the order of the pages. */

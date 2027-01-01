@@ -15,7 +15,11 @@ export function stepsOf(
   const byId = new Map(all.map((s) => [s.id, s]));
   const before = (step: PlanStep) =>
     (step.dependsOn ?? []).flatMap((id) => byId.get(id) ?? []);
+  // Without a review, each step stands for itself.
   const reviews = all.filter(isReview);
+  if (reviews.length === 0) {
+    return all.filter((step) => step.carriesOut?.length && carriesOne(step));
+  }
   const isReviewedByOther = (step: PlanStep, review: PlanStep) =>
     reviews.some((r) => r !== review && r.dependsOn?.includes(step.id));
 
