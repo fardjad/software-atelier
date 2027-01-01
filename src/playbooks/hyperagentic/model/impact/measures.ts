@@ -50,8 +50,9 @@ export const measureSearchText = ({
     .join("\n");
 
 /** Only such a page shows measures. */
-export const isImpactPage = (page: Pick<Page, "phase" | "pageType">): boolean =>
-  page.phase === "impact" && page.pageType === "impact";
+export const isImpactPage = (
+  page: Partial<Pick<Page, "phase" | "pageType">>,
+): boolean => page.phase === "impact" && page.pageType === "impact";
 
 /** One that somebody broke by hand is left out, and `validate` reports it. */
 export const measuresOf = (records: CollectionRecordsMap): readonly Measure[] =>

@@ -16,7 +16,7 @@ import {
   artifactsOf,
 } from "../../../model/chains/index.ts";
 import type { Decision } from "../../../model/decisions/index.ts";
-import { resultText } from "../../../model/impact/index.ts";
+import { isImpactPage, resultText } from "../../../model/impact/index.ts";
 import { ArchiveBasis } from "../decisions/decision-approval.tsx";
 
 type IterationProps = Parameters<
@@ -179,8 +179,14 @@ export function IterationChains(props: IterationProps) {
   const { iteration } = props;
   const headingId = useId();
   const { assessment, chains = [] } = artifactsOf(iteration);
+  const hasImpact =
+    Boolean(assessment?.summary) ||
+    listIterationPages(iteration).some(isImpactPage);
   return (
     <>
+      {!hasImpact && (
+        <p className="at-text-muted text-xs">No impact is defined.</p>
+      )}
       {assessment?.summary && (
         <div className="at-subtle border p-3 text-xs">
           <span className="at-text-muted font-mono text-[10px] font-semibold uppercase">

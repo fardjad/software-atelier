@@ -4,7 +4,7 @@ import {
   decisionLockUpgrade,
   decisionReversalUpgrade,
 } from "../decisions/index.ts";
-import { impactPageUpgrade } from "../impact/index.ts";
+import { impactPageUpgrade, measureTaskUpgrade } from "../impact/index.ts";
 import {
   archivedAssessmentUpgrade,
   assessmentRecordUpgrade,
@@ -78,5 +78,7 @@ ${decisionLockUpgrade}`,
     to: 8,
     git: `
 ${impactPageUpgrade}`,
+    local: `
+${measureTaskUpgrade}`,
   },
 ];

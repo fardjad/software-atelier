@@ -39,4 +39,4 @@ export {
   measureSchema,
 } from "./schemas.ts";
 export { IMPACT_TEMPLATE } from "./templates.ts";
-export { impactPageUpgrade } from "./upgrades.ts";
+export { impactPageUpgrade, measureTaskUpgrade } from "./upgrades.ts";

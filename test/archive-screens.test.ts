@@ -61,6 +61,7 @@ test("an iteration shows its reasons and impact pages, and a website has no butt
   expect(html).toContain("1 of 2 steps done");
   expect(html).toContain("Step t</span> (not done)");
   expect(html).not.toContain("Unarchive");
+  expect(html).not.toContain("No impact is defined");
   const page = iterationsOf(snapshot, {
     ...{ selectedIterationId: all.id, selectedPageSlug: "faster" },
   });
@@ -70,6 +71,13 @@ test("an iteration shows its reasons and impact pages, and a website has no butt
     ...{ selectedIterationId: all.id, selectedPageSlug: "a" },
   });
   expect(problem).toContain("Check that you said this.");
+});
+
+test("an iteration without an impact page says that none is defined", async () => {
+  const all = await setup();
+  const reasons = { b: "Over" };
+  await all.useCases.archive.archive({ pages: ["b"], reasons, basis });
+  expect(iterationsOf(await snapshotOf(all))).toContain("No impact is defined");
 });
 
 test("a page can only be unarchived from the newest iteration that it left with", async () => {
