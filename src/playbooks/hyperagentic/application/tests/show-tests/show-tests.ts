@@ -10,6 +10,7 @@ import {
   findingsOf,
   LAYER_INFO,
   pyramidOf,
+  qualitiesOf,
   TEST_LAYERS,
   titleOf,
 } from "../../../model/tests/index.ts";
@@ -50,6 +51,7 @@ const outputSchema = z.object({
         file: z.string(),
         title: z.string(),
         tests: z.number(),
+        ms: z.number(),
         reason: z.string().optional(),
       }),
     )
@@ -64,7 +66,13 @@ function pyramidText({ data }: OperationResult): string {
         `${LAYER_INFO[l.layer].label}: ${l.tests} tests in ${l.files} files, ${Math.round(l.ms)} ms, typical ${l.typicalMs.toFixed(1)} ms, ${l.isolated} use nothing outside${l.onlyHere === null ? "" : `, ${l.onlyHere} lines that no lower layer and not the one beside it runs`}`,
     ),
     ...(files
-      ? ["", ...files.map((f) => `${f.file} (${f.tests}): ${f.reason ?? "-"}`)]
+      ? [
+          "",
+          ...files.map(
+            (f) =>
+              `${f.file} (${f.tests}, ${Math.round(f.ms)} ms): ${f.reason ?? "-"}`,
+          ),
+        ]
       : []),
     "",
     `To look at (${findings.length}):`,
@@ -79,7 +87,7 @@ export const showTests: Operation = {
   name: "show-tests",
   permission: "read",
   description:
-    "Shows the test pyramid: how many tests each layer has, what they cost, and what to look at. With `layer`, also its files.",
+    "Shows the test pyramid: how many tests each layer has, what they cost, and what to look at. With `layer`, also its files, with the one that takes most time first.",
   input: z.toJSONSchema(inputSchema, { io: "input" }) as JsonSchema,
   output: z.toJSONSchema(outputSchema) as JsonSchema,
   text: pyramidText,
@@ -103,8 +111,10 @@ export const showTests: Operation = {
                   file: g.file,
                   title: titleOf(g),
                   tests: g.tests.length,
+                  ms: qualitiesOf([g]).ms,
                   ...(g.reason ? { reason: g.reason } : {}),
-                })),
+                }))
+                .sort((a, b) => b.ms - a.ms),
             }
           : {}),
       },

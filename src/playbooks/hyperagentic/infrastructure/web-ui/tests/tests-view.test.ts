@@ -56,6 +56,22 @@ test("each link leads one level down, to what it names", () => {
   expect(file).toContain("Nobody wrote it down.");
 });
 
+test("a layer names the files that take half of its time", () => {
+  const file = (name: string, ms: number) => ({
+    file: `${name}.test.ts`,
+    layer: "component",
+    tests: [{ name: "works", ms }],
+  });
+  const groups = [file("quick", 10), file("heavy", 70), file("other", 20)];
+  const [, half = ""] = show("#layer-component", { groups }).split(
+    "Where half of the time goes",
+  );
+  const [section = ""] = half.split("</section>");
+  expect(section).toContain("This file has 33% of the tests.");
+  expect(linksIn(section)).toEqual(["#file-heavy.test.ts"]);
+  expect(section).toContain("1 test · 70 ms · 70%");
+});
+
 test("an address that leads nowhere shows the pyramid, and no tests say how to start", () => {
   for (const hash of ["#file-gone.ts", "#layer-toString", "#piece-%"]) {
     expect(show(hash, TESTS)).toContain("What each layer costs");

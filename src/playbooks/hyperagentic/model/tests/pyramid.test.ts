@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { codeOfTest, isTestFile } from "./code.ts";
-import { findingsOf, pyramidOf } from "./pyramid.ts";
+import { findingsOf, halfOfTime, pyramidOf } from "./pyramid.ts";
 import { testsSchema } from "./schemas.ts";
 
 const passed = (...times: readonly number[]) =>
@@ -60,7 +60,6 @@ describe("the test pyramid", () => {
       kindsIn({
         groups: [
           { file: "disk", layer: "unit", uses: ["disk"], tests: passed(1) },
-          { file: "slow", layer: "unit", tests: passed(50) },
           {
             file: "whole",
             layer: "acceptance",
@@ -73,8 +72,19 @@ describe("the test pyramid", () => {
     ).toEqual([
       ["could-be-lower", "whole"],
       ["uses-outside", "disk"],
-      ["slow", "slow"],
     ]);
+  });
+
+  test("names the fewest files that take half of the time", () => {
+    const named = (...times: readonly number[]) => {
+      const { groups } = testsSchema.parse({
+        groups: times.map((ms) => ({ file: `${ms}`, tests: passed(ms) })),
+      });
+      return halfOfTime(groups).map(({ group }) => group.file);
+    };
+    expect(named(10, 60, 30)).toEqual(["60"]);
+    expect(named(20, 40, 10, 30)).toEqual(["40", "30"]);
+    expect(named(0, 0)).toEqual([]);
   });
 
   test("wants each thing that tests play compared with the real one", () => {

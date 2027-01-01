@@ -13,6 +13,7 @@ export {
 export {
   FINDINGS,
   findingsOf,
+  halfOfTime,
   needsReason,
   type PyramidLayer,
   pyramidOf,

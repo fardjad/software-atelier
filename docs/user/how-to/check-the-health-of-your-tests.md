@@ -28,9 +28,11 @@ If you have many test files, ask for one part of the code at a time. A file that
    | No reason to be this high               | Nobody wrote down why no lower layer can show the same                              |
    | Could be lower                          | Whoever read the test found a cheaper way to show the same                          |
    | A unit test that uses something outside | It depends on the disk, the network, time, or something else outside its program    |
-   | Slower than a higher layer              | Its typical test takes longer than the typical one of a higher layer                |
 
 3. Click a layer or a part of the code to see its test files, and a file to see why it is in its layer.
+
+   **Where half of the time goes** names the files of the layer where a cheaper test saves most. Often, a test starts the whole system and only checks one decision. Test that decision where it is made, and keep one test that shows that the parts work together.
+
 4. Click a test to see its code. Atelier reads it from your project at that moment.
 
 In **What each layer costs**, **Only here** is the number of lines that no test of a lower layer, or of the one beside it, runs. That is what the height of the layer gives you. If it is almost nothing, ask whether you need those tests.

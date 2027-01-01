@@ -7,6 +7,7 @@ import {
 import {
   FINDINGS,
   findingsOf,
+  halfOfTime,
   LAYER_INFO,
   needsReason,
   OUTSIDE,
@@ -27,7 +28,7 @@ import {
   Screen,
   Section,
 } from "./parts.tsx";
-import { layerPath, piecePath, placeOf } from "./places.ts";
+import { filePath, layerPath, piecePath, placeOf } from "./places.ts";
 import { colorOf, Pyramid } from "./pyramid.tsx";
 import { TestRow } from "./test-code.tsx";
 
@@ -241,8 +242,38 @@ function LayerScreen({
           <FindingList findings={found} />
         </Section>
       )}
+      {own.groups.length > 1 && <HalfOfTime layer={own} />}
       {own.groups.length > 0 && <ByPiece groups={own.groups} />}
     </Screen>
+  );
+}
+
+/** Without a limit, because only a person can say whether a test needs what it starts. */
+function HalfOfTime({ layer }: { readonly layer: PyramidLayer }) {
+  const files = halfOfTime(layer.groups);
+  if (files.length === 0) return null;
+  const tests = files.reduce((sum, f) => sum + f.group.tests.length, 0);
+  return (
+    <Section title="Where half of the time goes">
+      <p className="at-text-support mb-2 max-w-2xl text-xs leading-relaxed">
+        {`${files.length === 1 ? "This file has" : "These files have"} ${share(tests, layer.tests)} of the tests. Does each test need everything that it starts? If it only checks a decision, test that where it is made.`}
+      </p>
+      <ul className="max-w-2xl space-y-1 text-xs">
+        {files.map(({ group, ms }) => (
+          <li key={group.file}>
+            <InitiativeLink
+              path={filePath(group.file)}
+              className="flex justify-between gap-3 border px-3 py-1.5 [border-color:var(--border-subtle)] hover:[background:var(--bg-hover)]"
+            >
+              <span>{titleOf(group)}</span>
+              <span className="at-text-muted shrink-0 tabular-nums">
+                {`${count(group.tests.length, "test")} · ${time(ms)} · ${share(ms, layer.ms)}`}
+              </span>
+            </InitiativeLink>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 

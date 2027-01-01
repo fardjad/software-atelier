@@ -1,6 +1,4 @@
 import {
-  heightOf,
-  LAYERS_BESIDE,
   OUTSIDE,
   type Outside,
   TEST_LAYERS,
@@ -44,6 +42,25 @@ export function qualitiesOf(groups: readonly TestGroup[]): TestQualities {
   };
 }
 
+/**
+ * The fewest files that take half of the time of all of them, with the slowest first. It is where
+ * a cheaper test saves most, and says nothing about whether one is possible.
+ */
+export function halfOfTime(
+  groups: readonly TestGroup[],
+): readonly { readonly group: TestGroup; readonly ms: number }[] {
+  const byTime = groups
+    .map((group) => ({ group, ms: qualitiesOf([group]).ms }))
+    .sort((a, b) => b.ms - a.ms);
+  const all = byTime.reduce((sum, g) => sum + g.ms, 0);
+  let before = 0;
+  return byTime.filter(({ ms }) => {
+    const counts = before < all / 2;
+    before += ms;
+    return counts;
+  });
+}
+
 export interface PyramidLayer extends TestQualities {
   readonly layer: TestLayerId;
   readonly groups: readonly TestGroup[];
@@ -73,7 +90,6 @@ export const FINDINGS = {
   "no-reason": "No reason to be this high",
   "could-be-lower": "Could be lower",
   "uses-outside": "A unit test that uses something outside",
-  slow: "Slower than a higher layer",
 } as const;
 export type TestFindingKind = keyof typeof FINDINGS;
 
@@ -115,7 +131,6 @@ export function findingsOf(tests: Tests): readonly TestFinding[] {
         : "If the real one changes, the tests still pass.",
     });
   }
-  const typical = pyramidOf(tests).filter((l) => l.tests > 0);
   for (const group of tests.groups) {
     const { file, layer, piece, lower, uses = [] } = group;
     const add = (kind: TestFindingKind, text: string) =>
@@ -140,20 +155,6 @@ export function findingsOf(tests: Tests): readonly TestFinding[] {
     if (lower) add("could-be-lower", lower.how);
     if (layer === "unit" && uses.length > 0) {
       add("uses-outside", `It uses ${uses.map((u) => OUTSIDE[u]).join(", ")}.`);
-    }
-    const own = qualitiesOf([group]).typicalMs;
-    // Those beside and smoke tests check less than the others, so they can be faster.
-    const higher = typical.findLast(
-      (l) =>
-        l.layer !== "smoke" &&
-        !LAYERS_BESIDE.has(l.layer) &&
-        heightOf(l.layer) > heightOf(layer),
-    );
-    if (higher && own > higher.typicalMs) {
-      add(
-        "slow",
-        "Its typical test takes longer than one of the next higher layer, so it does not get what its layer is for.",
-      );
     }
   }
   const order = Object.keys(FINDINGS);
