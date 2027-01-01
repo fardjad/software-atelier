@@ -11,8 +11,10 @@ dependsOn:
   - you-can-archive-and-unarchive
   - deleting-a-page-deletes-its-decisions
 title: Impact as a page of each chain
-summary: ""
-updatedAt: 2027-01-01T14:07:09.282Z
+summary: Each chain gets a page with its goals, which an agent measures with
+  your prompts. You archive the chain when they are met, or with a reason, and
+  you can bring it back.
+updatedAt: 2027-01-01T14:30:24.830Z
 createdBy:
   actorId: b8329a93-700f-469e-9f50-03184f081c4f
   name: Fardjad Davari
@@ -100,9 +102,12 @@ There is no step between work and archive. A chain is archived, or it is not.
 
 **Unarchive** is as easy to reach. It is in the iteration, at each chain and each page without a chain, and for the whole iteration:
 
-- The pages come back into their phases, the steps into the plan, and the measures with all their results to the impact page.
+- The pages come back into their phases, and the measures with all their results to the impact page.
+- **The plan does not come back.** It stays in the iteration with its steps, and the pages link to it as their earlier plan. The plan that you have now does not change.
+- **If you change nothing**, the finished steps still count, so you can archive the chain again without a new plan.
+- **If you change a page**, the chain asks for new steps, or for your word that none are needed. Whoever writes them gets the earlier plan: what was done, with the results, and what was not done. So the new plan only has what is still to do.
 - The reason is removed, because it is only for what is archived. If you archive the chain again, Atelier asks again if something is still missing.
-- The rest of the iteration stays as it is. If nothing is left in it, it goes away.
+- The rest of the iteration stays as it is. If nothing is left in it, not even an earlier plan, it goes away.
 - If a new page has taken the same slug, Atelier says so and changes nothing.
 
 ## Delete, if it was a bad idea
@@ -116,14 +121,15 @@ Archive is for work that you want to remember. Delete is for an idea that you wa
 | Decision | Who else uses it | What happens |
 | --- | --- | --- |
 | One key per payment | Nobody | Deleted with the page |
-| Keys expire after a day | The page "Sessions" also links to it | Stays, and only the link from the deleted page is gone |
+| Keys expire after a day | A second discussion, "Sessions", also uses it | Stays accepted, and is not marked. Only if you delete "Sessions" later too, it goes |
 | Retry three times | No page, but the decision "Wait longer after each retry" depends on it | Marked as removed |
 
 - **Removed** is for a decision that cannot be deleted without breaking something that points to it. It stays readable, so that its links work, but it does not apply any more, and agents do not follow it. Atelier warns about decisions and steps that still build on it. When nothing points to it any more, you can delete it.
 - **Before anything is deleted**, the dialog lists the decisions that are deleted, marked as removed, or stay, with the reason. It also offers **Archive instead**.
 - **If a decision had replaced an older one**, the older one applies again. The dialog names it.
 - **Questions, measures, and open steps of the plan** that only belong to the page go as well. If there is finished work for it, the dialog recommends Archive, because the code then still follows those decisions.
-- **If you delete a problem**, you choose between the page alone and its whole chain.
+- **If you delete a problem**, you choose between the page alone and its whole chain. Pages that another chain needs stay, and the dialog lists them.
+- **An agent needs your words** to delete a page if an accepted decision goes with it.
 - **If you archive**, nothing of this happens. The decisions stay and still apply, also after the pages left their phases.
 
 There is no way back after Delete, apart from Git.
@@ -145,7 +151,7 @@ Also accepted are [Impact is a page of a chain](/initiatives/software-atelier/vi
 
 ## Decisions that change
 
-These do not hold as they were. The first four are changed already, and the others when this is built:
+These do not hold as they were. The first four are changed already. You approved the changes of the others on 1 January 2027, in the question [May these eleven accepted decisions change as listed?](/initiatives/software-atelier/views/questions#record-q-impact-change-decisions), and they are made when this is built:
 
 | Decision | What changes |
 | --- | --- |
@@ -156,6 +162,9 @@ These do not hold as they were. The first four are changed already, and the othe
 | [You choose the pages of an iteration](/initiatives/software-atelier/views/decisions#record-you-choose-the-pages-of-an-iteration), and [you can archive a page without a chain](/initiatives/software-atelier/views/decisions#record-you-can-archive-a-page-without-a-chain) | The same choice, in the dialog of Archive, and also with unfinished chains. `--add` goes, because you name pages directly |
 | [Playbooks define what the archive keeps](/initiatives/software-atelier/views/decisions#record-playbooks-define-what-the-archive-keeps) | `onArchive` and `onUnarchive` instead of `onCloseIteration` |
 | [Commands start with the thing](/initiatives/software-atelier/views/decisions#record-commands-start-with-the-thing) | Only its example `iteration close` |
+| [The embedded Playbook has four areas](/initiatives/software-atelier/views/decisions#record-the-playbook-has-four-areas) | It has an area for each thing that it works with, now also `impact` and `tests`. You approved this in [May the decision about the four areas of the embedded Playbook change?](/initiatives/software-atelier/views/questions#record-q-impact-playbook-areas) |
+| [Validation finds broken links](/initiatives/software-atelier/views/decisions#record-validation-finds-broken-links), and [Replaced decisions have their own status](/initiatives/software-atelier/views/decisions#record-replaced-decisions-have-their-own-status) | A decision can also be removed |
+| [A finished plan settles only the pages it names](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names), and [The chain of a problem is visible in three places](/initiatives/software-atelier/views/decisions#record-the-chain-of-a-problem-is-visible-in-three-places) | Finished steps are not enough for a finished chain |
 | [Current work comes first](/initiatives/software-atelier/views/decisions#record-current-work-comes-first), [Playbooks define their own phases](/initiatives/software-atelier/views/decisions#record-playbooks-define-their-own-phases), and [Search includes archived iterations](/initiatives/software-atelier/views/decisions#record-search-includes-archived-iterations) | They mention the screen Atelier Impact |
 
 [Delivery cost and outcome measures](page:solution-delivery-cost-and-outcomes) builds on the screen of today. Its idea of connecting a service once still fits: its readings would become results of measures on impact pages. That page has to be adapted afterwards.

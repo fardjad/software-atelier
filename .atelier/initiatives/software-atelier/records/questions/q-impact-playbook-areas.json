@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-playbook-areas",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-playbook-areas",
+    "phase": "discuss",
+    "title": "May the decision about the four areas of the embedded Playbook change?",
+    "prompt": "[The embedded Playbook has four areas](/initiatives/software-atelier/views/decisions#record-the-playbook-has-four-areas) says that its code is split into `chains`, `decisions`, `plans`, and `grilling`. The plan adds the area `impact`, in `src/playbooks/hyperagentic/model/impact/` and the other layers. The area `tests`, for the view of the tests, is there already, and the decision does not name it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "no-number",
+        "label": "The decision names no fixed number",
+        "description": "It says afterwards: the embedded Playbook has an area for each thing that it works with, now `chains`, `decisions`, `grilling`, `impact`, `plans`, and `tests`. What puts them together stays in `playbook/`. Your answer is the approval.",
+        "recommended": true
+      },
+      {
+        "id": "in-plans",
+        "label": "Impact goes into the area `plans`",
+        "description": "The decision stays as it is. But measures do not belong to a plan any more, so the code would be in a place where nobody looks for it, and `plans` is already the largest area."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "no-number"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T14:29:38.246Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "[The embedded Playbook has four areas](/initiatives/software-atelier/views/decisions#record-the-playbook-has-four-areas) says that its code is split into `chains`, `decisions`, `plans`, and `grilling`. The plan adds the area `impact`, in `src/playbooks/hyperagentic/model/impact/` and the other layers. The area `tests`, for the view of the tests, is there already, and the decision does not name it.",
+      "selectedLabels": [
+        "The decision names no fixed number"
+      ]
+    },
+    "createdAt": "2027-01-01T14:28:06.853Z",
+    "updatedAt": "2027-01-01T14:29:38.246Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:29:38.338Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

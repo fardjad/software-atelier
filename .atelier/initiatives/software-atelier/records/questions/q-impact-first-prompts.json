@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-first-prompts",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-first-prompts",
+    "phase": "discuss",
+    "title": "Are these the right goals and prompts for the impact page of this work?",
+    "prompt": "This chain gets the first impact page. An agent runs these prompts after the last step, and whenever you press **Update**:\n\n| Measure | Goal | Prompt |\n| --- | --- | --- |\n| Recorded results without an impact page | At most 0 | Compare the iterations of this workspace with the list on the page `solution-impact-pages`. Count the iterations in the list that have no impact page, or whose page lacks a recorded result. Name them. |\n| Differences after archiving and unarchiving | At most 0 | Copy the workspace to a temporary folder. In the copy, archive a finished chain, and unarchive it. Compare its pages, measures, links, and drift with before, without times of saving, and give the number of differences. Delete the copy. |\n| You see for a problem whether the work helped | Text: you found the result of a problem without asking an agent | No prompt. You enter it, because only you know. |\n\nThe third one is new. It is the reason for this work, and the other two only say that it works correctly.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "yes",
+        "label": "Use these",
+        "description": "You can change goals and prompts on the page at any time.",
+        "recommended": true
+      },
+      {
+        "id": "only-two",
+        "label": "Only the first two",
+        "description": "Then the chain can be archived without your own judgment. An agent can measure everything, but nothing says whether the page is useful to you."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "only-two"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T14:29:10.843Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "This chain gets the first impact page. An agent runs these prompts after the last step, and whenever you press **Update**:\n\n| Measure | Goal | Prompt |\n| --- | --- | --- |\n| Recorded results without an impact page | At most 0 | Compare the iterations of this workspace with the list on the page `solution-impact-pages`. Count the iterations in the list that have no impact page, or whose page lacks a recorded result. Name them. |\n| Differences after archiving and unarchiving | At most 0 | Copy the workspace to a temporary folder. In the copy, archive a finished chain, and unarchive it. Compare its pages, measures, links, and drift with before, without times of saving, and give the number of differences. Delete the copy. |\n| You see for a problem whether the work helped | Text: you found the result of a problem without asking an agent | No prompt. You enter it, because only you know. |\n\nThe third one is new. It is the reason for this work, and the other two only say that it works correctly.",
+      "selectedLabels": [
+        "Only the first two"
+      ]
+    },
+    "createdAt": "2027-01-01T14:28:06.853Z",
+    "updatedAt": "2027-01-01T14:29:10.843Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:29:10.942Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

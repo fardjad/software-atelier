@@ -1,0 +1,70 @@
+{
+  "id": "q-impact-unarchive-plan",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-unarchive-plan",
+    "phase": "discuss",
+    "title": "What comes back when you unarchive the page of a plan?",
+    "prompt": "An initiative has one plan at a time, in one record. Its page shows the steps of whichever plan is there. So it matters what you unarchive:\n\n| You unarchive | There is no other plan | There already is another plan |\n| --- | --- | --- |\n| A chain, such as a problem with its discussion | This question | This question |\n| The page of a plan | This question | This question |\n\n**Example:** you archive \"Plan: sign-in\", and later write \"Plan: impact pages\". Then you unarchive \"Plan: sign-in\". Without a rule, its page would show the steps of \"Plan: impact pages\", because that is the plan that exists.\n\nWhat should happen to the page of a plan?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "copy",
+        "label": "The page with a copy of its plan",
+        "description": "The iteration keeps a copy of the whole plan. Without another plan, it is the current plan again after you unarchive it. If there is another plan, that one is never replaced: the archived plan stays in its iteration, and everything else that you unarchive comes back. Atelier tells you so before you confirm. To bring it back, archive the page of the other plan first."
+      },
+      {
+        "id": "text",
+        "label": "Only the text of the page",
+        "description": "The page comes back, and its panel shows the steps of the current plan, whichever that is. It is less work, but the page can show the wrong steps, and Atelier has to warn about that."
+      },
+      {
+        "id": "link",
+        "label": "The plan stays archived, and the pages link to it",
+        "description": "Pages come back with a link to the plan that carried them out. The plan itself stays in its iteration. If you change the pages, a new plan takes the earlier one into account. You suggested this in the chat."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "link"
+      ],
+      "freeText": "I think when a page comes back, we should link the pages to previously finished plan without bringing back the plan. That way we can take those into consideration when we create a new plan after making changes if we choose to make changes",
+      "answeredAt": "2027-01-01T14:20:00.000Z",
+      "answeredIn": "cli",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+      },
+      "prompt": "An initiative has one plan at a time, in one record. Its page shows the steps of whichever plan is there. So it matters what you unarchive:\n\n| You unarchive | There is no other plan | There already is another plan |\n| --- | --- | --- |\n| A chain, such as a problem with its discussion | This question | This question |\n| The page of a plan | This question | This question |\n\n**Example:** you archive \"Plan: sign-in\", and later write \"Plan: impact pages\". Then you unarchive \"Plan: sign-in\". Without a rule, its page would show the steps of \"Plan: impact pages\", because that is the plan that exists.\n\nWhat should happen to the page of a plan?",
+      "selectedLabels": [
+        "The plan stays archived, and the pages link to it"
+      ]
+    },
+    "createdAt": "2027-01-01T14:12:07.519Z",
+    "updatedAt": "2027-01-01T14:12:07.701Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:22:06.127Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

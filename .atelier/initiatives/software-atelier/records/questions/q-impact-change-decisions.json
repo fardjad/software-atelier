@@ -1,0 +1,66 @@
+{
+  "id": "q-impact-change-decisions",
+  "collection": "questions",
+  "data": {
+    "id": "q-impact-change-decisions",
+    "phase": "discuss",
+    "title": "May these eleven accepted decisions change as listed?",
+    "prompt": "What you decided about impact, the archive, and deleting changes older decisions. Their text can only change with your approval. They change when the workspace is upgraded, and hold until then.\n\n| Decision | What it says afterwards |\n| --- | --- |\n| [Validation finds broken links](/initiatives/software-atelier/views/decisions#record-validation-finds-broken-links) | Deleting still leaves nothing behind, with one exception. If no other page uses a decision of the deleted page, but something else still points to it, such as another decision or a finished step, it is marked as removed. If another page uses it, such as a second discussion, it stays accepted. |\n| [Replaced decisions](/initiatives/software-atelier/views/decisions#record-replaced-decisions-have-their-own-status) | A decision is proposed, accepted, replaced, or removed. A removed one belonged to a page that was deleted, and does not apply. |\n| [A finished plan settles only the pages it names](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names) | Finished steps are not enough any more: the goals also have to be met, or nobody needs an impact page. |\n| [The chain of a problem](/initiatives/software-atelier/views/decisions#record-the-chain-of-a-problem-is-visible-in-three-places) | A chain also has an impact page if it needs one. It is finished when nothing is missing. An unfinished one can be archived with a reason. |\n| [You choose the pages of an iteration](/initiatives/software-atelier/views/decisions#record-you-choose-the-pages-of-an-iteration) | You choose what to archive, also unfinished chains with a reason. Everything that is finished is selected at first. `--keep` stays. |\n| [You can archive a page without a chain](/initiatives/software-atelier/views/decisions#record-you-can-archive-a-page-without-a-chain) | The same, but in the CLI you name the page directly, and `--add` goes. |\n| [Playbooks define what the archive keeps](/initiatives/software-atelier/views/decisions#record-playbooks-define-what-the-archive-keeps) | The Playbook can run code when something is archived (`onArchive`) and unarchived (`onUnarchive`), instead of `onCloseIteration`. |\n| [Commands start with the thing](/initiatives/software-atelier/views/decisions#record-commands-start-with-the-thing) | Its example is `page archive` instead of `iteration close`. |\n| [Current work comes first](/initiatives/software-atelier/views/decisions#record-current-work-comes-first) | The sidebar shows the phases, then Agents and Iterations, without Atelier Impact. |\n| [Playbooks define their own phases](/initiatives/software-atelier/views/decisions#record-playbooks-define-their-own-phases) | Core takes the phases for drift and the archive. Atelier Impact is not mentioned. |\n| [Search includes archived iterations](/initiatives/software-atelier/views/decisions#record-search-includes-archived-iterations) | Search finds archived pages, the build report, and measures with their results. |",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "yes",
+        "label": "Change them as listed",
+        "description": "Your answer is the approval for all eleven.",
+        "recommended": true
+      },
+      {
+        "id": "no",
+        "label": "Do not change them yet",
+        "description": "Say in the answer which one should be different. The plan then waits for that."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "yes"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T14:16:55.394Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+      },
+      "prompt": "What you decided about impact, the archive, and deleting changes older decisions. Their text can only change with your approval. They change when the workspace is upgraded, and hold until then.\n\n| Decision | What it says afterwards |\n| --- | --- |\n| [Validation finds broken links](/initiatives/software-atelier/views/decisions#record-validation-finds-broken-links) | Deleting still leaves nothing behind, with one exception. If no other page uses a decision of the deleted page, but something else still points to it, such as another decision or a finished step, it is marked as removed. If another page uses it, such as a second discussion, it stays accepted. |\n| [Replaced decisions](/initiatives/software-atelier/views/decisions#record-replaced-decisions-have-their-own-status) | A decision is proposed, accepted, replaced, or removed. A removed one belonged to a page that was deleted, and does not apply. |\n| [A finished plan settles only the pages it names](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names) | Finished steps are not enough any more: the goals also have to be met, or nobody needs an impact page. |\n| [The chain of a problem](/initiatives/software-atelier/views/decisions#record-the-chain-of-a-problem-is-visible-in-three-places) | A chain also has an impact page if it needs one. It is finished when nothing is missing. An unfinished one can be archived with a reason. |\n| [You choose the pages of an iteration](/initiatives/software-atelier/views/decisions#record-you-choose-the-pages-of-an-iteration) | You choose what to archive, also unfinished chains with a reason. Everything that is finished is selected at first. `--keep` stays. |\n| [You can archive a page without a chain](/initiatives/software-atelier/views/decisions#record-you-can-archive-a-page-without-a-chain) | The same, but in the CLI you name the page directly, and `--add` goes. |\n| [Playbooks define what the archive keeps](/initiatives/software-atelier/views/decisions#record-playbooks-define-what-the-archive-keeps) | The Playbook can run code when something is archived (`onArchive`) and unarchived (`onUnarchive`), instead of `onCloseIteration`. |\n| [Commands start with the thing](/initiatives/software-atelier/views/decisions#record-commands-start-with-the-thing) | Its example is `page archive` instead of `iteration close`. |\n| [Current work comes first](/initiatives/software-atelier/views/decisions#record-current-work-comes-first) | The sidebar shows the phases, then Agents and Iterations, without Atelier Impact. |\n| [Playbooks define their own phases](/initiatives/software-atelier/views/decisions#record-playbooks-define-their-own-phases) | Core takes the phases for drift and the archive. Atelier Impact is not mentioned. |\n| [Search includes archived iterations](/initiatives/software-atelier/views/decisions#record-search-includes-archived-iterations) | Search finds archived pages, the build report, and measures with their results. |",
+      "selectedLabels": [
+        "Change them as listed"
+      ]
+    },
+    "createdAt": "2027-01-01T14:12:07.519Z",
+    "updatedAt": "2027-01-01T14:16:55.394Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T14:16:55.498Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  }
+}

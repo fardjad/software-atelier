@@ -4,7 +4,7 @@
   "data": {
     "id": "you-can-archive-and-unarchive",
     "title": "You can archive and unarchive",
-    "verdict": "Atelier has Archive and Unarchive instead of closing an iteration. What you archive together is an iteration. Something unfinished needs a reason for each chain, which is saved with what is archived. Unarchive brings a chain, a page, or a whole iteration back as it was, and removes the reason.",
+    "verdict": "Atelier has Archive and Unarchive instead of closing an iteration. What you archive together is an iteration. Something unfinished needs a reason for each chain, which is saved with what is archived. Unarchive brings a chain, a page, or the pages of a whole iteration back, and removes the reason. Their plan stays in the iteration, and the pages link to it, so that a new plan can take it into account.",
     "rationale": "Archiving is no longer final, so nobody has to be sure that a problem never comes back. There is no extra state between finished and archived.",
     "reversalCost": "one-way",
     "status": "accepted",
@@ -19,8 +19,8 @@
     "updatedAt": "2027-01-01T13:57:47.152Z",
     "approval": {
       "kind": "quote",
-      "quote": "I think we should allow unarchiving too as first class. then close can become archive and open can become unarchive. for archiving when impact is not proved we can still store the reason. Unarchiving would remove the reason",
-      "at": "2027-01-01T13:57:47.152Z",
+      "quote": "I think when a page comes back, we should link the pages to previously finished plan without bringing back the plan.",
+      "at": "2027-01-01T14:22:05.650Z",
       "by": {
         "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
         "name": "Fardjad Davari",
@@ -35,7 +35,7 @@
       "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
     }
   },
-  "updatedAt": "2027-01-01T13:57:57.399Z",
+  "updatedAt": "2027-01-01T14:22:05.649Z",
   "createdBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

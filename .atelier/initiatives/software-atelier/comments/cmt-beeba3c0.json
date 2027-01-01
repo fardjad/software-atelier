@@ -1,0 +1,38 @@
+{
+  "id": "cmt-beeba3c0",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myd2r9op",
+    "label": "\"that something still points to is marked as remo…\"",
+    "artifactId": "record:questions:q-impact-change-decisions",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "that something still points to is marked as removed",
+      "prefix": "h one exception: a decision or question",
+      "suffix": ".",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "actor": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  },
+  "body": "I don't know if it's currently possible but what if two separate discussions point to the same decision and we delete one. Then we should not mark it as removed",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "that something still points to is marked as removed"
+  },
+  "createdAt": "2027-01-01T14:15:01.358Z",
+  "signalId": "sig-dec77b7e",
+  "resolutionNote": "Yes, it is possible today: any number of pages can use the same decision. As long as one of them remains, the decision stays accepted, and is neither deleted nor marked as removed. The text here did not say that, so I changed it, and added the case with two discussions to the proposal and as a rule with a test to the model.",
+  "resolvedAt": "2027-01-01T14:15:24.285Z",
+  "handledBy": "claude-code@b8329a93-700f-469e-9f50-03184f081c4f"
+}

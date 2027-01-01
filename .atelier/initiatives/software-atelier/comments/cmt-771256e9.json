@@ -1,0 +1,38 @@
+{
+  "id": "cmt-771256e9",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-myd2vkpl",
+    "label": "\"Then you unarchive \"Plan: sign-in\".\"",
+    "artifactId": "record:questions:q-impact-unarchive-plan",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "Then you unarchive \"Plan: sign-in\".",
+      "prefix": "\" and later write \"Plan: impact pages\".",
+      "suffix": "Its page shows the panel with the steps",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "actor": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+  },
+  "body": "What if we already have a plan and unarchive something?",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "Then you unarchive \"Plan: sign-in\"."
+  },
+  "createdAt": "2027-01-01T14:18:22.272Z",
+  "signalId": "sig-b16b51b0",
+  "resolutionNote": "The plan that you already have is never replaced. If you unarchive a chain, its steps that were not done are added to the current plan on hold, so nothing starts by itself. What happens to the page of an archived plan is this question, and I recommend that it stays in its iteration as long as there is another plan. The question now shows both cases in a table, and the rule for steps is in the proposal and the model, because it was missing.",
+  "resolvedAt": "2027-01-01T14:18:48.411Z",
+  "handledBy": "claude-code@b8329a93-700f-469e-9f50-03184f081c4f"
+}
