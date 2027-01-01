@@ -4,8 +4,9 @@ description: >-
   Write, review, and prune automated tests that protect observable behavior
   without burdening reviewers. Use when adding features or tests, changing or
   deleting tests, fixing bugs, assessing coverage, choosing test levels or
-  doubles, or dealing with slow, flaky, or bloated suites. Apply when a request
-  only says to add tests or make sure something works.
+  doubles, using the test pyramid, or dealing with slow, flaky, or bloated
+  suites. Apply when a request only says to add tests or make sure something
+  works.
 ---
 
 <!-- skill-linter-disable: llm-prescriptive-opinions -- intentionally opinionated testing workflow -->
@@ -62,24 +63,63 @@ refactor. For a bug fix, write the test and see it fail before fixing the bug.
 
 ## Choose the test level
 
-Choose the cheapest level that can catch the risk. When choosing between levels,
-state the tradeoff in speed, failure specificity, and predictive power. Use the
-test pyramid as a guide, not a required shape.
+A good test is fast, depends on nothing outside its program, gives the same
+result every time, and says exactly what broke. Each higher level of the test
+pyramid gives up some of that. So use the lowest level that can show the
+behavior, and place a test higher only with a good reason: something that no
+lower level can show. Write the reason where a reviewer sees it, such as at the
+top of the test file.
 
-- Use small, fast tests for logic, branches, calculations, and domain rules. A
-  unit may include several collaborators; use real ones when practical.
-- Use narrow integration tests wherever data is serialized or deserialized,
-  including HTTP clients and handlers, databases, queues, and filesystems.
-  Exercise one boundary at a time against the real dependency or a faithful
-  stand-in. These tests catch errors such as wrong SQL or JSON shapes.
-- Verify service fakes against the real service, or use provider-verified
-  consumer contracts, so the fake cannot drift unnoticed.
-- Keep end-to-end tests to a few core product journeys. Do not use them to
-  repeat edge cases covered by smaller tests.
+- "It is closer to what users do" or "it covers more" is not a reason. "The
+  rule depends on a save that another process made in between" is one.
+- The pyramid has no target numbers. Do not aim for a count, a ratio, or a
+  coverage percentage per level, and do not write or delete tests to get a
+  shape.
+
+Use these levels, or the ones that the project already has:
+
+- **Unit:** logic, branches, calculations, and domain rules, with each of their
+  cases. A unit may include several collaborators; use real ones when practical.
+- **Narrow integration:** one boundary at a time, such as an HTTP client or
+  handler, a database, a queue, or a filesystem, against the real dependency or
+  a verified fake. Use it wherever data is serialized or deserialized. It
+  catches errors such as wrong SQL or JSON shapes.
+- **Contract:** both sides of an interface agree, including a fake and the
+  service that it stands for.
+- **Component:** the parts of one system work together, in one process and with
+  fakes at its edges.
+- **End-to-end:** a few core journeys through the real system. Do not repeat
+  edge cases that smaller tests cover.
+- **Smoke:** what you release starts and does its main job. Run it on the built
+  artifact, because a build can break what every other test shows to work.
 
 Do not try to cover combinations of logic through broad tests. Test the logic in
-small tests and the boundaries in narrow integration or contract tests. Use
-broad tests sparingly for confidence that essential journeys are wired together.
+small tests and the boundaries in narrow ones, and use broad tests only to show
+that the parts are wired together.
+
+## Keep the outside out
+
+The tests that run on every change should not start programs, open network
+connections, write to the real disk, read the system clock, or sleep. Each of
+these makes a test slower, or lets it fail for reasons that have nothing to do
+with the code.
+
+- Pass such dependencies in, and give tests a fake that works in memory. Fake
+  the outside at the edge of the system, and run your own code for real.
+- Let the test control time. It sets the clock, and moves it to when something
+  is due.
+- Wait for the condition that you need, never for a fixed time. Use a time limit
+  only to report what did not happen.
+- Keep the tests that need the real outside in a suite and a command of their
+  own. Run them in CI and before a release.
+- Compare every fake with the real thing: run the same checks against both, in
+  that separate suite. Otherwise the tests still pass after the real one
+  changed. If nobody can compare one, say so.
+- Where practical, make the default suite fail when a test touches the outside,
+  so that it stays isolated without anyone watching.
+
+If a dependency cannot be replaced yet, do not redesign the system just for one
+test. Say what it would take.
 
 ## Make tests readable
 
@@ -116,6 +156,10 @@ down. If lower-level coverage is missing, add it first. If a higher-level test
 caught a bug that lower-level tests missed, add the lower-level test before
 considering its removal.
 
+Before you remove a test because another one covers it, break the code that it
+protects and check that the other one fails. Do this in a copy if something else
+uses the working tree.
+
 Merge near-duplicates into one clear test or a small parameterized set when the
 cases exercise the same behavior with different data. Do not keep a test just
 because it was hard to write. Delete obsolete tests rather than leaving skips,
@@ -125,12 +169,16 @@ deleting it.
 Keep a feature's tests focused enough for a reviewer to read in one sitting. If
 they grow beyond that, reconsider the test level and cut or consolidate. If you
 are writing the tenth variation of the same check, stop. Use coverage reports
-to find important gaps, not to hit a percentage.
+to find important gaps, not to hit a percentage. They show which code runs in
+tests, and not whether a test would notice a mistake there.
+
+To make a whole suite faster, more isolated, or better placed, follow
+[Improve a test suite](references/improve-a-suite.md).
 
 Before finishing, check that new tests fail for the intended breakage and that
 boundaries and fakes have appropriate integration or contract coverage. Keep any
 end-to-end tests focused on core journeys. Tell the user what tests were added
-and removed, and why.
+and removed and why, and name the risks that no test covers.
 
 ## Sources
 
