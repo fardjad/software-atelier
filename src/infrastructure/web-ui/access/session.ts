@@ -108,7 +108,7 @@ const PLAIN = Symbol.for("atelier.plain-fetch");
  * not have to know about it. No other address gets it.
  */
 function addKeyToFetch(): void {
-  // A version of this code that was here before has added its own. Its key can be out of date.
+  // A version of this code that was here before has added its own. Its key may not work any more.
   const plain: typeof fetch =
     Reflect.get(window.fetch, PLAIN) ?? window.fetch.bind(window);
   const withKey = async (

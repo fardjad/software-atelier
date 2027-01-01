@@ -345,7 +345,7 @@ export function templatesText(
 
 const iterationText = (iteration: Iteration, complete: boolean): string => {
   const { id, number, closedAt, summary, pagesByPhase } = iteration;
-  const head = `${id}  #${number}, closed ${closedAt}  ${oneLine(summary) || "(no summary)"}`;
+  const head = `${id}  #${number}, archived ${closedAt}  ${oneLine(summary) || "(no summary)"}`;
   if (!complete)
     return `${head}  [${Object.keys(pagesByPhase).join(", ") || "no pages"}]`;
   return [

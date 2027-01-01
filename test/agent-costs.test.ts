@@ -29,7 +29,7 @@ const working = ({ last, messages, taskIds }: ModelRequest): Answer => {
     ? finishCall(taskIds, "done", "Written")
     : { tool: "atelier_outline", input: {} };
 };
-/** Fresh, so that earlier results of tools do not count. */
+/** A new one, so that earlier results of tools do not count. */
 const start = async (
   settings: Partial<RoleSettings> = {},
   answer: (request: ModelRequest) => Answer | Promise<Answer> = working,

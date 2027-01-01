@@ -12,7 +12,7 @@ import { ErrorText, messageOf } from "../components/ErrorText.tsx";
 
 const LEGEND = "at-text-muted mb-1 text-[11px] font-semibold";
 
-export interface ArchiveRequest {
+export interface ArchiveChoice {
   /** The main pages of groups, and pages that are in none. */
   readonly pages: readonly string[];
   readonly summary: string;
@@ -105,7 +105,7 @@ export function ArchiveDialog({
   readonly pages?: readonly string[] | undefined;
   readonly mayGiveReason: boolean;
   readonly onCancel: () => void;
-  readonly onConfirm: (request: ArchiveRequest) => Promise<void>;
+  readonly onConfirm: (choice: ArchiveChoice) => Promise<void>;
 }) {
   // What somebody chose, so that something that settles while this is open appears as selected.
   const [chosen, setChosen] = useState<Readonly<Record<string, boolean>>>({});

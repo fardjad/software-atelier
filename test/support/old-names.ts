@@ -40,6 +40,10 @@ export const OLD_NAMES: readonly OldName[] = [
     words: /\bweb apps?\b/g,
     keep: [
       {
+        files: /^test\/agent-(manage|setup)\.test\.ts$/,
+        why: "The `app` of a server that the test calls `web`",
+      },
+      {
         files: /^CHANGELOG\.md$/,
         why: "What it was called in earlier versions",
       },
@@ -49,6 +53,16 @@ export const OLD_NAMES: readonly OldName[] = [
     use: "UI",
     term: "UI",
     words: /\bbrowser apps?\b/g,
+    keep: [
+      {
+        text: /\bopen browser app\b|\bbrowser app the code\b/g,
+        why: "A browser and the server, one after the other",
+      },
+      {
+        files: /^CHANGELOG\.md$/,
+        why: "What it was called in earlier versions",
+      },
+    ],
   },
   {
     use: "page",
@@ -72,6 +86,14 @@ export const OLD_NAMES: readonly OldName[] = [
         files:
           /^src\/(infrastructure\/adapters\/docs\/|model\/workspace\/docs\.ts)/,
         why: "The documentation of the project",
+      },
+      {
+        text: /\bconst document\b|\bobserve document\b/g,
+        why: "The document of a browser",
+      },
+      {
+        files: /^test\/support\/browser\.ts$/,
+        why: "The document of a browser",
       },
       { text: /\bmarkdown documents?\b/g, why: "What a page is made of" },
       { text: /\ba long document\b/g, why: "Any text that an agent reads" },
@@ -133,7 +155,7 @@ export const OLD_NAMES: readonly OldName[] = [
       },
       {
         files:
-          /^src\/infrastructure\/(controller|protocol|web-server\/hub)|^test\/agent-(sessions|chat|manage)\.test\.ts$/,
+          /^src\/infrastructure\/(controller|protocol|web-server\/hub)|^test\/(agent-(sessions|chat|manage)\.test|real\/pi-filter\.real)\.ts$/,
         text: /\bfresh\b/g,
         why: "An instance that starts a task with an empty context",
       },
@@ -149,7 +171,7 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "The layout of a screen",
       },
       {
-        text: /\b(exists|stat|lstat|file|readdir|mkdir|mkdtemp|rm|unlink|rename|copy|cp|realpath|chmod|open|close|handle|read|write|spawn|exec|resolve|symlink|append|access|utimes|fsync|gzip|gunzip|transform|build|scan|readlink|deflate|inflate) sync\b|\buse sync external\b/g,
+        text: /\b(exists|stat|lstat|file|readdir|mkdir|mkdtemp|rm|unlink|rename|copy|cp|realpath|chmod|open|close|handle|read|write|spawn|exec|resolve|symlink|append|access|utimes|fsync|gzip|gunzip|transform|build|scan|readlink|deflate|inflate) sync\b|\buse sync external\b|\bflush sync\b/g,
         why: "Functions of Bun, Node.js, and React",
       },
       {
@@ -174,7 +196,7 @@ export const OLD_NAMES: readonly OldName[] = [
       },
       {
         files:
-          /^src\/infrastructure\/(controller|listener|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|own-addresses|hub|gate|needs|socket-gate|sign-in-routes|key-routes|server-proof|atelier-tools|usage-log|run-history|saved-outputs|command-route|export-route|listen-route)|web-ui\/(access\/session|agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.(test|real)\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents|reach-atelier-from-other-machines|extend-atelier|explanation\/(signing-in|architecture)|permissions-and-keys)\.md$/,
+          /^src\/infrastructure\/(controller|listener|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|own-addresses|hub|gate|needs|socket-gate|sign-in-routes|key-routes|server-proof|atelier-tools|usage-log|run-history|saved-outputs|command-route|export-route|listen-route)|web-ui\/(access\/session|agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.(test|real)\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents|reach-atelier-from-other-machines|extend-atelier|explanation\/(signing-in|architecture)|permissions-and-keys|code-organization)\.md$/,
         why: "A request to a web server or a model",
       },
       {
@@ -194,6 +216,10 @@ export const OLD_NAMES: readonly OldName[] = [
       {
         text: /\b(pull|every) requests?\b|\brejects requests\b|\brequest (json|decision|animation|init|failed|initiative)\b|\bget key request\b/g,
         why: "GitHub, web servers, models, and the verb",
+      },
+      {
+        text: /\brequest tests task\b|\bthe format of a request\b/g,
+        why: "The verb, and a request to a web server",
       },
     ],
   },
@@ -215,6 +241,7 @@ export const OLD_NAMES: readonly OldName[] = [
         text: /\bbatch (merge|delete|bar|action bar)\b/g,
         why: "Several pages that you selected",
       },
+      { text: /\bflush sync\b/g, why: "A function of React" },
       {
         files: /\/(MarkdownViewer\.tsx|search\.ts)$/,
         text: /\bflush\b/g,
@@ -248,8 +275,16 @@ export const OLD_NAMES: readonly OldName[] = [
     use: "iteration",
     term: "Iteration",
     words: /\barchived iterations?\b|\bhistory\b/g,
-    exact: /\barchive (close|list)\b|["'`(]\/archive\b/g,
+    exact: /\barchive (close|list)\b/g,
     keep: [
+      {
+        text: /\barchived iteration choice\b/g,
+        why: "The pages that somebody archives, as a part of an IterationChoice",
+      },
+      {
+        files: /^test\/support\/browser\.ts$/,
+        why: "The history of a browser",
+      },
       {
         text: /\b(window|run|git|browser|chat|full|input) history\b|\bhistory (push|replace|back|state)\b/g,
         why: "The history of a browser, of Git, or of an instance",
@@ -272,7 +307,7 @@ export const OLD_NAMES: readonly OldName[] = [
   {
     use: "measure",
     term: "Measure",
-    words: /\bhypothes[ie]s( measures?)?\b|\bimpact measures?\b|\bmetrics?\b/g,
+    words: /\bhypothes[ie]s( measures?)?\b|\bmetrics?\b/g,
     keep: [
       {
         files: /\/schemas\.ts$/,
@@ -286,6 +321,12 @@ export const OLD_NAMES: readonly OldName[] = [
     term: "Impact page",
     words:
       /\batelier impact\b|\bimpact (reports?|verdicts?)\b|\b(workflow )?telemetry\b|\b(overall|report) verdict\b|\bverdict override\b/g,
+    keep: [
+      {
+        files: /^CHANGELOG\.md$/,
+        why: "What earlier versions had",
+      },
+    ],
   },
   {
     use: "decision",
@@ -351,15 +392,47 @@ export const OLD_NAMES: readonly OldName[] = [
       },
     ],
   },
+  {
+    use: "archive, page archive, or onArchive",
+    term: "Archive",
+    words:
+      /\b(close|closes|closed|closing) (an?|the|this|each|every) iterations?\b|\b(on )?close iteration\b/g,
+    keep: [
+      {
+        files: /^CHANGELOG\.md$/,
+        why: "What earlier versions had",
+      },
+    ],
+  },
+  {
+    use: "results of the measures",
+    words: /\bassessments?\b/g,
+    keep: [
+      {
+        files: /^CHANGELOG\.md$/,
+        why: "What earlier versions had",
+      },
+      {
+        files:
+          /\/(iteration-chains\.tsx|iteration-artifacts\.ts|plans\/index\.ts|playbook\/policies(\.test)?\.ts)$|^test\/architecture\.test\.ts$/,
+        why: "What old iterations still have",
+      },
+    ],
+  },
   { use: "researcher", words: /\bscouts?\b/g },
   {
     use: "the new commands, as `atelier --help` lists them",
     exact:
-      /\b(list-pages|get-page|upsert-page|patch-page|delete-page|scaffold-docs|list-initiatives|new-initiative|use-initiative|update-config|list-iterations|list-playbooks|list-templates|impact-report|save-impact-report|export-static(?!-site))\b|\bagents set-tools\b|\bcontext --for\b|\batelier (ack|renew|release|overview|context|snapshot|record|agents)\b|\batelier result(?! (list|get)\b)|--lease\b|\brecord\b[^`]* --collection\b/g,
+      /\biteration close\b|\bimpact (get|save)\b|\brecord-measures\b|\b(list-pages|get-page|upsert-page|patch-page|delete-page|scaffold-docs|list-initiatives|new-initiative|use-initiative|update-config|list-iterations|list-playbooks|list-templates|impact-report|save-impact-report|export-static(?!-site))\b|\bagents set-tools\b|\bcontext --for\b|\batelier (ack|renew|release|overview|context|snapshot|record|agents)\b|\batelier result(?! (list|get)\b)|--lease\b|\brecord\b[^`]* --collection\b/g,
     keep: [
       {
         files: /^test\/commands\.test\.ts$/,
         why: "The test asks for a command that does not exist",
+      },
+      {
+        files: /^(CHANGELOG\.md|test\/architecture\.test\.ts)$/,
+        text: /\b(iteration close|impact (get|save))\b/g,
+        why: "What earlier versions had",
       },
     ],
   },

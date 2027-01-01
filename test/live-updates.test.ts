@@ -16,8 +16,8 @@ import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 async function startWorkspace() {
   const timers = testTimers();
   const dir = newWorkspace();
-  const doc = savedFile(dir, "../docs/guide.md");
-  await doc.write("# Guide");
+  const guide = savedFile(dir, "../docs/guide.md");
+  await guide.write("# Guide");
   /** Another program has other events, so only the files tell the server what it does. */
   const open = () => {
     const events = new InMemoryEventBus();
@@ -35,7 +35,7 @@ async function startWorkspace() {
   });
   return {
     dir,
-    doc,
+    guide,
     events,
     url: server.url,
     fetch,
@@ -86,14 +86,14 @@ test("the server announces changes written by another process, and reading cause
 });
 
 test("the server announces a change of the documentation", async () => {
-  const { doc, events, settle, stop } = await startWorkspace();
+  const { guide, events, settle, stop } = await startWorkspace();
   try {
     await settle();
     const reasons: string[] = [];
     events.subscribe((ev) => {
       if (ev.type === "workspace-updated") reasons.push(ev.reason);
     });
-    await doc.write("# Another guide");
+    await guide.write("# Another guide");
     await settle();
     expect(reasons).toEqual(["docs"]);
   } finally {

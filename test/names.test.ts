@@ -9,14 +9,18 @@ const READ = /\.(tsx?|md|ya?ml|json|html|css)$/;
 const SKIPPED =
   /^(\.atelier|\.agents)\/|^test\/(names\.test\.ts|support\/old-names)|(^|\/)THIRD_PARTY/;
 
+/** The files at the top, and those in the folders with code, tests, and documentation. */
+const PLACES = ["*", "{src,test,docs,scripts,references}/**/*"];
+
+const files = PLACES.flatMap((p) => [...new Bun.Glob(p).scanSync(ROOT)]).filter(
+  (f) => READ.test(f) && !SKIPPED.test(f),
+);
+
 async function findOldNames(): Promise<Place[]> {
-  const files = new Bun.Glob("{*,{src,test,docs,scripts,references}/**/*}");
   const places = await Promise.all(
-    [...files.scanSync(ROOT)]
-      .filter((f) => READ.test(f) && !SKIPPED.test(f))
-      .map(async (file) => {
-        return oldNamesIn(file, await Bun.file(join(ROOT, file)).text());
-      }),
+    files.map(async (file) =>
+      oldNamesIn(file, await Bun.file(join(ROOT, file)).text()),
+    ),
   );
   return places.flat();
 }
@@ -30,6 +34,10 @@ const problemsOf = (places: readonly Place[]): string[] =>
 
 // If a word means something else in a place, add the place to `keep` in `old-names.ts`.
 test("no old name is used", async () => {
+  // A pattern that finds nothing would let everything through.
+  expect(files).toContain("SKILL.md");
+  expect(files).toContain("src/bin.ts");
+  expect(files).toContain("docs/README.md");
   expect(problemsOf(await findOldNames())).toEqual([]);
 });
 
@@ -88,7 +96,10 @@ describe("the list of old names", () => {
     ["Iterations / History", "iteration"],
     ["atelier archive close", "iteration"],
     ["HypothesisMeasure", "measure"],
-    ["ImpactMeasure", "measure"],
+    ["Atelier Impact", "impact"],
+    ["Assessment", "results"],
+    ["Closing an iteration", "archive"],
+    ["`atelier iteration close`", "the"],
     ["metric", "measure"],
     ["ImpactReport", "impact"],
     ["overallVerdict", "impact"],

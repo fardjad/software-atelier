@@ -2420,8 +2420,8 @@ export function App() {
           pages={archiving.pages}
           mayGiveReason={mayDo("decide")}
           onCancel={() => setArchiving(null)}
-          onConfirm={async (request) => {
-            await archivePages(request);
+          onConfirm={async (choice) => {
+            await archivePages(choice);
             setArchiving(null);
             await load();
           }}

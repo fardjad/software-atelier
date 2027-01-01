@@ -1155,7 +1155,9 @@
         "id": "impact-docs",
         "title": "Write the documentation",
         "description": "Follow the skill `diataxis-documentation`. Tutorial: getting started goes as far as an impact page and the archive. How-to guides: measure impact with prompts of your own, and archive, unarchive, or delete. Reference: commands, permissions, and hooks for Playbooks. Explanation: why impact belongs to a chain, and when a result counts. Add the old commands to `test/support/old-names.ts`, so that the test of names finds them. Also update the changelog, the page on code organization, the README, the skill text for agents, the architecture page, and the page on releasing.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T17:11:43.166Z",
+        "note": "The documentation describes impact pages and the archive. New are two guides, Measure whether your work helped, and Archive, bring back, or delete pages, and a part of the explanation about why impact belongs to a chain and when a result counts. The tutorial goes as far as the archive. The reference, the code organization, the page on releasing, the upgrade guide, the changelog, the index, and the texts for agents are up to date. The README needed no change, because it names no phase and no old screen. I followed both guides with the built program and a headless browser, from signing in to deleting a page; that corrected one sentence about when a result counts, and the word closed in iteration list. I also found that the test of old names read no files at all since its pattern was written, so it always passed. It works again and fails if it finds no files. It had missed a few leftovers, which are corrected. check, typecheck, and 1291 tests pass.",
         "role": "hyperagentic.implementer",
         "dependsOn": [
           "impact-this-workspace"
@@ -1167,7 +1169,57 @@
           "Every command and every button in the new text was tried as written.",
           "No page mentions the old screen or closing an iteration, apart from upgrade texts.",
           "`bun run check` passes, and so do `test/docs.test.ts` and `test/names.test.ts`."
-        ]
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "CHANGELOG.md",
+              "SKILL.md",
+              "docs/README.md",
+              "docs/maintainers/how-to/releasing.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/archive-and-delete.md",
+              "docs/user/how-to/measure-impact.md",
+              "docs/user/how-to/upgrade-a-workspace.md",
+              "docs/user/reference/cli.md",
+              "docs/user/tutorials/getting-started.md",
+              "references/plan-report-contract.md",
+              "src/infrastructure/web-server/cli-text.ts",
+              "src/infrastructure/web-ui/App.tsx",
+              "src/infrastructure/web-ui/access/session.ts",
+              "src/infrastructure/web-ui/workspace/ArchiveDialog.tsx",
+              "test/agent-costs.test.ts",
+              "test/live-updates.test.ts",
+              "test/names.test.ts",
+              "test/support/old-names.ts"
+            ],
+            "fileCount": 20,
+            "artifacts": [],
+            "size": 70500
+          },
+          "checks": [
+            {
+              "check": "Every command and every button in the new text was tried as written.",
+              "result": "not-run"
+            },
+            {
+              "check": "No page mentions the old screen or closing an iteration, apart from upgrade texts.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` passes, and so do `test/docs.test.ts` and `test/names.test.ts`.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.13"
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       },
       {
         "id": "impact-review-docs",
@@ -3335,9 +3387,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T17:05:18.514Z"
+    "updatedAt": "2027-01-01T17:11:43.166Z"
   },
-  "updatedAt": "2027-01-01T17:05:18.711Z",
+  "updatedAt": "2027-01-01T17:11:43.263Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
