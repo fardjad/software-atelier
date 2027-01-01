@@ -11,7 +11,7 @@ import {
 import { goalText, resultText } from "./results.ts";
 import { type Measure, type MeasureResult, measureSchema } from "./schemas.ts";
 
-const MEASURES = "measures";
+export const MEASURES = "measures";
 
 export const MEASURES_COLLECTION: CollectionSpec = {
   id: MEASURES,
@@ -52,6 +52,11 @@ export const measuresOf = (records: CollectionRecordsMap): readonly Measure[] =>
   (records.measures ?? []).flatMap(
     ({ id, data }) => measureSchema.safeParse({ ...data, id }).data ?? [],
   );
+
+export const measureOf = (
+  records: CollectionRecordsMap,
+  id: string,
+): Measure | undefined => measuresOf(records).find((m) => m.id === id);
 
 /** A page builds on its measures, so a goal that changed makes it drifted. */
 export function addMeasureEdges(

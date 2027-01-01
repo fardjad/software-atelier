@@ -35,6 +35,7 @@ export {
   GLOSSARY_COLLECTION,
   SOURCES_COLLECTION,
 } from "./collections.ts";
+export { updateAfterStep } from "./impact-updates.ts";
 export {
   evaluatePageStates,
   groupByProblem,

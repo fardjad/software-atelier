@@ -62,10 +62,10 @@ describe("a tab", () => {
 
   test("shows the initiative in the address, whichever is open", () =>
     withServer(async (useCases) => {
+      await useCases.manageInitiatives.openInitiative("second");
       expect(await shownFor("/")).toBe("second");
       expect(await shownFor("/initiatives/first/pages/x")).toBe("first");
-      await useCases.manageInitiatives.openInitiative("second");
-      expect(await shownFor("/initiatives/first")).toBe("first");
+      await useCases.manageInitiatives.openInitiative("first");
       expect(await shownFor("/initiatives/second")).toBe("second");
     }));
 

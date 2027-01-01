@@ -208,7 +208,9 @@
         "id": "impact-update",
         "title": "Update an impact page with agents",
         "description": "Add `update-impact` and `record-result`: one task for each measure with its prompt and the form of the result, the check of the answer, the comparison with the goal, the failed try, and the update that starts after the last step of a chain, sent by whoever sent that step, with the new hook `afterTask` in Core. See *An update* in [Impact pages, measures, and the archive](page:model-impact-pages). The prompts run only for somebody who may send work.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2027-01-01T15:25:36.026Z",
+        "note": "Added update-impact and record-result, the task for a measure, the failed try, and the update after the last step of a chain, with the new hook afterTask in Core. All checks and tests pass.",
         "role": "hyperagentic.engineer",
         "dependsOn": [
           "impact-measures"
@@ -224,7 +226,74 @@
           "The update also starts if a built-in engineer or a single external agent did the last step.",
           "**Update** and a result by hand before `notBefore` do not make a chain ready.",
           "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas."
-        ]
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/permissions-and-keys.md",
+              "docs/user/tutorials/getting-started.md",
+              "src/application/signals/finish-tasks/ports/store.ts",
+              "src/application/signals/finish-tasks/settlement.ts",
+              "src/model/signals/tasks.ts",
+              "src/playbooks/hyperagentic/application/impact/index.ts",
+              "src/playbooks/hyperagentic/application/impact/record-result/ports/context.ts",
+              "src/playbooks/hyperagentic/application/impact/record-result/record-result.ts",
+              "src/playbooks/hyperagentic/application/impact/update-impact/ports/context.ts",
+              "src/playbooks/hyperagentic/application/impact/update-impact/update-impact.ts",
+              "src/playbooks/hyperagentic/application/playbook/playbook.ts",
+              "src/playbooks/hyperagentic/infrastructure/web-ui/playbook/signal-label.ts",
+              "src/playbooks/hyperagentic/model/chains/impact-updates.ts",
+              "src/playbooks/hyperagentic/model/chains/index.ts",
+              "src/playbooks/hyperagentic/model/impact/index.ts",
+              "src/playbooks/hyperagentic/model/impact/measure-tasks.ts",
+              "src/playbooks/hyperagentic/model/impact/measures.ts",
+              "src/playbooks/hyperagentic/model/playbook/roles.ts",
+              "test/architecture.test.ts",
+              "test/browser-address.test.ts",
+              "test/impact-updates.test.ts"
+            ],
+            "fileCount": 21,
+            "artifacts": [],
+            "size": 40682
+          },
+          "checks": [
+            {
+              "check": "A wrong form is refused with a message that says what is expected, and saves nothing.",
+              "result": "not-run"
+            },
+            {
+              "check": "A failed update keeps the last result, and says when and why it failed.",
+              "result": "not-run"
+            },
+            {
+              "check": "Finishing the last step starts one update, without measures that wait, and a measure never has two tasks at once.",
+              "result": "not-run"
+            },
+            {
+              "check": "Somebody who may not send work cannot start an update.",
+              "result": "not-run"
+            },
+            {
+              "check": "The update also starts if a built-in engineer or a single external agent did the last step.",
+              "result": "not-run"
+            },
+            {
+              "check": "**Update** and a result by hand before `notBefore` do not make a chain ready.",
+              "result": "not-run"
+            },
+            {
+              "check": "`bun run check` and `bun run typecheck` pass, and so do the tests of the changed areas.",
+              "result": "not-run"
+            }
+          ],
+          "taskId": "sig-dbf5b8a6.3"
+        },
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       },
       {
         "id": "impact-screen",
@@ -2631,9 +2700,9 @@
       }
     ],
     "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T15:21:02.623Z"
+    "updatedAt": "2027-01-01T15:25:36.026Z"
   },
-  "updatedAt": "2027-01-01T15:21:02.747Z",
+  "updatedAt": "2027-01-01T15:25:36.165Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",

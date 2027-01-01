@@ -2,6 +2,7 @@ import type { ActorRef, Time } from "../access/index.ts";
 import type {
   CollectionRecord,
   CollectionRecordsMap,
+  Iteration,
   Page,
   PhaseId,
   RecordRef,
@@ -292,6 +293,8 @@ export interface TaskOriginHandler {
         id: string,
         data: Readonly<Record<string, unknown>>,
       ) => Promise<void>;
+      /** The artifacts that operations saved for this task. */
+      readonly saved: readonly string[];
     },
   ) => Promise<void>;
   /**
@@ -359,6 +362,21 @@ export interface TaskOriginHandler {
       readonly isBusy: (originId: string) => boolean;
     },
   ) => Promise<readonly NewTask[]>;
+  /**
+   * The work that follows after an agent finished a task as done, whoever did the other tasks. It
+   * is asked once all results that were reported together are saved. The tasks are from whoever
+   * sent this one. If they may not send work any more, nothing is sent.
+   */
+  readonly afterTask?: (
+    originId: string,
+    ctx: {
+      readonly pages: readonly Page[];
+      readonly records: CollectionRecordsMap;
+      readonly iterations: readonly Iteration[];
+      /** Whether an origin of any kind has an unfinished task. */
+      readonly isBusy: (origin: TaskOrigin) => boolean;
+    },
+  ) => readonly NewTask[];
   /**
    * The last task of a series, once none of its tasks is unfinished. No agent sees that end if
    * several of them shared the work. Core sets the id of its origin to the series.

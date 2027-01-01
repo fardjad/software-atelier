@@ -2,6 +2,8 @@ import type {
   CollectionRecord,
   Comment,
   InboxEntry,
+  Iteration,
+  Page,
   Signal,
 } from "../../../../model/index.ts";
 
@@ -14,6 +16,8 @@ export interface FinishStore {
   listCollectionNames(): Promise<readonly string[]>;
   listRecords(collection: string): Promise<readonly CollectionRecord[]>;
   getRecord(collection: string, id: string): Promise<CollectionRecord | null>;
+  listPages(): Promise<readonly Page[]>;
+  listIterations(): Promise<readonly Iteration[]>;
   getComment(id: string): Promise<Comment | null>;
   saveComment(comment: Comment): Promise<void>;
   listInbox(): Promise<readonly InboxEntry[]>;

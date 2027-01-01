@@ -5,6 +5,7 @@ import {
 } from "../../../../model/index.ts";
 import { CHAIN_RULES, researcherRole } from "../chains/index.ts";
 import { ASK_RESEARCHER } from "../decisions/index.ts";
+import { MEASURE_ACTION } from "../impact/index.ts";
 import { PLAN_ROLES, STEP_SIZE_RULE } from "../plans/index.ts";
 import { UPDATE_TESTS_ACTION } from "../tests/index.ts";
 
@@ -38,6 +39,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
   auto: {
     comment: "editor",
     reconcile: "editor",
+    [MEASURE_ACTION]: "editor",
     "update-page": "editor",
     "apply-decision": "editor",
     "self-dev-edit": "implementer",

@@ -138,7 +138,7 @@ Open **Chains**, the first entry under Discover. Each problem has a chain: its d
 8. **See if it helped.** The row says that the measure has no result yet, because only a result from after the work counts. Find out how many customers paid twice since then, and save it with its evidence:
 
    ```bash
-   atelier hyperagentic record upsert measures --id double-payments --json '{"page": "nobody-pays-twice", "name": "Customers who pay twice", "goal": {"kind": "number", "compare": "at-most", "value": 0, "unit": "a week"}, "results": [{"goal": {"kind": "number", "compare": "at-most", "value": 0, "unit": "a week"}, "value": 0, "at": "2027-01-01", "evidence": "No double payments in the log of the shop"}]}'
+   atelier hyperagentic record-result --json '{"measure": "double-payments", "value": 0, "unit": "a week", "evidence": "No double payments in the log of the shop"}'
    ```
 
 9. **Archive it.** The chain is finished, so its row says **Archive it**. Press it, and close the iteration. The command for this is:

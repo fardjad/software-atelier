@@ -3,12 +3,14 @@ import {
   CHAIN_RULES,
   chainGapTasks,
   planStepBackground,
+  updateAfterStep,
 } from "../../model/chains/index.ts";
 import {
   AWAITED_RECORDS,
   decisionCorrections,
   decisionTasks,
 } from "../../model/decisions/index.ts";
+import { MEASURE_ACTION, measureTasks } from "../../model/impact/index.ts";
 import {
   planReportTasks,
   REVIEW_ORDER_RULE,
@@ -45,6 +47,7 @@ import {
   stopGrilling,
 } from "../grilling/index.ts";
 
+import { recordResult, updateImpact } from "../impact/index.ts";
 import { planStepTasks } from "../plans/index.ts";
 import {
   describeTests,
@@ -368,7 +371,7 @@ Its phases are Discover, Discuss, Model, Plan, and Impact. Its command is \`atel
 - \`sources\`: evidence for the work, such as notes, links, and files
 - \`plan\` (one record, so leave out its id): its steps, constraints, and checks
 - \`report\` (one record, so leave out its id): the build report, which says what came of the plan
-- \`measures\`: what the impact pages want to reach. Each has its \`page\`, a \`name\`, a \`goal\`, and its \`results\`, which Atelier only adds to. Leave \`results\` out if you change something else
+- \`measures\`: what the impact pages want to reach. Each has its \`page\`, a \`name\`, a \`goal\`, and its \`results\`, which Atelier only adds to. Add one with \`record-result\`, and leave \`results\` out if you change something else
 - \`tests\` (one record): all tests of the project, by layer of the test pyramid. Only change it with \`import-tests\` and \`describe-tests\`, and read it with \`show-tests\`
 
 ${TEST_LAYER_RULE}
@@ -418,12 +421,17 @@ export const hyperagenticBundle: PlaybookBundle = {
   archive,
   validators: HYPERAGENTIC_VALIDATORS,
   taskOrigins: [
-    { ...planStepTasks, background: planStepBackground },
+    {
+      ...planStepTasks,
+      background: planStepBackground,
+      afterTask: updateAfterStep,
+    },
     planReportTasks,
     decisionTasks,
     decisionCorrections,
     grillingTasks,
     chainGapTasks,
+    measureTasks,
     testsTasks,
   ],
   checkRecordSave: checkRecord,
@@ -436,6 +444,8 @@ export const hyperagenticBundle: PlaybookBundle = {
     saveGrillingRound,
     continueGrilling,
     stopGrilling,
+    updateImpact,
+    recordResult,
     importTests,
     describeTests,
     showTests,
@@ -449,6 +459,7 @@ export const hyperagenticBundle: PlaybookBundle = {
     "execute-plan",
     "fetch-source",
     "grill",
+    MEASURE_ACTION,
     "report-plan",
     UPDATE_TESTS_ACTION,
   ],

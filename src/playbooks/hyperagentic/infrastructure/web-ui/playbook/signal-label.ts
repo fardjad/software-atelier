@@ -1,4 +1,5 @@
 import type { PlaybookViewsSpec } from "../../../../../client.ts";
+import { MEASURE_ACTION } from "../../../model/impact/index.ts";
 import { UPDATE_TESTS_ACTION } from "../../../model/tests/index.ts";
 
 export const formatSignalLabel: NonNullable<
@@ -17,6 +18,8 @@ export const formatSignalLabel: NonNullable<
       return `Working with your answer${targetLabel}`;
     case "execute-plan":
       return `Executing plan${targetLabel}`;
+    case MEASURE_ACTION:
+      return `Measuring${targetLabel}`;
     case UPDATE_TESTS_ACTION:
       return "Updating the tests";
     case "fix-machinery":

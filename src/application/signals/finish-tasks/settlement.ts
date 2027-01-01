@@ -34,11 +34,16 @@ import type { FinishStore } from "./ports/store.ts";
 const GOES_ON =
   "The work goes on. This comes again when all of it is finished.";
 
+interface Worked {
+  readonly handledBy?: string;
+  readonly saved?: readonly string[];
+}
+
 export class Settlement {
   readonly #store: FinishStore;
   readonly #host: FinishHost;
   readonly #routing: FinishRouting;
-  readonly #senders: Pick<Senders, "withReply" | "caller">;
+  readonly #senders: Pick<Senders, "withReply" | "caller" | "mayRun">;
   /** Set while results are saved, because saving them must not look like a change by the user. */
   #saving = false;
 
@@ -46,7 +51,7 @@ export class Settlement {
     store: FinishStore,
     host: FinishHost,
     routing: FinishRouting,
-    senders: Pick<Senders, "withReply" | "caller">,
+    senders: Pick<Senders, "withReply" | "caller" | "mayRun">,
   ) {
     this.#store = store;
     this.#host = host;
@@ -370,7 +375,10 @@ export class Settlement {
             ...(closes ? { kind: "closed" } : {}),
           };
           results.set(task.id, own);
-          await this.saveToOrigin(task.origin, own, task.agent ?? "");
+          await this.saveToOrigin(task.origin, own, {
+            handledBy: task.agent ?? "",
+            saved: task.changed ?? [],
+          });
         }
       });
       const tasks = signal.tasks.map((task) => {
@@ -380,7 +388,39 @@ export class Settlement {
       signals[signals.indexOf(signal)] = withTasks(signal, tasks);
 
       await this.#report(signal, finished, result, results);
+      for (const task of finished) {
+        if (results.get(task.id)?.kind === "done") {
+          await this.#sendFollowing(signals, signal, task);
+        }
+      }
     });
+  }
+
+  /** Sends the work that a finished task leads to by itself. */
+  async #sendFollowing(
+    signals: Signal[],
+    { initiativeId, signalTarget }: Signal,
+    done: Task,
+  ): Promise<void> {
+    const { origin } = done;
+    const handler = await this.handler(origin);
+    if (!origin || !handler?.afterTask) return;
+    const sending = sendingAfter(done);
+    if ((await this.#senders.mayRun(sending, initiativeId)) === false) return;
+    const open = signals
+      .filter((s) => s.initiativeId === initiativeId)
+      .flatMap((s) => s.tasks)
+      .filter((t) => !isTaskFinal(t));
+    const tasks = handler.afterTask(origin.id, {
+      pages: await this.#store.listPages(),
+      records: await readRecords(this.#store),
+      iterations: await this.#store.listIterations(),
+      isBusy: ({ kind, id }) =>
+        open.some((t) => t.origin?.kind === kind && t.origin.id === id),
+    });
+    if (tasks.length === 0) return;
+    signals.push(newSignal({ signalTarget, tasks }, initiativeId, sending));
+    this.#host.notify("signal-emitted");
   }
 
   /** Tells the user in the inbox what came of tasks. */
@@ -452,8 +492,8 @@ export class Settlement {
   async saveToOrigin(
     origin: TaskOrigin | undefined,
     result: TaskResult,
-    /** Who worked on it, if this is their result. */
-    handledBy?: string,
+    /** Who worked on it and what operations saved for it, if this is their result. */
+    { handledBy, saved = [] }: Worked = {},
   ): Promise<void> {
     if (!origin) return;
     if (origin.kind === "comment") {
@@ -470,6 +510,7 @@ export class Settlement {
     await handler?.saveResult(origin.id, result, {
       records: await readRecords(this.#store),
       upsertRecord: this.#host.upsertRecord,
+      saved,
     });
   }
 }

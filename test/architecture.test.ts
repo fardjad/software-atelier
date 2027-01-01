@@ -370,12 +370,9 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     };
     const violations: string[] = [];
     for (const layer of ["model", "application"]) {
-      // Nothing uses the area Impact from outside yet.
-      expect(
-        [...(await readdir(`${root}/${layer}`)), "impact"]
-          .filter((area, i, all) => all.indexOf(area) === i)
-          .sort(),
-      ).toEqual([...areas].sort());
+      expect((await readdir(`${root}/${layer}`)).sort()).toEqual(
+        [...areas].sort(),
+      );
     }
 
     for (const path of await listTsFilesRecursive(root)) {

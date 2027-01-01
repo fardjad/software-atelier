@@ -1,7 +1,19 @@
 export {
+  hasPrompt,
+  MEASURE_ACTION,
+  MEASURE_ORIGIN,
+  measureArtifact,
+  measureOrigin,
+  measureTask,
+  measureTasks,
+  resultForm,
+} from "./measure-tasks.ts";
+export {
   addMeasureEdges,
   checkMeasure,
+  MEASURES,
   MEASURES_COLLECTION,
+  measureOf,
   measureSearchText,
   measuresOf,
   validateMeasures,
