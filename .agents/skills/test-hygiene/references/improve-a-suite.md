@@ -34,11 +34,12 @@ List separately:
 Broad tests often start the whole system to check one decision.
 
 1. Find where the code makes the decision.
-2. Test it there, with its cases. If it cannot be reached, extract it, or use an
-   interface that exists already and play the other side of it.
-3. Keep one broad test that shows that the parts are wired together. If several
-   broad tests remain for the same wiring, combine them as long as the result
-   stays readable.
+2. Test it there, with its cases. If it cannot be reached, use an interface that
+   exists already and play the other side of it. Extract the decision only if it
+   makes sense on its own.
+3. Keep one broad test that shows that the parts are wired together, and that
+   the decision is called correctly. If several broad tests remain for the same
+   wiring, combine them as long as the result stays readable.
 4. Break the code on purpose, once for each thing that the old test protected.
    Remove the old test only if the remaining ones fail each time.
 

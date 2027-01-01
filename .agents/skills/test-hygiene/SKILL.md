@@ -44,20 +44,31 @@ cannot add useful information, do not write it.
 Confirm each new test fails against the broken behavior, then make it pass and
 refactor. For a bug fix, write the test and see it fail before fixing the bug.
 
+Work in small slices: one test, then the code for it, then the next test. Tests
+that are written in bulk before the code check imagined behavior, and ignore
+what each step teaches you.
+
 - Test observable behavior. A test should survive a refactor that preserves
   behavior and fail when that behavior breaks.
 - Cover the happy path and plausible edge and error cases. Use a representative
   case per equivalence class rather than every input permutation.
+- Check the result through the interface that callers use, not by looking into
+  the storage behind it. Look there only if the stored format is itself a
+  promise, such as a file that other programs read.
 - For a bug fix, test the invariant that should hold, not the incorrect
-  behavior.
+  behavior. Test it where the bug really happens. If it needs several callers or
+  a certain order, a test of one function gives false confidence. If there is no
+  good place for the test, tell the user, because that is a finding about the
+  design.
 - Use concrete, independently derived expected values. Do not compute
   expectations with the same logic as the code under test.
 - Do not test trivial getters, setters, passthroughs, declarations, or the
   language and framework themselves. Test library use when the integration is
   the risk.
 - Do not test private methods directly or add test-only hooks to production
-  code. If important logic is hard to reach, consider extracting a collaborator
-  with a public interface.
+  code. If important logic is hard to reach, extract a collaborator with a
+  public interface, but only if it makes sense on its own. Bugs also hide in how
+  small functions are called, so keep a test of the code that calls it.
 - Use mocks to isolate slow, nondeterministic, or awkward dependencies. Do not
   assert on mock interactions; mocks are not the subject of the test.
 
@@ -114,7 +125,11 @@ with the code.
   own. Run them in CI and before a release.
 - Compare every fake with the real thing: run the same checks against both, in
   that separate suite. Otherwise the tests still pass after the real one
-  changed. If nobody can compare one, say so.
+  changed.
+- If the real one needs an account or costs money, save what it answered,
+  without secrets, and compare the fake with that in the default suite. Give the
+  recording a command, and say when to run it again. If nobody can compare a
+  fake, say so.
 - Where practical, make the default suite fail when a test touches the outside,
   so that it stays isolated without anyone watching.
 
@@ -185,7 +200,9 @@ and removed and why, and name the risks that no test covers.
 - Kent Beck, [Test Desiderata][beck].
 - Ham Vocke, [The Practical Test Pyramid][vocke].
 - J. B. Rainsberger, [Beware the Integrated Tests Scam][r].
+- Matt Pocock, [tdd][pocock] and related skills.
 
 [beck]: https://medium.com/@kentbeck_7670/test-desiderata-94150638a4b3
 [vocke]: https://martinfowler.com/articles/practical-test-pyramid.html
 [r]: https://blog.thecodewhisperer.com/permalink/integrated-tests-are-a-scam
+[pocock]: https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd
