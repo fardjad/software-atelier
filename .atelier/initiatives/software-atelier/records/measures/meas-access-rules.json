@@ -1,0 +1,26 @@
+{
+  "id": "meas-access-rules",
+  "collection": "measures",
+  "data": {
+    "id": "meas-access-rules",
+    "name": "Rules on the model pages with a test",
+    "target": "All",
+    "observed": "All. Each rule was compared with the tests by name",
+    "status": "met"
+  },
+  "updatedAt": "2027-01-01T03:06:14.822Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0",
+    "says": "claude-code"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0",
+    "says": "claude-code"
+  }
+}

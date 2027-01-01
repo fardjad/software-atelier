@@ -1,0 +1,26 @@
+{
+  "id": "meas-access-open",
+  "collection": "measures",
+  "data": {
+    "id": "meas-access-open",
+    "name": "Requests without a key that succeed outside the public list",
+    "target": "None",
+    "observed": "None. `test/gate.test.ts` asks every route and command without a key and with a forged one",
+    "status": "met"
+  },
+  "updatedAt": "2027-01-01T03:06:14.376Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0",
+    "says": "claude-code"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0",
+    "says": "claude-code"
+  }
+}

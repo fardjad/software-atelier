@@ -3,7 +3,7 @@
   "collection": "report",
   "data": {
     "status": "passed",
-    "summary": "The sign-in plan is built: all 22 steps are done and all six checks pass. It was carried out outside Atelier, as you asked, and is not committed yet. Measures: (1) Requests without a key that succeed outside the public list: none. `test/gate.test.ts` asks every route and command without a key and with a forged one. (2) Rules on the model pages with a test: each rule was compared with the tests by name, and each one has a test. (3) Keys or link codes under `.atelier/` after a full sign-in run: none, in `test/keys-and-people.test.ts` and in a copy of this workspace after signing in. (4) Open findings of the two final reviews: none.",
+    "summary": "The sign-in plan is built: all 22 steps are done and all six checks pass. It was carried out outside Atelier, as you asked. Measures: (1) Requests without a key that succeed outside the public list: none. `test/gate.test.ts` asks every route and command without a key and with a forged one. (2) Rules on the model pages with a test: each rule was compared with the tests by name, and each one has a test. (3) Keys or link codes under `.atelier/` after a full sign-in run: none, in `test/keys-and-people.test.ts` and in a copy of this workspace after signing in. (4) Open findings of the two final reviews: none.",
     "builtItems": [
       "Every request needs a key, which one gate checks. Browsers sign in with a link that works once, and the CLI, the listener, and the controller with a code that you type in the browser.",
       "Keys and people: invite somebody, limit or remove them, and make, limit, and end keys. An admin can do anything.",
@@ -61,5 +61,12 @@
     "machineryImprovements": [],
     "updatedAt": "2027-01-01T01:09:39.701Z"
   },
-  "updatedAt": "2027-01-01T01:09:39.701Z"
+  "updatedAt": "2027-01-01T03:06:25.103Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0",
+    "says": "claude-code"
+  }
 }
