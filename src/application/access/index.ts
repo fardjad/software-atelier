@@ -41,12 +41,12 @@ export type {
   RegistryResult,
   RoleFiles,
   RoleHere,
+  ServerProof,
   SigningKey,
   SsoExtensions,
   TokenClaims,
-  WebAppProof,
 } from "./ports.ts";
-export { ProveWebApp } from "./prove-web-app/prove-web-app.ts";
+export { ProveServer } from "./prove-server/prove-server.ts";
 export {
   type KeyActivity,
   ReadActivity,

@@ -1,20 +1,20 @@
 import { dirname, join } from "node:path";
 import { ensureWorkspaceKey } from "../adapters/access/workspace-id.ts";
 import { DISK, type Disk, replaceFile } from "../adapters/persistence/disk.ts";
-import { DEFAULT_WEB_APP_PORT, webAppAddressFile } from "../shared/web-app.ts";
+import { DEFAULT_SERVER_PORT, serverAddressFile } from "../shared/server.ts";
 
 /** Claims the workspace independently of its advertised address, which can survive a crash. */
-export async function registerWebApp(workspaceDir: string, disk: Disk = DISK) {
+export async function registerServer(workspaceDir: string, disk: Disk = DISK) {
   await disk.makeFolder(workspaceDir);
   const workspace = await disk.realPath(workspaceDir);
-  const address = webAppAddressFile(workspace);
+  const address = serverAddressFile(workspace);
   const local = dirname(address);
   await disk.makeFolder(local);
   await ensureWorkspaceKey(workspace, disk);
-  const release = disk.tryLock(join(local, "web-app.lock"));
+  const release = disk.tryLock(join(local, "server.lock"));
   if (!release)
     throw new Error(
-      `A web app already runs for ${workspace}. Stop it before running atelier serve again.`,
+      `An Atelier server already runs for ${workspace}. Stop it before running atelier serve again.`,
     );
 
   let published = false;
@@ -34,10 +34,10 @@ export async function registerWebApp(workspaceDir: string, disk: Disk = DISK) {
   };
 }
 
-export function bindWebApp<T>(
+export function bindServer<T>(
   port: number | undefined,
   bind: (port: number) => T,
-  defaultPort = DEFAULT_WEB_APP_PORT,
+  defaultPort = DEFAULT_SERVER_PORT,
 ): T {
   if (port !== undefined) return bind(port);
   for (let next = defaultPort; ; next++) {

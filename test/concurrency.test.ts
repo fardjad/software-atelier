@@ -4,12 +4,12 @@ import { WorkspaceLock } from "../src/infrastructure/adapters/persistence/worksp
 import { createTestUseCases } from "./support/atelier.ts";
 import { moveTime } from "./support/clock.ts";
 import { runCommand } from "./support/commands.ts";
+import { appOfSam, closeServers } from "./support/server.ts";
 import { asSam } from "./support/signed-in.ts";
 import { turn } from "./support/turns.ts";
-import { appOfSam, closeWebApps } from "./support/web-app.ts";
 import { newWorkspace, repositoryOf, savedFiles } from "./support/workspace.ts";
 
-afterEach(closeWebApps);
+afterEach(closeServers);
 
 /** A lock that is only in memory. */
 function lockOfOne() {

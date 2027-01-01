@@ -1,5 +1,5 @@
 /**
- * A browser for tests. It draws the real page of a web app that runs in this process, and a test
+ * A browser for tests. It draws the real page of a server that runs in this process, and a test
  * uses it as a person does: it reads, clicks, and types. It builds and loads no browser code. What
  * modules remember stays from one page to the next, which a real browser forgets.
  */
@@ -12,7 +12,7 @@ import { HYPERAGENTIC_CLIENT } from "../../src/playbooks/hyperagentic/infrastruc
 import { PLAYBOOK_ID } from "../../src/playbooks/hyperagentic/model/decisions/id.ts";
 import { aMoment, until } from "./turns.ts";
 
-// As the built browser app does.
+// As the built UI does.
 registerPlaybookClient(
   { id: PLAYBOOK_ID, playbookId: PLAYBOOK_ID },
   HYPERAGENTIC_CLIENT,
@@ -44,8 +44,8 @@ const GLOBALS = [
 export type TestBrowser = Awaited<ReturnType<typeof openBrowser>>;
 
 /**
- * Opens an address of a web app, signed in with a key if there is one. Close it before the web
- * app.
+ * Opens an address of a server, signed in with a key if there is one. Close it before the server
+ * .
  */
 export async function openBrowser(web: URL, path = "/", key?: string) {
   const address = new URL(path, web);

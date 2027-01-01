@@ -15,9 +15,9 @@ import {
   PUBLIC_KEY_VARIABLE,
 } from "../src/infrastructure/shared/connection.ts";
 import type { UseCases } from "../test/support/atelier.ts";
-import { webAppWithLogin } from "../test/support/web-app.ts";
+import { serverWithLogin } from "../test/support/server.ts";
 
-type SignedInWebApp = Awaited<ReturnType<typeof webAppWithLogin>>;
+type SignedInServer = Awaited<ReturnType<typeof serverWithLogin>>;
 
 const INITIATIVE = "/api/initiatives/first";
 const ROOT = join(import.meta.dir, "..");
@@ -38,9 +38,9 @@ interface ScenarioResult {
 
 class Agent {
   readonly calls: Call[] = [];
-  readonly #web: SignedInWebApp;
+  readonly #web: SignedInServer;
 
-  constructor(web: SignedInWebApp) {
+  constructor(web: SignedInServer) {
     this.#web = web;
   }
 
@@ -118,7 +118,7 @@ async function seedPages(useCases: UseCases): Promise<void> {
 }
 
 /** Four comments in one request. The last one cannot be done. */
-async function measureComments(web: SignedInWebApp): Promise<ScenarioResult> {
+async function measureComments(web: SignedInServer): Promise<ScenarioResult> {
   await seedPages(web.useCases);
   const { admin } = web.keys;
   const targets = [...PAGES, "login"];
@@ -199,7 +199,7 @@ async function measureComments(web: SignedInWebApp): Promise<ScenarioResult> {
 }
 
 /** One approved decision that changes three pages. */
-async function measureDecision(web: SignedInWebApp): Promise<ScenarioResult> {
+async function measureDecision(web: SignedInServer): Promise<ScenarioResult> {
   const { useCases } = web;
   await seedPages(useCases);
   await useCases.reconcile.markArtifactsReconciled();
@@ -251,7 +251,7 @@ async function measureDecision(web: SignedInWebApp): Promise<ScenarioResult> {
 
 const results: ScenarioResult[] = [];
 for (const measure of [measureComments, measureDecision]) {
-  await using web = await webAppWithLogin();
+  await using web = await serverWithLogin();
   results.push(await measure(web));
 }
 

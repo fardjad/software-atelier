@@ -35,6 +35,22 @@ export const plainWords = (line: string): string =>
 
 export const OLD_NAMES: readonly OldName[] = [
   {
+    use: "server",
+    term: "Server",
+    words: /\bweb apps?\b/g,
+    keep: [
+      {
+        files: /^CHANGELOG\.md$/,
+        why: "What it was called in earlier versions",
+      },
+    ],
+  },
+  {
+    use: "UI",
+    term: "UI",
+    words: /\bbrowser apps?\b/g,
+  },
+  {
     use: "page",
     term: "Page",
     words: /\b(docs?|documents?) (types?|templates?)\b|\bdoc\b|\bdocuments?\b/g,
@@ -113,7 +129,7 @@ export const OLD_NAMES: readonly OldName[] = [
         files:
           /^src\/infrastructure\/(controller|protocol|shared|web-server|web-ui\/agents)\//,
         text: /\boutdated\b/g,
-        why: "A controller that runs older code than the web app",
+        why: "A controller that runs older code than the server",
       },
       {
         files:
@@ -158,7 +174,7 @@ export const OLD_NAMES: readonly OldName[] = [
       },
       {
         files:
-          /^src\/infrastructure\/(controller|listener|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|own-addresses|hub|gate|needs|socket-gate|sign-in-routes|key-routes|web-app-proof|atelier-tools|usage-log|run-history|saved-outputs|command-route|export-route|listen-route)|web-ui\/(access\/session|agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.(test|real)\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents|reach-atelier-from-other-machines|extend-atelier|explanation\/(signing-in|architecture)|permissions-and-keys)\.md$/,
+          /^src\/infrastructure\/(controller|listener|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|own-addresses|hub|gate|needs|socket-gate|sign-in-routes|key-routes|server-proof|atelier-tools|usage-log|run-history|saved-outputs|command-route|export-route|listen-route)|web-ui\/(access\/session|agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.(test|real)\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents|reach-atelier-from-other-machines|extend-atelier|explanation\/(signing-in|architecture)|permissions-and-keys)\.md$/,
         why: "A request to a web server or a model",
       },
       {

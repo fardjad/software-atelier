@@ -1,6 +1,6 @@
 /**
- * Finds the web app of a controller, and the key that it may send there. The file that names the
- * web app is in the project, so the web app first has to prove that it is yours. A stolen key could
+ * Finds the server of a controller, and the key that it may send there. The file that names the
+ * server is in the project, so the server first has to prove that it is yours. A stolen key could
  * otherwise get the token of every role.
  */
 
@@ -11,24 +11,24 @@ import {
 } from "../adapters/secret-store.ts";
 import { PUBLIC_KEY_VARIABLE } from "../shared/connection.ts";
 import { ownPublicKey } from "../shared/find-connection.ts";
-import { findWebApp } from "../shared/find-web-app.ts";
+import { findServer } from "../shared/find-server.ts";
 import type { Machine } from "../shared/machine.ts";
 import { askForKey, keyInfo } from "../shared/program-key.ts";
+import { askServer, isOnThisMachine, proven } from "../shared/server.ts";
 import type { Timers } from "../shared/timers.ts";
-import { askWebApp, isOnThisMachine, proven } from "../shared/web-app.ts";
 
 /** Only counts where there is no password store. */
 export const CONTROLLER_KEY_VARIABLE = "ATELIER_CONTROLLER_KEY";
 
 export interface ControllerConnection {
   readonly url: string;
-  /** Null while the login of the web app is off. */
+  /** Null while the login of the server is off. */
   readonly key: string | null;
 }
 
 export function controllerConnection(options: {
   readonly workspaceDir: string;
-  /** Instead of the web app that the workspace names. */
+  /** Instead of the server that the workspace names. */
   readonly url?: string | undefined;
   readonly store: SecretStore;
   readonly machine?: Machine | undefined;
@@ -59,14 +59,14 @@ export function controllerConnection(options: {
   };
 
   return async () => {
-    const webApp = options.url
-      ? await askWebApp(options.url)
-      : await findWebApp(workspaceDir, options.machine?.disk);
-    if (!webApp) return null;
-    const found = proven(webApp);
+    const server = options.url
+      ? await askServer(options.url)
+      : await findServer(workspaceDir, options.machine?.disk);
+    if (!server) return null;
+    const found = proven(server);
     const { url, identity } = found;
     if (!isOnThisMachine(url)) {
-      throw new Error("The controller runs on the machine of the web app.");
+      throw new Error("The controller runs on the machine of the server.");
     }
     await checkIsYours(url, identity.publicKey, store, options.machine);
 
@@ -107,8 +107,8 @@ async function checkIsYours(
   if (publicKey === expected) return;
   throw new Error(
     expected
-      ? `The web app at ${url} is not yours: it has another signing key. No key was sent.`
-      : `Atelier cannot tell whether the web app at ${url} is yours. Set ${PUBLIC_KEY_VARIABLE} to the public half of its signing key. No key was sent.`,
+      ? `The Atelier server at ${url} is not yours: it has another signing key. No key was sent.`
+      : `Atelier cannot tell whether the Atelier server at ${url} is yours. Set ${PUBLIC_KEY_VARIABLE} to the public half of its signing key. No key was sent.`,
   );
 }
 

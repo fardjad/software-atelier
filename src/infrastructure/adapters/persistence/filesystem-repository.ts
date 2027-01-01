@@ -870,7 +870,7 @@ export class FilesystemRepository implements AtelierRepository {
       this.getExternalAgents(),
       this.listSavedKeys(localName),
     ]);
-    // The web app never opens the password store, so the next controller removes them.
+    // The server never opens the password store, so the next controller removes them.
     if (savedKeys.length > 0) {
       await this.#writeJson(this.#deletedPath(), {
         ...(await this.listKeysOfDeleted()),

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { Decision } from "../src/playbooks/hyperagentic/model/decisions/index.ts";
+import { appOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { appOfSam } from "./support/web-app.ts";
 import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const PROPOSAL = { title: "Expiry", verdict: "15 minutes" };

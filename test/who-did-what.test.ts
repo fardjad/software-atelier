@@ -10,14 +10,14 @@ import type {
   PersonHere,
 } from "../src/infrastructure/protocol/access.ts";
 import { type ActorRef, EVERYTHING } from "../src/model/index.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { aMoment, until } from "./support/turns.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
 import { everyText, savedFile } from "./support/workspace.ts";
 
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
 let ann: IssuedKey;
 beforeEach(async () => {
-  web = await webAppWithLogin();
+  web = await serverWithLogin();
   ann = await web.invite("Ann", { lists: EVERYTHING });
 });
 afterEach(() => web[Symbol.asyncDispose]());
@@ -479,7 +479,7 @@ describe("the list of what was done with a key", () => {
   });
 });
 
-/** Opens the web app in a tab. `heard` is who has it open, each time that the tab was told. */
+/** Opens the UI in a tab. `heard` is who has it open, each time that the tab was told. */
 async function open(key: IssuedKey) {
   const url = new URL("/api/events", web.url);
   url.protocol = "ws:";
@@ -498,7 +498,7 @@ async function open(key: IssuedKey) {
   return { socket, heard, hears };
 }
 
-test("everybody sees who has the web app open, once for all of their tabs", async () => {
+test("everybody sees who has the UI open, once for all of their tabs", async () => {
   const first = await open(web.keys.admin);
   await first.hears(["Sam"]);
   const theirs = await open(ann);

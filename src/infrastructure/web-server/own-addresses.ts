@@ -1,5 +1,5 @@
 /**
- * Where the web app listens, and at which addresses it answers. That is this machine, and with a
+ * Where the server listens, and at which addresses it answers. That is this machine, and with a
  * public address also what a proxy passes on.
  */
 import { isIP } from "node:net";
@@ -34,7 +34,7 @@ export function publicAddressIn(text: string): string {
   return url.origin;
 }
 
-/** Checks `--listen-address`, on which a proxy of another machine reaches the web app. */
+/** Checks `--listen-address`, on which a proxy of another machine reaches the server. */
 export function listenAddressIn(
   text: string,
   publicAddress: string | undefined,
@@ -53,7 +53,7 @@ export function listenAddressIn(
   return address;
 }
 
-/** Every address at which the web app is there. The first one is for links. */
+/** Every address at which the server is there. The first one is for links. */
 export const ownAddresses = (
   port: number,
   publicAddress?: string,
@@ -170,7 +170,7 @@ export function rejectForeignRequest(
 
 /**
  * The request with the address that the browser shows. The connection of a proxy has no
- * encryption, so without this the web app would take itself for one without it as well.
+ * encryption, so without this the server would take itself for one without it as well.
  */
 export function asSentTo(
   request: Request,

@@ -1,5 +1,5 @@
 /**
- * `atelier drift --without-web-app`: lists the drift of a workspace that no web app serves, such as
+ * `atelier drift --without-server`: lists the drift of a workspace that no server serves, such as
  * the copy that somebody makes before an upgrade. It only reads files.
  */
 import { DISK } from "../adapters/persistence/disk.ts";

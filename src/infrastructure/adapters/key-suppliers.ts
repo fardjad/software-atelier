@@ -35,7 +35,7 @@ const TIMEOUT_MS = 30_000;
 export function createKeySuppliers(options: {
   readonly initiativeId: string;
   readonly extensions: () => readonly KeyExtension[];
-  /** Whether somebody allowed exactly this code. Waits while the web app is away. */
+  /** Whether somebody allowed exactly this code. Waits while the server is away. */
   readonly isAllowed: (code: ExtensionAllowedCall) => Promise<boolean>;
   /** Where the extensions are, if not on the disk of this machine. */
   readonly disk?: Disk | undefined;

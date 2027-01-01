@@ -1,0 +1,51 @@
+{
+  "id": "the-web-app-is-called-the-server-and-the-browser",
+  "collection": "decisions",
+  "data": {
+    "id": "the-web-app-is-called-the-server-and-the-browser",
+    "title": "The web app is called the server, and the browser app the UI",
+    "verdict": "We say server for the process that `atelier serve` starts, and UI for what people see in the browser. The code, the commands, and the texts use only these names, and nothing keeps the old ones.",
+    "rationale": "\"Web app\" and \"browser app\" sound like the same thing, so nobody could tell them apart. Server and UI say what each one is.\n\nWhere an MCP server could be meant too, we say Atelier server.\n\nA version from before this does not notice a server from after it, because the file that locks the workspace has another name. So Atelier has to be stopped before the update, and no code checks the old file.\n\nFinished plans, answered questions, older decisions, and closed iterations keep the words that they were written with.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "affectsNoPage": true,
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "old-names-are-removed-at-once"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-01T12:08:29.680Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "you can stop and yes",
+      "at": "2027-01-01T12:08:29.681Z",
+      "by": {
+        "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+      }
+    },
+    "proposedBy": {
+      "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    }
+  },
+  "updatedAt": "2027-01-01T12:08:29.680Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

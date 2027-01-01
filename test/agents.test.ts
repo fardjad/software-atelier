@@ -12,11 +12,11 @@ import {
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "../src/playbooks/index.ts";
 import { runHere } from "./support/program.ts";
+import { closeServers, serverFor } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace, savedFile, savedFiles } from "./support/workspace.ts";
 
-afterEach(closeWebApps);
+afterEach(closeServers);
 
 const PLAYBOOK = HYPERAGENTIC_PLAYBOOK_BUNDLE.manifest.id;
 
@@ -199,7 +199,7 @@ describe("roles of an initiative", () => {
 
   test("are listed by the CLI, with those of an extension", async () => {
     const dir = newWorkspace();
-    await webAppFor(dir, [
+    await serverFor(dir, [
       ...EMBEDDED_PLAYBOOK_BUNDLES,
       extension("translations", { roles: [translator] }),
     ]);

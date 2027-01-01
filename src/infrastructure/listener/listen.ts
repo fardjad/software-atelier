@@ -1,5 +1,5 @@
 /**
- * `atelier listen`: waits for work for an agent of the user, and prints it. It asks the web app of
+ * `atelier listen`: waits for work for an agent of the user, and prints it. It asks the server of
  * the workspace, and waits while there is none, so it reads and writes no workspace files.
  */
 import type { SignalTarget } from "../../model/index.ts";
@@ -10,7 +10,7 @@ import {
 } from "../protocol/listener.ts";
 import {
   captureAtelierCode,
-  compareWebAppCode,
+  compareServerCode,
 } from "../shared/code-version.ts";
 import {
   askWith,
@@ -20,17 +20,17 @@ import {
   NotNowError,
 } from "../shared/connection.ts";
 import type { Program } from "../shared/program.ts";
+import { serverHelp } from "../shared/server.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
-import { webAppHelp } from "../shared/web-app.ts";
 
 const POLL_MS = 400;
-/** A web app that restarts is back before this, and nothing is said about it. */
+/** A server that restarts is back before this, and nothing is said about it. */
 const AWAY_MS = 1000;
 
 const newClaimRequest = () =>
   crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 
-/** The answer, or null if the connection broke or this web app has no answer for a listener. */
+/** The answer, or null if the connection broke or this server has no answer for a listener. */
 async function ask(
   connection: Connection,
   body: object,
@@ -100,32 +100,32 @@ export async function runListener(options: {
 
   for (;;) {
     const connection = await options.findConnection();
-    const { webApp } = connection;
+    const { server } = connection;
     let answer: ListenResponse | null = null;
     let older: string | undefined;
-    if (webApp?.commandSession !== undefined) {
-      const compatibility = compareWebAppCode(
-        webApp.code,
+    if (server?.commandSession !== undefined) {
+      const compatibility = compareServerCode(
+        server.code,
         code,
-        webApp.workspace,
+        server.workspace,
       );
-      if (compatibility.older === "web-app") older = compatibility.message;
+      if (compatibility.older === "server") older = compatibility.message;
       else if (compatibility.older === "caller") {
         throw new Error(
-          "This listener runs older code than the web app. It takes no more signals. Start it again.",
+          "This listener runs older code than the server. It takes no more signals. Start it again.",
         );
       } else if (compatibility.older === "unknown") {
-        older = `The web app (${webApp.code.folder}) and this listener (${code.folder}) run different copies of Atelier ${code.version}. Use the same installation for both.`;
-      } else if (connection.webApp) {
+        older = `The Atelier server (${server.code.folder}) and this listener (${code.folder}) run different copies of Atelier ${code.version}. Use the same installation for both.`;
+      } else if (connection.server) {
         answer = await ask(connection, {
           ...asked,
-          session: webApp.commandSession,
+          session: server.commandSession,
           claimRequest,
           localName,
         });
       }
-    } else if (webApp) {
-      older = `The web app runs an earlier version of Atelier. Restart it with: ${serveCommand(webApp.workspace)}`;
+    } else if (server) {
+      older = `The Atelier server runs an earlier version. Restart it with: ${serveCommand(server.workspace)}`;
     }
 
     if (older) {
@@ -140,10 +140,10 @@ export async function runListener(options: {
       if (awayForMs >= AWAY_MS) {
         waitFor(
           [
-            `Waiting for the web app for ${workspaceDir}.`,
+            `Waiting for the Atelier server for ${workspaceDir}.`,
             ...("help" in connection
               ? connection.help
-              : webAppHelp(workspaceDir)),
+              : serverHelp(workspaceDir)),
           ].join("\n"),
         );
       }
@@ -163,7 +163,7 @@ export async function runListener(options: {
       for (const warning of answer.warnings) warnOnce(warning);
       for (const held of answer.heldBack) {
         warnOnce(
-          `[atelier] Work from initiative "${held}" is held back because its Playbook is not loaded. It continues when the extension that provides it is fixed and the web app restarted.`,
+          `[atelier] Work from initiative "${held}" is held back because its Playbook is not loaded. It continues when the extension that provides it is fixed and the server restarted.`,
         );
       }
       if (answer.kind === "claimed") {

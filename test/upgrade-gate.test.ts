@@ -17,14 +17,10 @@ import type { UseCases } from "./support/atelier.ts";
 import { moveTime } from "./support/clock.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { runHere, startHere } from "./support/program.ts";
+import { closeServers, serverFor, startServerOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { testTimers } from "./support/timers.ts";
 import { until } from "./support/turns.ts";
-import {
-  closeWebApps,
-  startWebAppOfSam,
-  webAppFor,
-} from "./support/web-app.ts";
 import {
   contentOf,
   newWorkspace,
@@ -35,7 +31,7 @@ import {
 
 afterEach(async () => {
   await cleanUpAgents();
-  await closeWebApps();
+  await closeServers();
 });
 
 const PLAYBOOK = EMBEDDED_PLAYBOOK_BUNDLES[0]?.manifest;
@@ -158,7 +154,7 @@ test("a branch that is not upgraded stops programs that run", async () => {
   );
   // Another agent has it, so that the listener waits.
   await useCases.claimTasks.claimNext();
-  const { server, close, fetch } = await startWebAppOfSam({
+  const { server, close, fetch } = await startServerOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -257,11 +253,11 @@ describe("an older workspace", () => {
 
     await setVersions(dir, prompt ?? "");
     expect(await gateOf(dir)).toBeNull();
-    await webAppFor(dir);
+    await serverFor(dir);
     const after = await cli(dir, "page", "get", "spec", "--initiative", a);
     expect(after.stdout).toContain("Text");
 
-    // A listener reads no files, so the web app tells it, as after a switch to another branch.
+    // A listener reads no files, so the server tells it, as after a switch to another branch.
     await ageLocal(dir);
     const listened = await cli(
       dir,
@@ -386,7 +382,7 @@ describe("data in Git and on this machine", () => {
     // Atelier and a listener create these before there is any data.
     await write(join(dir, ".local", "agents", "external.json"), []);
     await writeText(join(dir, ".local", ".gitignore"), "*\n");
-    await webAppFor(dir);
+    await serverFor(dir);
     const { code } = await cli(
       dir,
       "initiative",
@@ -683,7 +679,7 @@ describe("Playbooks", () => {
       "server.js": 'throw new Error("agents is not there any more");',
     });
     // While the versions match, only its work waits.
-    await webAppFor(dir);
+    await serverFor(dir);
     expect((await cli(dir, "outline")).code).toBe(0);
     await ageGit(dir);
     const { code, stderr } = await cli(dir, "outline");

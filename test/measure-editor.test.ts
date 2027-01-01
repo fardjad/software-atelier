@@ -5,8 +5,8 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { PhaseOutline } from "../src/infrastructure/web-ui/components/PhaseOutline.tsx";
 import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
+import { appOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { appOfSam } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 test("the sidebar Impact badge combines recorded results and calculated activity", async () => {

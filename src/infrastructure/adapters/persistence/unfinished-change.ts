@@ -74,7 +74,7 @@ export class UnfinishedChangeError extends Error {
   constructor(workspaceDir: string, cause: unknown) {
     const reason = cause instanceof Error ? cause.message : String(cause);
     super(
-      `A change is saved only in part and needs recovery: ${reason} The whole change is in ${journalPath(workspaceDir)}. Do not delete this file. Fix the cause, for example free disk space or permissions, and then run any atelier command while the web app runs, or restart the web app. Either finishes the change.`,
+      `A change is saved only in part and needs recovery: ${reason} The whole change is in ${journalPath(workspaceDir)}. Do not delete this file. Fix the cause, for example free disk space or permissions, and then run any atelier command while the server runs, or restart the server. Either finishes the change.`,
       { cause },
     );
     this.name = "UnfinishedChangeError";

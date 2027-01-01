@@ -3,13 +3,13 @@ import { expect, test } from "bun:test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { canEncrypt, httpsProxy } from "../support/https-proxy.ts";
-import { webAppWithLogin } from "../support/web-app.ts";
+import { serverWithLogin } from "../support/server.ts";
 
 test.if(canEncrypt)(
   "a browser signs in through a proxy, and an agent there gets its work",
   async () => {
     await using proxy = await httpsProxy();
-    await using web = await webAppWithLogin({
+    await using web = await serverWithLogin({
       publicAddress: proxy.address,
       ...(process.platform === "linux" ? { listenAddress: "127.0.0.2" } : {}),
     });

@@ -3,7 +3,7 @@ import type { Logins } from "../../adapters/access/logins.ts";
 import { checkAddress } from "../../shared/find-connection.ts";
 import type { Program } from "../../shared/program.ts";
 import { keyInfo } from "../../shared/program-key.ts";
-import { askWebApp, proven } from "../../shared/web-app.ts";
+import { askServer, proven } from "../../shared/server.ts";
 import { saveLogin } from "./save-login.ts";
 
 export async function logIn(options: {
@@ -15,12 +15,12 @@ export async function logIn(options: {
 }): Promise<void> {
   const { publicKey, logins, workspaceDir, program } = options;
   const address = checkAddress(options.address);
-  const found = await askWebApp(address);
-  if (!found) throw new Error(`No web app of Atelier answers at ${address}.`);
-  const webApp = proven(found);
-  if (webApp.identity.publicKey !== publicKey) {
+  const found = await askServer(address);
+  if (!found) throw new Error(`No Atelier server answers at ${address}.`);
+  const server = proven(found);
+  if (server.identity.publicKey !== publicKey) {
     throw new Error(
-      `The web app at ${address} does not have this public key, so it is not the one that made your key. Copy both again.`,
+      `The Atelier server at ${address} does not have this public key, so it is not the one that made your key. Copy both again.`,
     );
   }
   await logins.check();
@@ -29,10 +29,10 @@ export async function logIn(options: {
     await program.readSecret("Paste the key (it stays hidden): ")
   ).trim();
   if (!key) throw new Error("There was no key. Nothing was saved.");
-  const info = await keyInfo(webApp, key);
+  const info = await keyInfo(server, key);
   if (!info) {
     throw new Error(
-      "This key does not work for this web app. Nothing was saved.",
+      "This key does not work for this server. Nothing was saved.",
     );
   }
   if (info.kind !== "cli") {
@@ -41,6 +41,6 @@ export async function logIn(options: {
     );
   }
   program.out(
-    `${await saveLogin({ webApp, key, info, logins, workspaceDir })}\n`,
+    `${await saveLogin({ server, key, info, logins, workspaceDir })}\n`,
   );
 }

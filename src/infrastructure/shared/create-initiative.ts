@@ -1,4 +1,4 @@
-/** `init` and `initiative create`, which the web app runs, and `init` also without one. */
+/** `init` and `initiative create`, which the server runs, and `init` also without one. */
 import {
   InitiativeIdError,
   WorkspaceNotEmptyError,

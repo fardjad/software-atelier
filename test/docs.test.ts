@@ -5,7 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { Glob } from "bun";
 import { glossaryPage, type Term } from "./support/glossary-page.ts";
 import { runAsShown } from "./support/program.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { closeServers, serverFor } from "./support/server.ts";
 import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -77,8 +77,8 @@ test("the Playbook with records in the extension guide works", async () => {
   const dir = newWorkspace();
   try {
     await savedFile(dir, "extensions", "any", "server.ts").write(example("ts"));
-    // The guide says that the web app has to run, so it does.
-    await webAppFor(dir);
+    // The guide says that the server has to run, so it does.
+    await serverFor(dir);
     const commands = example("bash").trim().split("\n");
     expect(commands).toHaveLength(3);
     for (const command of commands) {
@@ -98,6 +98,6 @@ test("the Playbook with records in the extension guide works", async () => {
     expect(code).toBe(1);
     expect(err).toContain("An action needs a title and an owner.");
   } finally {
-    await closeWebApps();
+    await closeServers();
   }
 });

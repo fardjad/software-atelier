@@ -110,7 +110,7 @@ export function checkCommandScope(name: string, values: Values): void {
   ) {
     throw new Error(`"${name}" does not take --initiative.`);
   }
-  // Otherwise it could seem to allow them for a web app, which keeps running.
+  // Otherwise it could seem to allow them for a server, which keeps running.
   if (values["allow-extensions"] && !isExport) {
     throw new Error("--allow-extensions works only with `serve --export`.");
   }

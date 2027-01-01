@@ -111,7 +111,7 @@ export async function openProjectKeys(options: {
   };
 }
 
-/** Asks the web app, because only it changes files in the workspace. */
+/** Asks the server, because only it changes files in the workspace. */
 export function savedKeysOf(
   { url, key }: ControllerConnection,
   initiativeId: string,
@@ -127,7 +127,7 @@ export function savedKeysOf(
       const { error } = (await response.json().catch(() => ({}))) as {
         readonly error?: string;
       };
-      throw new Error(error ?? "The web app had a problem.");
+      throw new Error(error ?? "The Atelier server had a problem.");
     }
     return response.json();
   };

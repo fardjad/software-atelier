@@ -1,4 +1,4 @@
-/** Runs a command as the web app does, without a server and without a process. */
+/** Runs a command as the server does, without a connection and without a process. */
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { MermaidDiagramValidator } from "../../src/infrastructure/adapters/validation/mermaid-diagram-validator.ts";
 import { commandResponseSchema } from "../../src/infrastructure/protocol/commands.ts";
@@ -12,8 +12,8 @@ import {
 } from "./allowed-extensions.ts";
 import { createTestUseCases } from "./atelier.ts";
 import { testDisk } from "./memory-disk.ts";
+import type { ListenerWork } from "./server.ts";
 import { signInTo } from "./signed-in.ts";
-import type { ListenerWork } from "./web-app.ts";
 import { repositoryOf } from "./workspace.ts";
 
 const SESSION = "test";
@@ -51,7 +51,7 @@ async function open(dir: string) {
 
 const opened = new Map<string, ReturnType<typeof open>>();
 
-/** What the web app answers to a program on this machine, where Sam is signed in. */
+/** What the server answers to a program on this machine, where Sam is signed in. */
 async function ask(
   dir: string,
   ...[route, body]: [route: "command" | "listen", body: object]

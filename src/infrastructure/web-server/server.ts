@@ -45,8 +45,8 @@ import {
 import { ALLOW_PAGE } from "../protocol/keys.ts";
 import { LISTEN_PATH } from "../protocol/listener.ts";
 import type { SavedKeys } from "../protocol/saved-keys.ts";
+import { SERVER_PATH, type ServerStatus } from "../protocol/server.ts";
 import { SSO_CALLBACK_PATH } from "../protocol/sso.ts";
-import { WEB_APP_PATH, type WebAppStatus } from "../protocol/web-app.ts";
 import { accountPlace } from "../shared/access.ts";
 import {
   type AtelierInputs,
@@ -102,13 +102,13 @@ import {
   rejectForeignRequest,
 } from "./own-addresses.ts";
 import { Presence } from "./presence.ts";
+import { trackServerCode } from "./server-code.ts";
+import { proofFor } from "./server-proof.ts";
+import { bindServer, registerServer } from "./server-registration.ts";
 import { type SignInLinks, signInLinks } from "./sign-in-links.ts";
 import { addSignInRoutes, browserNameOf } from "./sign-in-routes.ts";
 import { type GatedData, gateSockets, type Place } from "./socket-gate.ts";
 import { addSsoRoutes } from "./sso-routes.ts";
-import { trackWebAppCode } from "./web-app-code.ts";
-import { proofFor } from "./web-app-proof.ts";
-import { bindWebApp, registerWebApp } from "./web-app-registration.ts";
 
 const phaseSchema = z.string().min(1);
 
@@ -243,10 +243,10 @@ export type ServerOptions = ServerConfig & AtelierInputs;
 type ServerInput = ServerConfig &
   ({ readonly useCases: UseCases } | AtelierInputs);
 
-/** What only Atelier itself passes, and not a program that hosts the web app. */
+/** What only Atelier itself passes, and not a program that hosts the server. */
 interface OwnInput {
-  /** Finds out whether the code of this web app changed since it started. */
-  readonly trackCode?: typeof trackWebAppCode;
+  /** Finds out whether the code of this server changed since it started. */
+  readonly trackCode?: typeof trackServerCode;
   readonly extensionHost?: ExtensionHost;
   /** Where people and keys are, instead of in your account. */
   readonly login?: LoginPlace;
@@ -275,7 +275,7 @@ function extensionHostFor(
   );
 }
 
-/** What the routes need of a running web app. */
+/** What the routes need of a running server. */
 interface AppParts {
   readonly useCases: UseCases;
   readonly host: ExtensionHost;
@@ -336,7 +336,7 @@ function createCoreApp(
     return c.json({ ok: true });
   });
 
-  // The branch can change while the web app runs, so every request compares the versions.
+  // The branch can change while the server runs, so every request compares the versions.
   app.use("/api/*", async (_c, next) => {
     await useCases.checkVersions.checkVersions();
     await next();
@@ -906,7 +906,7 @@ function createCoreApp(
   return app;
 }
 
-/** The web app for a program that serves it itself, at `address`. */
+/** The server for a program that serves it itself, at `address`. */
 export async function createAtelierAppWithExtensions(
   options: ServerInput & {
     /** Where people open it, such as `http://localhost:8080`. It answers only there. */
@@ -1015,8 +1015,8 @@ function watchWorkspace(
     // Skip the write lock and the temporary halves of atomic saves.
     if (file && /(\.tmp|write\.lock(-\w+)?)$/.test(file)) return;
     const [top, second, third] = (file ?? "").split(/[\\/]/);
-    if (top === ".local" && second?.startsWith("web-app.")) return;
-    // The web app writes the other files there itself, and often.
+    if (top === ".local" && second?.startsWith("server.")) return;
+    // The server writes the other files there itself, and often.
     if (top === ".local" && second === "agents" && third !== "personal.json")
       return;
     if (file && top === "extensions") {
@@ -1130,7 +1130,7 @@ async function moveOldRoleNames(useCases: UseCases): Promise<void> {
   try {
     await useCases.checkVersions.checkVersions();
   } catch {
-    // The web app shows how to upgrade the workspace, and is started again after that.
+    // The server shows how to upgrade the workspace, and is started again after that.
     return;
   }
   for (const { id } of await useCases.manageInitiatives.listInitiatives()) {
@@ -1147,22 +1147,22 @@ export interface RunningServer {
   /** The links that sign you in. */
   readonly signInLinks: SignInLinks;
   readonly close: () => Promise<void>;
-  /** Ends when the web app has closed. If it had to stop by itself, it says why. */
+  /** Ends when the server has closed. If it had to stop by itself, it says why. */
   readonly closed: Promise<Error | null>;
 }
 
 export async function startAtelierServer(
   options: ServerInput,
 ): Promise<RunningServer> {
-  return startWebApp(options);
+  return startServer(options);
 }
 
 /** For `atelier serve`, which loads the extensions before, and for tests. */
-export async function startWebApp(
+export async function startServer(
   options: ServerInput & OwnInput,
 ): Promise<RunningServer> {
   const disk = options.login?.disk ?? DISK;
-  const registration = await registerWebApp(options.workspaceDir, disk);
+  const registration = await registerServer(options.workspaceDir, disk);
   const cleanup: (() => void | Promise<void>)[] = [];
   let closing: Promise<void> | undefined;
   const { promise: closed, resolve: hasClosed } =
@@ -1186,7 +1186,7 @@ export async function startWebApp(
 
   async function start() {
     const core = captureAtelierCode();
-    const { trackCode = trackWebAppCode } = options;
+    const { trackCode = trackServerCode } = options;
     const code = trackCode(registration.workspace, core, {
       disk,
       timers: options.timers,
@@ -1328,7 +1328,7 @@ export async function startWebApp(
           if (rejected) return rejected;
           const url = new URL(request.url);
           const { pathname } = url;
-          if (request.method === "GET" && pathname === WEB_APP_PATH) {
+          if (request.method === "GET" && pathname === SERVER_PATH) {
             return proofFor(
               gate,
               url.searchParams,
@@ -1340,7 +1340,7 @@ export async function startWebApp(
                   code: code.status(),
                   commandSession,
                   ...(proof ? { proof } : {}),
-                } satisfies WebAppStatus,
+                } satisfies ServerStatus,
                 { headers: { "Cache-Control": "no-store" } },
               ),
             );
@@ -1381,7 +1381,7 @@ export async function startWebApp(
         },
         idleTimeout: 120,
       });
-    const { main: server, stop } = bindWebApp(options.port, (port) =>
+    const { main: server, stop } = bindServer(options.port, (port) =>
       listenOnOwn(port, listen, { also: options.listenAddress }),
     );
     cleanup.push(async () => {

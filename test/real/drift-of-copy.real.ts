@@ -1,4 +1,4 @@
-/** `atelier drift --without-web-app`, for the copy that somebody makes before an upgrade. */
+/** `atelier drift --without-server`, for the copy that somebody makes before an upgrade. */
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
@@ -86,7 +86,7 @@ test.if(canBeNobody)(
     };
     const works = async (...args: readonly string[]) =>
       expect(await asNobody(...args)).toEqual({ code: 0, err: "" });
-    await works("drift", "--without-web-app", "--workspace", dir);
+    await works("drift", "--without-server", "--workspace", dir);
     await works(
       ...["serve", "--export", join(base, "site"), "--workspace", dir],
     );

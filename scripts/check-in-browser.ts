@@ -1,5 +1,5 @@
 /**
- * Opens a web app in Chrome without a window, signs in with a link, and visits its main screens.
+ * Opens the UI in Chrome without a window, signs in with a link, and visits its main screens.
  * Only a real browser shows that the built app starts there, and that its styles arrive.
  */
 

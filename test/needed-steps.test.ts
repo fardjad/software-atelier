@@ -3,12 +3,12 @@ import { afterEach, expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 import { runHere } from "./support/program.ts";
+import { appOfSam, closeServers, serverFor } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
 });
 
 const step = (id: string, carriesOut: readonly string[] = [], more = {}) => ({
@@ -140,7 +140,7 @@ test("a new plan keeps the finished steps that it leaves out, and the status of 
 test("the plan cannot be deleted while a page needs its steps", async () => {
   const { useCases, dir, api, save } = await setup();
   await save([done("a", ["slow"])]);
-  await webAppFor(dir);
+  await serverFor(dir);
   const run = () =>
     runHere([
       ...["hyperagentic", "record", "delete", "plan"],

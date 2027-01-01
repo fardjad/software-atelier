@@ -37,7 +37,7 @@ export class LinkError extends Error {
   override readonly name = "LinkError";
   constructor() {
     super(
-      "This link does not work any more. A link works once, and only for a short time. Ask for a new one, or start the web app again to get one.",
+      "This link does not work any more. A link works once, and only for a short time. Ask for a new one, or start the server again to get one.",
     );
   }
 }

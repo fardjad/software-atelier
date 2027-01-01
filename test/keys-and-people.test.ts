@@ -1,4 +1,4 @@
-/** What the page "Keys and people" does, through the web app. */
+/** What the page "Keys and people" does, through the server. */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { IssuedKey } from "../src/application/access/index.ts";
@@ -13,13 +13,13 @@ import {
 } from "../src/infrastructure/protocol/sign-in.ts";
 import { EVERYTHING, READING_AND_COMMENTING } from "../src/model/index.ts";
 import { testDisk } from "./support/memory-disk.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { until } from "./support/turns.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
 import { everyText } from "./support/workspace.ts";
 
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await serverWithLogin({ second: "Second" });
 });
 afterEach(() => web[Symbol.asyncDispose]());
 
@@ -30,7 +30,7 @@ const ask = (who: Token, method: string, path: string, body?: object) =>
 const overview = async (who: Token): Promise<AccessOverview> =>
   (await ask(who, "GET", "")).json();
 
-/** Does it, or fails with what the web app says. */
+/** Does it, or fails with what the server says. */
 async function done<T>(
   who: Token,
   method: string,
@@ -231,7 +231,7 @@ describe("Keys and people", () => {
     for (const key of [admin, cli, controller]) {
       expect(await works(key)).toBe(false);
     }
-    await until("the web app noticed", () => web.signingKeys.new > 0);
+    await until("the server noticed", () => web.signingKeys.new > 0);
     expect(web.signingKeys.new).toBe(1);
   });
 });

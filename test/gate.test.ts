@@ -15,14 +15,14 @@ import { HYPERAGENTIC_PLAYBOOK_BUNDLE } from "../src/playbooks/index.ts";
 import { signInAsYou, testMachine } from "./support/access.ts";
 import { testExtensionHost } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { aMoment, until } from "./support/turns.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
 import { repositoryOf } from "./support/workspace.ts";
 
-type Web = Awaited<ReturnType<typeof webAppWithLogin>>;
+type Web = Awaited<ReturnType<typeof serverWithLogin>>;
 let web: Web;
 beforeAll(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await serverWithLogin({ second: "Second" });
 });
 afterAll(() => web[Symbol.asyncDispose]());
 
@@ -38,7 +38,7 @@ const status = async (
   body?: object,
 ) => (await web.ask(key, method, path, body)).status;
 
-/** Every route of the web app, with the first handler of each. */
+/** Every route of the server, with the first handler of each. */
 async function routesOf() {
   const { routes } = await createAppWithExtensions({
     useCases: web.useCases,
@@ -77,7 +77,7 @@ function connect(path: string, ...messages: readonly object[]) {
 }
 const keyOf = ({ token }: IssuedKey) => ({ type: "key", key: token });
 
-describe("every way into the web app", () => {
+describe("every way into the server", () => {
   test("declares what it needs", async () => {
     const routes = await routesOf();
     const undeclared = [...routes].filter(([, need]) => need === undefined);
@@ -173,7 +173,7 @@ describe("every way into the web app", () => {
       expect(await status(key, "DELETE", "/api/key")).toBe(401);
     }
     expect(await status(null, "GET", "/")).toBe(200);
-    expect(await status(null, "GET", "/api/web-app")).toBe(200);
+    expect(await status(null, "GET", "/api/server")).toBe(200);
   });
 
   test("also of an app without a server", async () => {
@@ -254,7 +254,7 @@ describe("a key", () => {
 
 describe("a command", () => {
   const run = async (key: IssuedKey, ...argv: readonly string[]) => {
-    const info = await (await fetch(new URL("/api/web-app", web.url))).json();
+    const info = await (await fetch(new URL("/api/server", web.url))).json();
     const answer = await web.ask(key, "POST", "/api/command", {
       argv,
       session: info.commandSession,

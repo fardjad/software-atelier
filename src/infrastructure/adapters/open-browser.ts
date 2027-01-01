@@ -1,5 +1,5 @@
 /**
- * Opens a sign-in link in your browser, for a web app that no terminal shows. Whoever started it,
+ * Opens a sign-in link in your browser, for a server that no terminal shows. Whoever started it,
  * such as an agent, must not see the link or choose the program that gets it.
  */
 import { randomBytes } from "node:crypto";
@@ -49,7 +49,7 @@ export async function openLinkInBrowser(
   const file = join(folder, `${randomBytes(12).toString("hex")}.html`);
   const forget = async () => {
     await disk.removeTree(file);
-    // Another web app can have a link in it.
+    // Another server can have a link in it.
     await disk.removeFolder(folder).catch(() => {});
   };
   try {
@@ -63,7 +63,7 @@ export async function openLinkInBrowser(
   return null;
 }
 
-/** What a web app left there that did not stop by itself. */
+/** What a server left there that did not stop by itself. */
 async function deleteOld(folder: string, disk: Disk): Promise<void> {
   for (const name of await disk.list(folder)) {
     const path = join(folder, name);

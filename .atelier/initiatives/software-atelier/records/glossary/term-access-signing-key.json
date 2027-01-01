@@ -5,10 +5,16 @@
     "id": "term-access-signing-key",
     "area": "Access",
     "term": "Signing key",
-    "definition": "The secret with which the web app signs keys, so that it can tell its own from others. Replacing it ends every key.",
+    "definition": "The secret with which the server signs keys, so that it can tell its own from others. Replacing it ends every key.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-31T02:19:49.510Z"
+    "updatedAt": "2027-01-01T12:08:38.913Z"
   },
-  "updatedAt": "2026-12-31T02:19:49.510Z"
+  "updatedAt": "2027-01-01T12:08:38.913Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

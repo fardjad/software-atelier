@@ -1,4 +1,4 @@
-/** What programs without a browser say to the web app about their keys. */
+/** What programs without a browser say to the server about their keys. */
 import { z } from "zod";
 
 /** `GET` says whose key it is, and `DELETE` ends it. */

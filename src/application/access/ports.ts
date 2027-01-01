@@ -34,8 +34,8 @@ export type RegistryResult<T> = readonly [
 export interface KeyRegistry {
   read(): Promise<Registry>;
   /**
-   * Holds a lock for the whole machine from reading until the result is saved, so that two web
-   * apps cannot use one link twice, or bring back a key that ended. If it throws, nothing changes.
+   * Holds a lock for the whole machine from reading until the result is saved, so that two servers
+   *  cannot use one link twice, or bring back a key that ended. If it throws, nothing changes.
    */
   change<T>(
     apply: (
@@ -66,8 +66,8 @@ export interface RoleClaims {
   readonly controllerKeyId: KeyId;
 }
 
-/** What a web app signs to show that it holds the signing key. */
-export interface WebAppProof {
+/** What a server signs to show that it holds the signing key. */
+export interface ServerProof {
   /** The random text of the client that asks. */
   readonly nonce: string;
   readonly address: string;
@@ -81,10 +81,10 @@ export interface SigningKey {
   signToken(claims: TokenClaims): string;
   /** Null unless this key signed it. Whether it has ended is for the registry to say. */
   readToken(token: string): TokenClaims | null;
-  signProof(proof: WebAppProof): string;
+  signProof(proof: ServerProof): string;
 }
 
-/** The signing key that counts now. Another web app can have replaced it. */
+/** The signing key that counts now. Another server can have replaced it. */
 export interface CurrentSigningKey {
   current(registry: Registry): Promise<SigningKey>;
 }
@@ -105,7 +105,7 @@ export interface SsoAnswers {
   refresh(registry: Registry, people: Iterable<ActorId>): Promise<void>;
 }
 
-/** The web app that this runs in. */
+/** The server that this runs in. */
 export interface Here {
   readonly workspace: WorkspaceKey;
   readonly now: () => Date;

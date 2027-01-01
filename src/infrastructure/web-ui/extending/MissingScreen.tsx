@@ -26,8 +26,8 @@ export function MissingScreen({
       <p className="at-text-support">
         Every Playbook brings its own {WHAT[screen]}. This one has to add{" "}
         <code>{screen}</code> to the <code>views</code> in its{" "}
-        <code>client.tsx</code>. If it is there already, the terminal of the web
-        app shows why the code could not be loaded.
+        <code>client.tsx</code>. If it is there already, the terminal of the
+        server shows why the code could not be loaded.
       </p>
       <p className="at-text-muted text-xs">
         Everything else still works, such as the pages in the sidebar.

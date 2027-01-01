@@ -1,4 +1,4 @@
-/** The links that sign in the user of this machine. Only the program that runs the web app gets one. */
+/** The links that sign in the user of this machine. Only the program that runs the server gets one. */
 import type { Access } from "../shared/access.ts";
 
 export interface SignInLinks {

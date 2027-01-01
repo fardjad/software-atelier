@@ -165,7 +165,7 @@ export interface EffectiveSettings {
   readonly origins: Readonly<Record<keyof RoleSettings, SettingOrigin>>;
 }
 
-/** The roles that run for an initiative. The web app renews this while they do. */
+/** The roles that run for an initiative. The server renews this while they do. */
 export interface ActiveAgents {
   readonly roles: readonly {
     readonly id: string;
@@ -174,7 +174,7 @@ export interface ActiveAgents {
   }[];
   /** The ids of the instances that exist. */
   readonly instances: readonly string[];
-  /** The controller that runs them, so that no second one starts while the web app is away. */
+  /** The controller that runs them, so that no second one starts while the server is away. */
   readonly controllerId?: string;
   /** After this, they count as stopped. */
   readonly expiresAt: string;

@@ -1,5 +1,5 @@
 /**
- * How a web app shows that it holds the signing key. A client checks this before it sends its key,
+ * How a server shows that it holds the signing key. A client checks this before it sends its key,
  * because another program can have taken the port, and the address is in a file of the project.
  */
 import { createPublicKey, randomBytes, verify } from "node:crypto";
@@ -12,7 +12,7 @@ export interface ProofFields {
 
 /** The text of a token starts with `eyJ`, so what is signed here never works as one. */
 export const proofText = ({ nonce, address, workspace }: ProofFields): string =>
-  `atelier-web-app-proof:v1:${JSON.stringify([nonce, address, workspace])}`;
+  `atelier-server-proof:v1:${JSON.stringify([nonce, address, workspace])}`;
 
 export const newNonce = (): string => randomBytes(24).toString("base64url");
 

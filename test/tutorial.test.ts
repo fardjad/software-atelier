@@ -3,8 +3,8 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { runAsShown } from "./support/program.ts";
+import { closeServers, serverFor } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 test("the tutorial leads from a problem to an archived chain", async () => {
@@ -18,7 +18,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
   expect(commands).toHaveLength(6);
   const dir = newWorkspace();
   try {
-    await webAppFor(dir);
+    await serverFor(dir);
     const works = async (command: string) => {
       const { out, err, code } = await runAsShown(command, dir);
       expect([command, code, err]).toEqual([command, 0, ""]);
@@ -91,6 +91,6 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       },
     ]);
   } finally {
-    await closeWebApps();
+    await closeServers();
   }
 });

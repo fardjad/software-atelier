@@ -1,4 +1,4 @@
-/** Gives Pi the tools of Atelier. They run in the web app or in the controller. */
+/** Gives Pi the tools of Atelier. They run in the server or in the controller. */
 
 import type {
   ExtensionAPI,

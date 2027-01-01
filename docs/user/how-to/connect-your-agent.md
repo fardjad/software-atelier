@@ -1,6 +1,6 @@
 # Connect your agent
 
-An agent that you run yourself, such as Claude Code or Codex, can take the work that you send in Atelier. You need a running web app and [to be signed in](sign-in.md).
+An agent that you run yourself, such as Claude Code or Codex, can take the work that you send in Atelier. You need a running server and [to be signed in](sign-in.md).
 
 ## Connect it
 

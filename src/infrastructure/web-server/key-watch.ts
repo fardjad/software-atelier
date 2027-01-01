@@ -1,4 +1,4 @@
-/** Notices when keys and permissions change, also through another web app, or only with time. */
+/** Notices when keys and permissions change, also through another server, or only with time. */
 import { SigningKeyChangedError } from "../../application/access/index.ts";
 import type { Access } from "../shared/access.ts";
 import { TIMERS, type Timers } from "../shared/timers.ts";
@@ -12,9 +12,9 @@ export function watchKeys(
   { registry, signingKey }: Access,
   handlers: {
     readonly onChange: () => Promise<void>;
-    /** Here or in another web app, an admin made one that this web app can use. */
+    /** Here or in another server, an admin made one that this server can use. */
     readonly onNewSigningKey: () => void;
-    /** Another web app uses a new signing key that this one cannot have. */
+    /** Another server uses a new signing key that this one cannot have. */
     readonly onLost: (error: SigningKeyChangedError) => void;
   },
   timers: Timers = TIMERS,

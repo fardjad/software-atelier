@@ -1,4 +1,4 @@
-/** What the web app tells the browser and the controller about extensions that may not run yet. */
+/** What the server tells the browser and the controller about extensions that may not run yet. */
 
 /** A `GET` gives an `ExtensionsAnswer`. */
 export const EXTENSIONS_PATH = "/api/extensions";
@@ -21,7 +21,7 @@ export interface WaitingExtension {
 
 export interface ExtensionsAnswer {
   readonly waiting: readonly WaitingExtension[];
-  /** The command that restarts the web app. Set if it still runs code from before a change. */
+  /** The command that restarts the server. Set if it still runs code from before a change. */
   readonly restart?: string;
 }
 

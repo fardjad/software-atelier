@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { runHere } from "./support/program.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
+import { closeServers, serverFor } from "./support/server.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
-afterEach(closeWebApps);
+afterEach(closeServers);
 
 /** The output and the exit code of a command, with its result as JSON. */
 async function run(dir: string, ...args: readonly string[]) {
-  await webAppFor(dir);
+  await serverFor(dir);
   return runHere([...args, "--format", "json", "--workspace", dir]);
 }
 

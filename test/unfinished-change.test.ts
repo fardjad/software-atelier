@@ -12,9 +12,9 @@ import {
   type StopAt,
   savePages,
 } from "./support/interrupted-change.ts";
+import { startServerOfSam } from "./support/server.ts";
 import { asSam } from "./support/signed-in.ts";
 import { aMoment } from "./support/turns.ts";
-import { startWebAppOfSam } from "./support/web-app.ts";
 import {
   diskOf,
   newWorkspace,
@@ -304,10 +304,10 @@ describe("a program that crashes", () => {
     expect(await contentOf(dir)).toEqual(before);
   });
 
-  test("is repaired by a web app that keeps running", async () => {
+  test("is repaired by a server that keeps running", async () => {
     const dir = await workspace();
     const { useCases, events } = open(dir);
-    const web = await startWebAppOfSam({
+    const web = await startServerOfSam({
       useCases,
       events,
       workspaceDir: dir,

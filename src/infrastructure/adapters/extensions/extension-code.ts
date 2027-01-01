@@ -149,7 +149,7 @@ interface ReadFile {
   readonly imports: readonly string[];
 }
 
-/** By path. A package can have thousands of files, and the web app asks often. */
+/** By path. A package can have thousands of files, and the server asks often. */
 const caches = new WeakMap<
   Disk,
   Map<string, ReadFile & { readonly version: string | null }>

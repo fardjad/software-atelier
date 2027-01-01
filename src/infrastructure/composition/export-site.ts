@@ -1,6 +1,6 @@
 /**
  * `atelier serve --export`: writes the website of an initiative and stops, for CI, where nobody
- * can sign in. It only reads the workspace, so it also works next to a web app that runs.
+ * can sign in. It only reads the workspace, so it also works next to a server that runs.
  */
 import { DISK } from "../adapters/persistence/disk.ts";
 import type { UseCases } from "../shared/atelier.ts";

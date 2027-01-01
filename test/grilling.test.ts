@@ -23,9 +23,9 @@ import {
 import type { PlanStep } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 import { PLAYBOOK_ID } from "../src/playbooks/hyperagentic/model/playbook/index.ts";
 import type { UseCases } from "./support/atelier.ts";
+import { appOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { signInBrowser } from "./support/signed-in-browser.ts";
-import { appOfSam } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 beforeAll(signInBrowser);

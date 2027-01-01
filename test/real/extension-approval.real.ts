@@ -394,7 +394,7 @@ describe("browser code", () => {
   });
 });
 
-test("a program that hosts the web app gets only what the account allows", async () => {
+test("a program that hosts the server gets only what the account allows", async () => {
   const root = await mkdtemp(join(tmpdir(), "atelier-host-"));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   await Bun.write(

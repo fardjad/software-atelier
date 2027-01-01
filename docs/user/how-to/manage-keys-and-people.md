@@ -58,7 +58,7 @@ Pages, decisions, questions, plan steps, grillings, measures, and iterations say
 
 To see everything that was done with one key, open **What was done with it** below the key. The list has changes to content, sent and finished work, and changes to people, keys, extensions, trust, and saved model keys. It stays after the key ended. An admin can open it for every key, and everybody else only for their own.
 
-- The list is on the machine that runs the web app, so a clone of the repository does not have it.
+- The list is on the machine that runs the server, so a clone of the repository does not have it.
 - What was saved before the login has no name.
 - What a built-in agent did is listed at the key of its controller, with the name of its role in front.
 

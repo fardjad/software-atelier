@@ -1,5 +1,5 @@
 /**
- * What the page "Keys and people", and the settings of roles, say to the web app. An unknown field
+ * What the page "Keys and people", and the settings of roles, say to the server. An unknown field
  * is refused, because whoever misspells a limit would believe that it is there.
  */
 import { z } from "zod";
@@ -114,7 +114,7 @@ export const confirmSchema = z.strictObject({
 export interface NewKey {
   readonly token: string;
   readonly publicKey: string;
-  /** The address of the web app, for the CLI. */
+  /** The address of the server, for the CLI. */
   readonly address: string;
 }
 export interface NewLink {
@@ -149,7 +149,7 @@ export interface KeyActivityView {
   readonly count: number;
 }
 
-/** Somebody who has the web app open now. */
+/** Somebody who has the UI open now. */
 export interface PersonHere {
   readonly id: string;
   readonly name: string;

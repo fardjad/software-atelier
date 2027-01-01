@@ -44,7 +44,7 @@ export interface ClientSnapshot extends InitiativeSnapshot {
   readonly selfDev: boolean;
   /** The folder of the workspace on this machine. */
   readonly workspaceDir?: string;
-  /** Where other machines reach the web app, if they do. */
+  /** Where other machines reach the server, if they do. */
   readonly publicAddress?: string;
 }
 
@@ -127,7 +127,7 @@ function problemIn(detail: string): Error | null {
   }
 }
 
-/** Why the web app refuses this person, in its own words. */
+/** Why the server refuses this person, in its own words. */
 function refusalIn(detail: string): string | null {
   try {
     const { error } = JSON.parse(detail) as { readonly error?: unknown };

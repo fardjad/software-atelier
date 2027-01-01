@@ -15,7 +15,7 @@ import type { RegistryChange, RegistryResult, SigningKey } from "./ports.ts";
 export interface IssuedKey {
   readonly key: AccessKey;
   readonly token: string;
-  /** With it, a program can check a web app before it sends the key. */
+  /** With it, a program can check a server before it sends the key. */
   readonly publicKey: string;
 }
 

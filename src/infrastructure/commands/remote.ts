@@ -1,4 +1,4 @@
-/** Sends a command to the web app of its workspace, and prints what that answers. */
+/** Sends a command to the server of its workspace, and prints what that answers. */
 
 import { resolve } from "node:path";
 import type { Disk } from "../adapters/persistence/disk.ts";
@@ -10,26 +10,26 @@ import {
 } from "../protocol/commands.ts";
 import {
   captureAtelierCode,
-  compareWebAppCode,
+  compareServerCode,
 } from "../shared/code-version.ts";
 import type { OptionPlace } from "../shared/command-arguments.ts";
 import { askWith, type Connection, isRefusal } from "../shared/connection.ts";
 import type { Program } from "../shared/program.ts";
+import type { Server } from "../shared/server.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
-import type { WebApp } from "../shared/web-app.ts";
 
-/** The session of a web app that this command can use. Otherwise it says why it cannot. */
-export function usableSession(webApp: WebApp): string {
-  const session = webApp.commandSession;
+/** The session of a server that this command can use. Otherwise it says why it cannot. */
+export function usableSession(server: Server): string {
+  const session = server.commandSession;
   if (session === undefined) {
     throw new Error(
-      `The web app for this workspace runs an earlier version of Atelier. Nothing was changed. Restart it with: ${serveCommand(webApp.workspace)}`,
+      `The Atelier server for this workspace runs an earlier version. Nothing was changed. Restart it with: ${serveCommand(server.workspace)}`,
     );
   }
-  const compatibility = compareWebAppCode(
-    webApp.code,
+  const compatibility = compareServerCode(
+    server.code,
     captureAtelierCode(),
-    webApp.workspace,
+    server.workspace,
   );
   if (compatibility.older) {
     throw new Error(`Nothing was changed. ${compatibility.message}`);
@@ -45,7 +45,7 @@ export async function runRemoteCommand(
   program: Program,
   disk: Disk,
 ): Promise<void> {
-  const session = usableSession(connection.webApp);
+  const session = usableSession(connection.server);
   const tasks = program.env[TASK_VARIABLE]?.split(",").filter(Boolean);
   const body = {
     session,
@@ -61,7 +61,7 @@ export async function runRemoteCommand(
   } catch (err) {
     if (isRefusal(err)) throw err;
     throw new Error(
-      "The connection to the web app broke during the command. Atelier does not know whether it saved the change. Read the affected pages, records, or signals before you try again.",
+      "The connection to the Atelier server broke during the command. Atelier does not know whether it saved the change. Read the affected pages, records, or signals before you try again.",
     );
   }
   if (result.stdout) program.out(result.stdout);
@@ -71,7 +71,7 @@ export async function runRemoteCommand(
 }
 
 /**
- * Puts the content of a file that `--json` names in its place. The web app reads no path that
+ * Puts the content of a file that `--json` names in its place. The server reads no path that
  * it gets, and a relative one means the folder of the command.
  */
 async function withFileContent(

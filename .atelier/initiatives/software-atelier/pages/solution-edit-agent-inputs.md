@@ -31,7 +31,12 @@ title: How to edit what agents read
 summary: You edit AGENTS.md in Atelier first. Skills, MCP servers, and
   extensions get a directory of Atelier. You import what agents should use, and
   Atelier reports when a copy differs from its origin.
-updatedAt: 2026-12-31T17:21:20.653Z
+updatedAt: 2027-01-01T12:08:41.487Z
+updatedBy:
+  actorId: b8329a93-700f-469e-9f50-03184f081c4f
+  name: Fardjad Davari
+  kind: cli
+  keyId: 71625824-6e67-4727-8c80-36fc1c7dc8d0
 ---
 
 Discusses [Make it easy to edit AGENTS.md in Agents section](page:make-it-easy-to-edit-agents-md-in-agents-section).
@@ -181,7 +186,7 @@ After a change, instances reload, and after a change to an extension that is on,
 
 ### Who may change the directory
 
-[Editing what agents read waits for the login](/initiatives/software-atelier/views/decisions#record-editing-what-agents-read-waits-for-the-login). Until it works, the web app shows `AGENTS.md` and you can comment on it, but it cannot save, add, or remove it. Once the login works, editing `AGENTS.md` comes first, and only signed-in people who may decide can change it. Changing MCP servers, removing skills and extensions, importing, and adopting come after, because they also save programs through the web app. The changes now stay in one project, but these programs still run with your rights.
+[Editing what agents read waits for the login](/initiatives/software-atelier/views/decisions#record-editing-what-agents-read-waits-for-the-login). Until it works, the UI shows `AGENTS.md` and you can comment on it, but it cannot save, add, or remove it. Once the login works, editing `AGENTS.md` comes first, and only signed-in people who may decide can change it. Changing MCP servers, removing skills and extensions, importing, and adopting come after, because they also save programs through the server. The changes now stay in one project, but these programs still run with your rights.
 
 [Admin is the one role above everybody else](/initiatives/software-atelier/views/decisions#record-admin-is-the-one-role-above-everybody-else). Changing MCP servers, removing skills and extensions, importing, and adopting are not among the rights that stay with admins. They are one permission, which is [part of the set "Decide and send work"](/initiatives/software-atelier/views/decisions#record-skills-mcp-servers-and-pi-extensions-follow-one-rule), so agents have it too, through your CLI key or their role. The rights that stay with admins in the browser are: inviting people and selecting permissions, allowing an extension of Atelier, a wider list of a role, trusting the project, entering provider and MCP keys, typing in the console of an agent, and changing the other settings of a role, such as its model, cost limit, and shell. Only the browser key of a person can have them; no CLI, agent, or controller gets them. A CLI never accepts a decision or answers in your name. The directory belongs to no initiative, so this permission also counts for a person, key, or role that is limited to some of them, as every built-in role is. What they add then reaches the agents of all initiatives. The same counts for whoever may change `AGENTS.md`, which belongs to no initiative either. Instances also reload after it is saved in Atelier.
 
@@ -204,7 +209,7 @@ An agent that can write in the project, with a shell or from a sandbox that allo
 
 ## AGENTS.md
 
-[Atelier edits AGENTS.md as the file itself](/initiatives/software-atelier/views/decisions#record-atelier-edits-agents-md-as-the-file-itself). It waits for the login: until then, Atelier shows the file and you can comment on it, but the web app cannot save, add, or remove it. Once the login works, editing `AGENTS.md` comes first, and only signed-in people who may decide can change it. A program with a shell and without a sandbox can still write the file directly, and so can a built-in agent with its file tools, also without a shell, and Atelier then shows the change.
+[Atelier edits AGENTS.md as the file itself](/initiatives/software-atelier/views/decisions#record-atelier-edits-agents-md-as-the-file-itself). It waits for the login: until then, Atelier shows the file and you can comment on it, but the UI cannot save, add, or remove it. Once the login works, editing `AGENTS.md` comes first, and only signed-in people who may decide can change it. A program with a shell and without a sandbox can still write the file directly, and so can a built-in agent with its file tools, also without a shell, and Atelier then shows the change.
 
 [[hyperagentic:question:q-agents-md-in-atelier]]
 
@@ -225,7 +230,7 @@ Yes. Before somebody can build it, a page has to say:
 - how a comment points at a project file, in which initiative it shows up, and what happens when the file changes under an open comment, an unsaved edit, or a task
 - what the file with the origins contains, and what of it is only true on one machine
 - how an extension that needs npm packages gets them, and what happens to one that loads files from outside its own folder
-- whether the web app or the controller compares and copies the files, and what works without a controller
+- whether the server or the controller compares and copies the files, and what works without a controller
 - how a server that waits for its key shows this
 - how the instances of all initiatives learn that they should reload
 - How a question of an agent says that its answer also needs the permission to change the directory.

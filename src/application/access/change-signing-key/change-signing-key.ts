@@ -42,7 +42,7 @@ export class ChangeSigningKey implements CurrentSigningKey {
   }
 
   /**
-   * Finds the signing key when the web app starts, and makes the first one. If it finds another one
+   * Finds the signing key when the server starts, and makes the first one. If it finds another one
    * than the registry names, it changes nothing, unless `accept` says that all keys may end.
    */
   async open({ accept = false } = {}): Promise<void> {
@@ -54,7 +54,7 @@ export class ChangeSigningKey implements CurrentSigningKey {
       signingKey.publicKey === found.key.publicKey;
     await this.#save(async (registry) => {
       const known = registry.signingKey;
-      // Another web app can have made one in the meantime.
+      // Another server can have made one in the meantime.
       if (known && !isKnown(registry)) found = await this.#store.read();
       const { source, key } = found;
       if (key && isKnown(registry)) {
@@ -85,7 +85,7 @@ export class ChangeSigningKey implements CurrentSigningKey {
       requireAdmin(registry, by, this.#here);
       if (registry.signingKey?.from === "variable") {
         throw new Error(
-          "The signing key comes from a variable. Change the variable, in the same way for all your projects, and start the web app with the flag for a new signing key.",
+          "The signing key comes from a variable. Change the variable, in the same way for all your projects, and start the server with the flag for a new signing key.",
         );
       }
       return this.#store.create();
@@ -98,7 +98,7 @@ export class ChangeSigningKey implements CurrentSigningKey {
     const { key } = await this.#store.read();
     if (!key || key.publicKey !== wanted) {
       throw new SigningKeyChangedError(
-        "Another web app uses a new signing key, and this one does not have it. Start this web app again with the new one.",
+        "Another server uses a new signing key, and this one does not have it. Start this server again with the new one.",
       );
     }
     this.#loaded = key;

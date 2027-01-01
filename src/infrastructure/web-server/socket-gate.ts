@@ -136,7 +136,7 @@ export function gateSockets<Data extends object>(options: {
       ws.close(NOT_THERE, "There is nothing here.");
     } else {
       console.error("[atelier] a connection failed:", error);
-      ws.close(1011, "The web app had a problem");
+      ws.close(1011, "The Atelier server had a problem");
     }
   };
 

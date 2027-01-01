@@ -1,4 +1,4 @@
-/** `atelier export` gets the website from the web app, and writes it where `--out` says. */
+/** `atelier export` gets the website from the server, and writes it where `--out` says. */
 import { afterEach, describe, expect, test } from "bun:test";
 import { dirname, join } from "node:path";
 import { trialMachine } from "../scripts/trial-machine.ts";
@@ -6,11 +6,11 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { MACHINE } from "./support/allowed-extensions.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { runHere } from "./support/program.ts";
+import { closeServers, serverFor, serverWithLogin } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { closeWebApps, webAppFor, webAppWithLogin } from "./support/web-app.ts";
 import { contentOf, newWorkspace, savedFile } from "./support/workspace.ts";
 
-afterEach(closeWebApps);
+afterEach(closeServers);
 
 /** The workspace is the only thing in its folder. */
 async function workspace() {
@@ -38,10 +38,10 @@ const expectSite = async (dir: string) => {
   expect(await testDisk.read(join(dir, "index.html"))).toContain("Login");
 };
 
-test("writes to a folder of the command, which the web app never gets", async () => {
+test("writes to a folder of the command, which the server never gets", async () => {
   const { base, dir } = await workspace();
-  await webAppFor(dir);
-  // Relative to where the command runs, and not to where the web app does.
+  await serverFor(dir);
+  // Relative to where the command runs, and not to where the server does.
   const done = await exporting(dir, "site", base);
   expect([done.code, done.err]).toEqual([0, ""]);
   expect(done.out).toBe(`Exported to ${join(base, "site")}.\n`);
@@ -68,11 +68,11 @@ test("writes to a folder of the command, which the web app never gets", async ()
   );
 });
 
-test("no request makes the web app write to a folder that it names", async () => {
+test("no request makes the server write to a folder that it names", async () => {
   const { base, dir } = await workspace();
-  const web = await webAppFor(dir);
+  const web = await serverFor(dir);
   const { commandSession } = (await (
-    await web.fetch("/api/web-app")
+    await web.fetch("/api/server")
   ).json()) as { commandSession: string };
   const elsewhere = join(base, "elsewhere");
   const response = await web.fetch("/api/export", {
@@ -88,7 +88,7 @@ test("no request makes the web app write to a folder that it names", async () =>
   expect(await testDisk.list(base)).toEqual([".atelier"]);
 });
 
-test("needs the web app, and writes nothing without it", async () => {
+test("needs the server, and writes nothing without it", async () => {
   const { base, dir } = await workspace();
   const refused = await exporting(dir, join(base, "site"), base);
   expect(refused.code).toBe(1);
@@ -108,7 +108,7 @@ const onMachine = (folder: string, args: readonly string[], cwd: string) =>
   });
 
 describe("`serve --export`", () => {
-  test("needs neither a web app nor a key, and leaves the workspace as it is", async () => {
+  test("needs neither a server nor a key, and leaves the workspace as it is", async () => {
     const { base, dir } = await workspace();
     const before = await contentOf(dir);
     const done = await onMachine(
@@ -167,7 +167,7 @@ describe("`serve --export`", () => {
   });
 
   test("does not say who sent and did a task", async () => {
-    await using web = await webAppWithLogin();
+    await using web = await serverWithLogin();
     const at = "/api/initiatives/first";
     const { admin, cli } = web.keys;
     await web.json(admin, "POST", `${at}/comments`, {
@@ -183,7 +183,7 @@ describe("`serve --export`", () => {
       claimedBy: { name: "Sam" },
     });
     const { files } = await web.json(admin, "POST", "/api/export", {
-      session: (await (await web.ask(null, "GET", "/api/web-app")).json())
+      session: (await (await web.ask(null, "GET", "/api/server")).json())
         .commandSession,
     });
     const html: string = files["index.html"];

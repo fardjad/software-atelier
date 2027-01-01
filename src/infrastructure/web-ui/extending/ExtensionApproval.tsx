@@ -29,7 +29,7 @@ export function ExtensionApproval() {
       setAnswer(await fetchExtensions());
       setAdded(isAdmin ? await fetchNewPermissions() : null);
     } catch {
-      // The web app is away. The next event asks again.
+      // The server is away. The next event asks again.
     }
   }, [isAdmin]);
   useEffect(() => {

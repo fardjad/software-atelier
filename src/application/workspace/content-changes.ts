@@ -17,7 +17,7 @@ import {
 } from "../../model/index.ts";
 import { AccessDeniedError, type CheckActors } from "../access/index.ts";
 
-/** What whoever calls the web app may do. It is looked up each time, for the initiative of now. */
+/** What whoever calls the server may do. It is looked up each time, for the initiative of now. */
 export interface CallerRights {
   may(need: Need): boolean;
   /** The same for another initiative, by its local name. */

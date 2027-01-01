@@ -1,6 +1,6 @@
 /**
- * What this machine knows about people and keys. It is outside of all workspaces, and only the web
- * app changes it. Every change copies what it does not know, so that a newer version loses nothing.
+ * What this machine knows about people and keys. It is outside of all workspaces, and only the server
+ *  changes it. Every change copies what it does not know, so that a newer version loses nothing.
  */
 import type { ActorId, ActorRef, KeyId } from "./actors.ts";
 import type { Addition } from "./additions.ts";
@@ -60,7 +60,7 @@ export interface WorkspaceAccess {
 }
 
 export interface Registry {
-  /** The current one. The web app does not start with another one before somebody accepts it. */
+  /** The current one. The server does not start with another one before somebody accepts it. */
   readonly signingKey?: {
     readonly from: SigningKeySource;
     readonly publicKey: string;

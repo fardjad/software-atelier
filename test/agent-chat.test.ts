@@ -436,7 +436,7 @@ describe("what the controller makes of it", () => {
       (await web.user.readSnapshot.getSnapshot()).signals.find(
         (s) => s.tasks[0]?.message === text,
       )?.tasks[0];
-    /** What Pi passes on, after the web app saw who pressed the keys. */
+    /** What Pi passes on, after the server saw who pressed the keys. */
     const say = async (message: { text: string; idle?: true }) => {
       const console = await web.openConsole("editor-1");
       console.type(message.text);
@@ -515,7 +515,7 @@ describe("what the controller makes of it", () => {
     await web.controller.stop();
     web.crash();
     expect((await web.taskOf(sent))?.status).toBe("waiting");
-    // As long as the web app knows the first controller, it refuses another one.
+    // As long as the server knows the first controller, it refuses another one.
     await until(
       "gone",
       async () =>

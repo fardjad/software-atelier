@@ -4,7 +4,7 @@ Atelier has agents of its own. Core runs them, and the Playbook of the initiativ
 
 ## The controller and its instances
 
-The controller runs the agents of one initiative. It connects to the web app, which has to run on the same machine. Each initiative can have one controller. If the web app restarts, the controller connects again. If the web app stays away, the agents pause before somebody else could get their tasks. When the controller stops, its unfinished tasks are available again.
+The controller runs the agents of one initiative. It connects to the Atelier server, which has to run on the same machine. Each initiative can have one controller. If the server restarts, the controller connects again. If the server stays away, the agents pause before somebody else could get their tasks. When the controller stops, its unfinished tasks are available again.
 
 Each instance of a role is a process of its own, which runs [Pi](https://github.com/earendil-works/pi). It works in the folder of your project, and its commands run with your rights. Everything that it starts ends with its task, also servers in the background. On Windows, a command that the agent left running in the background is not found and keeps running.
 
@@ -61,7 +61,7 @@ The settings of each role list the extensions in your setup of Pi, under **Agent
 
 > **An extension can run any code with your rights.** Turn on only what you trust.
 
-What you turn on applies to one role, only for you and on this machine. It is not shared through Git, so a change that you pull turns nothing on. Everybody who may change pages and records in your web app can turn on an extension that is in your folder. `atelier role tools` and `atelier role set-tools` show and change the same, with names such as `extension:rtk.ts`. A `*` turns an extension on only in a name that starts with `extension:`.
+What you turn on applies to one role, only for you and on this machine. It is not shared through Git, so a change that you pull turns nothing on. Everybody who may change pages and records in your server can turn on an extension that is in your folder. `atelier role tools` and `atelier role set-tools` show and change the same, with names such as `extension:rtk.ts`. A `*` turns an extension on only in a name that starts with `extension:`.
 
 | Question             | Answer                                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -169,7 +169,7 @@ These are never shortened:
 - what a script gets from the tools that it calls
 - pictures, the tools of Atelier, and the tools of MCP servers
 
-A saved file is deleted when its task is finished, failed, or withdrawn. It stays while the task waits for you. If an agent works on several tasks together, an output belongs to all of them that are still open, and is deleted when the last one ends. An output without a task is deleted when its agent ends. The web app deletes the files, so what ended while it did not run is deleted when it starts.
+A saved file is deleted when its task is finished, failed, or withdrawn. It stays while the task waits for you. If an agent works on several tasks together, an output belongs to all of them that are still open, and is deleted when the last one ends. An output without a task is deleted when its agent ends. The server deletes the files, so what ended while it did not run is deleted when it starts.
 
 ## Files, pages, and commits
 
@@ -213,11 +213,11 @@ A review of several problems names all of them in its `carriesOut`.
 
 **Build report.** When agents share the steps of a plan, Atelier sends one more task to the editor once no step is unfinished. The editor has the checks of the plan run and submits the report, which also says what is left. A single step that you run creates no report. If you try a step again, it still belongs to its execution, so a new report follows. If your own agent does the whole plan, it submits the report itself.
 
-**Self-Dev.** A comment about Atelier itself goes to the implementer, which changes its source. If the web app does not come back after such a change, the controller lists the changed files in its terminal, so that you can repair them. The controller and its instances keep the code that they started with, and the browser tells you when to restart them.
+**Self-Dev.** A comment about Atelier itself goes to the implementer, which changes its source. If the server does not come back after such a change, the controller lists the changed files in its terminal, so that you can repair them. The controller and its instances keep the code that they started with, and the browser tells you when to restart them.
 
 ## What stays on your machine
 
-What the agents did is saved in `.local/agents/runs/`, and Git ignores it. The web app shows it for the last 200 tasks of an initiative. It contains the output of commands, so it can also contain what those printed. Atelier only removes the key for the models from it. A large output is there in its short form. The same is true for the full texts in `.local/agents/outputs/` while their tasks are open.
+What the agents did is saved in `.local/agents/runs/`, and Git ignores it. The UI shows it for the last 200 tasks of an initiative. It contains the output of commands, so it can also contain what those printed. Atelier only removes the key for the models from it. A large output is there in its short form. The same is true for the full texts in `.local/agents/outputs/` while their tasks are open.
 
 ## If you start Atelier from its source
 

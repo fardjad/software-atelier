@@ -122,6 +122,19 @@ The version of a page or record that somebody read. An agent sends it when it sa
 
 - If somebody saves with an older revision, Atelier changes nothing.
 
+#### Server
+
+The process that serves one workspace. You start it with `atelier serve`. It gives the UI to your browser, runs the commands, and is the only one that saves changes while it runs.
+
+Also called: Atelier server.
+
+- Only one server can run for a workspace at a time.
+- Where an MCP server could be meant too, we say Atelier server.
+
+#### UI
+
+What you see and use in the browser. The server sends it, and it asks the server for everything that it shows or changes.
+
 #### Upgrade
 
 The change of a workspace to the data format of a newer version. Atelier compares the versions when it opens the workspace. If the workspace is older, it stops and shows a prompt with all instructions, and your agent does the work.
@@ -220,7 +233,7 @@ Who does the work: an instance of a role that Atelier runs, or an external agent
 
 #### Agent controller
 
-The process that runs the instances of one initiative. You start it in a terminal with `atelier controller`, and it connects to the web app.
+The process that runs the instances of one initiative. You start it in a terminal with `atelier controller`, and it connects to the server.
 
 - An initiative has at most one agent controller.
 
@@ -381,7 +394,7 @@ A link that works once and gives a browser a key of its own.
 
 #### Signing key
 
-The secret with which the web app signs keys, so that it can tell its own from others. Replacing it ends every key.
+The secret with which the server signs keys, so that it can tell its own from others. Replacing it ends every key.
 
 ## Embedded Playbook
 

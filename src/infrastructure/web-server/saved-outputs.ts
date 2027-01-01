@@ -1,5 +1,5 @@
 /**
- * The full texts of shortened outputs. The web app gives an instance a folder for each, and deletes
+ * The full texts of shortened outputs. The server gives an instance a folder for each, and deletes
  * it when nobody needs it any more. The instance writes the file into it.
  */
 import { randomUUID } from "node:crypto";

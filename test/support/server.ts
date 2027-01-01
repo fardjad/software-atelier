@@ -1,4 +1,4 @@
-/** A web app for a temporary workspace, which the commands of a test go through. */
+/** A server for a temporary workspace, which the commands of a test go through. */
 import { join } from "node:path";
 import type { IssuedKey } from "../../src/application/access/index.ts";
 import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-change-tracker.ts";
@@ -12,7 +12,7 @@ import { ExtensionHost } from "../../src/infrastructure/web-server/extension-hos
 import type { LoginPlace } from "../../src/infrastructure/web-server/gate.ts";
 import {
   createAppWithExtensions,
-  startWebApp,
+  startServer,
 } from "../../src/infrastructure/web-server/server.ts";
 import type { Limits, PlaybookBundle, Signal } from "../../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
@@ -29,8 +29,8 @@ import { appAsSam, fetchAsSam, signInTo, withoutSam } from "./signed-in.ts";
 import { testTimers } from "./timers.ts";
 import { isInMemory, keepInMemory, repositoryOf } from "./workspace.ts";
 
-type WebApp = Awaited<ReturnType<typeof startWebApp>>;
-type TrackCode = NonNullable<Parameters<typeof startWebApp>[0]["trackCode"]>;
+type Server = Awaited<ReturnType<typeof startServer>>;
+type TrackCode = NonNullable<Parameters<typeof startServer>[0]["trackCode"]>;
 
 /** For all tests that do not change code, because looking at hundreds of files takes time. */
 const sameCode: TrackCode = (_workspace, { folder, version }) => ({
@@ -40,32 +40,32 @@ const sameCode: TrackCode = (_workspace, { folder, version }) => ({
   status: () => ({ folder, version, files: {}, changed: false }),
   close: () => {},
 });
-/** Whether the code of extensions counts, whose next web app has to be another process. */
+/** Whether the code of extensions counts, whose next server has to be another process. */
 const tracking = (workspaceDir: string): { readonly trackCode?: TrackCode } =>
   testDisk.isFolder(join(workspaceDir, "extensions"))
     ? {}
     : { trackCode: sameCode };
 
-/** In memory, a web app waits only when a test moves the time. */
+/** In memory, a server waits only when a test moves the time. */
 const ownTimers = () => (canStartPrograms() ? {} : { timers: testTimers() });
 
-/** A web app, and what Sam sends to it in a browser. */
-export type WebAppOfSam = WebApp & {
+/** A server, and what Sam sends to it in a browser. */
+export type ServerOfSam = Server & {
   readonly fetch: (path: string | URL, init?: RequestInit) => Promise<Response>;
 };
 
-const running = new Map<string, Promise<WebAppOfSam>>();
+const running = new Map<string, Promise<ServerOfSam>>();
 
 /**
- * Starts the web app of a workspace in this process, on a free port, as `atelier serve` sets it
+ * Starts the server of a workspace in this process, on a free port, as `atelier serve` sets it
  * up. Sam is signed in there as an admin, and so are the commands from `testProgram`. It allows the
  * extensions that are there. A workspace that has one already keeps it. The test must not run a
- * command with `spawnSync`, which would stop the web app from answering.
+ * command with `spawnSync`, which would stop the server from answering.
  */
-export async function webAppFor(
+export async function serverFor(
   workspaceDir: string,
   playbooks: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
-): Promise<WebAppOfSam> {
+): Promise<ServerOfSam> {
   const key = await testDisk.realPath(workspaceDir);
   let web = running.get(key);
   if (!web) {
@@ -78,10 +78,10 @@ export async function webAppFor(
 const startSignedIn = async (
   workspaceDir: string,
   playbooks: readonly PlaybookBundle[],
-): Promise<WebAppOfSam> =>
+): Promise<ServerOfSam> =>
   ofSam(workspaceDir, await start(workspaceDir, playbooks));
 
-async function ofSam(workspaceDir: string, web: WebApp): Promise<WebAppOfSam> {
+async function ofSam(workspaceDir: string, web: Server): Promise<ServerOfSam> {
   await signInTo(workspaceDir);
   return {
     ...web,
@@ -90,13 +90,13 @@ async function ofSam(workspaceDir: string, web: WebApp): Promise<WebAppOfSam> {
   };
 }
 
-/** The web app of use cases that a test made itself. It allows no extension. */
-export const startWebAppOfSam = async (
-  options: Parameters<typeof startWebApp>[0] & { readonly useCases: UseCases },
-): Promise<WebAppOfSam> =>
+/** The server of use cases that a test made itself. It allows no extension. */
+export const startServerOfSam = async (
+  options: Parameters<typeof startServer>[0] & { readonly useCases: UseCases },
+): Promise<ServerOfSam> =>
   ofSam(
     options.workspaceDir,
-    await startWebApp({
+    await startServer({
       login: MACHINE,
       ...ownTimers(),
       ...tracking(options.workspaceDir),
@@ -113,7 +113,7 @@ export const startWebAppOfSam = async (
     }),
   );
 
-/** The same without a server. A test calls its routes with `app.request`, as Sam in a browser. */
+/** The same without a port. A test calls its routes with `app.request`, as Sam in a browser. */
 export async function appOfSam(
   options: Parameters<typeof createAppWithExtensions>[0] & {
     readonly useCases: UseCases;
@@ -137,10 +137,10 @@ async function start(
   playbooks: readonly PlaybookBundle[],
   login: LoginPlace = MACHINE,
   more: Pick<
-    Parameters<typeof startWebApp>[0],
+    Parameters<typeof startServer>[0],
     "onNewSigningKey" | "publicAddress" | "listenAddress" | "timers"
   > & { readonly events?: EventBus } = {},
-): Promise<WebApp> {
+): Promise<Server> {
   const repo = repositoryOf(workspaceDir, playbooks);
   const { events = new InMemoryEventBus() } = more;
   const useCases = createUseCases(repo, events, {
@@ -153,7 +153,7 @@ async function start(
       : { changes: new GitChangeTracker(workspaceDir, repo) }),
   });
   await allowExtensions(workspaceDir);
-  return startWebApp({
+  return startServer({
     ...ownTimers(),
     ...tracking(workspaceDir),
     extensionHost: new ExtensionHost({
@@ -166,7 +166,7 @@ async function start(
     workspaceDir,
     port: 0,
     selfDev: false,
-    // Commands need no browser app, so it is not built.
+    // Commands need no UI, so it is not built.
     assetsDir: workspaceDir,
     login,
     ...more,
@@ -179,10 +179,10 @@ export type ListenerWork = Signal & {
 };
 
 /**
- * Starts the web app of a temporary workspace with the login on. It has an initiative `first`, and
+ * Starts the server of a temporary workspace with the login on. It has an initiative `first`, and
  * a second one if you name it. You get a key of each kind, all of an admin, and can make others.
  */
-export async function webAppWithLogin(
+export async function serverWithLogin(
   options: {
     readonly second?: string;
     /** Where its keys are, instead of a machine of its own. */
@@ -198,7 +198,7 @@ export async function webAppWithLogin(
   const machine = await testMachine();
   const dir = await machine.workspaceDir();
   if (!options.onDisk) keepInMemory(dir);
-  // The web app watches the files on a disk. In memory, it hears of a change directly.
+  // The server watches the files on a disk. In memory, it hears of a change directly.
   const events = new InMemoryEventBus();
   const useCases = createTestUseCases(repositoryOf(dir), events);
   const create = (title: string) =>
@@ -273,7 +273,7 @@ export async function webAppWithLogin(
     return text ? JSON.parse(text) : undefined;
   };
   const session = async (): Promise<string> =>
-    (await (await ask(null, "GET", "/api/web-app")).json()).commandSession;
+    (await (await ask(null, "GET", "/api/server")).json()).commandSession;
   return {
     dir,
     web,
@@ -282,7 +282,7 @@ export async function webAppWithLogin(
     useCases,
     url: web.server.url,
     keys: { admin, cli, client, controller },
-    /** How often the web app said that there is a new one, so that `serve` gives a link. */
+    /** How often the server said that there is a new one, so that `serve` gives a link. */
     signingKeys,
     make,
     invite,
@@ -325,8 +325,8 @@ export async function webAppWithLogin(
   };
 }
 
-/** Stops every web app that `webAppFor` started. Call it before the workspaces are removed. */
-export async function closeWebApps(): Promise<void> {
+/** Stops every server that `serverFor` started. Call it before the workspaces are removed. */
+export async function closeServers(): Promise<void> {
   const all = [...running.values()];
   running.clear();
   for (const web of all) await (await web).close();

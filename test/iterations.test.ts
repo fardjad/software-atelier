@@ -3,12 +3,12 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { findPage } from "../src/infrastructure/shared/navigation.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 import { runHere } from "./support/program.ts";
+import { appOfSam, closeServers, serverFor } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
 });
 
 /** A finished plan with one step in its archive, and three settled pages. */
@@ -127,7 +127,7 @@ test("an iteration lists the steps that were archived before, but only once", as
 
 test("the command keeps the pages that it is told to keep", async () => {
   const { dir, slugs } = await setup();
-  await webAppFor(dir);
+  await serverFor(dir);
   const run = async (...args: string[]) => {
     const { err: text, code } = await runHere([
       ...["iteration", "close", ...args],

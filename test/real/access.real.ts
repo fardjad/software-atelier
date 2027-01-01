@@ -11,7 +11,7 @@ import {
 
 const works = async (access: Access, { token }: IssuedKey) =>
   (await access.authorize.identify(token)) !== null;
-describe("two web apps", () => {
+describe("two servers", () => {
   const start = (machine: TestMachine, workspace: string, args: string[]) => {
     const child = Bun.spawn(
       [

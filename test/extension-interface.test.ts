@@ -15,8 +15,8 @@ import { loadExtensions, testApprovals } from "./support/allowed-extensions.ts";
 import type { UseCases } from "./support/atelier.ts";
 import exportsBefore from "./support/exports-0.2.0.json";
 import { writeExtension } from "./support/extension.ts";
+import { appOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { appOfSam } from "./support/web-app.ts";
 import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 let dir: string;

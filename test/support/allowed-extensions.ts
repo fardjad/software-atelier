@@ -36,7 +36,7 @@ async function folderOnDisk(): Promise<string> {
   return folder;
 }
 
-/** The browser app as an installation has it, because building it takes a program. */
+/** The UI as an installation has it, because building it takes a program. */
 async function playedClient(): Promise<string> {
   const folder = join(machineFolder, "client");
   await testDisk.makeFolder(folder);
@@ -74,13 +74,13 @@ export async function allowExtensions(
   return approvals;
 }
 
-/** Allows the extensions and imports their server modules, as the web app does. */
+/** Allows the extensions and imports their server modules, as the server does. */
 export const loadExtensions = async (
   workspaceDir: string,
 ): Promise<readonly LoadedWorkspaceExtension[]> =>
   loadAllowedExtensions(workspaceDir, await allowExtensions(workspaceDir));
 
-/** For `startWebApp`, which would look in the account otherwise. */
+/** For `startServer`, which would look in the account otherwise. */
 export const testExtensionHost = (workspaceDir: string, useCases: UseCases) =>
   new ExtensionHost({
     workspaceDir,

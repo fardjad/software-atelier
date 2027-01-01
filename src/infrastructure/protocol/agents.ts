@@ -252,7 +252,7 @@ export const isOverDay = ({
 }: Pick<AgentsState, "usage" | "dayLimit">): boolean =>
   dayLimit !== null && today >= dayLimit + allowedToday;
 
-/** What a role may do now is on the side of the web app. This is what an admin has to know about it. */
+/** What a role may do now is on the side of the server. This is what an admin has to know about it. */
 export interface RoleAccess {
   /** What its shared file says, or what its Playbook names. */
   readonly lists: Lists;
@@ -274,7 +274,7 @@ export interface PermissionInfo {
 }
 
 export interface AgentsState extends ControllerState {
-  /** What there is to allow. Null until the web app sent it. */
+  /** What there is to allow. Null until the server sent it. */
   readonly permissionCatalog: PermissionCatalog | null;
   /** By role. */
   readonly roleAccess: Readonly<Record<string, RoleAccess>>;
@@ -282,7 +282,7 @@ export interface AgentsState extends ControllerState {
   /** What the initiative may cost each day, in dollars. */
   readonly dayLimit: number | null;
   readonly connected: boolean;
-  /** Whether the controller runs other code than the web app. */
+  /** Whether the controller runs other code than the server. */
   readonly outdated: boolean;
   readonly roles: readonly Role[];
   readonly settings: Readonly<Record<string, RoleSettings>>;

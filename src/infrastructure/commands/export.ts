@@ -1,4 +1,4 @@
-/** `atelier export`: gets the website from the web app, and writes it to the folder of `--out`. */
+/** `atelier export`: gets the website from the server, and writes it to the folder of `--out`. */
 import { dirname, join, resolve } from "node:path";
 import type { Disk } from "../adapters/persistence/disk.ts";
 import {
@@ -17,8 +17,8 @@ export async function runExport(
   program: Program,
   disk: Disk,
 ): Promise<void> {
-  const session = usableSession(connection.webApp);
-  // A relative folder means one of this command, not of the web app.
+  const session = usableSession(connection.server);
+  // A relative folder means one of this command, not of the server.
   const outDir = resolve(program.folder, values.out ?? "");
   let answer: ReturnType<typeof exportResponseSchema.parse>;
   try {
@@ -29,7 +29,7 @@ export async function runExport(
   } catch (err) {
     if (isRefusal(err)) throw err;
     throw new Error(
-      "The connection to the web app broke during the export. Nothing was exported. Try again, and restart the web app if this stays so.",
+      "The connection to the Atelier server broke during the export. Nothing was exported. Try again, and restart the server if this stays so.",
     );
   }
   if ("error" in answer) throw new Error(answer.error);

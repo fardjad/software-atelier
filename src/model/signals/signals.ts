@@ -47,6 +47,6 @@ export interface UserMessage {
   readonly id: string;
   readonly text: string;
   readonly at: string;
-  /** Whoever typed it, as the web app saw it. Missing without a login. */
+  /** Whoever typed it, as the server saw it. Missing without a login. */
   readonly by?: ActorRef;
 }

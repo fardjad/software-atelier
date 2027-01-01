@@ -4,14 +4,14 @@
 
 A browser has to sign in again if its key ended, was not used for 30 days, or if you deleted the data of the browser.
 
-- **You can start `atelier serve`:** stop it, and start it again with `atelier serve --bootstrap-token`. The new link signs you in as an admin. This always works, because whoever can start the web app controls the machine anyway.
+- **You can start `atelier serve`:** stop it, and start it again with `atelier serve --bootstrap-token`. The new link signs you in as an admin. This always works, because whoever can start the server controls the machine anyway.
 - **You cannot:** ask an admin. They choose **New link** next to your name under **Keys and people**, and give you the link.
 - **You are signed in elsewhere:** make the link there, with **Sign in another browser**.
 - **You have an invitation that ran out:** ask the admin to invite you again.
 
 ## A command says that it is not signed in
 
-Run `atelier auth request`, and type the code at `/allow` in the browser. For a web app on another machine, that is `atelier auth request-from <address>`. `atelier auth whoami` shows which key the folder uses.
+Run `atelier auth request`, and type the code at `/allow` in the browser. For a server on another machine, that is `atelier auth request-from <address>`. `atelier auth whoami` shows which key the folder uses.
 
 ## Somebody else may have a key
 

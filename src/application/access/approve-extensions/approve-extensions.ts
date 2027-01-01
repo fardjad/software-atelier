@@ -52,7 +52,7 @@ export class ApproveExtensions {
   async allow(by: KeyId, name: string, digest: string): Promise<void> {
     const workspace = await this.#workspace();
     if (!workspace) {
-      throw new AccessDeniedError("Start the web app of this workspace first.");
+      throw new AccessDeniedError("Start the server of this workspace first.");
     }
     if ((await this.#codes.digestOf(name)) !== digest) {
       throw new Error(

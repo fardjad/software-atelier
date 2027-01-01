@@ -73,16 +73,16 @@ Each one works once.
 
 ## Variables
 
-| Variable                 | Read by      | What it has                                                                                                                                  |
-| ------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ATELIER_KEY`            | Commands     | The key. It wins over every saved one                                                                                                        |
-| `ATELIER_ADDRESS`        | Commands     | The address of the web app. Without it, that is the one of the workspace on this machine                                                     |
-| `ATELIER_PUBLIC_KEY`     | Commands     | The public half of the signing key, which the web app has to prove. `ATELIER_KEY` needs it, unless the web app of your own user made the key |
-| `ATELIER_TASK`           | Commands     | The task that the agent works on. See [Say what you work on](cli.md#say-what-you-work-on)                                                    |
-| `ATELIER_WORKSPACE`      | All          | The folder of the workspace, if there is no `--workspace`                                                                                    |
-| `ATELIER_SIGNING_KEY`    | `serve`      | The signing key, as 32 random bytes in Base64. Only counts on a machine without a password store                                             |
-| `ATELIER_CONTROLLER_KEY` | `controller` | The key of the controller. Only counts on a machine without a password store                                                                 |
-| `ATELIER_MODEL_KEY`      | `controller` | The key for models. Only counts on a machine without a password store                                                                        |
+| Variable                 | Read by      | What it has                                                                                                                                |
+| ------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ATELIER_KEY`            | Commands     | The key. It wins over every saved one                                                                                                      |
+| `ATELIER_ADDRESS`        | Commands     | The address of the server. Without it, that is the one of the workspace on this machine                                                    |
+| `ATELIER_PUBLIC_KEY`     | Commands     | The public half of the signing key, which the server has to prove. `ATELIER_KEY` needs it, unless the server of your own user made the key |
+| `ATELIER_TASK`           | Commands     | The task that the agent works on. See [Say what you work on](cli.md#say-what-you-work-on)                                                  |
+| `ATELIER_WORKSPACE`      | All          | The folder of the workspace, if there is no `--workspace`                                                                                  |
+| `ATELIER_SIGNING_KEY`    | `serve`      | The signing key, as 32 random bytes in Base64. Only counts on a machine without a password store                                           |
+| `ATELIER_CONTROLLER_KEY` | `controller` | The key of the controller. Only counts on a machine without a password store                                                               |
+| `ATELIER_MODEL_KEY`      | `controller` | The key for models. Only counts on a machine without a password store                                                                      |
 
 No variable turns the login off or moves the folder below.
 

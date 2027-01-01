@@ -1,0 +1,31 @@
+{
+  "id": "term-server",
+  "collection": "glossary",
+  "data": {
+    "id": "term-server",
+    "area": "Workspace",
+    "term": "Server",
+    "definition": "The process that serves one workspace. You start it with `atelier serve`. It gives the UI to your browser, runs the commands, and is the only one that saves changes while it runs.",
+    "aliases": [
+      "Atelier server"
+    ],
+    "invariants": [
+      "Only one server can run for a workspace at a time.",
+      "Where an MCP server could be meant too, we say Atelier server."
+    ],
+    "updatedAt": "2027-01-01T12:08:37.763Z"
+  },
+  "updatedAt": "2027-01-01T12:08:37.763Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

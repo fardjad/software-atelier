@@ -6,17 +6,13 @@ import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { loadExtensions } from "./support/allowed-extensions.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { runHere, startHere } from "./support/program.ts";
+import { closeServers, serverFor, startServerOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import {
-  closeWebApps,
-  startWebAppOfSam,
-  webAppFor,
-} from "./support/web-app.ts";
 import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -58,7 +54,7 @@ async function open(dir: string) {
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
-  await webAppFor(dir);
+  await serverFor(dir);
   const { out, err, code } = await runHere([
     ...args,
     ...["--format", "json", "--workspace", dir],
@@ -125,7 +121,7 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
 
   await testDisk.removeTree(join(dir, "extensions", "rfc"));
   const { useCases, events } = await open(dir);
-  const { server, close, fetch } = await startWebAppOfSam({
+  const { server, close, fetch } = await startServerOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -178,7 +174,7 @@ test("a running listener holds work back until the Playbook of its extension is 
   });
   await useCases.comments.sendQueuedComments();
 
-  await webAppFor(dir);
+  await serverFor(dir);
   const listener = startHere([
     ...["listen", "--agent", "tester", "--once"],
     ...["--initiative", id, "--workspace", dir],
@@ -188,10 +184,10 @@ test("a running listener holds work back until the Playbook of its extension is 
   expect(listener.err()).toContain('extension "rfc" was not loaded');
   expect(listener.out()).toBe("");
 
-  // Bun loads the code of a path only once, so the next web app has the Playbook without the file.
-  await closeWebApps();
+  // Bun loads the code of a path only once, so the next server has the Playbook without the file.
+  await closeServers();
   await testDisk.removeTree(join(dir, "extensions", "rfc"));
-  await webAppFor(dir, [
+  await serverFor(dir, [
     ...EMBEDDED_PLAYBOOK_BUNDLES,
     ...loaded.flatMap(({ module }) => module.playbookBundle ?? []),
   ]);

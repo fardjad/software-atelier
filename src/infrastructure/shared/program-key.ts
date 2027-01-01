@@ -11,21 +11,21 @@ import {
   keyInfoSchema,
 } from "../protocol/keys.ts";
 import { askWith, errorIn, LoginNeededError } from "./connection.ts";
-import { TIMERS, type Timers } from "./timers.ts";
 import {
   directly,
-  type ProvenWebApp,
+  type ProvenServer,
+  type Server,
   shownAddress,
-  type WebApp,
-} from "./web-app.ts";
+} from "./server.ts";
+import { TIMERS, type Timers } from "./timers.ts";
 
 /** Whose key it is, or null if it does not work. */
 export async function keyInfo(
-  webApp: WebApp,
+  server: Server,
   key: string,
 ): Promise<KeyInfo | null> {
   try {
-    const response = await askWith(connectionTo(webApp, key), KEY_PATH);
+    const response = await askWith(connectionTo(server, key), KEY_PATH);
     if (!response.ok) throw new Error(await errorIn(response));
     return keyInfoSchema.parse(await response.json());
   } catch (err) {
@@ -34,15 +34,15 @@ export async function keyInfo(
   }
 }
 
-export async function endKey(webApp: WebApp, key: string): Promise<void> {
-  const response = await askWith(connectionTo(webApp, key), KEY_PATH, {
+export async function endKey(server: Server, key: string): Promise<void> {
+  const response = await askWith(connectionTo(server, key), KEY_PATH, {
     method: "DELETE",
   });
   if (!response.ok) throw new Error(await errorIn(response));
 }
 
-const connectionTo = (webApp: WebApp, key: string) => ({
-  webApp,
+const connectionTo = (server: Server, key: string) => ({
+  server,
   key,
   keyFrom: "login" as const,
   workspaceDir: ".atelier",
@@ -50,7 +50,7 @@ const connectionTo = (webApp: WebApp, key: string) => ({
 
 /** Prints a code, and waits until a person typed it in the browser. Nobody else sees the key. */
 export async function askForKey(
-  webApp: ProvenWebApp,
+  server: ProvenServer,
   kind: "cli" | "controller",
   say: (text: string) => void,
   waiting: {
@@ -59,21 +59,21 @@ export async function askForKey(
   } = {},
 ): Promise<string> {
   const asked = askedSchema.parse(
-    await (await post(webApp, ACCESS_REQUEST_PATH, { kind })).json(),
+    await (await post(server, ACCESS_REQUEST_PATH, { kind })).json(),
   );
   const who = kind === "controller" ? "An admin" : "The user";
   say(
     [
       `Code: ${asked.code}`,
-      `${who} opens ${shownAddress(webApp.url)}${ALLOW_PAGE}, types this code, and allows the access. The code works for 10 minutes.`,
+      `${who} opens ${shownAddress(server.url)}${ALLOW_PAGE}, types this code, and allows the access. The code works for 10 minutes.`,
       "Waiting. Keep this command running.",
     ].join("\n"),
   );
-  return waitForKey(webApp, asked, waiting);
+  return waitForKey(server, asked, waiting);
 }
 
 async function waitForKey(
-  webApp: ProvenWebApp,
+  server: ProvenServer,
   { secret, expiresAt }: Asked,
   {
     timers = TIMERS,
@@ -82,11 +82,11 @@ async function waitForKey(
 ): Promise<string> {
   while (Date.now() < Date.parse(expiresAt) && !hasStopped()) {
     await timers.sleep(COLLECT_EVERY_MS);
-    // The web app can restart meanwhile, and still knows the code after that.
-    const response = await post(webApp, `${ACCESS_REQUEST_PATH}/collect`, {
+    // The server can restart meanwhile, and still knows the code after that.
+    const response = await post(server, `${ACCESS_REQUEST_PATH}/collect`, {
       secret,
     }).catch((err) => {
-      if (err instanceof RefusedByWebApp) throw err;
+      if (err instanceof RefusedByServer) throw err;
       return null;
     });
     if (!response) continue;
@@ -96,23 +96,23 @@ async function waitForKey(
   throw new Error("Nobody typed the code in time. Run the command again.");
 }
 
-class RefusedByWebApp extends Error {}
+class RefusedByServer extends Error {}
 
 const TOO_OFTEN = 429;
 
 async function post(
-  webApp: ProvenWebApp,
+  server: ProvenServer,
   path: string,
   body: object,
 ): Promise<Response> {
-  const response = await fetch(new URL(path, webApp.url), {
+  const response = await fetch(new URL(path, server.url), {
     method: "POST",
     redirect: "error",
-    ...directly(webApp.url),
+    ...directly(server.url),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   if (response.status === TOO_OFTEN) throw new Error("Asked too often.");
-  if (!response.ok) throw new RefusedByWebApp(await errorIn(response));
+  if (!response.ok) throw new RefusedByServer(await errorIn(response));
   return response;
 }

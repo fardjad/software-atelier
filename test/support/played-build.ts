@@ -1,5 +1,5 @@
 /**
- * Builds the browser code of an extension in memory, as far as the web app can tell: the code of
+ * Builds the browser code of an extension in memory, as far as the server can tell: the code of
  * its entry is in the result, and a mistake or a missing file stops it. `test/real/` uses Bun.
  */
 import { dirname } from "node:path";

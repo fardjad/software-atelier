@@ -9,13 +9,13 @@ import type { OriginOverview } from "../../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { cleanUpAgents } from "../support/agent-harness.ts";
 import { createTestUseCases, type UseCases } from "../support/atelier.ts";
-import { closeWebApps } from "../support/web-app.ts";
+import { closeServers } from "../support/server.ts";
 
 afterEach(cleanUpAgents);
 
 const dirs: string[] = [];
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }

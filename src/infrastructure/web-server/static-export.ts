@@ -57,7 +57,7 @@ const withoutPeople = (signal: Signal): Signal => ({
 export async function buildStaticSite(options: {
   readonly useCases: UseCases;
   readonly workspaceDir: string;
-  /** What is allowed on this machine, unless the web app was started with something else. */
+  /** What is allowed on this machine, unless the server was started with something else. */
   readonly approvals?: ExtensionApprovals;
   /** Where the files are, if they are not on the disk of this machine. */
   readonly machine?: Pick<Machine, "clientDir" | "disk"> | undefined;

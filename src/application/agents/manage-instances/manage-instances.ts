@@ -5,7 +5,7 @@ import type { InstanceProjectFiles } from "./ports/files.ts";
 import type { InstanceHost } from "./ports/host.ts";
 import type { InstanceStore } from "./ports/store.ts";
 
-/** Long enough for a short restart of the web app. */
+/** Long enough for a short restart of the server. */
 const ACTIVE_AGENTS_TTL_MS = 60_000;
 
 /** Ends the places that instances keep for tasks that no longer run. */

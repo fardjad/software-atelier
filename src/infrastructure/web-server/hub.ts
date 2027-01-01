@@ -1,5 +1,5 @@
 /**
- * The part of the web app that connects controllers with the browser and the workspace. A
+ * The part of the server that connects controllers with the browser and the workspace. A
  * controller never touches the files of the workspace: it asks here, and every call is about the
  * initiative that it belongs to. This file must not load the SDK that runs the agents,
  * or anything of the controller.
@@ -312,8 +312,8 @@ export function createAgentHub(options: {
     void promise.finally(() => pending.delete(promise));
   };
   const report = (err: unknown) => {
-    // What is still running when the web app stops cannot finish.
-    // The web app already said that the workspace needs an upgrade.
+    // What is still running when the server stops cannot finish.
+    // The server already said that the workspace needs an upgrade.
     // An initiative that is gone has nothing to save any more.
     if (
       !closing &&
@@ -377,7 +377,7 @@ export function createAgentHub(options: {
   const sweep = () => {
     sweeping = sweeping.then(deleteOldOutputs).catch(report);
   };
-  // What a controller that stopped has left, and what ended while the web app did not run.
+  // What a controller that stopped has left, and what ended while the server did not run.
   sweep();
 
   /** Without its controller, a task cannot go on. It is back in line for another agent. */
@@ -714,7 +714,7 @@ export function createAgentHub(options: {
       // The console may be closed by now, but the key of whoever typed has to work still.
       const typist = await typistOf(room, instance)?.who();
       if (!typist) {
-        throw new Error("The web app does not know who typed this.");
+        throw new Error("The server does not know who typed this.");
       }
       gate.check(typist, need, initiative);
       return gate.as(typist, () => initiative, fn);
@@ -1017,7 +1017,7 @@ export function createAgentHub(options: {
     };
     return async (name: string, input: unknown) => {
       const call = Object.hasOwn(calls, name) ? calls[name] : undefined;
-      if (!call) throw new Error(`The web app does not know "${name}".`);
+      if (!call) throw new Error(`The server does not know "${name}".`);
       return useCases.contentChanges.inInitiative(localName, () =>
         // This is what the user chose or typed. No tool of an agent leads here.
         name === "answer"
@@ -1158,7 +1158,7 @@ export function createAgentHub(options: {
     room.controller = ws;
     room.outdated = data.code !== null && data.code !== code;
     room.sentSetup = "";
-    // Its tasks from before a restart of the web app arrive again.
+    // Its tasks from before a restart of the server arrive again.
     await refresh(localName);
   };
 
@@ -1167,7 +1167,7 @@ export function createAgentHub(options: {
     if (data.kind !== "controller") return;
     data.peer?.close();
     data.gone = true;
-    // The controller comes back after a restart of the web app, and keeps its place until then.
+    // The controller comes back after a restart of the server, and keeps its place until then.
     if (closing) return;
     const room = roomIn(data);
     if (!data.initiative || !room || room.controller !== ws) return;
@@ -1388,7 +1388,7 @@ export function createAgentHub(options: {
           track(
             connectController(ws).catch((err) => {
               report(err);
-              ws.close(1011, "The web app had a problem");
+              ws.close(1011, "The Atelier server had a problem");
             }),
           );
         } else if (data.kind === "console") {

@@ -154,7 +154,7 @@ const KINDS: readonly {
   {
     kind: "client",
     title: "Another program",
-    about: "For a script or a tool that calls the web app itself.",
+    about: "For a script or a tool that calls the server itself.",
   },
   {
     kind: "controller",

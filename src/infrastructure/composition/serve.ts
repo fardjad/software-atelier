@@ -1,4 +1,4 @@
-/** `atelier serve`: runs the web app until it is stopped, and gives you the link that signs you in. */
+/** `atelier serve`: runs the server until it is stopped, and gives you the link that signs you in. */
 import type { InMemoryEventBus } from "../adapters/events/in-memory-event-bus.ts";
 import { activateIfAlone } from "../adapters/handoff/cutover.ts";
 import {
@@ -12,9 +12,9 @@ import { extensionApprovals } from "../shared/extension-approvals.ts";
 import type { Machine } from "../shared/machine.ts";
 import type { Values } from "../shared/options.ts";
 import type { Program } from "../shared/program.ts";
+import { DEFAULT_SERVER_PORT } from "../shared/server.ts";
 import { TIMERS, type Timers } from "../shared/timers.ts";
-import { DEFAULT_WEB_APP_PORT } from "../shared/web-app.ts";
-import type { startWebApp } from "../web-server/server.ts";
+import type { startServer } from "../web-server/server.ts";
 import type { SignInLinks } from "../web-server/sign-in-links.ts";
 
 const LINK_CHECK_MS = 5000;
@@ -43,12 +43,12 @@ export async function serve(options: {
   await useCases.checkVersions.checkVersions();
 
   const selfDev = Boolean(values["self-dev"]);
-  // A web app that reloads itself starts while programs from before the change still run.
+  // A server that reloads itself starts while programs from before the change still run.
   if (!selfDev && !program.bunOptions.includes("--watch")) {
     const hint = await activateIfAlone(workspaceDir, { disk: machine?.disk });
     if (hint) say(`[atelier] ${hint}`);
   }
-  const { startWebApp: start } = await import("../web-server/server.ts");
+  const { startServer: start } = await import("../web-server/server.ts");
   const { promise: stopped, resolve: stop } = Promise.withResolvers<void>();
   const forgetStop = program.onStop(stop);
   try {
@@ -67,7 +67,7 @@ export async function serve(options: {
     try {
       for (const { name, approval } of extensionHost.waiting) {
         say(
-          `[atelier] The extension "${name}" ${approval === "new" ? "is new" : "changed"}. Open the web app to look at it and allow it.`,
+          `[atelier] The extension "${name}" ${approval === "new" ? "is new" : "changed"}. Open Atelier in the browser to look at it and allow it.`,
         );
       }
       say(
@@ -103,11 +103,11 @@ export async function serve(options: {
 }
 
 type Place = Pick<
-  Parameters<typeof startWebApp>[0],
+  Parameters<typeof startServer>[0],
   "port" | "publicAddress" | "listenAddress"
 >;
 
-/** Where the web app listens, and at which address other machines reach it. */
+/** Where the server listens, and at which address other machines reach it. */
 async function placeFor(values: Values): Promise<Place> {
   const { listenAddressIn, publicAddressIn } = await import(
     "../web-server/own-addresses.ts"
@@ -125,7 +125,7 @@ async function placeFor(values: Values): Promise<Place> {
     // A proxy knows one port, so another one that is free does not help.
     ...(port === undefined && publicAddress === undefined
       ? {}
-      : { port: port ?? DEFAULT_WEB_APP_PORT }),
+      : { port: port ?? DEFAULT_SERVER_PORT }),
     ...(publicAddress ? { publicAddress } : {}),
     ...(listenAddress ? { listenAddress } : {}),
   };

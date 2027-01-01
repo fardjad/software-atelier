@@ -8,7 +8,12 @@ dependsOn:
   - built-in-agents-embed-the-pi-sdk
 title: How to improve Windows support
 summary: Solve the problem now, or say that Windows is not tested.
-updatedAt: 2026-12-29T18:40:51.008Z
+updatedAt: 2027-01-01T12:08:39.736Z
+updatedBy:
+  actorId: b8329a93-700f-469e-9f50-03184f081c4f
+  name: Fardjad Davari
+  kind: cli
+  keyId: 71625824-6e67-4727-8c80-36fc1c7dc8d0
 ---
 
 Solves [Improve Windows support](page:problem-improving-windows-support).
@@ -102,7 +107,7 @@ Atelier extracts the archive with `-o<folder> -y` into a persistent cache keyed 
 Two things matter when an instance starts:
 
 - The shell path must exist before Pi builds a session. Pi throws `Custom shell path not found` for a missing `shellPath`. Atelier should prepare the portable copy before starting an instance, and leave `shellPath` unset when it cannot download it, so Pi can still find an installed Git.
-- Atelier's own Git calls (`changed-files.ts`, `git-baseline.ts`, and the change tracker in `git-change-tracker.ts`) start `git` from `PATH`, not through Pi. They should be optional: when Git is missing, Atelier leaves out what needs them instead of failing. That affects the detected changes and diffs in task results, the list of files changed while the web app was away (`changed-files.ts`), and the Git baseline that checks whether a warm context can be reused (`git-baseline.ts`). `git-baseline.ts` already returns `null` when Git fails, and the change tracker already ignores Git errors. `changed-files.ts` does not catch a missing `git` yet and reports an error. When the portable `git.exe` is there, Atelier can use it for these calls, but the app must work without it. Inside the `bash` tool, `<folder>\bin\bash.exe` sets `PATH`, so commands can call `git` and the other tools of Git Bash.
+- Atelier's own Git calls (`changed-files.ts`, `git-baseline.ts`, and the change tracker in `git-change-tracker.ts`) start `git` from `PATH`, not through Pi. They should be optional: when Git is missing, Atelier leaves out what needs them instead of failing. That affects the detected changes and diffs in task results, the list of files changed while the server was away (`changed-files.ts`), and the Git baseline that checks whether a warm context can be reused (`git-baseline.ts`). `git-baseline.ts` already returns `null` when Git fails, and the change tracker already ignores Git errors. `changed-files.ts` does not catch a missing `git` yet and reports an error. When the portable `git.exe` is there, Atelier can use it for these calls, but the app must work without it. Inside the `bash` tool, `<folder>\bin\bash.exe` sets `PATH`, so commands can call `git` and the other tools of Git Bash.
 
 The controller has to run in the desktop session. `Bun.secrets` worked there, but failed with error 1312 in the session of the Herdr pane, which has no desktop.
 

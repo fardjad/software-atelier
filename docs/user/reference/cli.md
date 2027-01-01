@@ -47,24 +47,24 @@ An unknown command fails and points to `atelier --help` and `atelier --skill`.
 
 If the data of the workspace is older than Atelier, every command that opens it stops with exit code 1 and prints instructions for your coding agent. See [Upgrade a workspace](../how-to/upgrade-a-workspace.md).
 
-## The web app has to run
+## The server has to run
 
-Commands, including `listen` and `export`, work through the web app of their workspace. Start it with `atelier serve`, and leave it running. A command finds it by itself, also on another port than 4173, and only uses the one of its own workspace. A Git worktree or a second clone has a workspace of its own, so it needs its own web app.
+Commands, including `listen` and `export`, work through the server of their workspace. Start it with `atelier serve`, and leave it running. A command finds it by itself, also on another port than 4173, and only uses the one of its own workspace. A Git worktree or a second clone has a workspace of its own, so it needs its own server.
 
-These work without it: `serve`, `drift --without-web-app`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of the commands of Atelier. `controller` and `listen` wait for the web app.
+These work without it: `serve`, `drift --without-server`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and `--help` of the commands of Atelier. `controller` and `listen` wait for the server.
 
-A command never runs the code of extensions itself. The web app does, once you [allowed](../how-to/extend-atelier.md#allow-an-extension) them in the browser. So `init` then takes only a Playbook that comes with Atelier or has a `playbook.yaml`. With any other, start the web app first.
+A command never runs the code of extensions itself. The server does, once you [allowed](../how-to/extend-atelier.md#allow-an-extension) them in the browser. So `init` then takes only a Playbook that comes with Atelier or has a `playbook.yaml`. With any other, start the server first.
 
 Apart from `listen`, which [waits](#browser-and-signals), a command stops, and changes nothing, in these cases:
 
-- No web app runs for the workspace, or the command cannot connect to it. It says how to start one. If the data is older or newer than Atelier, or cannot be read, it says that instead.
-- The web app runs other code, for example after an update of Atelier, or because `server.ts` of an extension, or something that it imports, changed since it was loaded. The command says what to restart. This also counts for `finish` and the `signal` commands.
+- No server runs for the workspace, or the command cannot connect to it. It says how to start one. If the data is older or newer than Atelier, or cannot be read, it says that instead.
+- The server runs other code, for example after an update of Atelier, or because `server.ts` of an extension, or something that it imports, changed since it was loaded. The command says what to restart. This also counts for `finish` and the `signal` commands.
 
 If the connection breaks while a command runs, it says that it does not know whether it saved. Read what it was about before you run it again.
 
-A command reads a file that `--json` names itself, relative to its own folder. Operations of extensions run in the web app, with its folder, environment, and terminal. If the web app could not load an extension, or one waits until you allow it, each command says which one and why.
+A command reads a file that `--json` names itself, relative to its own folder. Operations of extensions run in the server, with its folder, environment, and terminal. If the server could not load an extension, or one waits until you allow it, each command says which one and why.
 
-A command connects to the web app directly, also if `HTTP_PROXY` is set. See [Let `atelier` through a sandbox](../how-to/run-agents.md#let-atelier-through-a-sandbox) for agents that cannot connect.
+A command connects to the server directly, also if `HTTP_PROXY` is set. See [Let `atelier` through a sandbox](../how-to/run-agents.md#let-atelier-through-a-sandbox) for agents that cannot connect.
 
 ## Output
 
@@ -96,7 +96,7 @@ These work with every Playbook.
 
 | Command                      | What it does                                                                                                                                    | Options                                                                                                                                    |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `serve`                      | Start the web app                                                                                                                               | `--port`, `--bootstrap-token`, `--new-signing-key`, `--public-address`, `--listen-address`, `--export`, `--allow-extensions`, `--self-dev` |
+| `serve`                      | Start the server                                                                                                                                | `--port`, `--bootstrap-token`, `--new-signing-key`, `--public-address`, `--listen-address`, `--export`, `--allow-extensions`, `--self-dev` |
 | `listen`                     | Wait for signals of an initiative, claim them, and print them as JSON                                                                           | `--agent`, `--initiative`, `--name`, `--role`, `--target workspace\|self-dev`, `--once`, `--claim-for`                                     |
 | `finish <task-id>...`        | Save the result of one or more tasks                                                                                                            | `--claim`, `--as done\|failed\|skipped`, `--summary`, `--next`, `--check`, `--about`, `--waits-for`                                        |
 | `signal finish <signal-id>`  | Mark everything that is left in a signal as done                                                                                                | `--summary`, `--claim`                                                                                                                     |
@@ -112,16 +112,16 @@ The first time, `serve` prints a link that signs you in as an admin. It works on
 - `--bootstrap-token` gives a new link, for example if you lost the key of your browser.
 - `--new-signing-key` makes a new signing key if the old one is lost. All keys in every workspace of your user end. It only works in a terminal.
 
-`serve` prints its browser address. Without `--port`, it tries port 4173, then the next port that is free on both addresses. With `--port`, it fails if the requested port is taken. Only one web app can serve a workspace at a time.
+`serve` prints its browser address. Without `--port`, it tries port 4173, then the next port that is free on both addresses. With `--port`, it fails if the requested port is taken. Only one server can serve a workspace at a time.
 
-- `--public-address <address>` is where a proxy makes the web app available to other machines. It starts with `https://` and has no path. Atelier then accepts requests to it, and uses it in every link. The port is 4173 unless you give another one.
+- `--public-address <address>` is where a proxy makes the server available to other machines. It starts with `https://` and has no path. Atelier then accepts requests to it, and uses it in every link. The port is 4173 unless you give another one.
 - `--listen-address <ip>` is one more address to listen on, for a proxy on another machine. It only works together with `--public-address`.
 
 See [Reach Atelier from other machines](../how-to/reach-atelier-from-other-machines.md).
 
-`serve --export <dir>` starts no web app. It writes the [website of an initiative](../how-to/export-static-site.md) to the folder and stops, without a key. It takes `--initiative`. If the workspace has an extension that nobody allowed on this machine, it stops and names it. `--allow-extensions` runs all of them for this export, and saves no answer.
+`serve --export <dir>` starts no server. It writes the [website of an initiative](../how-to/export-static-site.md) to the folder and stops, without a key. It takes `--initiative`. If the workspace has an extension that nobody allowed on this machine, it stops and names it. `--allow-extensions` runs all of them for this export, and saves no answer.
 
-`serve` needs a home folder for your user, where Atelier keeps what you allowed. In a container whose user the system does not know, it stops and says so. `init`, `serve --export`, and `drift --without-web-app` also work there.
+`serve` needs a home folder for your user, where Atelier keeps what you allowed. In a container whose user the system does not know, it stops and says so. `init`, `serve --export`, and `drift --without-server` also work there.
 
 `listen` has these options:
 
@@ -129,17 +129,17 @@ See [Reach Atelier from other machines](../how-to/reach-atelier-from-other-machi
 - `--initiative` is the initiative whose work the agent gets. If it is not here, because the workspace is still empty or you switched to another branch, the listener says so and waits for it.
 - `--name` is what the browser shows. Without it, that is the id.
 - `--role` is a role that the agent takes, such as `hyperagentic.reviewer`. `atelier role list` shows the ids. Repeat it for several. Without it, the agent takes all of them.
-- `--shared` lets other people send the agent work by choosing it. Without it, only you can. If you change this in the web app, your choice there counts until the command says something else than before.
+- `--shared` lets other people send the agent work by choosing it. Without it, only you can. If you change this in the UI, your choice there counts until the command says something else than before.
 - `--once` ends the command after one signal.
 - `--claim-for` sets how many minutes a claim lasts. Without it, that is 30. When a claim runs out, the work is offered again.
 
-The listener asks the web app for work, and reads and saves no files itself. Instead of stopping, it waits, and says why:
+The listener asks the server for work, and reads and saves no files itself. Instead of stopping, it waits, and says why:
 
-- No web app runs for the workspace, or it cannot connect to it. It says how to start one, and goes on once the web app answers, also after a restart.
-- The web app runs older code, or `server.ts` of an extension, or something that it imports, changed since the web app loaded it. It goes on after the restart.
-- The web app and the listener come from two different copies of the same version of Atelier, so neither is older. It names both folders, and goes on once both run from the same one.
+- No server runs for the workspace, or it cannot connect to it. It says how to start one, and goes on once the server answers, also after a restart.
+- The Atelier server runs older code, or `server.ts` of an extension, or something that it imports, changed since the server loaded it. It goes on after the restart.
+- The server and the listener come from two different copies of the same version of Atelier, so neither is older. It names both folders, and goes on once both run from the same one.
 
-If the listener itself is older than the web app, it takes no more signals, says to start it again, and ends with exit code 1. An extension that could not be loaded, or that nobody allowed yet, does not make it wait, so that an agent can get the task to fix it. Only the work of an initiative whose Playbook is not loaded is held back, until the web app was restarted with the fix. If the connection breaks while it claims work, it asks again, and gets the same claim.
+If the listener itself is older than the server, it takes no more signals, says to start it again, and ends with exit code 1. An extension that could not be loaded, or that nobody allowed yet, does not make it wait, so that an agent can get the task to fix it. Only the work of an initiative whose Playbook is not loaded is held back, until the server was restarted with the fix. If the connection breaks while it claims work, it asks again, and gets the same claim.
 
 `finish` needs either `--as` with a `--summary`, or `--waits-for`:
 
@@ -156,21 +156,21 @@ Each task keeps who sent it. An agent that sends more work, for example by start
 
 ### Access of the command line
 
-Commands need a key. An agent and you use the same one in a folder. `init`, `serve`, `recovery`, `drift --without-web-app`, and `--help` need none.
+Commands need a key. An agent and you use the same one in a folder. `init`, `serve`, `recovery`, `drift --without-server`, and `--help` need none.
 
 | Command                       | What it does                                                                                                                                         | Options         |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `auth request`                | Print a code and wait until you type it at `/allow` in the browser. For the web app of the workspace on this machine                                 |                 |
-| `auth request-from <address>` | The same for a web app elsewhere                                                                                                                     |                 |
+| `auth request`                | Print a code and wait until you type it at `/allow` in the browser. For the server of the workspace on this machine                                  |                 |
+| `auth request-from <address>` | The same for a server elsewhere                                                                                                                      |                 |
 | `auth login <address>`        | Save a key that you made in the browser. It asks for the key, or reads it from its input. Write the public key with `=`, as in `--public-key=<text>` | `--public-key`  |
 | `auth whoami`                 | Print whose key the folder uses, its permissions, its initiatives, and when it ends                                                                  | `--format json` |
 | `auth logout`                 | End the key of the folder, also for all other folders that use it                                                                                    |                 |
 
-The action has to follow `auth` directly, because the rules of a sandbox see only how a command starts. A code works once, for 10 minutes. If this machine has a key for the web app that works, `auth request` only lets the folder use it, and prints no code.
+The action has to follow `auth` directly, because the rules of a sandbox see only how a command starts. A code works once, for 10 minutes. If this machine has a key for the server that works, `auth request` only lets the folder use it, and prints no code.
 
-There is one key for each web app, and it works in one workspace. The password store of your system keeps it. Where there is none, it is in `logins.json` in the configuration folder of your user, which only you can read. If a password store is there but does not open, the command stops. The configuration folder is `~/.config/atelier`, or `AppData\Roaming\atelier` on Windows. It comes from your account, and no variable changes it.
+There is one key for each server, and it works in one workspace. The password store of your system keeps it. Where there is none, it is in `logins.json` in the configuration folder of your user, which only you can read. If a password store is there but does not open, the command stops. The configuration folder is `~/.config/atelier`, or `AppData\Roaming\atelier` on Windows. It comes from your account, and no variable changes it.
 
-A command sends its key, and everything else, only after the web app signed a random text with the signing key that your key is from. Except for a web app on this machine, it only uses `https`.
+A command sends its key, and everything else, only after the server signed a random text with the signing key that your key is from. Except for a server on this machine, it only uses `https`.
 
 `ATELIER_KEY`, `ATELIER_ADDRESS`, and `ATELIER_PUBLIC_KEY` win over every saved key, for example [in a container](../how-to/run-in-a-container.md). [Permissions and keys](permissions-and-keys.md#variables) lists all variables, and [what each command needs](permissions-and-keys.md#what-each-command-needs).
 
@@ -190,7 +190,7 @@ A command sends its key, and everything else, only after the web app signed a ra
 
 The id of an initiative is the name of its folder. It has lowercase letters, digits, and single hyphens between them, and at most 50 characters. Without `--id`, it is made from the title. If another initiative has that id, the command fails, and you choose one with `--id`. A new title does not change the id.
 
-In a workspace without an initiative, you can start the web app and a listener, list initiatives and Playbooks, and create an initiative. All other commands fail there, and nothing creates an initiative by itself.
+In a workspace without an initiative, you can start the server and a listener, list initiatives and Playbooks, and create an initiative. All other commands fail there, and nothing creates an initiative by itself.
 
 ### Pages
 
@@ -215,7 +215,7 @@ Pass `--depends-on ""` to `page upsert` to clear its list of dependencies; omitt
 | Command             | What it does                                                                                                                                                 | Options                                                                                                      |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `artifact get <id>` | Print a page or a record with what it builds on, what builds on it, and its comments                                                                         |                                                                                                              |
-| `drift`             | List drifted pages and records                                                                                                                               | `--all`, `--without-web-app`                                                                                 |
+| `drift`             | List drifted pages and records                                                                                                                               | `--all`, `--without-server`                                                                                  |
 | `reconcile`         | Confirm that drifted pages and records were checked and fit                                                                                                  | `--id id1,id2`                                                                                               |
 | `validate`          | Find broken links and placeholders, cycles, wrong Mermaid syntax, comments about something that was deleted, and what the rules of the Playbook do not allow | `--strict`                                                                                                   |
 | `search <query>`    | Search pages, records, comments, iterations, Atelier Impact, and the documentation in `docs/` of the project                                                 | `--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit` |
@@ -224,7 +224,7 @@ The id of an artifact is `page:<slug>` or `record:<collection>:<id>`.
 
 Saving a page or a record does not clear its drifted mark. Run `reconcile` after you checked it, or use an operation that does this. Without `--id`, `reconcile` confirms everything, so only do that if you checked everything. Passing an empty `--id` (such as `--id ""`) is refused, as are empty `--phases` and `--kind` lists.
 
-`drift --without-web-app` reads the files itself, and needs no key. Use it for a copy of a workspace, such as the one from before an upgrade. It runs the code of an extension only if somebody allowed the same code on this machine, for any workspace. Otherwise it names the extension, and leaves out what depends on it.
+`drift --without-server` reads the files itself, and needs no key. Use it for a copy of a workspace, such as the one from before an upgrade. It runs the code of an extension only if somebody allowed the same code on this machine, for any workspace. Otherwise it names the extension, and leaves out what depends on it.
 
 `reconcile` leaves out the records of the collections that the Playbook excludes from it. In the embedded Playbook these are the grillings, of plans and of other pages: only the next round of a grilling, or a new grilling of the page, clears their mark. Without `--id` they stay drifted. If `--id` names one, the command says why and reconciles nothing. The dialog **Reconcile** in the browser leaves them out too, and does not count them.
 
@@ -293,9 +293,9 @@ If a name matches nothing, the command changes nothing and fails.
 
 ### Crash recovery
 
-Once recovery is active in a workspace, Atelier writes a change of several files into `.local/unfinished-change.json` before it replaces the files. If a process is killed or the power goes out, the web app, or the next program that saves in the workspace, finishes the change.
+Once recovery is active in a workspace, Atelier writes a change of several files into `.local/unfinished-change.json` before it replaces the files. If a process is killed or the power goes out, the server, or the next program that saves in the workspace, finishes the change.
 
-If a disk error interrupts replacement, fix the error, and then run an Atelier command while the web app runs, or restart the web app, to finish the save. Keep `.local/unfinished-change.json` for this. Once Atelier sets a conflict aside under `.local/unfinished/`, run `atelier validate` to see which files were saved, which are pending, and which no longer match. Compare them with the saved contents before removing the file from `unfinished/`.
+If a disk error interrupts replacement, fix the error, and then run an Atelier command while the server runs, or restart the server, to finish the save. Keep `.local/unfinished-change.json` for this. Once Atelier sets a conflict aside under `.local/unfinished/`, run `atelier validate` to see which files were saved, which are pending, and which no longer match. Compare them with the saved contents before removing the file from `unfinished/`.
 
 | Command             | What it does                                       | Options                       |
 | ------------------- | -------------------------------------------------- | ----------------------------- |

@@ -16,7 +16,7 @@ import { SsoSection } from "./SsoSection.tsx";
 import { send, signOut } from "./session.ts";
 import { useTask } from "./use-task.tsx";
 
-/** What the web app just made, which it shows only now. */
+/** What the server just made, which it shows only now. */
 export type Issued = NewLink | (NewKey & { readonly kind: string });
 
 type Asking = "link" | "key" | "invite" | "signing-key" | null;

@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { runCommand } from "./support/commands.ts";
+import { closeServers, startServerOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { closeWebApps, startWebAppOfSam } from "./support/web-app.ts";
 import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -148,7 +148,7 @@ test("an agent gets a signal with the page of its initiative", async () => {
 test("a browser tab reads and changes the initiative it shows", async () => {
   const { dir, a, b, bodyIn } = await setup();
   const { useCases, events } = open(dir, "browser");
-  const { server, close, fetch } = await startWebAppOfSam({
+  const { server, close, fetch } = await startServerOfSam({
     useCases,
     events,
     workspaceDir: dir,

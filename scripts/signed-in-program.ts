@@ -1,5 +1,5 @@
 /**
- * Runs the web app of a program in a pseudo-terminal, and signs in with the link that it prints
+ * Runs the server of a program in a pseudo-terminal, and signs in with the link that it prints
  * there, as a user does. Only for programs from `trial-program.ts`, which have no password store.
  */
 import { SIGNING_KEY_VARIABLE } from "../src/infrastructure/adapters/access/signing-key-store.ts";
@@ -36,7 +36,7 @@ export async function serveAndSignIn(options: {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly url: string;
-  /** From `newSecret`. All web apps of one program have the same. */
+  /** From `newSecret`. All servers of one program have the same. */
   readonly signingKey: string;
   readonly say?: (text: string) => void;
   /** Also if nobody can sign in, so that the caller can stop it. */
@@ -103,7 +103,7 @@ export async function serveAndSignIn(options: {
   };
 }
 
-/** The code in the link that the web app prints. */
+/** The code in the link that the server prints. */
 async function linkIn(
   said: () => string,
   child: Bun.Subprocess,
@@ -115,5 +115,5 @@ async function linkIn(
     if (child.exitCode !== null) break;
     await Bun.sleep(50);
   }
-  throw new Error(`The web app printed no link: ${said()}`);
+  throw new Error(`The server printed no link: ${said()}`);
 }

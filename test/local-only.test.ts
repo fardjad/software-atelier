@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { createTestUseCases } from "./support/atelier.ts";
-import { startWebAppOfSam } from "./support/web-app.ts";
+import { startServerOfSam } from "./support/server.ts";
 import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 test("the server only accepts requests made on this machine by its own page", async () => {
@@ -10,7 +10,7 @@ test("the server only accepts requests made on this machine by its own page", as
   const repo = repositoryOf(dir);
   const useCases = createTestUseCases(repo, events);
   await useCases.manageInitiatives.createInitiative({ title: "A" });
-  const { server, close, fetch } = await startWebAppOfSam({
+  const { server, close, fetch } = await startServerOfSam({
     useCases,
     events,
     workspaceDir: dir,

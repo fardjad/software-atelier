@@ -1,4 +1,4 @@
-/** Where the built browser app of the package is, for the web app and the export. */
+/** Where the built UI of the package is, for the server and the export. */
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -1,6 +1,6 @@
 /**
- * The tools with which built-in agents read the workspace and take part in it. They run in the web
- * app, so an instance never opens the workspace itself. Operations are tools as well, and the only
+ * The tools with which built-in agents read the workspace and take part in it. They run in the server
+ * , so an instance never opens the workspace itself. Operations are tools as well, and the only
  * ones that change pages and records.
  */
 

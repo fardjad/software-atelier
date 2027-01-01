@@ -52,6 +52,9 @@ describe("the list of old names", () => {
 
   // Each row of the table on the page One language everywhere, and what decisions replaced.
   test.each([
+    ["findWebApp", "server"],
+    ["the web apps", "server"],
+    ["browser-app.ts", "UI"],
     ["PageDocument", "page"],
     ["docType", "page"],
     ["DocumentTemplate", "page"],

@@ -1,4 +1,4 @@
-/** The files of the browser app: those of Atelier, and the bundle of the extensions. */
+/** The files of the UI: those of Atelier, and the bundle of the extensions. */
 import { watch } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -81,7 +81,7 @@ export interface ClientAssetsOptions {
   readonly selfDev: boolean;
   /** Has the files of Atelier already. Then nothing is built, also not for extensions. */
   readonly assetsDir?: string;
-  /** Where the built browser app is, if it is not the one of this installation. */
+  /** Where the built UI is, if it is not the one of this installation. */
   readonly clientDir?: string | undefined;
   readonly approvals: ExtensionApprovals;
 }

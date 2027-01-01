@@ -66,7 +66,7 @@ const forgetOld = ({ registry }: Access) =>
     ];
   });
 
-/** Always the same keys for a workspace, also after its web app started again. */
+/** Always the same keys for a workspace, also after its server started again. */
 export async function signInTo(workspaceDir: string): Promise<SignedIn> {
   const workspace = await ensureWorkspaceKey(workspaceDir, testDisk);
   let found = known.get(workspace);
@@ -146,7 +146,7 @@ export async function appAsSam(
   };
 }
 
-/** A WebSocket of the browser of Sam. The key goes first, as from the web app. */
+/** A WebSocket of the browser of Sam. The key goes first, as from the server. */
 export async function socketAsSam(
   workspaceDir: string,
   url: string | URL,
@@ -169,7 +169,7 @@ export async function actorOfSam(
   return found;
 }
 
-/** The use cases behind those of Sam, because a web app finds out itself who asks. */
+/** The use cases behind those of Sam, because a server finds out itself who asks. */
 const plain = new WeakMap<UseCases, UseCases>();
 export const withoutSam = (useCases: UseCases): UseCases =>
   plain.get(useCases) ?? useCases;
@@ -193,7 +193,7 @@ export function asSam(
       permissions: () => loadPlaybooks.registry.permissions(),
       roles: rolesOfInitiatives(useCases),
     });
-    // A web app that has the same use cases did it already.
+    // A server that has the same use cases did it already.
     if (!contentChanges.login()) contentChanges.turnOnLogin(access.checkActors);
     return sam;
   };

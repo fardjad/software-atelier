@@ -75,7 +75,7 @@ export const covers = (
 
 /**
  * The lists as they should be saved after an update that renames or splits a permission. The old
- * names stay for a web app that still has the old version.
+ * names stay for a server that still has the old version.
  */
 export const withRenames = <L extends Partial<Lists>>(
   catalog: PermissionCatalog,

@@ -11,9 +11,9 @@ import {
 } from "../src/model/index.ts";
 import { NO_ROLES, swap as swapCode } from "./support/access.ts";
 import { copyExtension } from "./support/extension.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
+import { serverWithLogin } from "./support/server.ts";
 
-type Web = Awaited<ReturnType<typeof webAppWithLogin>>;
+type Web = Awaited<ReturnType<typeof serverWithLogin>>;
 let web: Web;
 const FIRST = "/api/initiatives/first";
 const READING: SignedInRights = {
@@ -51,7 +51,7 @@ beforeEach(async () => {
         : new Response(null, { status: 404 });
     },
   });
-  web = await webAppWithLogin({ second: "Second", ssoLastsMs: 0 });
+  web = await serverWithLogin({ second: "Second", ssoLastsMs: 0 });
   await copyExtension(web.dir, ["sso-extension", "acme"], ["server.ts"]);
   setAccounts({ ann: READING });
   const { waiting } = await web.json(web.keys.admin, "GET", "/api/extensions");
@@ -113,7 +113,7 @@ async function keyOf(token: string): Promise<IssuedKey> {
   return { key, token, publicKey: web.keys.admin.publicKey };
 }
 
-/** What the web app uses, with a role that can send work. */
+/** What the server uses, with a role that can send work. */
 const accessWithRole = (issuer = "https://login.acme.example") =>
   web.machine.open(web.dir, {
     now: () => new Date(),
@@ -142,7 +142,7 @@ const accessWithRole = (issuer = "https://login.acme.example") =>
     },
   });
 
-/** Through the web app, because only that has the extension. */
+/** Through the server, because only that has the extension. */
 const makeKey = async (kind: "cli" | "controller", by: IssuedKey) =>
   keyOf(
     (await web.json(by, "POST", "/api/access/keys", { kind, name: kind }))

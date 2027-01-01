@@ -15,7 +15,7 @@ import {
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
-import { appOfSam } from "./support/web-app.ts";
+import { appOfSam } from "./support/server.ts";
 import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 async function makeTempWorkspace(
@@ -211,7 +211,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     }
     expect(importing.sort()).toEqual([
       "infrastructure/adapters/extensions/run-allowed-code.ts",
-      // The bundle that the web app made from allowed code.
+      // The bundle that the server made from allowed code.
       "infrastructure/web-ui/main.tsx",
     ]);
   });
@@ -252,7 +252,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(wrong).toEqual([]);
   });
 
-  test("a command that goes through the web app does not read or write workspace files", async () => {
+  test("a command that goes through the server does not read or write workspace files", async () => {
     const infrastructure = "src/infrastructure/";
     const runtimeImports = async (path: string) => {
       return scan(path, await Bun.file(path).text());
@@ -286,7 +286,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         .sort(),
     ).toEqual(["shared/code-version.ts"]);
 
-    // The listener and `export` ask the web app, and load nothing that opens the workspace. They
+    // The listener and `export` ask the server, and load nothing that opens the workspace. They
     // only use the disk itself, for the website, and the code of Atelier.
     const disk = ["disk.ts", "workspace-lock.ts"].map(
       (name) => `adapters/persistence/${name}`,
@@ -313,7 +313,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       expect(own).not.toMatch(/Bun\.file\(|read(File|dir)|repository/i);
     }
 
-    // Of the commands, only the version check without a web app, and what runs without one,
+    // Of the commands, only the version check without a server, and what runs without one,
     // open the workspace.
     const opening: string[] = [];
     for (const path of await listTsFilesRecursive(
@@ -323,7 +323,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         if (/\/persistence\/(?!disk\.ts)/.test(imp)) opening.push(path);
       }
     }
-    expect(opening).toEqual([`${infrastructure}commands/without-web-app.ts`]);
+    expect(opening).toEqual([`${infrastructure}commands/without-server.ts`]);
     const check = await Bun.file(opening[0] ?? "").text();
     expect(check.match(/\.read\w+\(/g)).toEqual([".readVersionState("]);
     expect(check).not.toMatch(/\.(write|save|create|upsert|delete|patch)\w*\(/);

@@ -87,7 +87,7 @@ export function mayGetWork(
     self,
   }: {
     readonly isChosen: boolean;
-    /** Who runs the web app. Work from before the login counts as theirs. */
+    /** Who runs the server. Work from before the login counts as theirs. */
     readonly self?: ActorId | undefined;
   },
 ): boolean {

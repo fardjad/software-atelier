@@ -11,12 +11,12 @@ import {
   commandResponseSchema,
 } from "../src/infrastructure/protocol/commands.ts";
 import { runHere } from "./support/program.ts";
+import { closeServers, serverFor } from "./support/server.ts";
 import { openAsSam, signInTo } from "./support/signed-in.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 const PLAYBOOK = "hyperagentic";
-afterAll(closeWebApps);
+afterAll(closeServers);
 
 async function workspace() {
   const dir = newWorkspace();
@@ -27,10 +27,10 @@ async function workspace() {
     ["listen", "export", "init", "recovery"].includes(args[0] ?? "");
   const run = (...args: readonly string[]) =>
     isLocal(args) ? start(...args) : ask(...args);
-  /** Asks the web app, as a command does, without the time that a process takes to start. */
+  /** Asks the server, as a command does, without the time that a process takes to start. */
   const ask = async (...args: readonly string[]) => {
-    const web = await webAppFor(dir);
-    const { commandSession } = await (await web.fetch("/api/web-app")).json();
+    const web = await serverFor(dir);
+    const { commandSession } = await (await web.fetch("/api/server")).json();
     const answer = await web.fetch(COMMAND_PATH, {
       method: "POST",
       headers: {
@@ -54,7 +54,7 @@ async function workspace() {
   };
   /** Runs the program itself, with its exit code and its two outputs. */
   const start = async (...args: readonly string[]) => {
-    await webAppFor(dir);
+    await serverFor(dir);
     const { out, err, code } = await runHere([...args, "--workspace", dir]);
     return { out: out.trimEnd(), err: err.trimEnd(), code };
   };

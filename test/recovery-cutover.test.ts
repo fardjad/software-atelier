@@ -119,7 +119,7 @@ describe("the handoff", () => {
       tasks: [{ action: "x", message: "New" }],
     });
     const { processes, running, signals } = machineWith({ folder }, [
-      // A watching web app does not end on SIGTERM.
+      // A watching server does not end on SIGTERM.
       { pid: 20, command: "serve", folder, endsOn: "SIGKILL" },
       { pid: 30, command: "controller", folder },
       { pid: 31, command: "sleep", folder: "/", parent: 30 },
@@ -180,7 +180,7 @@ describe("the handoff", () => {
     );
   });
 
-  test("comes by itself with a web app that runs alone, and otherwise the web app says how", async () => {
+  test("comes by itself with a server that runs alone, and otherwise the server says how", async () => {
     const { project: folder, dir, isActive } = await setup();
     const { processes, running } = machineWith({ folder }, [
       { pid: 30, command: "listen", folder },

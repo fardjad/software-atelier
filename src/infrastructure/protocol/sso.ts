@@ -1,4 +1,4 @@
-/** What the browser and the web app say about signing in through an extension. */
+/** What the browser and the server say about signing in through an extension. */
 import { z } from "zod";
 
 /** Which extension signs people in. Everybody can ask, also without a key. */

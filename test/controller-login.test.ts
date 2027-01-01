@@ -1,4 +1,4 @@
-/** A controller and the web app with a login. The test plays what the agents call. */
+/** A controller and the server with a login. The test plays what the agents call. */
 import {
   afterAll,
   afterEach,
@@ -33,16 +33,16 @@ import {
   type Signal,
 } from "../src/model/index.ts";
 import { moveTime, setTime } from "./support/clock.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { aMoment, turn, until } from "./support/turns.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
 import { savedFile } from "./support/workspace.ts";
 
 const EDITOR = "hyperagentic.editor";
 const WRITER = "hyperagentic.implementer";
 
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
 beforeAll(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await serverWithLogin({ second: "Second" });
 });
 afterAll(() => web[Symbol.asyncDispose]());
 
@@ -52,7 +52,7 @@ const links: AppLink[] = [];
 let shown = Promise.withResolvers<void>();
 afterEach(async () => {
   for (const link of links.splice(0)) {
-    // The web app keeps the place of a controller that did not say goodbye.
+    // The server keeps the place of a controller that did not say goodbye.
     link.tell("bye");
     await aMoment();
     link.close();
@@ -419,7 +419,7 @@ describe("what an admin sees about a role", () => {
 });
 
 /** Types in the console of an instance, as the browser of whoever has this key. */
-/** The web app takes messages in their order, so it has the text when the console is shown. */
+/** The server takes messages in their order, so it has the text when the console is shown. */
 async function typeInConsole(link: AppLink, instance: string, key: string) {
   link.tell("state", {
     ...EMPTY_CONTROLLER_STATE,
@@ -432,7 +432,7 @@ async function typeInConsole(link: AppLink, instance: string, key: string) {
       },
     ],
   });
-  // The answer to this comes after the web app has read the line before it.
+  // The answer to this comes after the server has read the line before it.
   await link.call("roleToken", { roleId: EDITOR });
   const at = new URL(
     `/api/initiatives/first/agents/console/${instance}`,
@@ -524,8 +524,8 @@ describe("the key of the controller", () => {
     expect(again.said).toEqual([]);
   }, 20_000);
 
-  test("goes to no web app with another signing key", async () => {
-    await using other = await webAppWithLogin();
+  test("goes to no server with another signing key", async () => {
+    await using other = await serverWithLogin();
     const sent: string[] = [];
     const { find } = connection({
       url: other.url.origin,

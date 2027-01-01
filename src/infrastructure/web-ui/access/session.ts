@@ -101,7 +101,7 @@ const isOurs = (url: URL) =>
     url.pathname.startsWith("/assets/extensions."));
 
 /**
- * Adds the key to every call to this web app, so that the code of Playbooks and extensions does
+ * Adds the key to every call to this server, so that the code of Playbooks and extensions does
  * not have to know about it. No other address gets it.
  */
 function addKeyToFetch(): void {
@@ -123,7 +123,7 @@ function addKeyToFetch(): void {
   window.fetch = Object.assign(withKey, plain);
 }
 
-/** A connection to this web app. A browser cannot send a header with it, so the key goes first. */
+/** A connection to this server. A browser cannot send a header with it, so the key goes first. */
 export function connect(url: string | URL): WebSocket {
   const socket = new WebSocket(url);
   if (asksWhoYouAre()) {
@@ -236,10 +236,10 @@ export async function signOut(): Promise<void> {
   window.location.assign("/");
 }
 
-/** What the web app says about a problem. */
+/** What the server says about a problem. */
 async function problemOf(answer: Response): Promise<string> {
   const { error } = (await answer.json().catch(() => ({}))) as {
     readonly error?: string;
   };
-  return error ?? `The web app answered with ${answer.status}.`;
+  return error ?? `The server answered with ${answer.status}.`;
 }

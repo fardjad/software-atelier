@@ -1,4 +1,4 @@
-/** Who has the web app open now, from the connections whose key was checked. */
+/** Who has the UI open now, from the connections whose key was checked. */
 import type { Caller } from "../../application/access/index.ts";
 import { canMeet } from "../../model/index.ts";
 import type { EventBus } from "../adapters/events/event-bus.ts";

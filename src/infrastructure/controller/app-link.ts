@@ -1,4 +1,4 @@
-/** The connection of a controller to the web app. It connects again after the web app restarts. */
+/** The connection of a controller to the server. It connects again after the server restarts. */
 import { keyMessage, REFUSED } from "../protocol/hub-codes.ts";
 import { getErrorMessage } from "../shared/errors.ts";
 import { createPeer, DisconnectedError, type Peer } from "../shared/peer.ts";
@@ -10,24 +10,24 @@ const MAX_RETRY_MS = 3000;
 
 export interface AppLink {
   readonly connected: () => boolean;
-  /** Fails with a `DisconnectedError` if the web app is away. */
+  /** Fails with a `DisconnectedError` if the server is away. */
   readonly call: (name: string, input?: unknown) => Promise<unknown>;
-  /** Waits for the web app if it is away, so only for a question that can be asked twice. */
+  /** Waits for the server if it is away, so only for a question that can be asked twice. */
   readonly callWhenBack: (name: string, input?: unknown) => Promise<unknown>;
-  /** Does nothing if the web app is away. */
+  /** Does nothing if the server is away. */
   readonly tell: (name: string, data?: unknown) => void;
   readonly close: () => void;
 }
 
 export function linkToApp(options: {
-  /** Asked before each connection. Null while the web app is away. */
+  /** Asked before each connection. Null while the server is away. */
   readonly find: () => Promise<ControllerConnection | null>;
   readonly initiativeId: string;
   readonly controllerId: string;
   readonly code?: string;
   readonly hear: (name: string, data: unknown) => void;
   readonly onConnection: (connected: boolean, url: string) => void;
-  /** The web app does not want this controller, and asking again does not help. */
+  /** The server does not want this controller, and asking again does not help. */
   readonly onRefused: (reason: string) => void;
   readonly timers?: Timers;
 }): AppLink {

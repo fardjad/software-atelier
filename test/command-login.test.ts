@@ -4,20 +4,20 @@ import { trialMachine } from "../scripts/trial-machine.ts";
 import type { IssuedKey } from "../src/application/access/index.ts";
 import { MOST_WAITING } from "../src/application/access/request-access/request-access.ts";
 import type { SecretStore } from "../src/infrastructure/adapters/secret-store.ts";
-import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
+import { serverAddressFile } from "../src/infrastructure/shared/server.ts";
 import { connectPrompt } from "../src/infrastructure/web-ui/agents/connect-prompt.ts";
 import type { Limits } from "../src/model/index.ts";
 import { moveTime } from "./support/clock.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { startHere } from "./support/program.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { aMoment, turn } from "./support/turns.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
 import { everyText } from "./support/workspace.ts";
 
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
 const cleanups: (() => unknown)[] = [];
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await serverWithLogin({ second: "Second" });
 });
 afterEach(async () => {
   for (const clean of cleanups.splice(0).reverse()) await clean();
@@ -283,7 +283,7 @@ test("a key from a variable wins, and works in its workspace only", async () => 
   const plain = { ...full, ATELIER_ADDRESS: "http://atelier.example.com" };
   expect((await run(elsewhere, { env: plain })).output).toContain("https");
 
-  // `https` shows only the address, so the command has to know whose web app it is.
+  // `https` shows only the address, so the command has to know whose server it is.
   const far = Bun.serve({
     hostname: "atelier.example.com",
     port: 443,
@@ -322,7 +322,7 @@ test("`auth login` takes a key for the command line, and ends the one before", a
   expect((await run(["page", "list", ...here()])).code).toBe(0);
 });
 
-test("a folder whose web app is elsewhere is bound to its login by its random id", async () => {
+test("a folder whose server is elsewhere is bound to its login by its random id", async () => {
   const { origin } = web.url;
   const copy = web.machine.workspaceDir;
   const list = async (dir: string) =>
@@ -414,7 +414,7 @@ test("what a sandbox rule cannot tell apart is refused", async () => {
   expect(testDisk.kind(loginsFile())).toBeNull();
 });
 
-/** Passes on what the real web app says, or changes it, and keeps what it gets. */
+/** Passes on what the real server says, or changes it, and keeps what it gets. */
 function impostor(change: (status: Record<string, unknown>) => object) {
   const got: { path: string; key: string | null }[] = [];
   const server = Bun.serve({
@@ -432,10 +432,10 @@ function impostor(change: (status: Record<string, unknown>) => object) {
   return { got, address };
 }
 
-test("no key goes to a web app that does not prove that it is yours", async () => {
+test("no key goes to a server that does not prove that it is yours", async () => {
   await signIn();
   const register = (url: string) =>
-    testDisk.write(webAppAddressFile(web.dir), JSON.stringify({ url }));
+    testDisk.write(serverAddressFile(web.dir), JSON.stringify({ url }));
   const list = ["page", "list", ...here()];
 
   // It repeats what the real one tells everybody, with a signature that does not fit.
@@ -448,9 +448,9 @@ test("no key goes to a web app that does not prove that it is yours", async () =
     },
   }));
   await register(fake.address);
-  expect((await run(list)).output).toContain("is not the web app");
+  expect((await run(list)).output).toContain("is not the Atelier server");
   const from = ["auth", "request-from", fake.address, ...here()];
-  expect((await run(from)).output).toContain("is not the web app");
+  expect((await run(from)).output).toContain("is not the Atelier server");
 
   // It only leaves the proof out. Then it also gets no command.
   const silent = impostor(({ proof: _proof, ...status }) => status);

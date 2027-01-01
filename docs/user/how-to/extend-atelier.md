@@ -17,7 +17,7 @@ An extension can come from somebody else, for example with a `git pull`. So Atel
 2. Choose **Show** in the message at the bottom. It names the folder of the extension, where its code runs, and the packages and files from elsewhere that it uses.
 3. Look at the code, and choose **Allow**.
 
-A new extension works at once, without a restart. If the web app already runs older server code of it, the message tells you to restart `atelier serve`. Only the browser can allow an extension. No command can, so an agent cannot do it for you with one.
+A new extension works at once, without a restart. If the server already runs older server code of it, the message tells you to restart `atelier serve`. Only the browser can allow an extension. No command can, so an agent cannot do it for you with one.
 
 Your answer covers all code that can run:
 
@@ -168,9 +168,9 @@ export const access: AccessContribution = {
 
 Nobody has a new permission at first, also not with a set that you add it to. An admin sees who would get it, and [confirms it](manage-keys-and-people.md#say-who-gets-the-permissions-of-an-extension).
 
-In the browser, `mayDo` says whether the person may do something, so that you can leave out a button that would not work. It takes the whole name, such as `mayDo("reviews.publish")`, and is always false in an exported website. The web app checks the route in any case.
+In the browser, `mayDo` says whether the person may do something, so that you can leave out a button that would not work. It takes the whole name, such as `mayDo("reviews.publish")`, and is always false in an exported website. The server checks the route in any case.
 
-Operations run in the web app, also if a command starts them. They have the folder and the environment of `atelier serve`, and what they print appears in its terminal. A relative path in their input means the folder of the web app.
+Operations run in the server, also if a command starts them. They have the folder and the environment of `atelier serve`, and what they print appears in its terminal. A relative path in their input means the folder of the server.
 
 An operation lets an agent do a complete piece of work with one command, instead of assembling it from small ones. Export a list named `operations` from `server.ts`:
 
@@ -287,7 +287,7 @@ Agents see each record as one line in the lists that they read, with the title f
 
 Atelier keeps a list of what was done with each key. It says "Created" or "Changed" for a record. If something else fits better, such as "Finished", give the collection a `whatHappened` function. It gets the data after and before the change and returns the word, or `undefined` for the usual one. The names in `createdBy` and `updatedBy` of a record come from Atelier. In code for the browser, show them with `SavedBy` from `software-atelier/client`.
 
-Core does the rest. It saves each record in a file of its own, and adds commands, routes, search, and drift. Commands work through the web app, so keep `atelier serve` running for these:
+Core does the rest. It saves each record in a file of its own, and adds commands, routes, search, and drift. Commands work through the server, so keep `atelier serve` running for these:
 
 ```bash
 atelier initiative create --title "Outage in May" --playbook incidents
@@ -471,7 +471,7 @@ export const modelKeys: ModelKeySupplier = {
 
 `roleId` is empty when Atelier checks the shared access. `rejected` is true if the service refused the previous key. Atelier uses a key until it is rejected or about to expire. `expiresAt` is an ISO date and can be missing.
 
-The controller only calls `getKey` after you [allowed the extension](#allow-an-extension) and chose it under **Agents > Connections**. If its code changes, the roles that use it wait until you allow it again. If the controller already loaded the older code, it also has to be restarted. The web app loads the same `server.ts` when it starts, so do not log in at the top level of the file. Atelier does not show the text of errors from `getKey`, because it could contain a login.
+The controller only calls `getKey` after you [allowed the extension](#allow-an-extension) and chose it under **Agents > Connections**. If its code changes, the roles that use it wait until you allow it again. If the controller already loaded the older code, it also has to be restarted. The server loads the same `server.ts` when it starts, so do not log in at the top level of the file. Atelier does not show the text of errors from `getKey`, because it could contain a login.
 
 ## Sign people in with SSO (`server.ts`)
 
@@ -523,7 +523,7 @@ export const auth: AuthProvider = {
 This is what happens when somebody signs in:
 
 1. They choose **Sign in with Acme**. Atelier calls `startSignIn` and sends the browser where your answer says.
-2. The provider sends the browser back to `callbackUrl`, which is `/api/sso/callback` of the web app. Tell your provider that this address is allowed. With [a public address](reach-atelier-from-other-machines.md), it starts with that one.
+2. The provider sends the browser back to `callbackUrl`, which is `/api/sso/callback` of the server. Tell your provider that this address is allowed. With [a public address](reach-atelier-from-other-machines.md), it starts with that one.
 3. Atelier calls `finishSignIn` with that request, and then `rightsOf`. If one of them returns `undefined`, the person does not get in, and Atelier saves nothing about them.
 4. Otherwise Atelier finds the person by `issuer` and `externalId`, or adds a new one. The browser asks once more, "This signs you in as Ann", and gets its key.
 
@@ -533,7 +533,7 @@ What `finishSignIn` has to do:
 
 - **Check that this browser started the sign-in**, as with the cookie above. Without that, somebody could make another person sign in with the wrong account.
 - **Return an `externalId` that never changes and that nobody else gets later.** An email address or a user name can move to another person, who would then get their access.
-- **Add what `rightsOf` needs later as `claims`**, if your provider says it only at the sign-in. Atelier saves it as JSON of at most 64 KB on the machine of the web app, so do not put a secret there.
+- **Add what `rightsOf` needs later as `claims`**, if your provider says it only at the sign-in. Atelier saves it as JSON of at most 64 KB on the machine of the server, so do not put a secret there.
 
 If your provider sends a form instead of an address with parameters, `request` is a `POST`. The cookie then needs `SameSite=None; Secure`, which works only with `https`.
 
@@ -543,7 +543,7 @@ What `rightsOf` returns:
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `lists`       | What they may do. `allow` is `"everything"`, or a list of `{ set }` and `{ permission }`. `block` takes single permissions away           |
 | `initiatives` | The ids of the initiatives that they can open, as in the address of the browser. Without it, all of them, also later ones                 |
-| `admin`       | Whether they are an admin in their browser. A command line or a program never is. An admin can run code on the machine of the web app     |
+| `admin`       | Whether they are an admin in their browser. A command line or a program never is. An admin can run code on the machine of the server      |
 | `keysEndAt`   | When all of their keys end, as an ISO date. Set it if you know only from the sign-in what they may do, so that they have to sign in again |
 
 Atelier calls `rightsOf` again and again while somebody works, also for their command line and for work that they sent. It keeps an answer for 30 seconds, so a change at your provider counts after about that time, and at the latest after a minute. Answer within 5 seconds. **Throw an error if you do not know**, for example because the provider is down. The person then waits, and goes on by themselves later. `undefined` means no, and stops their keys and their work.
@@ -781,7 +781,7 @@ Your code can import `react`, `react/jsx-runtime`, `react-dom`, `react-dom/clien
 
 Each extension is built on its own, and an error in one does not stop the others. `client.tsx` and what it imports cannot use `await` at the top level of a file.
 
-While you write an extension, Atelier asks you to allow it after each change of its code. Once you do, it builds the code for the browser and reloads open browser tabs. Until then, and if the build fails, the last version that worked stays in place. The terminal shows why a build failed. After you changed `server.ts` or something that it imports, also restart the server. Until then, every command that needs the web app stops and says so. This counts too if the extension failed to load: fix the mistake, and restart. To notice the fix, Atelier follows the imports as they are written. So in an extension that failed to load, it misses a change of a file that the extension only reads with `fs`, of one that it names in `import()` or in a computed `require`, and of one behind a path alias of `tsconfig.json`. Restart the web app yourself then. A change of `playbook.yaml` or of the templates needs no restart. A running `atelier listen` loads no extensions, so it needs no restart either. It waits while the web app runs older code than the extensions on disk. Work of an initiative whose Playbook failed to load is held back until the web app was restarted with the fix.
+While you write an extension, Atelier asks you to allow it after each change of its code. Once you do, it builds the code for the browser and reloads open browser tabs. Until then, and if the build fails, the last version that worked stays in place. The terminal shows why a build failed. After you changed `server.ts` or something that it imports, also restart the server. Until then, every command that needs the server stops and says so. This counts too if the extension failed to load: fix the mistake, and restart. To notice the fix, Atelier follows the imports as they are written. So in an extension that failed to load, it misses a change of a file that the extension only reads with `fs`, of one that it names in `import()` or in a computed `require`, and of one behind a path alias of `tsconfig.json`. Restart the server yourself then. A change of `playbook.yaml` or of the templates needs no restart. A running `atelier listen` loads no extensions, so it needs no restart either. It waits while the server runs older code than the extensions on disk. Work of an initiative whose Playbook failed to load is held back until the server was restarted with the fix.
 
 ## Share an extension as a package
 
@@ -814,17 +814,17 @@ await startCli(process.argv.slice(2), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES });
 
 You can import these:
 
-| Import path                    | What it has                                                                                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `software-atelier`             | `createAtelier`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, `FilesystemRepository`, and `PlaybookServerContext`                                        |
-| `software-atelier/application` | Types for application code: `Atelier` and `InitiativeSnapshot`                                                                                                                                    |
-| `software-atelier/client`      | What the code for the browser needs: `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `ImpactTiles`, `HoverTip`, `useDraft`, and functions that call the web app |
-| `software-atelier/model`       | The types of Core, such as `PlaybookBundle`, `Operation`, and `Page`, and its rules for drift, search, validation, and changes of Markdown                                                        |
-| `software-atelier/playbooks`   | The embedded Playbook: `EMBEDDED_PLAYBOOK_BUNDLES`, `HYPERAGENTIC_PLAYBOOK_BUNDLE`, and its page templates                                                                                        |
-| `software-atelier/cli`         | `startCli(argv, { playbooks })` and `runCli`, the program without any Playbook                                                                                                                    |
-| `software-atelier/skill`       | The file `SKILL.md`                                                                                                                                                                               |
+| Import path                    | What it has                                                                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `software-atelier`             | `createAtelier`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, `FilesystemRepository`, and `PlaybookServerContext`                                       |
+| `software-atelier/application` | Types for application code: `Atelier` and `InitiativeSnapshot`                                                                                                                                   |
+| `software-atelier/client`      | What the code for the browser needs: `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `ImpactTiles`, `HoverTip`, `useDraft`, and functions that call the server |
+| `software-atelier/model`       | The types of Core, such as `PlaybookBundle`, `Operation`, and `Page`, and its rules for drift, search, validation, and changes of Markdown                                                       |
+| `software-atelier/playbooks`   | The embedded Playbook: `EMBEDDED_PLAYBOOK_BUNDLES`, `HYPERAGENTIC_PLAYBOOK_BUNDLE`, and its page templates                                                                                       |
+| `software-atelier/cli`         | `startCli(argv, { playbooks })` and `runCli`, the program without any Playbook                                                                                                                   |
+| `software-atelier/skill`       | The file `SKILL.md`                                                                                                                                                                              |
 
-Use `createAtelier(repo, events, { playbooks })` if a library caller needs the same interface as a route. It works on the files directly and needs no login, so use it only in programs that may do everything you may. Pass your adapters, such as a `FilesystemRepository` and an `InMemoryEventBus`. To host the web app, pass `repo` and `events` to `startAtelierServer` or `createAtelierAppWithExtensions`, and pass your bundles in `atelierOptions.playbooks`.
+Use `createAtelier(repo, events, { playbooks })` if a library caller needs the same interface as a route. It works on the files directly and needs no login, so use it only in programs that may do everything you may. Pass your adapters, such as a `FilesystemRepository` and an `InMemoryEventBus`. To host the server, pass `repo` and `events` to `startAtelierServer` or `createAtelierAppWithExtensions`, and pass your bundles in `atelierOptions.playbooks`.
 
 `createAtelierAppWithExtensions` also needs `address`, the address that people open in their browser, such as `http://localhost:4173`. Both give you `signInLinks`, which makes links to sign in with. Print one that `signInLinks.first()` returns, because nobody gets in without a link. It returns null if your browser is signed in already.
 

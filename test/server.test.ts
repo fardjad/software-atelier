@@ -4,15 +4,15 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import type { Disk } from "../src/infrastructure/adapters/persistence/disk.ts";
 import {
   type AtelierCode,
-  compareWebAppCode,
+  compareServerCode,
 } from "../src/infrastructure/shared/code-version.ts";
-import { findWebApp } from "../src/infrastructure/shared/find-web-app.ts";
-import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
-import { bindWebApp } from "../src/infrastructure/web-server/web-app-registration.ts";
+import { findServer } from "../src/infrastructure/shared/find-server.ts";
+import { serverAddressFile } from "../src/infrastructure/shared/server.ts";
+import { bindServer } from "../src/infrastructure/web-server/server-registration.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { testDisk } from "./support/memory-disk.ts";
+import { startServerOfSam } from "./support/server.ts";
 import { signInTo } from "./support/signed-in.ts";
-import { startWebAppOfSam } from "./support/web-app.ts";
 import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -20,7 +20,7 @@ afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
 
-async function prepareWebApp(workspaceDir: string, playbookId?: string) {
+async function prepareServer(workspaceDir: string, playbookId?: string) {
   const events = new InMemoryEventBus();
   const useCases = createTestUseCases(repositoryOf(workspaceDir), events);
   const initiative = await useCases.manageInitiatives.createInitiative({
@@ -28,7 +28,7 @@ async function prepareWebApp(workspaceDir: string, playbookId?: string) {
     ...(playbookId ? { playbookId } : {}),
   });
   const open = async () => {
-    const web = await startWebAppOfSam({
+    const web = await startServerOfSam({
       workspaceDir,
       events,
       useCases,
@@ -48,9 +48,9 @@ test("tries the next free port only when no port was specified", async () => {
   const first = bind(0);
   cleanups.push(() => first.stop(true));
   const port = first.port ?? 0;
-  expect(() => bindWebApp(port, bind)).toThrow(/in use/i);
+  expect(() => bindServer(port, bind)).toThrow(/in use/i);
   const attempts: number[] = [];
-  const second = bindWebApp(
+  const second = bindServer(
     undefined,
     (next) => {
       attempts.push(next);
@@ -64,12 +64,12 @@ test("tries the next free port only when no port was specified", async () => {
   expect(attempts.every((next, index) => next === port + index)).toBe(true);
 });
 
-test("reserves one web app per workspace and ignores old or copied addresses", async () => {
+test("reserves one server per workspace and ignores old or copied addresses", async () => {
   const workspace = newWorkspace();
   const alias = join(dirname(workspace), "alias");
   const copied = newWorkspace();
-  const primary = await prepareWebApp(workspace);
-  const other = await prepareWebApp(copied);
+  const primary = await prepareServer(workspace);
+  const other = await prepareServer(copied);
   /** With a link to the workspace. */
   const linked: Disk = {
     ...testDisk,
@@ -77,26 +77,26 @@ test("reserves one web app per workspace and ignores old or copied addresses", a
   };
 
   const web = await primary.open();
-  expect(await findWebApp(alias, linked)).toMatchObject({
+  expect(await findServer(alias, linked)).toMatchObject({
     url: web.server.url.origin,
     workspace,
   });
   await expect(primary.open()).rejects.toThrow(/already runs/);
-  const address = await testDisk.read(webAppAddressFile(workspace));
+  const address = await testDisk.read(serverAddressFile(workspace));
   await signInTo(copied);
-  await testDisk.write(webAppAddressFile(copied), address);
-  expect(await findWebApp(copied, testDisk)).toBeNull();
+  await testDisk.write(serverAddressFile(copied), address);
+  expect(await findServer(copied, testDisk)).toBeNull();
   const second = await other.open();
-  expect(await findWebApp(copied, testDisk)).toMatchObject({
+  expect(await findServer(copied, testDisk)).toMatchObject({
     url: second.server.url.origin,
   });
 
   await web.close();
-  expect(testDisk.kind(webAppAddressFile(workspace))).toBeNull();
-  await testDisk.write(webAppAddressFile(workspace), address);
-  expect(await findWebApp(workspace, testDisk)).toBeNull();
+  expect(testDisk.kind(serverAddressFile(workspace))).toBeNull();
+  await testDisk.write(serverAddressFile(workspace), address);
+  expect(await findServer(workspace, testDisk)).toBeNull();
   const restarted = await primary.open();
-  expect(await findWebApp(workspace, testDisk)).toMatchObject({
+  expect(await findServer(workspace, testDisk)).toMatchObject({
     url: restarted.server.url.origin,
   });
 });
@@ -113,15 +113,15 @@ test("the saved address of another machine is not asked", async () => {
     },
   });
   cleanups.push(() => elsewhere.stop(true));
-  const address = webAppAddressFile(workspace);
+  const address = serverAddressFile(workspace);
   await testDisk.makeFolder(dirname(address));
   const url = elsewhere.url.origin;
   await testDisk.write(address, JSON.stringify({ url }));
-  expect(await findWebApp(workspace, testDisk)).toBeNull();
+  expect(await findServer(workspace, testDisk)).toBeNull();
   expect(asked).toBe(0);
 });
 
-test("an open web app reads the current declarative phases and templates", async () => {
+test("an open server reads the current declarative phases and templates", async () => {
   const dir = newWorkspace();
   const manifest = savedFile(
     dir,
@@ -131,7 +131,7 @@ test("an open web app reads the current declarative phases and templates", async
     join(import.meta.dir, "support/example-playbook/playbook.yaml"),
   ).text();
   await manifest.write(yaml);
-  const { initiative, open } = await prepareWebApp(dir, "meeting-notes");
+  const { initiative, open } = await prepareServer(dir, "meeting-notes");
   const { server, fetch } = await open();
   const base = `${server.url.origin}/api/initiatives/${initiative.id}/playbooks/meeting-notes`;
   const read = async (route: string) => {
@@ -176,7 +176,7 @@ const install = (
 test.each([
   ["the same code", install("/b", "1.2.0", "x"), null, undefined],
   ["an older release", install("/b", "1.1.0", "x"), "caller", "older code"],
-  ["a newer release", install("/b", "1.3.0", "x"), "web-app", "Restart it"],
+  ["a newer release", install("/b", "1.3.0", "x"), "server", "Restart it"],
   [
     "code that changed since it started",
     install("/b", "1.2.0", "x", true),
@@ -187,11 +187,11 @@ test.each([
     "a copy of the same release with other code",
     install("/b", "1.2.0", "y"),
     "unknown",
-    "The web app (/a) and this command (/b) run different copies",
+    "The Atelier server (/a) and this command (/b) run different copies",
   ],
 ])("a command with %s knows which one is older", (_, caller, older, text) => {
   const { folder, version, files } = install("/a", "1.2.0", "x");
-  const found = compareWebAppCode(
+  const found = compareServerCode(
     { folder, version, files, changed: false },
     caller,
   );

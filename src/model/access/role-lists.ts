@@ -97,7 +97,7 @@ export function rememberTaken(
   };
 }
 
-/** Allows what an admin just changed in the web app, and nothing else that waits in the file. */
+/** Allows what an admin just changed in the UI, and nothing else that waits in the file. */
 export function allowChange(
   catalog: PermissionCatalog,
   before: RoleLists,

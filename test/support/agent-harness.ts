@@ -31,10 +31,10 @@ import { localNameOf, type Signal } from "../../src/model/index.ts";
 import { testProgram } from "./allowed-extensions.ts";
 import { createTestUseCases, type UseCases } from "./atelier.ts";
 import { temporaryFolder, testDisk } from "./memory-disk.ts";
+import { startServerOfSam } from "./server.ts";
 import { asSam, fetchAsSam, signInTo, socketAsSam } from "./signed-in.ts";
 import { testTimers } from "./timers.ts";
 import { aMoment, turn, until } from "./turns.ts";
-import { startWebAppOfSam } from "./web-app.ts";
 import { newWorkspace, repositoryOf } from "./workspace.ts";
 
 export { accessTo, SLOWER } from "./agent-setup.ts";
@@ -128,11 +128,11 @@ export class FakeInstance {
   }
 }
 
-/** A web app with one initiative, and controllers whose instances the test plays. */
+/** A server with one initiative, and controllers whose instances the test plays. */
 export async function setUpAgents(
   options: {
     readonly extensions?: readonly LoadedWorkspaceExtension[];
-    /** In `test/real/`: the web app watches the files, and Git finds out what changed. */
+    /** In `test/real/`: the server watches the files, and Git finds out what changed. */
     readonly onDisk?: boolean;
     /** What the test says that agents changed in the project. */
     readonly changes?: PlayedChanges;
@@ -142,7 +142,7 @@ export async function setUpAgents(
   // Agents work in this folder, so nothing else may be in it.
   const dir = newWorkspace();
   const project = dirname(dir);
-  // The web app watches the files on a disk. In memory, it hears of a change directly.
+  // The server watches the files on a disk. In memory, it hears of a change directly.
   const shared = new InMemoryEventBus();
   const open = (origin: "browser" | "cli") => {
     const events = options.onDisk ? new InMemoryEventBus() : shared;
@@ -183,13 +183,13 @@ export async function setUpAgents(
   const startWeb = async (bindPort = port) => {
     const browser = open("browser");
     webUseCases = browser.useCases;
-    const web = await startWebAppOfSam({
+    const web = await startServerOfSam({
       ...browser,
       workspaceDir: dir,
       port: bindPort,
       timers,
       selfDev: false,
-      // Agents need no browser app.
+      // Agents need no UI.
       assetsDir: dir,
       ...(options.extensions ? { extensions: options.extensions } : {}),
     });
@@ -292,9 +292,9 @@ export async function setUpAgents(
       refused: () => refused,
       /** What the controller knows, which can be later than what a browser shows. */
       setup: () => setup,
-      /** The names of everything that it asked the web app. */
+      /** The names of everything that it asked the server. */
       calls,
-      /** Until this is over, the web app does not get to know which agents run. */
+      /** Until this is over, the server does not get to know which agents run. */
       holdActive: (over: Promise<unknown>) => {
         held = over;
       },
@@ -329,7 +329,7 @@ export async function setUpAgents(
     )?.tasks?.[0];
 
   return {
-    /** Moves the time forward for the web app, its controllers, and their claims. */
+    /** Moves the time forward for the server, its controllers, and their claims. */
     moveOn: timers.moveOn,
     timers,
     /**

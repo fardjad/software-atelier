@@ -24,7 +24,7 @@ A new `"version"` in `package.json` on `main` starts a release. A workflow then 
    npm pack --dry-run
    ```
 
-   `check:binary` needs Chrome or Chromium, because it opens the web app in a real browser without a window. It starts one of its own, and never uses one that is open.
+   `check:binary` needs Chrome or Chromium, because it opens the UI in a real browser without a window. It starts one of its own, and never uses one that is open.
 
    If Pi or what Atelier asks a model service changed, run `bun run check:models` as well. It asks for a key of OpenRouter, does not save it, and costs less than a cent. It shows where the played service of the tests differs from the real one.
 3. Commit and push to `main`.

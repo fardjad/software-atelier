@@ -1,6 +1,6 @@
 /**
  * Builds the standalone program for this system, with a machine of its own as for a trial, and
- * runs an agent with it. The model is simulated. It signs in with the link that the web app prints.
+ * runs an agent with it. The model is simulated. It signs in with the link that the server prints.
  * The agent calls a tool of an MCP server, reads a large image, and exports its session, which
  * need files that Pi brings. The program also loads an extension with everything it can bring, and
  * the agent loads an extension of Pi. Chrome signs in and visits the main screens. On Linux, the program cannot see the folder that it was built
@@ -23,10 +23,10 @@ import type { ExtensionsAnswer } from "../src/infrastructure/protocol/extensions
 import { keyMessage } from "../src/infrastructure/protocol/hub-codes.ts";
 import {
   captureAtelierCode,
-  compareWebAppCode,
+  compareServerCode,
 } from "../src/infrastructure/shared/code-version.ts";
-import { findWebApp } from "../src/infrastructure/shared/find-web-app.ts";
-import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
+import { findServer } from "../src/infrastructure/shared/find-server.ts";
+import { serverAddressFile } from "../src/infrastructure/shared/server.ts";
 import {
   showScreens,
   showWithExtension,
@@ -259,8 +259,8 @@ try {
   });
   const serving = web.process;
   const found = await until(
-    "a discoverable web app",
-    async () => (await findWebApp(workspace)) ?? undefined,
+    "a discoverable server",
+    async () => (await findServer(workspace)) ?? undefined,
   );
   const allowExtension = async () => {
     const { waiting } = (await (
@@ -280,16 +280,16 @@ try {
   if ((await fetch(`${url}/api/extensions`)).status !== 401) {
     throw new Error("Somebody without a key got an answer");
   }
-  console.log("Passed: The web app refuses who has no key");
+  console.log("Passed: The server refuses who has no key");
   if ((await web.fetch("/assets/extensions.js")).status !== 404) {
     throw new Error("The browser got an extension that nobody allowed");
   }
   await allowExtension();
   console.log("Passed: An extension runs only after somebody allowed it");
-  const compatibility = compareWebAppCode(found.code, captureAtelierCode());
+  const compatibility = compareServerCode(found.code, captureAtelierCode());
   if (compatibility.older !== null) throw new Error(compatibility.message);
   await Bun.write(dependency, 'export const value = "changed";');
-  if (!(await findWebApp(workspace))?.code.changed) {
+  if (!(await findServer(workspace))?.code.changed) {
     throw new Error(
       "The running binary did not detect the changed extension dependency",
     );
@@ -302,7 +302,7 @@ try {
     const res = await web.fetch("/api/initiatives/check").catch(() => null);
     return res?.ok ? ((await res.json()) as Snapshot) : undefined;
   };
-  const { id } = (await until("the web app", snapshot)).initiative;
+  const { id } = (await until("the server", snapshot)).initiative;
   const api = async (method: string, path: string, body: object) => {
     const res = await web.fetch(`/api/initiatives/${id}/${path}`, {
       method,
@@ -471,7 +471,7 @@ try {
   serving.kill("SIGTERM");
   if (
     (await serving.exited) !== 0 ||
-    (await Bun.file(webAppAddressFile(workspace)).exists())
+    (await Bun.file(serverAddressFile(workspace)).exists())
   ) {
     throw new Error("The binary did not remove its address when it stopped");
   }

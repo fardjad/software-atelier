@@ -1,4 +1,4 @@
-/** The Ed25519 key of this machine. It signs the keys of people, and proofs of the web app. */
+/** The Ed25519 key of this machine. It signs the keys of people, and proofs of the server. */
 import {
   createPrivateKey,
   createPublicKey,
@@ -8,12 +8,12 @@ import {
 } from "node:crypto";
 import { z } from "zod";
 import type {
+  ServerProof,
   SigningKey,
   TokenClaims,
-  WebAppProof,
 } from "../../../application/access/index.ts";
 import type { SigningKeySource } from "../../../model/index.ts";
-import { isSignedBy, proofText } from "../../shared/web-app-proof.ts";
+import { isSignedBy, proofText } from "../../shared/server-proof.ts";
 
 const SECRET_BYTES = 32;
 /** The bytes in front of an Ed25519 key in its usual format (PKCS #8). */
@@ -126,7 +126,7 @@ class Ed25519Key implements SigningKey {
     };
   }
 
-  signProof(proof: WebAppProof): string {
+  signProof(proof: ServerProof): string {
     return this.#sign(proofText(proof));
   }
 

@@ -1,4 +1,4 @@
-/** Another web app on the same machine, for tests of what two of them do at once. */
+/** Another server on the same machine, for tests of what two of them do at once. */
 import { join } from "node:path";
 import { trialMachine } from "../../scripts/trial-machine.ts";
 import { createAccess } from "../../src/infrastructure/shared/access.ts";

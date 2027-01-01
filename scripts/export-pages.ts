@@ -1,6 +1,6 @@
 /**
  * Exports a workspace as a website where nobody can sign in, such as in CI. It only reads the
- * workspace, so a web app that runs for it goes on.
+ * workspace, so a server that runs for it goes on.
  */
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";

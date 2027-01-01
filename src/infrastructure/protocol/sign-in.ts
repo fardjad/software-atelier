@@ -1,4 +1,4 @@
-/** What the browser and the web app say to each other when somebody signs in. */
+/** What the browser and the server say to each other when somebody signs in. */
 import type { ActorId } from "../../model/index.ts";
 
 export const SIGN_IN_PATH = "/api/sign-in";

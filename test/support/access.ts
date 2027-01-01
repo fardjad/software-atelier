@@ -26,7 +26,7 @@ export async function testMachine() {
     return dir;
   };
   type Options = Partial<Parameters<typeof createAccess>[0]>;
-  /** The use cases, before the web app has looked for its signing key. */
+  /** The use cases, before the server has looked for its signing key. */
   const connect = async (options: Options = {}, dir?: string) =>
     createAccess({
       ...machine,
@@ -44,7 +44,7 @@ export async function testMachine() {
     machine,
     workspaceDir,
     connect,
-    /** What a web app of this workspace uses, as after `serve` has started. */
+    /** What a server of this workspace uses, as after `serve` has started. */
     async open(dir?: string, options: Options = {}): Promise<Access> {
       const access = await connect(options, dir);
       await access.signingKey.open();

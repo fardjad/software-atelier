@@ -1,9 +1,9 @@
-/** Shows a client that this web app holds the signing key, before the client sends its own. */
+/** Shows a client that this server holds the signing key, before the client sends its own. */
 import type { CurrentSigningKey, Here, KeyRegistry } from "../ports.ts";
 
 const NONCE = /^[A-Za-z0-9_-]{22,128}$/;
 
-export class ProveWebApp {
+export class ProveServer {
   readonly #registry: Pick<KeyRegistry, "read">;
   readonly #signing: CurrentSigningKey;
   readonly #here: Here;
@@ -32,7 +32,7 @@ export class ProveWebApp {
       throw new Error("A proof needs 22 to 128 random letters and digits.");
     }
     if (!ownAddresses.includes(address)) {
-      throw new Error(`This web app is not at ${address}.`);
+      throw new Error(`This server is not at ${address}.`);
     }
     const key = await this.#signing.current(await this.#registry.read());
     const { workspace } = this.#here;

@@ -1,6 +1,6 @@
 /**
- * What a person sees and clicks when they let somebody or something in, and what the web app saves
- * then. Which rights count is in the tests of the web app.
+ * What a person sees and clicks when they let somebody or something in, and what the server saves
+ * then. Which rights count is in the tests of the server.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -15,14 +15,14 @@ import {
 } from "../src/infrastructure/protocol/keys.ts";
 import { READING_AND_COMMENTING } from "../src/model/index.ts";
 import { openBrowser, type TestBrowser } from "./support/browser.ts";
+import { serverWithLogin, startServerOfSam } from "./support/server.ts";
 import { openAsSam, signInTo } from "./support/signed-in.ts";
-import { startWebAppOfSam, webAppWithLogin } from "./support/web-app.ts";
 import { newWorkspace, savedFile } from "./support/workspace.ts";
 
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
 const open: TestBrowser[] = [];
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await serverWithLogin({ second: "Second" });
 });
 afterEach(async () => {
   for (const browser of open.splice(0)) await browser.close();
@@ -184,7 +184,7 @@ describe("an extension that waits", () => {
     const events = new InMemoryEventBus();
     const useCases = openAsSam(dir, events);
     await useCases.manageInitiatives.createInitiative({ title: "First" });
-    const app = await startWebAppOfSam({
+    const app = await startServerOfSam({
       useCases,
       events,
       workspaceDir: dir,

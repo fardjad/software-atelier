@@ -17,13 +17,13 @@ import { finishCall } from "./support/model-service.ts";
 import { playedChanges } from "./support/played-changes.ts";
 import { playedShell } from "./support/played-shell.ts";
 import { runHere } from "./support/program.ts";
+import { closeServers, serverFor } from "./support/server.ts";
 import { aMoment, until } from "./support/turns.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
 afterEach(cleanUpAgents);
 
-afterEach(closeWebApps);
+afterEach(closeServers);
 
 /** A workspace with a plan where b needs a, and c needs b. The test plays the files of its project. */
 async function setup() {
@@ -352,7 +352,7 @@ describe("a plan that several agents share", () => {
       steps: [{ id: "a", title: "First", acceptance: ["It works"] }],
     });
     await send("a");
-    await webAppFor(workspace);
+    await serverFor(workspace);
     const work = await claim();
     const finish = async (check: string) => {
       const { code, err } = await runHere([

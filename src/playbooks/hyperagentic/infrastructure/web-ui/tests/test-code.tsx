@@ -22,7 +22,7 @@ async function load(file: string, name: string): Promise<Shown> {
     );
     return (await answer.json()) as Shown;
   } catch {
-    return { error: "The web app did not answer." };
+    return { error: "The Atelier server did not answer." };
   }
 }
 

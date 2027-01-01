@@ -4,10 +4,10 @@ import { dirname, join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { testDisk } from "./support/memory-disk.ts";
-import { appOfSam, closeWebApps } from "./support/web-app.ts";
+import { appOfSam, closeServers } from "./support/server.ts";
 import { newWorkspace, repositoryOf } from "./support/workspace.ts";
 
-afterAll(closeWebApps);
+afterAll(closeServers);
 
 async function setUp() {
   const dir = newWorkspace();

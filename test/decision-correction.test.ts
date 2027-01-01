@@ -7,14 +7,14 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/infrastructure/web-ui/client.tsx";
 import { moveTime } from "./support/clock.ts";
 import { runHere } from "./support/program.ts";
+import { appOfSam, closeServers, serverFor } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { signInBrowser } from "./support/signed-in-browser.ts";
-import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 beforeAll(signInBrowser);
 
-afterEach(closeWebApps);
+afterEach(closeServers);
 
 /** A proposed decision about how long a claim lasts, and three pages that depend on it. */
 async function setup() {
@@ -364,7 +364,7 @@ test("a page that is deleted, archived, or reconciled since then is left alone",
 
 test("a decision that is saved in the chat sends work only when the agent asks", async () => {
   const { dir, press, incorporate, claim, open, tasks } = await setup();
-  await webAppFor(dir);
+  await serverFor(dir);
   const cli = async (...args: readonly string[]) => {
     const { out, code } = await runHere([
       ...["hyperagentic", ...args],

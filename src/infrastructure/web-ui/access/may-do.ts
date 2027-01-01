@@ -12,7 +12,7 @@ export function isYours(
 
 /**
  * Whether whoever is here may do something, so that a screen shows only controls that work. The
- * web app checks it again. An exported website can change nothing. The page is drawn again when
+ * server checks it again. An exported website can change nothing. The page is drawn again when
  * this changes.
  */
 export function mayDo(permission: PermissionName): boolean {

@@ -11,7 +11,7 @@ export const OPTIONS = {
     "listen-address": { type: "string" },
     export: { type: "string" },
     "allow-extensions": { type: "boolean", default: false },
-    "without-web-app": { type: "boolean", default: false },
+    "without-server": { type: "boolean", default: false },
     "self-dev": { type: "boolean", default: false },
     "bootstrap-token": { type: "boolean", default: false },
     "new-signing-key": { type: "boolean", default: false },

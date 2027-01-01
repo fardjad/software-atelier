@@ -41,7 +41,7 @@ import type { CurrentSigningKey, Here, KeyRegistry } from "../ports.ts";
 /** Without vowels, so that no code is a word, and without digits that look like letters. */
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 const CODE_LENGTH = 8;
-/** Anybody who reaches the web app can ask, so only so many can wait in a workspace. */
+/** Anybody who reaches the server can ask, so only so many can wait in a workspace. */
 export const MOST_WAITING = 100;
 
 /** Nobody asked with this code, or it is too old, or its key was given out already. */

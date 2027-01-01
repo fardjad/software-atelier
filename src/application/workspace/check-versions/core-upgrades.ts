@@ -204,8 +204,8 @@ export const CORE_UPGRADES: readonly CoreUpgrade[] = [
     local: `
 - From this version on, people sign in, and a task without a sender waits until somebody sends it again. In \`.local/signals.json\`, add \`"beforeLogin": true\` to every task in \`tasks\` that has no \`sender\`, also to finished ones, because work can still follow from them. Atelier then treats it as sent by the admin of this machine. Change nothing else, and never add a \`sender\`.`,
     extensions: `
-- The web app always asks who somebody is, so the permissions of routes and operations count from now on. In the code for the browser, show a button only if \`mayDo("<permission>")\` from \`software-atelier\` allows it.
+- The server always asks who somebody is, so the permissions of routes and operations count from now on. In the code for the browser, show a button only if \`mayDo("<permission>")\` from \`software-atelier\` allows it.
 - A role that names no \`sets\` starts with the permission set "Edit". It can then change pages and records, and cannot send work, accept a decision, or close a problem. If a role needs more or less, name its sets in \`sets\`, and tell the user.
-- A program that starts the web app with \`startAtelierServer\` or \`createAtelierAppWithExtensions\` gets \`signInLinks\` from it. Show the user a link that it makes, because nobody gets in without one.`,
+- A program that starts the server with \`startAtelierServer\` or \`createAtelierAppWithExtensions\` gets \`signInLinks\` from it. Show the user a link that it makes, because nobody gets in without one.`,
   },
 ];

@@ -14,7 +14,7 @@ Work with the browser and with agents:
     --public-address: where a proxy with https makes it available to other machines.
     --listen-address: listens there as well, for a proxy on another machine.
   serve --export <dir> [--allow-extensions] [--initiative <id>]
-    Writes a website like export, and stops. It needs no key and no web app, so it works in CI.
+    Writes a website like export, and stops. It needs no key and no server, so it works in CI.
     --allow-extensions: runs the extensions of the workspace for this export, also new ones.
   listen --agent <id> --initiative <id> [--name <text>] [--role <role>]... [--target workspace|self-dev] [--once]
          [--shared] [--claim-for <minutes>]
@@ -23,7 +23,7 @@ Work with the browser and with agents:
     --name: what the user sees. Without it, that is the id.
     --role: a role that the agent takes. Without it, the agent takes all roles.
     --shared: other people can send it work too, by choosing it. Without it, only you can.
-    Waits for the web app while it does not run.
+    Waits for the server while it does not run.
   finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
          ${usage}[--about <origin-id>]...
     --next: what the agent that continues should know. Atelier lists the changed files itself.${lines}
@@ -39,16 +39,16 @@ Work with the browser and with agents:
 
 Signing in this machine:
   auth request
-    Prints a code, which the user types in the browser, and waits. For a web app on this machine.
+    Prints a code, which the user types in the browser, and waits. For a server on this machine.
   auth request-from <address>
-    The same for a web app elsewhere, such as https://atelier.example.com.
+    The same for a server elsewhere, such as https://atelier.example.com.
   auth login <address> --public-key=<text>
     Asks for a key that you made in the browser. The browser shows the public key next to it.
   auth whoami
   auth logout
     Ends the key of this workspace, also for all other folders that use it.
   Put options after the action. A key in ATELIER_KEY wins over these logins, with the address of
-  the web app in ATELIER_ADDRESS and its public key in ATELIER_PUBLIC_KEY.
+  the server in ATELIER_ADDRESS and its public key in ATELIER_PUBLIC_KEY.
 
 Finishing a change after a crash:
   recovery activate [--stop] [--wait <minutes>] [--force]
@@ -60,7 +60,7 @@ Finishing a change after a crash:
 
 Built-in agents:
   controller --initiative <id> [--workspace <dir>] [--port <n>]
-    Runs the agents of one initiative until you press Ctrl+C. Finds the web app of the workspace
+    Runs the agents of one initiative until you press Ctrl+C. Finds the server of the workspace
     unless you give it a port.
   role list
   role tools [<role>,...|all]
@@ -94,8 +94,8 @@ Pages and records:
   artifact get <id>
     A page or a record with what it builds on, what builds on it, and its comments. The id is page:<slug> or
     record:<collection>:<id>.
-  drift [--all] [--without-web-app]
-    --without-web-app: reads the files itself, for a copy of a workspace that no web app serves.
+  drift [--all] [--without-server]
+    --without-server: reads the files itself, for a copy of a workspace that no server serves.
   reconcile [--id id1,id2] [--verbose]
   validate [--strict]
   search <query> [--scope all|docs|workspace] [--path <prefix>] [--phase <p>] [--page <slug>] [--tree <slug>]
@@ -113,7 +113,7 @@ Iterations and Atelier Impact:
     --add: a page that is not settled, if nothing needs it any more.
   impact get
   export --out <dir>
-    Writes a website that shows the initiative and cannot change it. The web app has to run.
+    Writes a website that shows the initiative and cannot change it. The server has to run.
 
 Playbooks and extensions:
   <id> --help

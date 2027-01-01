@@ -18,8 +18,8 @@ import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { loadExtensions } from "./support/allowed-extensions.ts";
 import { listenOnce, runCommand } from "./support/commands.ts";
 import { oldNamesIn } from "./support/old-names.ts";
+import { appOfSam, closeServers } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { appOfSam, closeWebApps } from "./support/web-app.ts";
 import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -103,7 +103,7 @@ let ws: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => {
   ws = await setup();
 });
-afterAll(closeWebApps);
+afterAll(closeServers);
 const run = (...args: readonly string[]) => cli(ws.dir, ...args);
 
 describe("commands in texts", () => {

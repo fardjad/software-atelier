@@ -1,12 +1,12 @@
-/** `atelier auth logout`: ends the key of this folder in its web app, and deletes it here. */
+/** `atelier auth logout`: ends the key of this folder in its server, and deletes it here. */
 
 import type { Logins } from "../../adapters/access/logins.ts";
 import type { Disk } from "../../adapters/persistence/disk.ts";
 import { KEY_VARIABLE, LoginNeededError } from "../../shared/connection.ts";
-import { findWebApp } from "../../shared/find-web-app.ts";
+import { findServer } from "../../shared/find-server.ts";
 import type { Program } from "../../shared/program.ts";
 import { endKey } from "../../shared/program-key.ts";
-import { askWebApp } from "../../shared/web-app.ts";
+import { askServer } from "../../shared/server.ts";
 
 export async function logOut(options: {
   readonly workspaceDir: string;
@@ -15,7 +15,7 @@ export async function logOut(options: {
   readonly program: Program;
 }): Promise<void> {
   const { workspaceDir, logins, program } = options;
-  const local = await findWebApp(workspaceDir, options.disk);
+  const local = await findServer(workspaceDir, options.disk);
   const login =
     (local?.identity
       ? await logins.find(local.identity)
@@ -29,13 +29,13 @@ export async function logOut(options: {
     );
   }
   const key = await logins.keyOf(login);
-  const webApp = local ?? (await askWebApp(login.address));
+  const server = local ?? (await askServer(login.address));
   const isTheOne =
-    webApp?.identity?.publicKey === login.publicKey &&
-    webApp.identity.workspace === login.workspace;
+    server?.identity?.publicKey === login.publicKey &&
+    server.identity.workspace === login.workspace;
   let isEnded = false;
-  if (webApp && key && isTheOne) {
-    isEnded = await endKey(webApp, key).then(
+  if (server && key && isTheOne) {
+    isEnded = await endKey(server, key).then(
       () => true,
       // A key that does not work any more has ended.
       (err) => err instanceof LoginNeededError,
@@ -46,7 +46,7 @@ export async function logOut(options: {
     `${[
       isEnded
         ? `Signed out of ${login.address}. The key does not work any more.`
-        : `The login for ${login.address} is deleted from this machine. The web app did not answer, so the key still works there. End it in the browser.`,
+        : `The login for ${login.address} is deleted from this machine. The server did not answer, so the key still works there. End it in the browser.`,
       ...(isGone
         ? []
         : [

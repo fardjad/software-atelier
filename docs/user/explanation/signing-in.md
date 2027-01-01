@@ -16,7 +16,7 @@ sequenceDiagram
   accDescr: serve gives you a link with a code. The browser swaps the code for a key. An agent asks for access and shows you another code, which you type in the signed-in browser. Then the agent's command gets a key of its own.
   participant You
   participant Browser
-  participant App as Web app (serve)
+  participant App as Server (serve)
   participant Agent as Agent (command line)
 
   App->>You: A link, in the terminal or in your browser
@@ -73,9 +73,9 @@ Atelier keeps this apart from the people that an admin named, so that a mistake 
 - **An admin can only take away from what the extension gives.** To give more, change it at the provider, so that one place says who has access.
 - **No answer is not a no.** If the extension does not answer, people wait and keep their keys. If it says no, their keys stop, and their work waits for somebody else to send it. If it says yes again later, keys that did not end in the meantime work again.
 
-## The web app shows who it is, too
+## The server shows who it is, too
 
-A key is worth something to whoever gets it. Another program could listen on the port of Atelier while it does not run, and collect keys. So before a command sends its key, the web app has to sign a random text with the signing key. A command that gets no right answer sends nothing.
+A key is worth something to whoever gets it. Another program could listen on the port of Atelier while it does not run, and collect keys. So before a command sends its key, the server has to sign a random text with the signing key. A command that gets no right answer sends nothing.
 
 A browser cannot do this check by itself. For it, Atelier listens on both addresses that `localhost` can mean, so that no other program takes the second one.
 

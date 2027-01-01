@@ -1,6 +1,6 @@
-/** What the web app and the controller tell each other about saved keys and logins. */
+/** What the server and the controller tell each other about saved keys and logins. */
 
-/** What the web app knows about the entries. */
+/** What the server knows about the entries. */
 export interface SavedKeys {
   /** The folder of the workspace. */
   readonly folder: string;

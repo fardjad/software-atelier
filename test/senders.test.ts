@@ -12,7 +12,7 @@ import {
 } from "../src/model/index.ts";
 import { signInAsYou, swap, testMachine } from "./support/access.ts";
 import { moveTime } from "./support/clock.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { savedFile } from "./support/workspace.ts";
 
 const only = (...names: string[]) => ({
@@ -102,9 +102,9 @@ describe("what somebody did earlier counts", () => {
 });
 
 describe("with the login on", () => {
-  let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+  let web: Awaited<ReturnType<typeof serverWithLogin>>;
   beforeEach(async () => {
-    web = await webAppWithLogin();
+    web = await serverWithLogin();
   });
   afterEach(() => web[Symbol.asyncDispose]());
 

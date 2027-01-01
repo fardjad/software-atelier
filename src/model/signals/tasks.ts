@@ -84,7 +84,7 @@ export interface NewTask {
   readonly autoRule?: string;
 }
 
-/** Who sent a task. Only the web app says so, and never what a client sends. */
+/** Who sent a task. Only the server says so, and never what a client sends. */
 export interface Sending {
   /**
    * Whoever sent it. If an agent sent it while it worked on another task, these are the agent and

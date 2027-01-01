@@ -5,12 +5,12 @@ import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memor
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 import { runCommand } from "./support/commands.ts";
+import { closeServers } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { closeWebApps } from "./support/web-app.ts";
 import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
 });
 
 async function workspace(extensions: Readonly<Record<string, string>> = {}) {

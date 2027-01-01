@@ -69,7 +69,7 @@ export function addDefaultNeeds(router: Hono): void {
 }
 
 /**
- * What the request needs, before anything of its route has run. The pages of the web app are the
+ * What the request needs, before anything of its route has run. The pages of the server are the
  * only thing without a declared need that is there for everybody.
  */
 export function neededBy(c: Context): Need {
@@ -153,7 +153,7 @@ const lookUp = (
   name: string,
 ): Need | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
 
-/** What a command of Core needs. One that the web app does not run is for nobody else to ask. */
+/** What a command of Core needs. One that the server does not run is for nobody else to ask. */
 export const needOfCommand = (name: string): Need =>
   lookUp(CORE_COMMAND_NEEDS, name) ?? "admin";
 

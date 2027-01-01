@@ -17,6 +17,7 @@ import {
 import { moveTime } from "./support/clock.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { runHere, startHere } from "./support/program.ts";
+import { closeServers, serverFor, startServerOfSam } from "./support/server.ts";
 import {
   actorOfSam,
   fetchAsSam,
@@ -24,11 +25,6 @@ import {
   signInTo,
 } from "./support/signed-in.ts";
 import { until } from "./support/turns.ts";
-import {
-  closeWebApps,
-  startWebAppOfSam,
-  webAppFor,
-} from "./support/web-app.ts";
 import {
   keepInMemory,
   newWorkspace,
@@ -38,7 +34,7 @@ import {
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -49,7 +45,7 @@ function open(dir: string, origin: "browser" | "cli" = "browser") {
 }
 
 async function serve(dir: string) {
-  const { server } = await webAppFor(dir);
+  const { server } = await serverFor(dir);
   const { controller } = await signInTo(dir);
   return { url: `http://localhost:${server.port}`, key: controller.token };
 }
@@ -60,7 +56,7 @@ const inFolder = (dir: string, args: readonly string[]) => [
 ];
 
 async function cli(dir: string, ...args: readonly string[]) {
-  await webAppFor(dir);
+  await serverFor(dir);
   const { out, err, code } = await runHere(inFolder(dir, args));
   return { stdout: out, stderr: err, code };
 }
@@ -287,7 +283,7 @@ describe("a workspace without an initiative", () => {
     const dir = newWorkspace();
     const { useCases, events } = open(dir);
     const { manageInitiatives } = useCases;
-    const { close } = await startWebAppOfSam({
+    const { close } = await startServerOfSam({
       useCases,
       events,
       workspaceDir: dir,
@@ -438,7 +434,7 @@ describe("the data of an initiative on this machine", () => {
           title: "Billing",
         })
       : null;
-    await webAppFor(dir);
+    await serverFor(dir);
     const listen = (id: string) => {
       const listener = startHere(
         inFolder(dir, [

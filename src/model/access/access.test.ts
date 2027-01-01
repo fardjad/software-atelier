@@ -326,7 +326,7 @@ describe("permissions from outside Core", () => {
     for (const allow of ["everything", [{ set: "rfc.author" }]] as const) {
       const lists: Lists = { allow, block: ["rfc.publish"] };
       expect(names(after, lists).filter((n) => both.includes(n))).toEqual([]);
-      // The saved list keeps the old name for a web app that was not updated.
+      // The saved list keeps the old name for a server that was not updated.
       expect(withRenames(after, lists).block).toEqual([
         "rfc.publish",
         "rfc.release",
@@ -448,7 +448,7 @@ describe("the lists of a role", () => {
     });
   });
 
-  test("a change in the web app allows only what was changed", () => {
+  test("a change in the UI allows only what was changed", () => {
     // `send-work` came with a pull and waits.
     const before: RoleLists = {
       allow: [{ set: EDIT }, { permission: "send-work" }],

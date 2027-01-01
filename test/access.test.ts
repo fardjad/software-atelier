@@ -13,7 +13,7 @@ import {
   isSignedBy,
   newNonce,
   proofText,
-} from "../src/infrastructure/shared/web-app-proof.ts";
+} from "../src/infrastructure/shared/server-proof.ts";
 import {
   EVERYTHING,
   type Lists,
@@ -95,7 +95,7 @@ describe("a sign-in link", () => {
     await expect(swap(access, late)).rejects.toThrow("does not work any more");
   });
 
-  test("works once, also if several web apps get it at the same time", async () => {
+  test("works once, also if several servers get it at the same time", async () => {
     await using machine = await testMachine();
     const apps = await Promise.all(
       Array.from({ length: 4 }, () => machine.open()),
@@ -412,7 +412,7 @@ describe("the registry", () => {
     expect(await saved()).not.toContain(token.split(".")[2] ?? "");
   });
 
-  test("tells other web apps that it changed", async () => {
+  test("tells other servers that it changed", async () => {
     await using machine = await testMachine();
     const access = await machine.open();
     const { promise, resolve } = Promise.withResolvers<void>();
@@ -480,7 +480,7 @@ describe("a workspace", () => {
 });
 
 describe("the signing key", () => {
-  test("is asked for without stopping other web apps", async () => {
+  test("is asked for without stopping other servers", async () => {
     await using machine = await testMachine();
     const { secrets } = machine.machine;
     const dir = await machine.workspaceDir();
@@ -574,13 +574,13 @@ describe("the signing key", () => {
     }
   });
 
-  test("proves the web app with a text that never works as a token", async () => {
+  test("proves the server with a text that never works as a token", async () => {
     await using machine = await testMachine();
     const access = await machine.open();
     const you = await signInAsYou(access);
     const nonce = newNonce();
     const prove = (address: string, text = nonce) =>
-      access.proveWebApp.prove({ nonce: text, address }, [ADDRESS]);
+      access.proveServer.prove({ nonce: text, address }, [ADDRESS]);
     const { publicKey, workspace, signature } = await prove(ADDRESS);
     expect(publicKey).toBe(you.publicKey);
     expect(workspace).toBe(you.key.workspace);
@@ -621,7 +621,7 @@ describe("the signing key", () => {
     await access.signingKey.replace(you.key.id);
     expect(await works(access, you)).toBe(false);
     await expect(swap(access, link)).rejects.toThrow("does not work any more");
-    // Another web app that runs already uses the new one.
+    // Another server that runs already uses the new one.
     const next = await signInAsYou(running);
     expect(await works(access, next)).toBe(true);
 
@@ -689,7 +689,7 @@ describe("the signing key", () => {
       return access;
     };
     await accept(two);
-    await expect(works(first, me)).rejects.toThrow("Another web app uses");
+    await expect(works(first, me)).rejects.toThrow("Another server uses");
     expect(await works(await accept(one), me)).toBe(false);
   });
 });

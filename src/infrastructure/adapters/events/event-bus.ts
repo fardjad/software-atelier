@@ -9,7 +9,7 @@ export type LiveEvent =
       readonly initiatives?: readonly string[];
     }
   | { readonly type: "signal-emitted"; readonly signal: Signal }
-  /** Somebody opened the web app, or closed it. */
+  /** Somebody opened the UI, or closed it. */
   | { readonly type: "people-changed" }
   /** Somebody may do more or less than before. */
   | { readonly type: "access-changed" }

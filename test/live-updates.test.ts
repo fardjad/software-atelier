@@ -6,23 +6,23 @@ import { keyMessage } from "../src/infrastructure/protocol/hub-codes.ts";
 import { allowExtensions } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { testDisk } from "./support/memory-disk.ts";
+import { startServerOfSam } from "./support/server.ts";
 import { asSam, signInTo } from "./support/signed-in.ts";
 import { testTimers } from "./support/timers.ts";
 import { aMoment, until } from "./support/turns.ts";
-import { startWebAppOfSam } from "./support/web-app.ts";
 import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 
 async function startWorkspace() {
   const timers = testTimers();
   const dir = newWorkspace();
-  /** Another program has other events, so only the files tell the web app what it does. */
+  /** Another program has other events, so only the files tell the server what it does. */
   const open = () => {
     const events = new InMemoryEventBus();
     return { events, useCases: createTestUseCases(repositoryOf(dir), events) };
   };
   const { events, useCases } = open();
   await useCases.manageInitiatives.createInitiative({ title: "A" });
-  const { server, close, fetch } = await startWebAppOfSam({
+  const { server, close, fetch } = await startServerOfSam({
     useCases,
     events,
     workspaceDir: dir,
@@ -35,7 +35,7 @@ async function startWorkspace() {
     events,
     url: server.url,
     fetch,
-    /** Everything that happened until now has its effect, also what the web app collects first. */
+    /** Everything that happened until now has its effect, also what the server collects first. */
     settle: async () => {
       await aMoment();
       await timers.moveOn(200);

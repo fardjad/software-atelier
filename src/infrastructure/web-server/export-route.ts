@@ -35,12 +35,12 @@ export function exportRoute(options: {
       );
       if (session !== options.session) {
         throw new Error(
-          "The web app changed before the export. Run the command again.",
+          "The server changed before the export. Run the command again.",
         );
       }
       if (options.codeChanged()) {
         throw new Error(
-          `The web app's code changed. Nothing was changed. Restart it with: ${serveCommand(workspaceDir)}`,
+          `The server's code changed. Nothing was changed. Restart it with: ${serveCommand(workspaceDir)}`,
         );
       }
       await useCases.checkVersions.checkVersions();

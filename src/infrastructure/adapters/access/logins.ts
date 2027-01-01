@@ -1,5 +1,5 @@
 /**
- * The logins of the CLI on this machine, one for each web app. The keys are in the password store,
+ * The logins of the CLI on this machine, one for each server. The keys are in the password store,
  * and `logins.json` in the configuration folder says which there are and which folder uses which.
  * Only where there is no password store, the keys are in that file too.
  */
@@ -25,7 +25,7 @@ const loginSchema = z.looseObject({
 });
 const fileSchema = z.looseObject({
   logins: z.record(z.string(), loginSchema),
-  /** Which login a folder uses whose web app is elsewhere. */
+  /** Which login a folder uses whose server is elsewhere. */
   folders: z.record(z.string(), z.string()),
 });
 type LoginsFile = z.infer<typeof fileSchema>;
@@ -63,7 +63,7 @@ export class Logins {
     return (await this.#read()).logins[idOf(identity)] ?? null;
   }
 
-  /** The one that a folder uses whose web app is elsewhere. */
+  /** The one that a folder uses whose server is elsewhere. */
   async ofFolder(workspaceDir: string): Promise<SavedLogin | null> {
     const folder = await nameOfFolder(this.#disk, workspaceDir);
     const { folders, logins } = await this.#read();
@@ -71,7 +71,7 @@ export class Logins {
     return (id === undefined ? undefined : logins[id]) ?? null;
   }
 
-  /** The login of a workspace on this machine, also while its web app does not run. */
+  /** The login of a workspace on this machine, also while its server does not run. */
   async ofWorkspace(workspaceDir: string): Promise<SavedLogin | null> {
     const workspace = await readWorkspaceKey(workspaceDir, this.#disk);
     const { logins } = await this.#read();
@@ -135,7 +135,7 @@ export class Logins {
   async link(workspaceDir: string, identity: Identity): Promise<void> {
     const folder = await nameOfFolder(this.#disk, workspaceDir, true);
     if (folder === null) return;
-    // The web app of this folder is on this machine, and is found without this.
+    // The server of this folder is on this machine, and is found without this.
     if (folder === identity.workspace) return;
     await this.#change(async (file) => ({
       ...file,

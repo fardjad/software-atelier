@@ -28,7 +28,7 @@ import { PROCESS, type Program } from "../shared/program.ts";
 import { resultOptionsOf } from "../shared/result-fields.ts";
 import { helpText } from "./help.ts";
 
-/** The commands that work on the files. All others go through the web app. */
+/** The commands that work on the files. All others go through the server. */
 const ON_THE_FILES: ReadonlySet<string> = new Set([
   "serve",
   "recovery activate",
@@ -85,7 +85,7 @@ export async function runCli(
     }
     const workspaceDir = resolveWorkspaceDir(workspace, program);
     const connection = await connect(workspaceDir, options);
-    if (!connection.webApp) throw connection.problem;
+    if (!connection.server) throw connection.problem;
     const { runRemoteCommand } = await import("../commands/remote.ts");
     return runRemoteCommand(
       connection,
@@ -131,7 +131,7 @@ export async function runCli(
     return;
   }
 
-  // It waits for the web app, which all other commands need at once.
+  // It waits for the server, which all other commands need at once.
   if (name === "listen") {
     const { runListener } = await import("../listener/listen.ts");
     await runListener({
@@ -154,10 +154,10 @@ export async function runCli(
     throw new Error("Required: --out <dir>");
   }
 
-  const readsCopy = name === "drift" && values["without-web-app"];
+  const readsCopy = name === "drift" && values["without-server"];
   if (!ON_THE_FILES.has(name) && !readsCopy) {
     const connection = await connect(workspaceDir, options);
-    if (connection.webApp) {
+    if (connection.server) {
       if (name === "export") {
         const { runExport } = await import("../commands/export.ts");
         return runExport(connection, values, program, disk);
@@ -172,7 +172,7 @@ export async function runCli(
         disk,
       );
     }
-    // Before there is a workspace, `init` creates it without a web app.
+    // Before there is a workspace, `init` creates it without a server.
     if (name !== "init" || !connection.isNew) throw connection.problem;
   }
 
@@ -213,7 +213,7 @@ export async function runCli(
     });
   }
 
-  // Only the web app runs the code of extensions.
+  // Only the server runs the code of extensions.
   if (name !== "serve") {
     await useCases.checkVersions.checkVersions();
     const { runLocalCommand } = await import("../commands/local.ts");
@@ -242,30 +242,30 @@ export async function runCli(
   });
 }
 
-/** The web app that a command is for. Without one, what is wrong. */
+/** The server that a command is for. Without one, what is wrong. */
 async function connect(
   workspaceDir: string,
   { playbooks = [], machine, program = PROCESS }: RunCliOptions,
 ): Promise<
   | Connection
-  | { readonly webApp: null; readonly isNew: boolean; readonly problem: Error }
+  | { readonly server: null; readonly isNew: boolean; readonly problem: Error }
 > {
   const connection = await connectionFinder(
     workspaceDir,
     machine,
     program.env,
   )();
-  if (connection.webApp) return connection;
-  const { checkWithoutWebApp, noWebApp } = await import(
-    "../commands/without-web-app.ts"
+  if (connection.server) return connection;
+  const { checkWithoutServer, noServer } = await import(
+    "../commands/without-server.ts"
   );
   const { isNew } = connection.isElsewhere
     ? { isNew: false }
-    : await checkWithoutWebApp(workspaceDir, playbooks, machine?.disk);
+    : await checkWithoutServer(workspaceDir, playbooks, machine?.disk);
   return {
-    webApp: null,
+    server: null,
     isNew,
-    problem: noWebApp(workspaceDir, connection.help),
+    problem: noServer(workspaceDir, connection.help),
   };
 }
 

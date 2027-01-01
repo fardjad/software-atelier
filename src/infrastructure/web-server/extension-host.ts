@@ -1,5 +1,5 @@
 /**
- * The extensions of a running web app. It loads those that somebody allowed, also one that is
+ * The extensions of a running server. It loads those that somebody allowed, also one that is
  * allowed later, and knows which ones wait.
  */
 import { relative, sep } from "node:path";
@@ -24,7 +24,7 @@ export class ExtensionHost {
   readonly approvals: ExtensionApprovals;
   readonly #workspaceDir: string;
   readonly #useCases: UseCases;
-  /** False if the program that hosts the web app passed its own modules. */
+  /** False if the program that hosts the server passed its own modules. */
   readonly #loadsFromDisk: boolean;
   readonly #loaded: LoadedWorkspaceExtension[];
   /** The code of each extension that was imported, or was tried to. Bun cannot load it again. */
@@ -46,7 +46,7 @@ export class ExtensionHost {
     readonly workspaceDir: string;
     readonly useCases: UseCases;
     readonly approvals: ExtensionApprovals;
-    /** Modules of the program that hosts the web app. They need no approval. */
+    /** Modules of the program that hosts the server. They need no approval. */
     readonly modules?: readonly LoadedWorkspaceExtension[] | undefined;
   }) {
     this.approvals = options.approvals;
@@ -191,7 +191,7 @@ export class ExtensionHost {
   }
 }
 
-/** A file can be deleted while it is read. The web app looks again after each change. */
+/** A file can be deleted while it is read. The server looks again after each change. */
 function ignoreMissing(err: NodeJS.ErrnoException): null {
   if (err.code !== "ENOENT") throw err;
   return null;

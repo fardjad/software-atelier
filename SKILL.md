@@ -30,20 +30,20 @@ Commands print short text with the ids and revisions that your next command need
 
 `atelier --skill --workspace <path>` prints these instructions with those of the Playbooks and extensions.
 
-Commands work through the web app of the workspace, so it has to run. The user usually has it running. A command finds it by itself.
+Commands work through the Atelier server of the workspace, so it has to run. The user usually has it running. A command finds it by itself.
 
-- If a command says that it cannot connect, the web app does not run, or a sandbox blocks the connection. Do not start a second web app for a workspace that has one. If none runs, ask the user whether you may start it. If they allow it, run `atelier serve --workspace <path>` in the background. It opens a link in their browser that signs them in, and you never see that link.
+- If a command says that it cannot connect, the server does not run, or a sandbox blocks the connection. Do not start a second server for a workspace that has one. If none runs, ask the user whether you may start it. If they allow it, run `atelier serve --workspace <path>` in the background. It opens a link in their browser that signs them in, and you never see that link.
 - If a command says that you have no key, run `atelier auth request --workspace <path>`. It prints a code and waits. Show the code to the user, who types it at `/allow` in the browser. Ask the user before `auth request-from`, `export`, and `controller`. Never run `auth login`, `auth logout`, or `recovery`.
 - If a command says that your key does not allow something, tell the user which permission is missing. Do not look for another way.
 - If you work on a task and send more work, such as a grilling, add `--task <task-id>` with the task that you work on.
 - Run `atelier` on its own, without a pipe, a redirection, a heredoc, or a substitution, and not together with other commands. A sandbox rule that lets `atelier` through does not match such a call. Pass long input with `--json <path>`.
-- After you change `server.ts` of an extension, or something that it imports, every command stops until the web app was restarted. This includes `finish`. Restart the web app if you started it, and else ask the user.
-- If a command says that the web app or the command runs older code, restart what it names. It changed nothing.
-- `atelier listen` does not stop without a web app: it says that it waits, and goes on when the web app answers. If it ends because it runs older code than the web app, start it again.
+- After you change `server.ts` of an extension, or something that it imports, every command stops until the server was restarted. This includes `finish`. Restart the server if you started it, and else ask the user.
+- If a command says that the server or the command runs older code, restart what it names. It changed nothing.
+- `atelier listen` does not stop without a server: it says that it waits, and goes on when the server answers. If it ends because it runs older code than the server, start it again.
 - If a command says that the connection broke, it may have saved. Read what it was about before you run it again.
 
 ```bash
-# Start the web app for a workspace, after the user allowed it
+# Start the Atelier server for a workspace, after the user allowed it
 atelier serve --workspace /path/to/repo/.atelier
 
 # Get a key, which the user allows in the browser

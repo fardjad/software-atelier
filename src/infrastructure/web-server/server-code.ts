@@ -5,7 +5,7 @@ import {
 } from "../adapters/extensions/discover.ts";
 import { importsIn, resolveImport } from "../adapters/extensions/imports.ts";
 import { DISK, type Disk } from "../adapters/persistence/disk.ts";
-import type { WebAppCode } from "../protocol/web-app.ts";
+import type { ServerCode } from "../protocol/server.ts";
 import { type AtelierCode, sourceFolder } from "../shared/code-version.ts";
 import { TIMERS, type Timers } from "../shared/timers.ts";
 
@@ -23,7 +23,7 @@ const CAPTURE_MS = 250;
 const loadedPackages = new Map<string, string | undefined>();
 
 /** Bun's cache exposes interpreted modules, including dynamic imports from a compiled executable. */
-export function trackWebAppCode(
+export function trackServerCode(
   workspace: string,
   core: AtelierCode,
   /** Where the extensions are, and the timers, if they are not those of this machine. */
@@ -32,7 +32,7 @@ export function trackWebAppCode(
     timers = TIMERS,
   }: { readonly disk?: Disk; readonly timers?: Timers | undefined } = {},
 ) {
-  /** The server modules that the web app imported, or tried to. */
+  /** The server modules that the server imported, or tried to. */
   const imported: DiscoveredWorkspaceExtension[] = [];
   /** Whether an extension has gone, or has another file as its server module now. */
   const isGone = () => {
@@ -139,7 +139,7 @@ export function trackWebAppCode(
     return packagesChanged;
   };
 
-  function status(): WebAppCode {
+  function status(): ServerCode {
     // An extension can have imported something just now. Atelier can wait for the timer.
     if (stopTimer && imported.length > 0) captureImports();
     const files = compiled ? core.files : loadedCore;

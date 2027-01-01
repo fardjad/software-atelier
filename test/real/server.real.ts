@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { captureAtelierCode } from "../../src/infrastructure/shared/code-version.ts";
-import { findWebApp } from "../../src/infrastructure/shared/find-web-app.ts";
-import { webAppAddressFile } from "../../src/infrastructure/shared/web-app.ts";
+import { findServer } from "../../src/infrastructure/shared/find-server.ts";
+import { serverAddressFile } from "../../src/infrastructure/shared/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { machineFolder } from "../support/allowed-extensions.ts";
 import { createTestUseCases } from "../support/atelier.ts";
+import { startServerOfSam } from "../support/server.ts";
 import { until } from "../support/turns.ts";
-import { startWebAppOfSam } from "../support/web-app.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -19,12 +19,12 @@ afterEach(async () => {
 });
 
 async function temporaryFolder() {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-web-app-"));
+  const dir = await mkdtemp(join(tmpdir(), "atelier-server-"));
   cleanups.push(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
 
-async function prepareWebApp(workspaceDir: string, playbookId?: string) {
+async function prepareServer(workspaceDir: string, playbookId?: string) {
   const events = new InMemoryEventBus();
   const repo = new FilesystemRepository(
     workspaceDir,
@@ -36,7 +36,7 @@ async function prepareWebApp(workspaceDir: string, playbookId?: string) {
     ...(playbookId ? { playbookId } : {}),
   });
   const open = async () => {
-    const web = await startWebAppOfSam({
+    const web = await startServerOfSam({
       workspaceDir,
       events,
       useCases,
@@ -81,8 +81,8 @@ test("runCli tracks a supplied Playbook dependency and its entry script", async 
     await child.exited;
   });
   const found = await until(
-    "runCli web app",
-    async () => (await findWebApp(dir)) ?? undefined,
+    "runCli server",
+    async () => (await findServer(dir)) ?? undefined,
   );
   expect(found.code.changed).toBe(false);
   const duplicate = Bun.spawn(
@@ -96,22 +96,22 @@ test("runCli tracks a supplied Playbook dependency and its entry script", async 
   await until("duplicate refusal", () => duplicate.exitCode !== null);
   expect(await duplicate.exited).toBe(1);
   expect(await new Response(duplicate.stderr).text()).toContain("already runs");
-  expect((await findWebApp(dir))?.url).toBe(found.url);
+  expect((await findServer(dir))?.url).toBe(found.url);
   await Bun.write(dependency, `${playbook}\nexport const extra = true;`);
-  expect((await findWebApp(dir))?.code.changed).toBe(true);
+  expect((await findServer(dir))?.code.changed).toBe(true);
   await Bun.write(dependency, playbook);
-  expect((await findWebApp(dir))?.code.changed).toBe(false);
+  expect((await findServer(dir))?.code.changed).toBe(false);
   await Bun.write(entry, `${launch}\nconsole.log("changed");`);
-  expect((await findWebApp(dir))?.code.changed).toBe(true);
+  expect((await findServer(dir))?.code.changed).toBe(true);
   child.kill("SIGTERM");
   expect(await child.exited).toBe(0);
-  expect(await Bun.file(webAppAddressFile(dir)).exists()).toBe(false);
+  expect(await Bun.file(serverAddressFile(dir)).exists()).toBe(false);
 });
 
 test("with --watch, the first Ctrl+C ends the program", async () => {
   const dir = await temporaryFolder();
   const workspaceDir = join(dir, ".atelier");
-  await prepareWebApp(workspaceDir);
+  await prepareServer(workspaceDir);
   const program = Bun.spawn(
     [
       process.execPath,
@@ -130,12 +130,12 @@ test("with --watch, the first Ctrl+C ends the program", async () => {
     program.kill("SIGKILL");
     await program.exited;
   });
-  await until("the web app runs", () =>
-    Bun.file(webAppAddressFile(workspaceDir)).exists(),
+  await until("the server runs", () =>
+    Bun.file(serverAddressFile(workspaceDir)).exists(),
   );
   program.kill("SIGINT");
   expect(await Promise.race([program.exited, Bun.sleep(10_000)])).toBe(0);
-  expect(await Bun.file(webAppAddressFile(workspaceDir)).exists()).toBe(false);
+  expect(await Bun.file(serverAddressFile(workspaceDir)).exists()).toBe(false);
 }, 60_000);
 
 test("an installation knows its version, and which of its files changed", async () => {

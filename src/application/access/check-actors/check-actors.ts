@@ -92,7 +92,7 @@ export class CheckActors {
     return (actor) => backerOf(registry, actor, moment) !== null;
   }
 
-  /** Who runs the web app, once they signed in with a link that it printed. */
+  /** Who runs the server, once they signed in with a link that it printed. */
   async self(): Promise<ActorId | undefined> {
     return (await this.#registry.read()).self;
   }

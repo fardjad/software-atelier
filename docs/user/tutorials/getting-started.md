@@ -22,7 +22,7 @@ atelier --version
 
 ## 2. Create an initiative
 
-Start the web app in the folder of your project, and leave it running. The commands of Atelier, also those that your agent runs, work through it:
+Start the Atelier server in the folder of your project, and leave it running. The commands of Atelier, also those that your agent runs, work through it:
 
 ```bash
 atelier serve

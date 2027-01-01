@@ -12,12 +12,12 @@ import {
   READING_AND_COMMENTING,
 } from "../src/model/index.ts";
 import { swap } from "./support/access.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { savedFile, savedFiles } from "./support/workspace.ts";
 
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await serverWithLogin({ second: "Second" });
 });
 afterEach(() => web[Symbol.asyncDispose]());
 

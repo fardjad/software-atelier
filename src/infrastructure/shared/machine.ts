@@ -14,7 +14,7 @@ export interface Machine {
   readonly disk?: Disk | undefined;
   /** What builds the browser code of extensions, if Bun does not. */
   readonly build?: BuildForBrowser | undefined;
-  /** Where the built browser app is, if it is not the one of this installation. */
+  /** Where the built UI is, if it is not the one of this installation. */
   readonly clientDir?: string | undefined;
   /** The folder with the skills, MCP servers, and extensions of Pi. */
   readonly piDir: string;

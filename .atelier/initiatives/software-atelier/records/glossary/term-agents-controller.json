@@ -5,12 +5,18 @@
     "id": "term-agents-controller",
     "area": "Agents",
     "term": "Agent controller",
-    "definition": "The process that runs the instances of one initiative. You start it in a terminal with `atelier controller`, and it connects to the web app.",
+    "definition": "The process that runs the instances of one initiative. You start it in a terminal with `atelier controller`, and it connects to the server.",
     "aliases": [],
     "invariants": [
       "An initiative has at most one agent controller."
     ],
-    "updatedAt": "2026-12-29T06:36:39.860Z"
+    "updatedAt": "2027-01-01T12:08:38.527Z"
   },
-  "updatedAt": "2026-12-29T06:36:39.860Z"
+  "updatedAt": "2027-01-01T12:08:38.527Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

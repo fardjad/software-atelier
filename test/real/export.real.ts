@@ -1,20 +1,20 @@
-/** `atelier export` gets the website from the web app, and writes it where `--out` says. */
+/** `atelier export` gets the website from the server, and writes it where `--out` says. */
 
 import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
-import { findWebApp } from "../../src/infrastructure/shared/find-web-app.ts";
+import { findServer } from "../../src/infrastructure/shared/find-server.ts";
+import { closeServers, serverFor } from "../support/server.ts";
 import { openAsSam } from "../support/signed-in.ts";
-import { closeWebApps, webAppFor } from "../support/web-app.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const SCRIPT = join(ROOT, "scripts/export-pages.ts");
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -67,7 +67,7 @@ const expectSite = async (dir: string) => {
   expect(await Bun.file(join(dir, "index.html")).text()).toContain("Login");
 };
 
-test("the script exports, also while a web app runs, which goes on", async () => {
+test("the script exports, also while a server runs, which goes on", async () => {
   const { base, dir } = await workspace();
   const exportTo = async (out: string) => {
     const done = await run([SCRIPT, "--workspace", dir, "--out", out], base);
@@ -75,11 +75,11 @@ test("the script exports, also while a web app runs, which goes on", async () =>
     await expectSite(join(base, out));
   };
   await exportTo("one");
-  expect(await findWebApp(dir)).toBeNull();
-  await webAppFor(dir);
-  const before = await findWebApp(dir);
+  expect(await findServer(dir)).toBeNull();
+  await serverFor(dir);
+  const before = await findServer(dir);
   await exportTo("two");
-  expect((await findWebApp(dir))?.commandSession).toBe(
+  expect((await findServer(dir))?.commandSession).toBe(
     before?.commandSession ?? "",
   );
 }, 60_000);

@@ -67,9 +67,9 @@ A signal is what you send when you want something from an agent. It contains one
 ```mermaid
 sequenceDiagram
   accTitle: From a comment to its result
-  accDescr: An external agent listens for signals. You send a comment, the web app saves it as a signal, and the listener claims it and prints it. The agent changes a page, the browser shows the change, and the agent finishes the task and listens again.
+  accDescr: An external agent listens for signals. You send a comment, the server saves it as a signal, and the listener claims it and prints it. The agent changes a page, the browser shows the change, and the agent finishes the task and listens again.
   participant You as You (browser)
-  participant App as Web app
+  participant App as Server
   participant Store as Workspace
   participant Agent as External agent (CLI)
 
@@ -114,7 +114,7 @@ Saving a drifted page does not clear the mark, because the new text can be about
 
 ### Changes at the same time
 
-The web app, the controller, and the listeners are separate processes. Commands are clients of the web app: a command sends what you typed, and the web app reads and saves the files with what it has loaded. So there is one set of rules, the one of the running web app, and a command stops if that is older than itself or than the extensions on disk. A change from a command still counts as one from a command. Only what you do in the browser counts as your own confirmation, so an agent cannot accept a decision or answer a question as you. A listener and `atelier export` are clients of the web app too.
+The server, the controller, and the listeners are separate processes. Commands are clients of the server: a command sends what you typed, and the server reads and saves the files with what it has loaded. So there is one set of rules, the one of the running server, and a command stops if that is older than itself or than the extensions on disk. A change from a command still counts as one from a command. Only what you do in the browser counts as your own confirmation, so an agent cannot accept a decision or answer a question as you. A listener and `atelier export` are clients of the server too.
 
 Two things keep the processes from overwriting each other:
 
@@ -123,7 +123,7 @@ Two things keep the processes from overwriting each other:
 
 With recovery active, Atelier collects the files for a change before replacing any of them. A multi-file save prepares all the replacements and deletions in `.local/unfinished-change.json`. After the replacements reach disk, Atelier updates the generation and removes the prepared file. Readers that need several files check the generation and prepared file before and after the read. If a save overlaps the read, Atelier waits or retries.
 
-An error before preparation finishes leaves the workspace files as they were. An I/O error during replacement leaves the prepared file available. Once the cause is fixed, the web app finishes the save: with the next command while it runs, or when it starts. The same recovery runs after a crash. If someone changed a file in the meantime, for example by switching branches, Atelier leaves the remaining files alone and sets the prepared change aside. [Validation explains what to check](../reference/cli.md#crash-recovery).
+An error before preparation finishes leaves the workspace files as they were. An I/O error during replacement leaves the prepared file available. Once the cause is fixed, the server finishes the save: with the next command while it runs, or when it starts. The same recovery runs after a crash. If someone changed a file in the meantime, for example by switching branches, Atelier leaves the remaining files alone and sets the prepared change aside. [Validation explains what to check](../reference/cli.md#crash-recovery).
 
 Older processes write without checking for a prepared change. [Turn on crash recovery](../how-to/upgrade-a-workspace.md#turn-on-crash-recovery) from outside the controller so running work can finish and the old processes can stop before the new write path starts.
 
@@ -155,19 +155,19 @@ Core and each Playbook have a version for the data that they store. It only chan
 | Data of a Playbook in an initiative | `playbookDataVersion` in its `initiative.json`            |
 | Data on this machine                | `.atelier/.local/versions.json`, also for each initiative |
 
-Everything that opens a workspace compares these versions first: the web app, and a command that works on the files or finds no web app. If the data is newer than the program, Atelier asks you to update it. If the data is older, Atelier stops, changes nothing, and prints a text for your coding agent. [Upgrade a workspace](../how-to/upgrade-a-workspace.md) says what to do then.
+Everything that opens a workspace compares these versions first: the server, and a command that works on the files or finds no server. If the data is newer than the program, Atelier asks you to update it. If the data is older, Atelier stops, changes nothing, and prints a text for your coding agent. [Upgrade a workspace](../how-to/upgrade-a-workspace.md) says what to do then.
 
 The text has the instructions of Core and of the Playbooks for all versions in between, so you can skip releases. The data in Git and on your machine are compared separately. If a colleague upgraded the workspace and you pull it, your text only covers the data on your machine. The local data of an initiative that is only on another branch waits until you switch to that branch.
 
-A program that runs already compares the versions again before each write, because you can switch to a branch that is not upgraded. The web app then shows the text, and the listener and the controller end with it.
+A program that runs already compares the versions again before each write, because you can switch to a branch that is not upgraded. The UI then shows the text, and the listener and the controller end with it.
 
 ### Built-in agents
 
-The controller is a process of its own that runs the agents of one initiative. It connects to the web app and asks it for tasks, so it does not open the workspace itself. Each instance of a role is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/controller/instance/` runs Pi. The rest of Core knows roles, tasks, and results. The Playbook defines most of the roles, and which tasks they get.
+The controller is a process of its own that runs the agents of one initiative. It connects to the server and asks it for tasks, so it does not open the workspace itself. Each instance of a role is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/controller/instance/` runs Pi. The rest of Core knows roles, tasks, and results. The Playbook defines most of the roles, and which tasks they get.
 
-The web app also checks what each role may do. The controller has a key that by itself can do almost nothing. For each call of an agent, it adds a short token of the role, which it gets from the web app. The token names the role, the initiative, and the key of the controller, so the web app can compare the call with the current permissions of the role. The process of an agent gets neither, because an agent with a shell could read them there.
+The server also checks what each role may do. The controller has a key that by itself can do almost nothing. For each call of an agent, it adds a short token of the role, which it gets from the server. The token names the role, the initiative, and the key of the controller, so the server can compare the call with the current permissions of the role. The process of an agent gets neither, because an agent with a shell could read them there.
 
-The controller renews the claims of its instances. If it cannot reach the web app, it pauses them before a claim ends, so that nobody else works on the same task at that moment.
+The controller renews the claims of its instances. If it cannot reach the server, it pauses them before a claim ends, so that nobody else works on the same task at that moment.
 
 Two things can only be used by one task at a time: the files of the project, and each page or record. A task that needs one of them waits until it is free, and starts with what changed in the meantime.
 
@@ -175,7 +175,7 @@ Two things can only be used by one task at a time: the files of the project, and
 
 ### External agents
 
-An external agent is one that you run yourself, such as Claude Code. While its listener waits, the web app renews an entry for it in `.local/agents/external.json` about every 10 seconds. The entry has the name and the roles of the agent and is valid for 30 seconds. This is how the browser knows who is there. The listener ends with each signal, and from then on the claim says that the agent is working.
+An external agent is one that you run yourself, such as Claude Code. While its listener waits, the server renews an entry for it in `.local/agents/external.json` about every 10 seconds. The entry has the name and the roles of the agent and is valid for 30 seconds. This is how the browser knows who is there. The listener ends with each signal, and from then on the claim says that the agent is working.
 
 A task that you gave to an agent waits for that agent. For all others, a role that runs in Atelier comes first. If it does not run, an external agent gets the task if it takes the role that the plan step names, or the one that would do this work with **Auto**.
 
@@ -196,14 +196,14 @@ A log is a file that every program of your user can change. It helps you find ou
 
 ## The login
 
-Everybody who uses the web app has a key. [How signing in works](signing-in.md) explains why, and this part says where it is in the code.
+Everybody who uses Atelier has a key. [How signing in works](signing-in.md) explains why, and this part says where it is in the code.
 
 The area `access` of Core is the first one, and the others build on it. It knows people, keys, permissions, and extensions that an admin allowed, and it knows nothing of pages or agents.
 
 ```mermaid
 flowchart LR
   accTitle: How a request is checked
-  accDescr: A browser, a command, a controller, and an extension route all pass the gate of the web app. The gate asks the access area, which reads the key registry of the account. Only then a use case runs, and it asks again before it saves.
+  accDescr: A browser, a command, a controller, and an extension route all pass the gate of the server. The gate asks the access area, which reads the key registry of the account. Only then a use case runs, and it asks again before it saves.
   B[Browser] --> G
   C[Command line] --> G
   K[Controller, for a role] --> G
@@ -237,7 +237,7 @@ It is called Hyperagentic Software. Core knows it only through the same interfac
 
 The view **Tests** in Model describes how a project is tested, as the glossary describes its words. It shows the tests of a project by layer. Atelier judges no layer by its number of tests. What makes a test good is that it is fast, isolated, and precise, and each higher layer gives up some of that. So it asks for a reason for each test above the lowest layer, and shows what the height costs and which code only that layer runs.
 
-All tests are in one record, because a run replaces them together. It has no code of them. The web app reads that from the project when you open a test, and only from a file of tests that the record names.
+All tests are in one record, because a run replaces them together. It has no code of them. The server reads that from the project when you open a test, and only from a file of tests that the record names.
 
 ### The chain of a problem
 
@@ -296,4 +296,4 @@ An extension has one id, which is used for its command, its routes, its placehol
 
 [Extend Atelier](../how-to/extend-atelier.md) shows how to write one.
 
-An extension can do everything that you can do, and it is part of the project, so a `git pull` can bring one that you never saw. Atelier therefore runs only code that you allowed in the browser. It saves a hash of this code in your account and not in the project, where whoever wrote the extension could change it too. Before the web app or the controller loads an extension, or puts it into the code for the browser, it calculates the hash again and compares. An agent can write an extension, but the commands that it uses cannot allow one.
+An extension can do everything that you can do, and it is part of the project, so a `git pull` can bring one that you never saw. Atelier therefore runs only code that you allowed in the browser. It saves a hash of this code in your account and not in the project, where whoever wrote the extension could change it too. Before the server or the controller loads an extension, or puts it into the code for the browser, it calculates the hash again and compares. An agent can write an extension, but the commands that it uses cannot allow one.

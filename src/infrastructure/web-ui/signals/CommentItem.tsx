@@ -91,7 +91,7 @@ export function CommentItem({
 
   const { unfinished, actor, editedBy } = comment;
   const isAdmin = useIsAdmin();
-  // The web app checks the same.
+  // The server checks the same.
   const mayEdit = !readOnly && (isAdmin || isYours(actor));
   const mayClose = !readOnly && (mayDo("decide") || isYours(actor));
   const [agent, setAgent] = useState<string | null>(null);

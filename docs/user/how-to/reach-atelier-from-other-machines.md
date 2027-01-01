@@ -61,18 +61,18 @@ Atelier then has to listen on an address that the proxy reaches:
 atelier serve --public-address https://atelier.example.com --listen-address 10.0.0.5
 ```
 
-The connection between the two is not encrypted, so everybody who can read it sees the keys. Use a private network that you trust, and let the firewall accept only the proxy on this port. For a container, see [Run the web app in a container](run-in-a-container.md#run-the-web-app-in-a-container).
+The connection between the two is not encrypted, so everybody who can read it sees the keys. Use a private network that you trust, and let the firewall accept only the proxy on this port. For a container, see [Run the server in a container](run-in-a-container.md#run-the-server-in-a-container).
 
 ## Connect an agent on another machine
 
 1. Install the same version of Atelier there.
-2. In the web app, open **Agents** and then **Connect an agent**. Under **Where it runs**, choose **On another machine or in a container**.
+2. In the browser, open **Agents** and then **Connect an agent**. Under **Where it runs**, choose **On another machine or in a container**.
 3. Paste the prompt into the agent, in the folder of its copy of the project.
 4. The agent shows a code. Type it at the address that the agent shows, and allow the access.
 
 The login belongs to that folder. In a second copy of the project on the same machine, the same `atelier auth request-from` command finds the login that is there and does not ask again.
 
-The agent changes the files of its own copy. Share them with Git as you do with a colleague. The web app cannot show which files such an agent changed.
+The agent changes the files of its own copy. Share them with Git as you do with a colleague. Atelier cannot show which files such an agent changed.
 
 ## If it does not work
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** The code with which the web app closes a connection that must not be tried again. */
+/** The code with which the server closes a connection that must not be tried again. */
 export const REFUSED = 4409;
 
 /** The key is missing, or does not work any more. */

@@ -16,12 +16,12 @@ import { MACHINE, testApprovals } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { moveTime } from "./support/clock.ts";
 import { memoryDisk, testDisk } from "./support/memory-disk.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { testTimers } from "./support/timers.ts";
 import { turn } from "./support/turns.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
 import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
 const only = (...names: string[]): Limits => ({
   lists: { allow: names.map((permission) => ({ permission })), block: [] },
 });
@@ -45,7 +45,7 @@ const meOf = async (key: string) =>
 
 describe("signing in a browser", () => {
   beforeEach(async () => {
-    web = await webAppWithLogin({ second: "Second" });
+    web = await serverWithLogin({ second: "Second" });
   });
   afterEach(() => web[Symbol.asyncDispose]());
 
@@ -187,7 +187,7 @@ describe("signing in a browser", () => {
   test("other hosts and websites are refused, also for connections", async () => {
     const { port } = web.url;
     const ask = (host: string, more: Record<string, string> = {}) =>
-      fetch(new URL("/api/web-app", web.url), {
+      fetch(new URL("/api/server", web.url), {
         headers: { Host: host, ...more },
       });
     for (const host of [`evil.example:${port}`, "localhost.evil.example"]) {
@@ -211,7 +211,7 @@ describe("signing in a browser", () => {
     }
     const hosts = ["localhost", "127.0.0.1"];
     for (const host of hosts) {
-      const answer = await fetch(`http://${host}:${port}/api/web-app`);
+      const answer = await fetch(`http://${host}:${port}/api/server`);
       expect([host, answer.status]).toEqual([host, 200]);
     }
   });
@@ -251,7 +251,7 @@ test("a port that another program has on `[::1]` is not used", async () => {
   }
 });
 
-test("a web app stops and says why if its variable has an old signing key", async () => {
+test("a server stops and says why if its variable has an old signing key", async () => {
   const before = process.env.ATELIER_SIGNING_KEY;
   await using machine = await testMachine();
   const key = () =>
@@ -261,7 +261,7 @@ test("a web app stops and says why if its variable has an old signing key", asyn
     passwordStore: false,
     disk: testDisk,
   });
-  web = await webAppWithLogin({ login });
+  web = await serverWithLogin({ login });
   try {
     const access = await machine.connect({
       secrets: login.secrets,
@@ -365,7 +365,7 @@ describe("the link of `serve`", () => {
     expect(await disk.list(home)).toEqual([]);
   });
 
-  test("that another web app left behind is deleted once it is too old", async () => {
+  test("that another server left behind is deleted once it is too old", async () => {
     await give({ inTerminal: false });
     const [folder = ""] = await disk.list(home);
     const files = () => disk.list(join(home, folder));

@@ -1,4 +1,4 @@
-/** Keeps the registry of people and keys in a file, which all web apps of a user share. */
+/** Keeps the registry of people and keys in a file, which all servers of a user share. */
 import { join } from "node:path";
 import type {
   KeyRegistry,
@@ -53,7 +53,7 @@ function entryOfChange(
 }
 
 /**
- * By path. Each web app and command of this process has an object of its own for the same file, and
+ * By path. Each server and command of this process has an object of its own for the same file, and
  * nobody changes what was read.
  */
 const lastRead = new Map<
@@ -78,7 +78,7 @@ export class RegistryFile implements KeyRegistry {
     this.#log = accessActivity(folder, disk);
   }
 
-  /** Always what is saved now, because another web app can have ended a key. */
+  /** Always what is saved now, because another server can have ended a key. */
   async read(): Promise<Registry> {
     const version = await this.#disk.version(this.#path);
     if (version === null) return EMPTY_REGISTRY;
@@ -109,7 +109,7 @@ export class RegistryFile implements KeyRegistry {
     await this.#log.add(entryOfChange(await this.read(), change));
   }
 
-  /** Calls back after each change, also of another web app. */
+  /** Calls back after each change, also of another server. */
   watch(onChange: () => void): () => void {
     return this.#disk.watch(this.#folder, (name) => {
       if (name === null || name === FILE) onChange();

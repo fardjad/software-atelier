@@ -1,18 +1,18 @@
-/** Whether the web app still runs the code that its extensions have now. */
+/** Whether the server still runs the code that its extensions have now. */
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { extensionAt } from "../src/infrastructure/adapters/extensions/discover.ts";
 import {
   captureAtelierCode,
-  compareWebAppCode,
+  compareServerCode,
 } from "../src/infrastructure/shared/code-version.ts";
-import { findWebApp } from "../src/infrastructure/shared/find-web-app.ts";
-import { trackWebAppCode } from "../src/infrastructure/web-server/web-app-code.ts";
+import { findServer } from "../src/infrastructure/shared/find-server.ts";
+import { trackServerCode } from "../src/infrastructure/web-server/server-code.ts";
 import { allowExtensions } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
 import { testDisk } from "./support/memory-disk.ts";
-import { startWebAppOfSam } from "./support/web-app.ts";
+import { startServerOfSam } from "./support/server.ts";
 import { newWorkspace, repositoryOf, savedFile } from "./support/workspace.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -40,7 +40,7 @@ test("reports changes to an extension and its imported package", async () => {
   const initiative = await useCases.manageInitiatives.createInitiative({
     title: "A workspace",
   });
-  const { server, fetch, close } = await startWebAppOfSam({
+  const { server, fetch, close } = await startServerOfSam({
     workspaceDir: dir,
     events,
     useCases,
@@ -49,7 +49,7 @@ test("reports changes to an extension and its imported package", async () => {
     assetsDir: dir,
   });
   cleanups.push(close);
-  const status = async () => (await findWebApp(dir, testDisk))?.code;
+  const status = async () => (await findServer(dir, testDisk))?.code;
   const caller = captureAtelierCode();
   expect(await status()).toMatchObject({ changed: false });
   await entry.write(`${module}\nexport const removed = true;`);
@@ -64,10 +64,10 @@ test("reports changes to an extension and its imported package", async () => {
   const changedPackage = await status();
   expect(changedPackage?.changed).toBe(true);
   expect(
-    changedPackage && compareWebAppCode(changedPackage, caller).older,
-  ).toBe("web-app");
+    changedPackage && compareServerCode(changedPackage, caller).older,
+  ).toBe("server");
   await dependency.write('export const value = "old";');
-  // One that nobody allowed yet is no code of the web app.
+  // One that nobody allowed yet is no code of the server.
   const another = ["extensions", "another-extension"];
   await savedFile(dir, ...another, "playbook.yaml").write("name: Another");
   expect(await status()).toMatchObject({ changed: false });
@@ -129,7 +129,7 @@ test.each([
     );
   }
   if (before !== undefined) await save(file, before);
-  const code = trackWebAppCode(dir, captureAtelierCode(), { disk: testDisk });
+  const code = trackServerCode(dir, captureAtelierCode(), { disk: testDisk });
   code.addExtension(extensionAt(extension, testDisk));
   expect(code.status().changed).toBe(false);
   if (specifier === "late-package") {

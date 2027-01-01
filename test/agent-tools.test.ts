@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { runRoleCommand } from "../src/infrastructure/web-server/role-command.ts";
 import type { UseCases } from "./support/atelier.ts";
+import { startServerOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { startWebAppOfSam } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 /** What agents found on this machine. Nobody signed in to jira, so its tools are unknown. */
@@ -170,7 +170,7 @@ test("the browser and the CLI change the same settings, for one initiative", asy
     title: "B",
   });
   await useCases.manageRoles.changeKnownTools(() => KNOWN);
-  const { server, close, fetch } = await startWebAppOfSam({
+  const { server, close, fetch } = await startServerOfSam({
     useCases,
     events,
     workspaceDir: dir,

@@ -2,11 +2,11 @@
 
 A container and a CI job have no password store and usually no browser. This page says what to give them instead.
 
-| What you want                              | What you need                                                                      |
-| ------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Publish an initiative as a website from CI | [No login at all](#export-in-ci)                                                   |
-| Run commands or your agent in a container  | [A key](#give-a-container-a-key), for a web app that runs elsewhere                |
-| Run the web app in a container             | [A signing key, a folder that stays, and a proxy](#run-the-web-app-in-a-container) |
+| What you want                              | What you need                                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------- |
+| Publish an initiative as a website from CI | [No login at all](#export-in-ci)                                                  |
+| Run commands or your agent in a container  | [A key](#give-a-container-a-key), for a server that runs elsewhere                |
+| Run the server in a container              | [A signing key, a folder that stays, and a proxy](#run-the-server-in-a-container) |
 
 ## Export in CI
 
@@ -18,7 +18,7 @@ This writes the website and stops. It needs no key. [Export a static site](expor
 
 ## Give a container a key
 
-The container needs the same version of Atelier as the web app, and an address at which it can reach it. That is usually [the public address](reach-atelier-from-other-machines.md#use-a-proxy).
+The container needs the same version of Atelier as the server, and an address at which it can reach it. That is usually [the public address](reach-atelier-from-other-machines.md#use-a-proxy).
 
 1. In the browser, open **Keys and people** and choose **Make a key**.
 2. Choose **The command line**, name the key after the container, and turn off what it does not need.
@@ -41,7 +41,7 @@ Anything else in the container can read these variables, so an agent there can d
 
 If you can see what the container prints, `atelier auth request-from https://atelier.example.com` works as well. It saves the key in a file in the home folder of the container.
 
-## Run the web app in a container
+## Run the server in a container
 
 ### Make the signing key
 
@@ -79,7 +79,7 @@ Each of these needs a variable, because there is no password store:
 - `ATELIER_CONTROLLER_KEY`: as an admin, choose **Make a key** and then **A controller**.
 - `ATELIER_MODEL_KEY`: your key for the model service.
 
-Run `atelier controller --initiative <id>` in the same container as the web app, because it works on the same files. It finds the web app there by itself.
+Run `atelier controller --initiative <id>` in the same container as the server, because it works on the same files. It finds the server there by itself.
 
 ## If it does not work
 

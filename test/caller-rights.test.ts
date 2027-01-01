@@ -7,14 +7,14 @@ import { createAppWithExtensions } from "../src/infrastructure/web-server/server
 import { computeRecordRevision, localNameOf } from "../src/model/index.ts";
 import { signInAsYou, testMachine } from "./support/access.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { aMoment, until } from "./support/turns.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
 import { repositoryOf } from "./support/workspace.ts";
 
 /** What code saves inside of a request, and what a person or a key with fewer permissions sees. */
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await serverWithLogin({ second: "Second" });
 });
 afterEach(() => web[Symbol.asyncDispose]());
 
@@ -57,7 +57,7 @@ const page = (slug: string, more: object = {}) =>
 
 /** Runs a command with a key, and returns why it failed. */
 async function command(key: IssuedKey, ...argv: readonly string[]) {
-  const info = await (await fetch(new URL("/api/web-app", web.url))).json();
+  const info = await (await fetch(new URL("/api/server", web.url))).json();
   const answer = await web.ask(key, "POST", "/api/command", {
     argv,
     session: info.commandSession,

@@ -7,8 +7,14 @@
     "title": "From a comment to the finished work",
     "description": "How a signal gets to an external agent, how the agent changes pages and records with the CLI, and how the browser shows it at once. An old workspace has to be upgraded first.",
     "kind": "mermaid",
-    "mermaidSource": "sequenceDiagram\n  participant H as You (browser)\n  participant S as Atelier (web app and .atelier)\n  participant A as Agent (atelier listen --once)\n  opt The workspace has an older data format\n    S-->>H: Stop and show a prompt with all instructions\n    H->>A: Paste the prompt\n    A->>S: Change the files and set the new versions\n  end\n  H->>S: Send a comment (text, section, area, record) or click an action\n  S-->>A: Signal with its tasks, a claim, and the context\n  A->>S: atelier page patch / atelier hyperagentic record upsert <collection>\n  A->>S: atelier finish <task-id> --claim <claim-id> --as done --summary \"...\"\n  S-->>H: Resolve the comment and show the change (SSE)",
-    "updatedAt": "2026-12-26T00:12:11.414Z"
+    "mermaidSource": "sequenceDiagram\n  participant H as You (browser)\n  participant S as Atelier (server and .atelier)\n  participant A as Agent (atelier listen --once)\n  opt The workspace has an older data format\n    S-->>H: Stop and show a prompt with all instructions\n    H->>A: Paste the prompt\n    A->>S: Change the files and set the new versions\n  end\n  H->>S: Send a comment (text, section, area, record) or click an action\n  S-->>A: Signal with its tasks, a claim, and the context\n  A->>S: atelier page patch / atelier hyperagentic record upsert <collection>\n  A->>S: atelier finish <task-id> --claim <claim-id> --as done --summary \"...\"\n  S-->>H: Resolve the comment and show the change (SSE)",
+    "updatedAt": "2027-01-01T12:08:39.295Z"
   },
-  "updatedAt": "2026-12-28T04:26:47.324Z"
+  "updatedAt": "2027-01-01T12:08:39.295Z",
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
 }

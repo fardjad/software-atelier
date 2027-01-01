@@ -8,7 +8,7 @@ import {
   type Here,
   ManageKeys,
   ManagePeople,
-  ProveWebApp,
+  ProveServer,
   ReadActivity,
   RequestAccess,
   type RoleFiles,
@@ -96,7 +96,7 @@ export function createAccess(
       here,
     ),
     useSso: new UseSso({ registry, extensions, ask: sso }, here),
-    proveWebApp: new ProveWebApp(ports, here),
+    proveServer: new ProveServer(ports, here),
   };
 }
 
@@ -118,7 +118,7 @@ export function accountPlace(machine?: Account): Account {
   };
 }
 
-/** `createAccess` for a web app that starts, which needs the signing key from then on. */
+/** `createAccess` for a server that starts, which needs the signing key from then on. */
 export async function openAccess(
   options: Omit<
     Parameters<typeof createAccess>[0],

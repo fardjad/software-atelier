@@ -1,4 +1,4 @@
-/** What the web app, the controller, and its instances tell each other. */
+/** What the server, the controller, and its instances tell each other. */
 import type {
   ActorRef,
   EffectiveSettings,
@@ -76,7 +76,7 @@ export interface UsageEntry {
   /** When it ended, as an ISO time. */
   readonly at: string;
   readonly roleId: string;
-  /** The role with the key of its controller. The web app adds it. */
+  /** The role with the key of its controller. The server adds it. */
   readonly actor?: ActorRef;
   readonly instanceId: string;
   /** Missing for a request without a task, such as making the context shorter. */
@@ -109,7 +109,7 @@ export interface ControllerSetup {
   readonly sourceDir?: string;
   /** Why no new task may start today. */
   readonly dayProblem?: string;
-  /** What the web app does for agents, with one tool for each operation. */
+  /** What the server does for agents, with one tool for each operation. */
   readonly tools: readonly ToolInfo[];
   /** What a result can say besides done, failed, or skipped. */
   readonly resultFields: readonly ResultFieldInfo[];
@@ -174,7 +174,7 @@ export interface RoleCall {
   readonly roleId: string;
 }
 
-/** With it, the web app knows for which role the controller calls a tool. */
+/** With it, the server knows for which role the controller calls a tool. */
 export interface RoleToken {
   readonly token: string;
   readonly expiresAt: string;

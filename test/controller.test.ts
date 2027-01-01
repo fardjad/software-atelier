@@ -15,7 +15,7 @@ import { aMoment, until } from "./support/turns.ts";
 afterEach(cleanUpAgents);
 
 describe("controller", () => {
-  test("says which agents run only once while the web app is slow to save it", async () => {
+  test("says which agents run only once while the server is slow to save it", async () => {
     const { connect, comment, moveOn } = await setUp();
     const slow = Promise.withResolvers<void>();
     const web = connect({ tickMs: 1000 });
@@ -99,7 +99,7 @@ describe("controller", () => {
     }
   });
 
-  test("refuses a second controller, also while the web app is away", async () => {
+  test("refuses a second controller, also while the server is away", async () => {
     const web = await setUp();
     const { dir, user, connect, stopWeb, startWeb, initiativeId, url } = web;
     const first = connect({ activeMs: 5000 });
@@ -140,7 +140,7 @@ describe("controller", () => {
     nowhere.close();
   });
 
-  test("keeps working while the web app restarts", async () => {
+  test("keeps working while the server restarts", async () => {
     const { connect, comment, taskOf, stopWeb, startWeb, untilLater } =
       await setUp();
     const sent = await comment("Shorten the goals");
@@ -403,7 +403,7 @@ describe("controller", () => {
     },
   );
 
-  test("the command belongs to its workspace, and finds its web app again on another port", async () => {
+  test("the command belongs to its workspace, and finds its server again on another port", async () => {
     const { watch, dir, initiativeId, url, stopWeb, startWeb, timers, moveOn } =
       await setUp();
     const other = await setUp();

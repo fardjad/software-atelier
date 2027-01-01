@@ -11,9 +11,9 @@ import { captureAtelierCode } from "../shared/code-version.ts";
 import type { Machine } from "../shared/machine.ts";
 import { listExtensions } from "../shared/pi-extensions.ts";
 import type { Program } from "../shared/program.ts";
+import { shownAddress } from "../shared/server.ts";
 import { serveCommand } from "../shared/shell-quote.ts";
 import type { Timers } from "../shared/timers.ts";
-import { shownAddress } from "../shared/web-app.ts";
 import { linkToApp } from "./app-link.ts";
 import { bunOptionsProblem } from "./bun-options.ts";
 import { createController } from "./controller.ts";
@@ -27,10 +27,10 @@ import { openProjectKeys, savedKeysOf } from "./project-keys.ts";
 
 /** `bun run` passes Ctrl+C on, although the terminal already sent it, so it arrives twice. */
 const SAME_PRESS_MS = 300;
-/** A web app that starts at the same time is there before that. */
+/** A server that starts at the same time is there before that. */
 const SAYS_THAT_IT_WAITS_AFTER_MS = 1000;
 
-/** The web app stops controllers if its workspace needs an upgrade, and has the text about it. */
+/** The server stops controllers if its workspace needs an upgrade, and has the text about it. */
 async function versionProblem({
   url,
   key,
@@ -53,7 +53,7 @@ async function versionProblem({
   }
 }
 
-/** Tries it until the web app answers. */
+/** Tries it until the server answers. */
 async function openWhenThere<T>(
   find: () => Promise<ControllerConnection | null>,
   open: (connection: ControllerConnection) => Promise<T>,
@@ -140,7 +140,7 @@ export async function runController(options: {
     else if (!saidThatItWaits && isLate) {
       saidThatItWaits = true;
       say(
-        `Waiting for the web app ${options.url ? `at ${options.url}` : `for ${workspaceDir}`}. Start it with: ${serveCommand(workspaceDir)}${options.url ? ` --port ${new URL(options.url).port}` : ""}`,
+        `Waiting for the Atelier server ${options.url ? `at ${options.url}` : `for ${workspaceDir}`}. Start it with: ${serveCommand(workspaceDir)}${options.url ? ` --port ${new URL(options.url).port}` : ""}`,
       );
     }
     return found;
@@ -184,7 +184,7 @@ export async function runController(options: {
         say(
           connected
             ? `Connected to ${shownAddress(url)}. Press Ctrl+C to stop.`
-            : "The web app is away. The agents continue for now, and pause before their tasks could go to others.",
+            : "The Atelier server is away. The agents continue for now, and pause before their tasks could go to others.",
         );
         controller.onConnection(connected);
       },

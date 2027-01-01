@@ -32,15 +32,15 @@ import {
 } from "../src/playbooks/hyperagentic/model/chains/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { runHere } from "./support/program.ts";
+import { appOfSam, closeServers, serverFor } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { signInBrowser } from "./support/signed-in-browser.ts";
-import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 beforeAll(signInBrowser);
 
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
 });
 
 /** A new initiative with the problem `slow`. */
@@ -167,7 +167,7 @@ test("the list, the start page, and the command agree with each other", async ()
   await page("loud", "problem-brief", "discover");
   await decide();
   await needsModel(false);
-  await webAppFor(dir);
+  await serverFor(dir);
   const { out, err, code } = await runHere([
     ...["hyperagentic", "list-chains", "--format", "json"],
     ...["--workspace", dir],

@@ -109,7 +109,7 @@ export class SpeakForRoles {
     return { token, expiresAt };
   }
 
-  /** Who a role is, for what the web app saves for it. */
+  /** Who a role is, for what the server saves for it. */
   async actorOf(
     controllerKeyId: KeyId,
     initiative: InitiativeName,

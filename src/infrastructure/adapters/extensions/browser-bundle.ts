@@ -51,7 +51,7 @@ export async function buildExtensions(
 }
 
 /**
- * Keeps the bundle of a running web app. While an extension waits after a change, or has a
+ * Keeps the bundle of a running server. While an extension waits after a change, or has a
  * mistake, tabs get the code that was allowed before.
  */
 export function keepExtensionBundle(

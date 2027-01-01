@@ -9,12 +9,12 @@ import type { UseCases } from "./support/atelier.ts";
 import { moveTime } from "./support/clock.ts";
 import { listenOnce, runCommand } from "./support/commands.ts";
 import { runHere } from "./support/program.ts";
+import { appOfSam, closeServers, serverFor } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { appOfSam, closeWebApps, webAppFor } from "./support/web-app.ts";
 import { newWorkspace, savedFile } from "./support/workspace.ts";
 
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
 });
 
 function open(dir: string, playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
@@ -817,7 +817,7 @@ test("finish takes the result flag of each task's Playbook", async () => {
   const jobs = await start("jobs");
   const elsewhere = await start("elsewhere");
 
-  await webAppFor(dir, playbooks);
+  await serverFor(dir, playbooks);
   const run = (...args: readonly string[]) => runHere(args, { playbooks });
   expect((await run(...jobs, "--owner", "Sam")).code).toBe(0);
   expect((await run(...elsewhere, "--owner", "Sam")).err).toContain("--owner");

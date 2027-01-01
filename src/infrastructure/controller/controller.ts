@@ -1,5 +1,5 @@
 /**
- * Runs the agents of one initiative: it claims their tasks from the web app, gives them to
+ * Runs the agents of one initiative: it claims their tasks from the server, gives them to
  * instances, keeps the claims, and saves the results. It knows neither the workspace nor the SDK
  * that runs an agent.
  */
@@ -221,7 +221,7 @@ export function createController(options: {
   readonly askForTrust?: (project: string) => void;
   /** The names of the extensions that the user has for Pi. */
   readonly extensions?: () => readonly string[];
-  /** Where the web app is, for agents that change Atelier itself. */
+  /** Where the server is, for agents that change Atelier itself. */
   readonly appUrl?: string;
   readonly times?: Partial<ControllerTimes>;
   readonly timers?: Timers;
@@ -326,7 +326,7 @@ export function createController(options: {
   const publish = () => app.tell("state", state());
   const publishGroup = (work: Work) => app.tell("group", work.group);
 
-  /** What happened while the web app was away. */
+  /** What happened while the server was away. */
   const unsent: { readonly name: "entry" | "usage"; readonly data: unknown }[] =
     [];
   const record = (groupId: string, entry: Entry) => {
@@ -338,7 +338,7 @@ export function createController(options: {
     for (const { name, data } of unsent.splice(0)) app.tell(name, data);
   };
 
-  /** The roles that run, so that the web app sends their tasks here and not to the external agent. */
+  /** The roles that run, so that the server sends their tasks here and not to the external agent. */
   const activeRoles = (): readonly Role[] =>
     startInstance
       ? (setup?.roles ?? []).filter(
@@ -348,7 +348,7 @@ export function createController(options: {
 
   let saying: Promise<unknown> | undefined;
   const sayActive = async () => {
-    // One after the other, because the web app can take longer to save it than a tick.
+    // One after the other, because the server can take longer to save it than a tick.
     while (saying) await saying;
     const found = problems();
     const active = {
@@ -549,7 +549,7 @@ export function createController(options: {
       return app.call("commit", { instance: instance.id, take });
     }
     if (name === "shell") {
-      // Without the web app, nobody can say whether the role may.
+      // Without the server, nobody can say whether the role may.
       return app.callWhenBack("shell", { roleId: instance.roleId });
     }
     if (name === "operation" || name === "tool") {
@@ -566,7 +566,7 @@ export function createController(options: {
     throw new Error(`The controller does not know "${name}".`);
   };
 
-  // --- Who a role is for the web app ---
+  // --- Who a role is for the server ---
 
   const tokens = new Map<string, Promise<RoleToken>>();
   /** Its process never gets the token. */
@@ -708,7 +708,7 @@ export function createController(options: {
     }[];
   }
 
-  /** The tool has one parameter for each result field. The web app takes them together. */
+  /** The tool has one parameter for each result field. The server takes them together. */
   const finishCallOf = (input: FinishCall): FinishCall => {
     const given = (setup?.resultFields ?? []).flatMap(({ name }) => {
       const value = (input as unknown as Record<string, unknown>)[name];
@@ -719,7 +719,7 @@ export function createController(options: {
       : input;
   };
 
-  /** Waits for the web app if it is away. A result must not get lost. */
+  /** Waits for the server if it is away. A result must not get lost. */
   const callUntilAnswered = async (name: string, input: unknown) => {
     for (;;) {
       try {
@@ -1210,7 +1210,7 @@ export function createController(options: {
     publish();
   };
 
-  /** The web app is gone for good, maybe because of what an agent changed. Somebody has to know. */
+  /** The server is gone for good, maybe because of what an agent changed. Somebody has to know. */
   const nameChanges = async (instance: Instance) => {
     const since = instance.work?.group.startedAt;
     if (!since || !setup) return;
@@ -1229,7 +1229,7 @@ export function createController(options: {
       )
     ).flat();
     log(
-      `${instance.id} pauses, because the web app is away for too long. ${
+      `${instance.id} pauses, because the Atelier server is away for too long. ${
         files.length > 0
           ? `These files changed while it worked:\n${files.map((f) => `  ${f}`).join("\n")}`
           : "No file changed while it worked."
@@ -1527,7 +1527,7 @@ export function createController(options: {
 
   const aboutSelfDev = () =>
     setup?.sourceDir
-      ? `This is about Atelier itself, and not about the project. The source of Atelier is in ${setup.sourceDir}. Change it there, and follow the instructions of that folder, such as its AGENTS.md. After each change, check that the web app still answers${options.appUrl ? ` at ${options.appUrl}` : ""}. If it does not, repair that first, because without the web app you soon have to pause and cannot save a result.`
+      ? `This is about Atelier itself, and not about the project. The source of Atelier is in ${setup.sourceDir}. Change it there, and follow the instructions of that folder, such as its AGENTS.md. After each change, check that the server still answers${options.appUrl ? ` at ${options.appUrl}` : ""}. If it does not, repair that first, because without the server you soon have to pause and cannot save a result.`
       : "This is about Atelier itself. It runs as a standalone program here, so its source is not on this machine. Say that in the result, and do not change the project for it.";
 
   /**
@@ -1554,7 +1554,7 @@ export function createController(options: {
     const remember = (work: Work) => {
       record(work.group.id, { kind: "user", text });
       const id = `${work.group.id}.${work.messages.length + 1}`;
-      // The web app knows who typed in this console just now.
+      // The server knows who typed in this console just now.
       app.tell("typed", { instance: instance.id, messageId: id });
       work.messages.push({
         id,
@@ -1696,7 +1696,7 @@ export function createController(options: {
     void (async () => {
       while (again && !stopped && app.connected() && setup) {
         again = false;
-        // The web app only gives tasks to agents that it knows to be running.
+        // The server only gives tasks to agents that it knows to be running.
         await sayActive();
         const found = problems();
         for (const agent of activeRoles()) {
@@ -1861,7 +1861,7 @@ export function createController(options: {
     instance.process.tell("reload", { settings, trusted: isTrusted() });
   };
 
-  /** An admin answered in the browser, and the web app saved it. */
+  /** An admin answered in the browser, and the server saved it. */
   const onTrustChange = () => {
     if (!needsTrust) return;
     log(
@@ -1934,7 +1934,7 @@ export function createController(options: {
     return servers?.token(name, url) ?? null;
   };
 
-  // --- What the web app and the user want ---
+  // --- What the server and the user want ---
 
   const act = async (action: AgentAction) => {
     const target = (id: string) => instances.get(id);

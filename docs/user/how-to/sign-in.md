@@ -15,7 +15,7 @@ Each workspace has keys of its own. So in another project, and also in another G
 
 If you use a coding agent and no terminal, let it do the commands. You only type a code, and the agent never sees your link or a key.
 
-1. Tell your agent: "Start `atelier serve` for this project, and keep it running in the background." If it asks whether it may, allow it. The web app runs with your rights.
+1. Tell your agent: "Start `atelier serve` for this project, and keep it running in the background." If it asks whether it may, allow it. The server runs with your rights.
 2. Your browser opens with the link. Enter your name, and choose **Sign in**. The agent sees only the address of Atelier.
 3. [Connect the agent](connect-your-agent.md). It shows you a code, which you type in the browser.
 

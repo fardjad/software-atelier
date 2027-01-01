@@ -3,7 +3,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
-import type { WebAppCode } from "../protocol/web-app.ts";
+import type { ServerCode } from "../protocol/server.ts";
 import { serveCommand } from "./shell-quote.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -30,7 +30,7 @@ const known = new Map<
   { readonly stamp: string; readonly hash: string }
 >();
 
-/** Reads a file again only if it changed, because the web app asks for all of them at each command. */
+/** Reads a file again only if it changed, because the server asks for all of them at each command. */
 export function fileHash(path: string): string {
   const { mtimeMs, ctimeMs, size, ino } = statSync(path);
   const stamp = `${mtimeMs} ${ctimeMs} ${size} ${ino}`;
@@ -84,7 +84,7 @@ export function captureAtelierCode(installation?: string): AtelierCode {
 const LOOKS_EVERY_MS = 1000;
 
 /**
- * There are hundreds of files, and a web app is asked at each command. What it misses for a moment,
+ * There are hundreds of files, and a server is asked at each command. What it misses for a moment,
  * the command finds itself, because it compares the files that it just read.
  */
 function looksRarely(code: AtelierCode): AtelierCode {
@@ -141,25 +141,25 @@ function codeIn(installation?: string): AtelierCode {
 export type CodeCompatibility =
   | { readonly older: null }
   | {
-      readonly older: "web-app" | "caller" | "unknown";
+      readonly older: "server" | "caller" | "unknown";
       readonly message: string;
     };
 
-/** Uses build/startup hashes rather than mtimes or absolute paths. Never loads the web app's code. */
-export function compareWebAppCode(
-  webApp: WebAppCode,
+/** Uses build/startup hashes rather than mtimes or absolute paths. Never loads the server's code. */
+export function compareServerCode(
+  server: ServerCode,
   caller: AtelierCode,
-  /** Of the web app, to name it in the command that restarts it. */
+  /** Of the server, to name it in the command that restarts it. */
   workspaceDir?: string,
 ): CodeCompatibility {
-  const order = Bun.semver.order(webApp.version, caller.version);
-  if (order < 0 || (order === 0 && webApp.changed)) {
+  const order = Bun.semver.order(server.version, caller.version);
+  if (order < 0 || (order === 0 && server.changed)) {
     return {
-      older: "web-app",
-      message: `The web app runs older code. Restart it with: ${workspaceDir === undefined ? "atelier serve" : serveCommand(workspaceDir)}`,
+      older: "server",
+      message: `The Atelier server runs older code. Restart it with: ${workspaceDir === undefined ? "atelier serve" : serveCommand(workspaceDir)}`,
     };
   }
-  if (order > 0 || caller.changed(Object.keys(webApp.files))) {
+  if (order > 0 || caller.changed(Object.keys(server.files))) {
     return {
       older: "caller",
       message:
@@ -167,13 +167,13 @@ export function compareWebAppCode(
     };
   }
   if (
-    Object.entries(webApp.files).some(
+    Object.entries(server.files).some(
       ([path, hash]) => caller.files[path] !== hash,
     )
   ) {
     return {
       older: "unknown",
-      message: `The web app (${webApp.folder}) and this command (${caller.folder}) run different copies of Atelier ${caller.version}. Use the same installation for both.`,
+      message: `The Atelier server (${server.folder}) and this command (${caller.folder}) run different copies of Atelier ${caller.version}. Use the same installation for both.`,
     };
   }
   return { older: null };

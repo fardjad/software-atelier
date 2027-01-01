@@ -18,7 +18,7 @@ import { moveTime } from "./support/clock.ts";
 const EDITOR = "demo.editor";
 const SHOP = "shop-1000";
 
-/** A web app whose role has the lists that `file` has now. */
+/** A server whose role has the lists that `file` has now. */
 async function withRole(machine: TestMachine) {
   const file: {
     lists: RoleLists;

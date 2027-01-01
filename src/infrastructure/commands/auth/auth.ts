@@ -1,4 +1,4 @@
-/** `atelier auth`: gives this machine a key for a web app, shows it, and ends it. */
+/** `atelier auth`: gives this machine a key for a server, shows it, and ends it. */
 import type { CommandArguments } from "../../shared/command-arguments.ts";
 import { KEY_VARIABLE } from "../../shared/connection.ts";
 import { openLogins, ownPublicKey } from "../../shared/find-connection.ts";
@@ -44,7 +44,7 @@ export async function runAuth(options: AuthOptions): Promise<void> {
   }
   if (action === "request" && address !== undefined) {
     throw new Error(
-      "`auth request` is for the web app of this workspace on this machine, and takes no address. For one elsewhere, use: atelier auth request-from <address>",
+      "`auth request` is for the server of this workspace on this machine, and takes no address. For one elsewhere, use: atelier auth request-from <address>",
     );
   }
   if (action === "request-from" && (!address || others.length > 0)) {

@@ -10,14 +10,14 @@ The new version stores something in another form, for example a field with a new
 
 ## Do the upgrade
 
-1. Stop the web app, the controllers, and the listeners of this workspace. An older version that still runs can damage the new data.
+1. Stop the server, the controllers, and the listeners of this workspace. An older version that still runs can damage the new data.
 2. If you [forbid your agent to write in `.atelier/`](run-agents.md#keep-an-agent-out-of-the-files-of-the-workspace), allow it until the upgrade is done.
 3. Commit or set aside open changes in `.atelier/`, so that you can see in Git what the upgrade changed.
-4. Copy the whole text between the two lines, and give it to your coding agent in the folder of the project. The web app prints it in its terminal, and also shows it in the browser if it was running already.
+4. Copy the whole text between the two lines, and give it to your coding agent in the folder of the project. The server prints it in its terminal, and also shows it in the browser if it was running already.
 5. Answer its questions. It asks which version of Atelier you used last if it cannot find out, and for a name if an initiative is called "Untitled Initiative".
-6. When it is finished, look at the changes in Git, start the web app, and commit them.
+6. When it is finished, look at the changes in Git, start the server, and commit them.
 
-At the end, the agent asks whether it may start the web app to check the result, because commands need it, and stops it again. For this, it also needs a key: it shows you a code, which you type at `/allow` in the browser. A command prints the message also while no web app runs.
+At the end, the agent asks whether it may start the server to check the result, because commands need it, and stops it again. For this, it also needs a key: it shows you a code, which you type at `/allow` in the browser. A command prints the message also while no server runs.
 
 The agent starts with a copy of the whole folder, and tells you where it is. Keep it until everything looks right. To go back, stop everything, replace `.atelier/` with the copy, and use the earlier version of Atelier.
 
@@ -42,7 +42,7 @@ If you let `atelier` through a sandbox, replace your rules with the [new ones](r
 With crash recovery, Atelier finishes a change of several files if a process is killed or the power goes out while it saves. A workspace that an earlier version used on this machine does not have it at once, because a process of that version that still runs could overwrite a half-saved change. Each machine turns it on for itself.
 
 1. Open a terminal of your own, in the folder of the project. Do not let a built-in agent do this, because its controller stops too.
-2. Run `atelier recovery activate --stop`. It pauses new work, waits for built-in agents to finish their tasks, and stops the web app, the controllers, and the listeners of this workspace.
+2. Run `atelier recovery activate --stop`. It pauses new work, waits for built-in agents to finish their tasks, and stops the server, the controllers, and the listeners of this workspace.
 3. Start them again.
 
 Atelier finds processes that run `atelier`. A program of your own that imports Atelier and saves in the workspace has to be stopped by you. A workspace in a folder that several machines or users share needs everything stopped everywhere first.
@@ -54,7 +54,7 @@ A script or a service that installs a new version does the same, in this order:
 1. Install the new version. The processes that run keep the old code.
 2. Make sure that nothing starts them again for now, for example by stopping their service units.
 3. Run `atelier recovery activate --stop --workspace <folder>` with the new version, from a process that no controller started. If it fails, nothing changed, so leave the processes as they are or try again later.
-4. Start the web app, the controllers, and the listeners, and check that an agent can claim a task.
+4. Start the server, the controllers, and the listeners, and check that an agent can claim a task.
 
 On Windows, the script has to stop the processes itself, and then run the command with `--force`.
 

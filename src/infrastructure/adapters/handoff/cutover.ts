@@ -145,7 +145,7 @@ export async function handOff({
   const first = await writersOf(workspaceDir, processes, disk);
   if (!first && !force) {
     throw new Error(
-      "Atelier cannot list the processes on this system. Stop the web app, the controllers, the listeners, and every other atelier command of this workspace, and then run this again with --force. Nothing was changed.",
+      "Atelier cannot list the processes on this system. Stop the Atelier server, the controllers, the listeners, and every other atelier command of this workspace, and then run this again with --force. Nothing was changed.",
     );
   }
   if (first?.fromController) {
@@ -204,11 +204,11 @@ export async function handOff({
   } finally {
     await resume();
   }
-  return "Recovery is active. Start the web app, the controllers, and the listeners again.";
+  return "Recovery is active. Start the Atelier server, the controllers, and the listeners again.";
 }
 
 /**
- * For the web app when it starts: makes recovery active if no other process can be writing.
+ * For the server when it starts: makes recovery active if no other process can be writing.
  * Otherwise returns what to tell the user.
  */
 export async function activateIfAlone(

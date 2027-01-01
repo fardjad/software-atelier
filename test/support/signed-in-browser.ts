@@ -2,7 +2,7 @@
 import type { Me } from "../../src/infrastructure/protocol/sign-in.ts";
 import { refreshSession } from "../../src/infrastructure/web-ui/access/session.ts";
 
-/** For tests that draw a component without a page and without a web app. */
+/** For tests that draw a component without a page and without a server. */
 export async function signInBrowser(): Promise<void> {
   const me: Me = { id: "sam", name: "Sam", isAdmin: true, permissions: [] };
   const plainPage = globalThis.document;

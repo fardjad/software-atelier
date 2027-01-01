@@ -6,12 +6,12 @@ You can still use your own coding agent, also together with the built-in ones. S
 
 ## Start the agents
 
-1. Start the web app in your project with `atelier serve`.
+1. Start the Atelier server in your project with `atelier serve`.
 2. Open **Agents** in the sidebar. It shows the command that starts the controller for the open initiative, such as `atelier controller --initiative payment-api`. Run it in a second terminal and leave it running. The first time, it prints a code. Type it at `/allow`, as [described below](#allow-the-controller).
 3. Open **Agents > Connections** and enter your key. OpenRouter has a separate address for the EU. Atelier keeps the key in the password store of your system.
 4. Open **Agents > Settings** and choose a model for each role that you want to use. The list shows the price for a million tokens of input and output, and the score for intelligence. Below your choice, you also see the price for large requests, and whether the service keeps prompts. A role without a model does nothing, and its tasks wait. **Agents > Instances** says so too.
 
-The controller finds the web app for its workspace, even if Atelier is also running in another project or Git worktree. If you selected a workspace with `atelier serve --workspace <dir>`, pass the same `--workspace <dir>` to `atelier controller`. The controller waits if the web app is not running. Use `--port <n>` only to connect to a specific local port instead of looking up the workspace's web app.
+The controller finds the server for its workspace, even if Atelier is also running in another project or Git worktree. If you selected a workspace with `atelier serve --workspace <dir>`, pass the same `--workspace <dir>` to `atelier controller`. The controller waits if the server is not running. Use `--port <n>` only to connect to a specific local port instead of looking up the workspace's server.
 
 Then write a comment on a page and send it. Under **Agents**, you see who works on it, and the result appears at your comment. If you press Ctrl+C in the terminal of the controller, unfinished tasks are available again.
 
@@ -23,7 +23,7 @@ You can ask your coding agent to run the command for you. The controller runs wi
 
 The controller needs a key of its own. The first time, it prints a code and waits:
 
-1. Open **`/allow`** at the address of your web app, for example `http://localhost:4173/allow`.
+1. Open **`/allow`** at the address of your server, for example `http://localhost:4173/allow`.
 2. Type the code, and choose **Allow**. Only an admin can do this.
 
 The controller saves its key in the password store of your system, so it does not ask at the next start. An agent that started it sees the code and never the key.
@@ -62,7 +62,7 @@ The prompt tells it to read the instructions of Atelier and to start a listener:
 atelier listen --agent claude-code --name "Claude Code" --initiative <id> --once
 ```
 
-The listener and the other commands of the agent work through the web app, so keep `atelier serve` running. While it does not run, the listener waits for it. After an update of Atelier, a listener that runs the old code ends and says to start it again. It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
+The listener and the other commands of the agent work through the server, so keep `atelier serve` running. While it does not run, the listener waits for it. After an update of Atelier, a listener that runs the old code ends and says to start it again. It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
 
 The agent belongs to the person whose key it uses, and only they can send it work. [Share an agent with others](connect-your-agent.md#share-an-agent-with-others) says how to change that.
 
@@ -80,7 +80,7 @@ With **Auto**, Atelier uses a role that runs first, and your own agents get the 
 
 ## Let `atelier` through a sandbox
 
-The commands that your agent runs, including its listener, connect to the web app on `localhost`. Some agents run commands in a sandbox that blocks this. The command then says that it cannot connect, although the web app runs, and a listener waits.
+The commands that your agent runs, including its listener, connect to the server on `localhost`. Some agents run commands in a sandbox that blocks this. The command then says that it cannot connect, although the server runs, and a listener waits.
 
 - Codex turns network access off in its `workspace-write` sandbox unless you enable it, which can block the connection to `localhost` as well. Add this to its rules:
 
@@ -119,8 +119,8 @@ These rules let `atelier` commands run outside the sandbox without asking you, a
 
 - `serve` and `controller` run the MCP servers and agents of the project with your rights, and the extensions that you [allowed](extend-atelier.md#allow-an-extension), so the agent asks you first.
 - `export` replaces files in any folder that the agent names, so the agent asks you first.
-- `recovery` can stop the web app, controllers, and listeners, so the agent may not run it.
-- `auth request-from` lets the folder use a web app elsewhere, and another server could allow its own access, so the agent asks you first. `auth request` takes no address and only works for your web app on this machine, so it needs no question.
+- `recovery` can stop the server, controllers, and listeners, so the agent may not run it.
+- `auth request-from` lets the folder use a server elsewhere, and another server could allow its own access, so the agent asks you first. `auth request` takes no address and only works for your server on this machine, so it needs no question.
 - `auth login` and `auth logout` replace or end the access that all your agents use, so the agent may not run them.
 
 Do not write such rules for `bun run atelier` or `bunx software-atelier`. They run what the project contains, and an agent can change that from inside its sandbox. [Install Atelier](../reference/cli.md) outside the project instead, so that the agent can call `atelier`.
@@ -132,13 +132,13 @@ The instructions for agents say to run `atelier` on its own, because some calls 
 
 In Claude Code, the other excluded commands still go through your permission rules and permission mode too, so it can ask you before one runs.
 
-Instead of a rule, you can let the sandbox connect, with `network_access = true` in Codex, or with `sandbox.network.allowLocalBinding` in Claude Code on macOS. The command then stays in the sandbox, but this opens more than Atelier. The agent can then reach everything else on your machine that listens there. For the web app, it still needs a key.
+Instead of a rule, you can let the sandbox connect, with `network_access = true` in Codex, or with `sandbox.network.allowLocalBinding` in Claude Code on macOS. The command then stays in the sandbox, but this opens more than Atelier. The agent can then reach everything else on your machine that listens there. For the server, it still needs a key.
 
-An agent in a container or a virtual machine that has its own `localhost` cannot reach the web app this way, and no rule changes that. See [Reach Atelier from other machines](reach-atelier-from-other-machines.md).
+An agent in a container or a virtual machine that has its own `localhost` cannot reach the server this way, and no rule changes that. See [Reach Atelier from other machines](reach-atelier-from-other-machines.md).
 
 ### Keep an agent out of the files of the workspace
 
-The web app checks who somebody is, and the files in `.atelier/` do not. An agent that can write there could save a decision as accepted by you. Agents change the workspace with `atelier` commands, which the rules above run outside the sandbox, so you can forbid the rest:
+The server checks who somebody is, and the files in `.atelier/` do not. An agent that can write there could save a decision as accepted by you. Agents change the workspace with `atelier` commands, which the rules above run outside the sandbox, so you can forbid the rest:
 
 - In Codex, use a [permission profile](https://developers.openai.com/codex/permissions) instead of `sandbox_mode`:
 
@@ -232,4 +232,4 @@ Every role has a shell until you turn it off in its settings. Use agents only on
 - [How built-in agents behave](../reference/built-in-agents.md), with all limits and special cases
 - [Commands for agents](../reference/cli.md#agents)
 - [Supply a key with an extension](extend-atelier.md#keys-for-models-serverts)
-- [How the controller and the web app work together](../explanation/architecture.md#built-in-agents)
+- [How the controller and the server work together](../explanation/architecture.md#built-in-agents)

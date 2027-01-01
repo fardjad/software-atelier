@@ -8,20 +8,19 @@ import {
   type Signal,
   type Task,
 } from "../src/model/index.ts";
+import { type ListenerWork, serverWithLogin } from "./support/server.ts";
 import { aMoment, until } from "./support/turns.ts";
-
-import { type ListenerWork, webAppWithLogin } from "./support/web-app.ts";
 import { savedFile } from "./support/workspace.ts";
 
 const FIRST = "/api/initiatives/first";
 const PLAYBOOK = `${FIRST}/playbooks/hyperagentic`;
 
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
-/** Sam is the admin who runs the web app. */
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
+/** Sam is the admin who runs the server. */
 let sam: { browser: IssuedKey; cli: IssuedKey };
 let ann: typeof sam;
 beforeEach(async () => {
-  web = await webAppWithLogin();
+  web = await serverWithLogin();
   sam = { browser: web.keys.admin, cli: web.keys.cli };
   const browser = await web.invite("Ann", { lists: EVERYTHING });
   ann = { browser, cli: await web.make("cli", undefined, browser) };
@@ -327,7 +326,7 @@ describe("an agent from before the login", () => {
     await file.write(JSON.stringify(saved));
     expect(await web.listen(sam.cli)).toBeNull();
     expect(await holdup(old)).toContain("owl, which is not listening");
-    // Work from before counts as that of whoever runs the web app.
+    // Work from before counts as that of whoever runs the server.
     await choose(sam, old, idOf(sam));
     expect(messages(await web.listen(sam.cli))).toEqual(["Old"]);
   });

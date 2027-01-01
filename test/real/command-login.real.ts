@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { webAppWithLogin } from "../support/web-app.ts";
+import { serverWithLogin } from "../support/server.ts";
 
 /** Runs a program as a user whom the system does not know, as in some containers. */
 const AS_NOBODY = ["unshare", "--user", "--map-user=12345"];
@@ -14,7 +14,7 @@ const canBeNobody =
 test.if(canBeNobody)(
   "without an account, a key comes from the variables, and `HOME` changes nothing",
   async () => {
-    await using web = await webAppWithLogin({ onDisk: true });
+    await using web = await serverWithLogin({ onDisk: true });
     const here = ["--workspace", web.dir];
     const program = `
       const { startCli } = await import(${JSON.stringify(join(import.meta.dir, "../../src/cli.ts"))});

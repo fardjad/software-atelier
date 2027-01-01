@@ -22,10 +22,10 @@ import {
   testConfigFolder,
 } from "./support/allowed-extensions.ts";
 import { testDisk } from "./support/memory-disk.ts";
+import { startServerOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { type TestTimers, testTimers } from "./support/timers.ts";
 import { aMoment, until } from "./support/turns.ts";
-import { startWebAppOfSam } from "./support/web-app.ts";
 import { everyText, newWorkspace, savedFile } from "./support/workspace.ts";
 
 const cleanups: (() => unknown)[] = [];
@@ -57,7 +57,7 @@ export const registerRoutes = ({ router }) => router.get("/label", (c) => c.text
   await useCases.manageInitiatives.createInitiative({ title: "A" });
 
   const serve = async (timers?: TestTimers) => {
-    const web = await startWebAppOfSam({
+    const web = await startServerOfSam({
       useCases,
       events,
       workspaceDir: dir,
@@ -226,7 +226,7 @@ test("a changed extension waits again, and the code from before runs until a res
   expect(await (await web.get("/assets/extensions.js")).text()).not.toBe(old);
 });
 
-test("the web app gives out nothing from the folder for builds of earlier versions", async () => {
+test("the server gives out nothing from the folder for builds of earlier versions", async () => {
   const { dir, serve } = await project();
   const cached = savedFile(dir, ".local", "client-cache", "client.js");
   await cached.write("evil()");
@@ -399,7 +399,7 @@ test("a role of an extension that is allowed later keeps what this machine saved
 });
 
 describe("a controller", () => {
-  test("waits for the web app before it gets a new key from an extension", async () => {
+  test("waits for the server before it gets a new key from an extension", async () => {
     const service = Bun.serve({
       port: 0,
       fetch: () => Response.json({ data: [] }),

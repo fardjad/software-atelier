@@ -1,16 +1,16 @@
-/** Commands are clients of the web app of their workspace: what they send, and when they stop. */
+/** Commands are clients of the server of their workspace: what they send, and when they stop. */
 import { afterEach, describe, expect, test } from "bun:test";
 import { dirname, join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { captureAtelierCode } from "../src/infrastructure/shared/code-version.ts";
-import { webAppAddressFile } from "../src/infrastructure/shared/web-app.ts";
+import { serverAddressFile } from "../src/infrastructure/shared/server.ts";
 import { allowExtensions } from "./support/allowed-extensions.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { runHere, startHere } from "./support/program.ts";
+import { closeServers, serverFor } from "./support/server.ts";
 import { openAsSam, signInTo } from "./support/signed-in.ts";
 import { testTimers } from "./support/timers.ts";
 import { until } from "./support/turns.ts";
-import { closeWebApps, webAppFor } from "./support/web-app.ts";
 import {
   newWorkspace,
   contentOf as savedContentOf,
@@ -19,7 +19,7 @@ import {
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
-  await closeWebApps();
+  await closeServers();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -53,17 +53,17 @@ async function workspace() {
   return { dir, id, useCases };
 }
 
-/** Every file of the workspace, apart from what says that a web app runs. */
+/** Every file of the workspace, apart from what says that a server runs. */
 const contentOf = async (dir: string) =>
   Object.fromEntries(
     Object.entries(await savedContentOf(dir)).filter(
-      ([path]) => !/^\.local\/web-app|^extensions/.test(path),
+      ([path]) => !/^\.local\/server|^extensions/.test(path),
     ),
   );
 
 const PATCH = ["page", "patch", "spec", "--find", "15", "--replace", "10"];
 
-/** Commands of each kind that need the web app. */
+/** Commands of each kind that need the server. */
 const NEEDING_IT = [
   PATCH,
   ["outline"],
@@ -77,7 +77,7 @@ const NEEDING_IT = [
 
 test("a --json file that is not there is named, and nothing changes", async () => {
   const { dir } = await workspace();
-  await webAppFor(dir);
+  await serverFor(dir);
   const before = await contentOf(dir);
   const { out, err, code } = await command(
     dir,
@@ -88,7 +88,7 @@ test("a --json file that is not there is named, and nothing changes", async () =
   expect(await contentOf(dir)).toEqual(before);
 });
 
-test("the controller says how to start the web app, on the port that it was given", async () => {
+test("the controller says how to start the server, on the port that it was given", async () => {
   const { dir, id } = await workspace();
   const timers = testTimers();
   const controller = startHere(
@@ -111,7 +111,7 @@ test("the controller says how to start the web app, on the port that it was give
   );
 });
 
-describe("without a web app", () => {
+describe("without a server", () => {
   test("a command stops, says how to start one, and changes nothing", async () => {
     const { dir } = await workspace();
     const before = await contentOf(dir);
@@ -121,7 +121,7 @@ describe("without a web app", () => {
       expect(err).toContain(`atelier serve --workspace ${dir}`);
       expect(err).toContain("sandbox");
       expect(err).toContain("port 4173");
-      expect(err).toContain("Never start a second web app");
+      expect(err).toContain("Never start a second server");
     }
     expect(await contentOf(dir)).toEqual(before);
   });
@@ -144,9 +144,9 @@ describe("without a web app", () => {
     expect(await open(dir).manageInitiatives.listInitiatives()).toHaveLength(1);
   });
 
-  test("`init` also works through a web app, and only once", async () => {
+  test("`init` also works through a server, and only once", async () => {
     const dir = newWorkspace();
-    await webAppFor(dir);
+    await serverFor(dir);
     expect((await command(dir, "init", "--title", "Login")).code).toBe(0);
     const again = await command(dir, "init", "--title", "Two");
     expect(again.code).toBe(1);
@@ -186,7 +186,7 @@ export const playbookBundle = { manifest: { id: "rfc", name: "RFC", dataVersion:
     for (const args of [["outline"], ["--skill"]]) {
       const { err, code } = await command(dir, ...args);
       expect([args, code]).toEqual([args, 1]);
-      expect(err).toContain("Cannot connect to the web app");
+      expect(err).toContain("Cannot connect to the Atelier server");
     }
     expect((await command(dir, "recovery", "activate")).code).toBe(0);
     expect(globalThis).not.toHaveProperty("ranExtension");
@@ -215,10 +215,10 @@ export const playbookBundle = { manifest: { id: "rfc", name: "RFC", dataVersion:
 });
 
 /**
- * Stands for a web app with other code, or one that stops answering. It counts the commands
+ * Stands for a server with other code, or one that stops answering. It counts the commands
  * that reach it.
  */
-async function fakeWebApp(
+async function fakeServer(
   dir: string,
   status: Record<string, unknown>,
   answer: (server: Bun.Server<unknown>) => Response | Promise<Response> = () =>
@@ -233,7 +233,7 @@ async function fakeWebApp(
       if (request.method === "GET") {
         const address = self.url.origin;
         const nonce = new URL(request.url).searchParams.get("nonce") ?? "";
-        const proof = await access.proveWebApp.prove({ nonce, address }, [
+        const proof = await access.proveServer.prove({ nonce, address }, [
           address,
         ]);
         return Response.json({ ...status, proof: { address, ...proof } });
@@ -244,7 +244,7 @@ async function fakeWebApp(
   });
   cleanups.push(() => server.stop(true));
   await testDisk.write(
-    webAppAddressFile(dir),
+    serverAddressFile(dir),
     JSON.stringify({ url: server.url.origin }),
   );
   return { commands: () => commands };
@@ -259,11 +259,15 @@ function statusOf(dir: string, change: Record<string, unknown> = {}) {
   };
 }
 
-describe("a web app with other code", () => {
+describe("a server with other code", () => {
   const { files } = captureAtelierCode();
   test.each([
-    ["an older release", { version: "0.0.1" }, "The web app runs older code"],
-    ["changed code", { changed: true }, "The web app runs older code"],
+    [
+      "an older release",
+      { version: "0.0.1" },
+      "The Atelier server runs older code",
+    ],
+    ["changed code", { changed: true }, "The Atelier server runs older code"],
     ["a newer release", { version: "99.0.0" }, "This command runs older code"],
     [
       "another copy of the same release",
@@ -275,7 +279,7 @@ describe("a web app with other code", () => {
     async (_, change, text) => {
       const { dir } = await workspace();
       const before = await contentOf(dir);
-      const fake = await fakeWebApp(dir, statusOf(dir, change));
+      const fake = await fakeServer(dir, statusOf(dir, change));
       const { code, err } = await command(dir, ...PATCH);
       expect(code).toBe(1);
       expect(err).toContain(text);
@@ -288,7 +292,7 @@ describe("a web app with other code", () => {
   test("one from before commands went through it is to be restarted", async () => {
     const { dir } = await workspace();
     const { commandSession: _, ...status } = statusOf(dir);
-    const fake = await fakeWebApp(dir, status);
+    const fake = await fakeServer(dir, status);
     const { code, err } = await command(dir, ...PATCH);
     expect(code).toBe(1);
     expect(err).toContain("earlier version");
@@ -299,23 +303,23 @@ describe("a web app with other code", () => {
   test("one of another workspace is not used", async () => {
     const { dir } = await workspace();
     const other = await workspace();
-    const web = await webAppFor(other.dir);
+    const web = await serverFor(other.dir);
     await signInTo(dir);
     await testDisk.write(
-      webAppAddressFile(dir),
+      serverAddressFile(dir),
       JSON.stringify({ url: web.server.url.origin }),
     );
     const before = await contentOf(other.dir);
     const { code, err } = await command(dir, ...PATCH);
     expect(code).toBe(1);
-    expect(err).toContain("Cannot connect to the web app");
+    expect(err).toContain("Cannot connect to the Atelier server");
     expect(await contentOf(other.dir)).toEqual(before);
   });
 });
 
 test("after a broken connection, a command does not know whether it saved, and does not try again", async () => {
   const { dir } = await workspace();
-  const fake = await fakeWebApp(dir, statusOf(dir), (server) => {
+  const fake = await fakeServer(dir, statusOf(dir), (server) => {
     void server.stop(true);
     return new Promise<Response>(() => {});
   });
@@ -325,9 +329,9 @@ test("after a broken connection, a command does not know whether it saved, and d
   expect(fake.commands()).toBe(1);
 });
 
-test("a command reaches the web app although a proxy is set", async () => {
+test("a command reaches the server although a proxy is set", async () => {
   const { dir } = await workspace();
-  await webAppFor(dir);
+  await serverFor(dir);
   const proxy = "http://127.0.0.1:1";
   const { code, err } = await run(["outline", "--workspace", dir], {
     env: { HTTP_PROXY: proxy, http_proxy: proxy, NO_PROXY: "", no_proxy: "" },
@@ -335,9 +339,9 @@ test("a command reaches the web app although a proxy is set", async () => {
   expect([code, err]).toEqual([0, ""]);
 });
 
-test("a command reads the file of `--json` from its own folder, and the web app reads none", async () => {
+test("a command reads the file of `--json` from its own folder, and the server reads none", async () => {
   const { dir, useCases } = await workspace();
-  const web = await webAppFor(dir);
+  const web = await serverFor(dir);
   const folder = dirname(newWorkspace());
   await testDisk.makeFolder(folder);
   await testDisk.write(
@@ -368,8 +372,8 @@ test("a command reads the file of `--json` from its own folder, and the web app 
     "Expires after 20 minutes.",
   );
 
-  // Sent as it is, a path stays text, also one that the web app could read.
-  const status = (await (await web.fetch("/api/web-app")).json()) as {
+  // Sent as it is, a path stays text, also one that the server could read.
+  const status = (await (await web.fetch("/api/server")).json()) as {
     commandSession: string;
   };
   const before = await contentOf(dir);
@@ -385,14 +389,14 @@ test("a command reads the file of `--json` from its own folder, and the web app 
     ...["page", "patch", "spec", "--json", path],
   ]);
   expect(direct.error).toContain("JSON");
-  // A command for an earlier run of the web app is not run either.
+  // A command for an earlier run of the server is not run either.
   expect((await send("earlier", PATCH)).error).toContain("No changes");
   expect(await contentOf(dir)).toEqual(before);
 });
 
 test("a command cannot accept a decision or answer a question as the user", async () => {
   const { dir, useCases } = await workspace();
-  await webAppFor(dir);
+  await serverFor(dir);
   const upsert = (collection: string, id: string, data: object) =>
     command(
       dir,
@@ -442,7 +446,7 @@ test("`--initiative` is checked as before", async () => {
   await useCases.comments.sendQueuedComments();
   await useCases.claimTasks.claimNext();
   await useCases.manageInitiatives.createInitiative({ title: "Other" });
-  await webAppFor(dir);
+  await serverFor(dir);
   const forgotten = await command(dir, ...PATCH);
   expect(forgotten.code).toBe(1);
   expect(forgotten.err).toContain("Add --initiative <id>");
@@ -462,7 +466,7 @@ describe("an extension", () => {
     ["was changed", "server.js", `${EXTENSION}\n// 2`],
     ["imports something that changed", "helper.js", "export const more = 2;"],
   ])(
-    "that %s stops every command until the web app restarts",
+    "that %s stops every command until the server restarts",
     async (_, file, text) => {
       const { dir, useCases } = await workspace();
       const code = (name: string) =>
@@ -474,7 +478,7 @@ describe("an extension", () => {
       });
       const work = await useCases.claimTasks.claimNext();
       if (!work) throw new Error("Nothing to claim");
-      await webAppFor(dir);
+      await serverFor(dir);
       expect((await command(dir, "words", "say")).code).toBe(0);
 
       await code(file).write(text);
@@ -501,7 +505,7 @@ describe("an extension", () => {
 
   test("without server code, and its templates, are read again", async () => {
     const { dir } = await workspace();
-    await webAppFor(dir);
+    await serverFor(dir);
     const notes = (...path: readonly string[]) =>
       savedFile(dir, "extensions", "notes", ...path);
     const describe = (name: string) =>
@@ -525,13 +529,13 @@ describe("an extension", () => {
     const code = savedFile(dir, "extensions", "broken", "server.js");
     await code.write('throw new Error("a part is missing");');
     await allowExtensions(dir);
-    await webAppFor(dir);
+    await serverFor(dir);
     const listed = await command(dir, "outline");
     expect(listed.code).toBe(0);
     expect(listed.err).toContain(
       'extension "broken" was not loaded: a part is missing',
     );
-    // Fixing it is a change of the code, so the web app has to restart.
+    // Fixing it is a change of the code, so the server has to restart.
     await code.write(EXTENSION);
     expect((await command(dir, "outline")).err).toContain("Restart it");
   });

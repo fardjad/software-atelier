@@ -7,8 +7,8 @@ import {
 } from "../src/model/index.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/model/plans/index.ts";
 import { moveTime } from "./support/clock.ts";
+import { appOfSam } from "./support/server.ts";
 import { actorOfSam, openAsSam } from "./support/signed-in.ts";
-import { appOfSam } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 const ALL = [
@@ -282,7 +282,7 @@ describe("which agent gets a task", () => {
     await own?.finish();
     expect(await claim()).toBeNull();
 
-    // The web app restarts, and the entry it saved is still valid.
+    // The server restarts, and the entry it saved is still valid.
     const restarted = open();
     expect(await restarted.claimTasks.claimNext()).toBeNull();
     const { initiative } = await useCases.readSnapshot.getSnapshot();

@@ -2,25 +2,25 @@
 import type { Logins } from "../../adapters/access/logins.ts";
 import type { KeyInfo } from "../../protocol/keys.ts";
 import { endKey } from "../../shared/program-key.ts";
-import { type ProvenWebApp, shownAddress } from "../../shared/web-app.ts";
+import { type ProvenServer, shownAddress } from "../../shared/server.ts";
 
 /** Lets this folder use the key, and returns what the user should know. */
 export async function saveLogin(options: {
-  readonly webApp: ProvenWebApp;
+  readonly server: ProvenServer;
   readonly key: string;
   readonly info: KeyInfo;
   readonly logins: Logins;
   readonly workspaceDir: string;
 }): Promise<string> {
-  const { webApp, key, info, logins, workspaceDir } = options;
-  const { identity, url } = webApp;
+  const { server, key, info, logins, workspaceDir } = options;
+  const { identity, url } = server;
   const before = await logins.find(identity);
   const oldKey = before && (await logins.keyOf(before));
   await logins.save({ ...identity, address: url, keyId: info.id }, key);
   await logins.link(workspaceDir, identity);
   // The new one is saved first, so a listener that runs finds it.
   if (oldKey && before.keyId !== info.id) {
-    await endKey(webApp, oldKey).catch(() => {});
+    await endKey(server, oldKey).catch(() => {});
   }
   const saved = await logins.find(identity);
   return [

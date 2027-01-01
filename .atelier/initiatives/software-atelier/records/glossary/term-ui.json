@@ -1,0 +1,26 @@
+{
+  "id": "term-ui",
+  "collection": "glossary",
+  "data": {
+    "id": "term-ui",
+    "area": "Workspace",
+    "term": "UI",
+    "definition": "What you see and use in the browser. The server sends it, and it asks the server for everything that it shows or changes.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2027-01-01T12:08:38.161Z"
+  },
+  "updatedAt": "2027-01-01T12:08:38.161Z",
+  "createdBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "updatedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * Checks who sent a request and what they may do, before anything runs. Every way into the web app
+ * Checks who sent a request and what they may do, before anything runs. Every way into the server
  * goes through here: the routes, commands, listeners, the export, and WebSockets.
  */
 import type { Context, MiddlewareHandler } from "hono";
@@ -47,7 +47,7 @@ export interface LoginPlace extends Account {
 }
 
 const NOT_SIGNED_IN =
-  "Atelier does not know who you are. Sign in to this web app first.";
+  "Atelier does not know who you are. Sign in to this server first.";
 const KEY_ENDED = "Your key does not work here any more. Sign in again.";
 
 const describe = (need: Need): string => {
@@ -178,7 +178,7 @@ export class Gate {
   }
 
   /**
-   * Everything that `fn` changes comes from this role. The web app does it for the role, so what
+   * Everything that `fn` changes comes from this role. The server does it for the role, so what
    * the role may do does not limit it.
    */
   forRole<T>(actor: ActorRef, fn: () => Promise<T>): Promise<T> {

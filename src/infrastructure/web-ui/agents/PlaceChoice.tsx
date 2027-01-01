@@ -1,4 +1,4 @@
-/** On which machine somebody runs an agent. Only there if the web app has a public address. */
+/** On which machine somebody runs an agent. Only there if the server has a public address. */
 export function PlaceChoice({
   value,
   onChange,

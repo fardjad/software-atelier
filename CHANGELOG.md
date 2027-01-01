@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The web app is now called the server, and what you see in the browser is the UI.** Stop Atelier, its controllers, and its listeners before you update, because an older version that still runs does not notice the new one. Then change what uses an old name:
+  - `atelier drift --without-web-app` is now `atelier drift --without-server`.
+  - `GET /api/web-app` is now `GET /api/server`.
+  - `.local/web-app.json` in the workspace is now `.local/server.json`. You can delete the old file and `.local/web-app.lock`.
 - **See whether your tests are healthy.** The new view **Tests** of the embedded Playbook shows all tests of your project as a test pyramid: what each layer costs, why its tests are not lower, and what nothing tests. From there you get to each test and its code. [How to fill and read it](docs/user/how-to/check-the-health-of-your-tests.md).
 - **Extensions can read files of the project** with `readProjectFile` in `registerRoutes`. It gives out no hidden files and no secrets.
 - **Fixed: links in an exported website** led to the overview if they came from the Playbook, such as those of a chain. They now open what they name.

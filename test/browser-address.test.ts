@@ -7,8 +7,8 @@ import {
 import { currentAddress } from "../src/infrastructure/web-ui/browser-address.ts";
 import { setShownInitiative } from "../src/infrastructure/web-ui/shown-initiative.ts";
 import type { UseCases } from "./support/atelier.ts";
+import { appOfSam } from "./support/server.ts";
 import { openAsSam } from "./support/signed-in.ts";
-import { appOfSam } from "./support/web-app.ts";
 import { newWorkspace } from "./support/workspace.ts";
 
 const restore: (() => void)[] = [];

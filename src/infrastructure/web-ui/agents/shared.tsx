@@ -112,7 +112,7 @@ export function Elapsed({ group }: { readonly group: TaskGroup }) {
 /** What the instance is doing right now, in a few words. */
 export function currentAction(instance: AgentInstance): string {
   if (instance.status === "starting") return "Starting";
-  if (instance.paused) return "Paused until the web app answers again";
+  if (instance.paused) return "Paused until the Atelier server answers again";
   if (instance.status === "idle") return "Waits for a task or a message";
   return instance.action ?? "Reads the task";
 }

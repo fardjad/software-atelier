@@ -1,4 +1,4 @@
-/** `atelier drift --without-web-app`, for the copy that somebody makes before an upgrade. */
+/** `atelier drift --without-server`, for the copy that somebody makes before an upgrade. */
 
 import { expect, test } from "bun:test";
 import { dirname, join } from "node:path";
@@ -56,13 +56,13 @@ const machineAt = (folder: string) =>
 const listDrift = (machine: string, dir: string) =>
   runHere(
     [
-      ...["drift", "--without-web-app", "--initiative", "shop"],
+      ...["drift", "--without-server", "--initiative", "shop"],
       ...["--workspace", dir],
     ],
     { machine: machineAt(machine) },
   );
 
-test("lists the drift with no web app and no login", async () => {
+test("lists the drift with no server and no login", async () => {
   const { copy, makeCopy, machine } = await driftedWorkspace();
   await makeCopy();
   const { out, err, code } = await listDrift(machine, copy);

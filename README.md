@@ -18,7 +18,7 @@ bun add -g software-atelier
 
 ## Quick start
 
-1. Start the web app in your project:
+1. Start the Atelier server in your project:
 
    ```bash
    atelier serve

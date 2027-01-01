@@ -503,7 +503,7 @@ async function compareWith(
       first = await snapshot();
       if (!first) await Bun.sleep(50);
     }
-    if (!first) throw new Error("The web app did not start");
+    if (!first) throw new Error("The server did not start");
     const { initiative } = first;
     const api = async (method: string, path: string, body: object = {}) => {
       const res = await web.fetch(

@@ -1,13 +1,13 @@
-/** What people do most in the browser, from the click to what the web app saved. */
+/** What people do most in the browser, from the click to what the server saved. */
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { openBrowser, type TestBrowser } from "./support/browser.ts";
+import { serverWithLogin } from "./support/server.ts";
 import { until } from "./support/turns.ts";
-import { webAppWithLogin } from "./support/web-app.ts";
 
-let web: Awaited<ReturnType<typeof webAppWithLogin>>;
+let web: Awaited<ReturnType<typeof serverWithLogin>>;
 const open: TestBrowser[] = [];
 beforeEach(async () => {
-  web = await webAppWithLogin({ second: "Second" });
+  web = await serverWithLogin({ second: "Second" });
 });
 afterEach(async () => {
   for (const browser of open.splice(0)) await browser.close();

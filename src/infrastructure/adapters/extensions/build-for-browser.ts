@@ -76,7 +76,7 @@ const startPlugin = (contents: string): Bun.BunPlugin => ({
   },
 });
 
-/** Gives an extension the same React and Atelier as the web app, which are in the browser already. */
+/** Gives an extension the same React and Atelier as the server, which are in the browser already. */
 const runtimePlugin: Bun.BunPlugin = {
   name: "atelier-runtime",
   setup(build) {

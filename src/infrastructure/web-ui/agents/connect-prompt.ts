@@ -11,9 +11,9 @@ export function connectPrompt(input: {
     readonly work: string;
   }[];
   readonly initiative: { readonly id: string; readonly title: string };
-  /** Its folder on the machine of the web app. Missing for an agent on another machine. */
+  /** Its folder on the machine of the server. Missing for an agent on another machine. */
   readonly workspaceDir?: string;
-  /** Where the agent and the user open the web app. */
+  /** Where the agent and the user open Atelier. */
   readonly url: string;
   /** Whether other people can send it work. */
   readonly shared: boolean;
@@ -50,7 +50,7 @@ export function connectPrompt(input: {
     "Do the tasks of the signal, finish each one as the instructions say, and then listen again. Go on until I tell you to stop.",
   ];
   return [
-    `Work with me through Software Atelier on the initiative "${initiative.title}" (${initiative.id}). Your name there is ${name}. I send you tasks from the web app at ${url}, and I see your results there.`,
+    `Work with me through Software Atelier on the initiative "${initiative.title}" (${initiative.id}). Your name there is ${name}. I send you tasks from Atelier at ${url}, and I see your results there.`,
     "",
     ...steps.map((step, i) => `${i + 1}. ${step}`),
     ...(roles.length > 0

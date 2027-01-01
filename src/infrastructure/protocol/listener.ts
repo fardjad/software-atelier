@@ -1,4 +1,4 @@
-/** What a listener and the web app say to each other. The listener asks again and again. */
+/** What a listener and the server say to each other. The listener asks again and again. */
 import { z } from "zod";
 
 export const LISTEN_PATH = "/api/listen";
@@ -6,7 +6,7 @@ export const LISTEN_PATH = "/api/listen";
 export const listenRequestSchema = z.object({
   session: z.string(),
   /**
-   * The id of this claim. A listener keeps it until it has the work, so that the web app gives the
+   * The id of this claim. A listener keeps it until it has the work, so that the server gives the
    * same claim again if an answer got lost.
    */
   claimRequest: z.string().regex(/^[0-9a-f]{16}$/),
@@ -24,12 +24,12 @@ export const listenRequestSchema = z.object({
   workspace: z.string().optional(),
 });
 
-/** What the web app says each time, also if it has no work. */
+/** What the server says each time, also if it has no work. */
 const found = {
   initiative: z.object({ id: z.string(), localName: z.string() }),
   /** Initiatives whose work waits because their Playbook is not loaded. */
   heldBack: z.array(z.string()),
-  /** Extensions that the web app could not load. */
+  /** Extensions that the server could not load. */
   warnings: z.array(z.string()),
 };
 
@@ -39,7 +39,7 @@ export const listenResponseSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("claimed"), payload: z.string(), ...found }),
   /** The initiative is not there now. */
   z.object({ kind: z.literal("waiting"), message: z.string() }),
-  /** The web app changed, so ask it again who it is. */
+  /** The server changed, so ask it again who it is. */
   z.object({ kind: z.literal("retry") }),
   /** The listener cannot go on. */
   z.object({ kind: z.literal("refused"), error: z.string() }),
