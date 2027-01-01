@@ -135,9 +135,6 @@
     "reportSummary": "Release 0.3.0 was prepared, reviewed, pushed to `origin/main` (`9a79902`, matching `origin/main`), and published. The push happened after the user's go-ahead in the accepted decision `push-0-3-0-after-the-plan`. GitHub Actions workflow run `52400037409` (`Release`, https://github.com/fardjad/software-atelier/actions/runs/52400037409) succeeded in all jobs: `detect`, `npm` (full test suite green, then `npm publish --provenance --access public` for `software-atelier@0.3.0`), and `binaries` (GitHub Release `v0.3.0` with 6 platform archives and `checksums.txt`). All six steps of the plan are done. Final checks pass: typecheck, lint/format, strict workspace validation (`13 pages, 457 records`), and the full `bun test` suite (690 pass, 0 fail; green in CI run `52398399108` and Release run `52400037409`, and locally under a clean environment). Earlier blocking issues in CI were fixed in `ca30920`, `81051c4`, and `9a79902`; run `52391921543` had failed in the npm job before publishing.",
     "measures": [
       "meas-release-0-3-0-20261228"
-    ],
-    "assessment": {
-      "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
-    }
+    ]
   }
 }

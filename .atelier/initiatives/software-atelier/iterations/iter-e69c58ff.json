@@ -130,9 +130,6 @@
       }
     ],
     "reportStatus": "partial",
-    "reportSummary": "All 6 steps of \"Coherent steps, scoped checks, and bounded warm context reuse\" are implemented, committed locally (7 commits), and reviewed by a fresh-context reviewer subagent (all 4 P2 findings fixed and verified). Typecheck, lint/format, strict workspace validation, and 687/688 full-suite tests pass; 1 unrelated test (src/agent-setup.test.ts:166 MCP server PID ESRCH) failed.",
-    "assessment": {
-      "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
-    }
+    "reportSummary": "All 6 steps of \"Coherent steps, scoped checks, and bounded warm context reuse\" are implemented, committed locally (7 commits), and reviewed by a fresh-context reviewer subagent (all 4 P2 findings fixed and verified). Typecheck, lint/format, strict workspace validation, and 687/688 full-suite tests pass; 1 unrelated test (src/agent-setup.test.ts:166 MCP server PID ESRCH) failed."
   }
 }

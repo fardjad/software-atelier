@@ -2,24 +2,11 @@
   "id": "default",
   "collection": "plan",
   "data": {
-    "title": "Sign-in, keys, and permissions",
-    "intent": "Today everything that reaches the port counts as you. Build the login and permissions of [How you and the CLI sign in](page:solution-sign-in), as modeled on `sign-in-model` and `sign-in-code-layout`, so that Atelier knows who asks and can be used by several people and from other machines.",
-    "constraints": [
-      "Run Atelier for this plan from a known-good copy, as the maintainer how-to says, because the steps change the program and the data format.",
-      "Run the changed program only on temporary workspaces or copies of this one, and never edit `.atelier/` by hand.",
-      "No release from `access-model` until the findings of `access-review-security` are fixed.",
-      "Editing what agents read, and containers or other isolation of agents, are not part of this plan.",
-      "Where an older decision says that a key carries permissions, `a-key-holds-no-permissions` wins.",
-      "From `access-names`, the program refuses this workspace until it is upgraded, so the export check runs on an upgraded copy. Do not push the code before `.atelier/` is upgraded as the maintainer how-to says, and push both together, because CI and the pages workflow export this workspace.",
-      "The changed program takes its configuration folder from the account, and uses the real password store. So from `access-storage` on, try it by hand only with the program that `scripts/try-atelier.ts` builds, also for screenshots, the documentation, and the reviews. It has a fixed temporary configuration folder and a file instead of the password store. Never sign in, make a signing key, or end keys with the ordinary program during the plan.",
-      "Until `access-turn-on`, the login is off in the ordinary program. Off means: a request has no actor and gets the origin that it gets today, and nothing checks keys, permissions, senders, or owners of agents. `serve` makes and reads no signing key, and prints and opens no link. An internal argument turns it on, for tests and for the program of `scripts/try-atelier.ts`.",
-      "Before each step, read [How you and the CLI sign in](page:solution-sign-in) and [code layout](page:sign-in-code-layout) as a whole, and the model page about what the step builds. A step names only what it adds to them, and a rule there counts also if no step repeats it."
-    ],
+    "title": "Show changes in place",
+    "intent": "When something changes, the UI replaces only that, as [What the browser does when something changes](page:solution-changes-in-place) says.",
+    "constraints": [],
     "invariants": [
-      "The accepted decisions and the model pages say what behaves how. A step that finds them wrong asks, and does not choose by itself.",
-      "Each step ends with a project that works.",
-      "Core names no concept of a Playbook.",
-      "Documentation of changed behavior is updated in the same step."
+      "A page loads again by itself only when somebody signs in or out, or if nothing else works."
     ],
     "steps": [],
     "archivedSteps": [
@@ -2101,85 +2088,67 @@
         ],
         "inIteration": true,
         "planInIteration": true
+      },
+      {
+        "id": "ui-changes-in-place",
+        "title": "Show changes in the UI in place",
+        "description": "Build what [What the browser does when something changes](page:solution-changes-in-place) says for each kind of change, with the effect for what changed, exact links, and a link for each heading.",
+        "status": "done",
+        "note": "Built in commit d8513aa. `test/real/live-ui.real.ts` shows the first three in Chrome. All checks pass.",
+        "dependsOn": [],
+        "carriesOut": [
+          "problem-changes-make-the-screen-flash"
+        ],
+        "acceptance": [
+          "A change replaces only its paragraph, and diagrams that did not change stay.",
+          "A link leads exactly to its heading, also below diagrams, and Back to where somebody was.",
+          "New code takes over without loading the page again, and waits while somebody writes.",
+          "`bun run check`, `bun run typecheck`, `bun run test`, and `bun run test:real` pass."
+        ],
+        "inIteration": true,
+        "changedBy": {
+          "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+        }
       }
     ],
     "checks": [
       {
-        "id": "chk-access-tests",
-        "label": "Full test suite, with a timeout of at least 600s",
-        "command": "bun test",
-        "kind": "acceptance"
-      },
-      {
-        "id": "chk-access-types",
-        "label": "Typecheck",
-        "command": "bun run typecheck",
-        "kind": "invariant"
-      },
-      {
-        "id": "chk-access-lint",
+        "id": "chk-ui-lint",
         "label": "Lint and format",
         "command": "bun run check",
         "kind": "invariant"
       },
       {
-        "id": "chk-access-layers",
-        "label": "Boundaries, and a declared need for every route and operation",
-        "command": "bun test test/architecture.test.ts",
-        "kind": "fitness-function"
+        "id": "chk-ui-types",
+        "label": "Typecheck",
+        "command": "bun run typecheck",
+        "kind": "invariant"
       },
       {
-        "id": "chk-access-binary",
-        "label": "Standalone program",
-        "command": "bun run check:binary",
+        "id": "chk-ui-tests",
+        "label": "Tests",
+        "command": "bun run test",
         "kind": "acceptance"
       },
       {
-        "id": "chk-access-export",
-        "label": "Export without a key, on an upgraded copy of this workspace",
-        "command": "bun run build:client:prod && bun scripts/export-pages.ts --workspace \"$UPGRADED_COPY/.atelier\" --out dist/pages",
+        "id": "chk-ui-real",
+        "label": "Tests with the real outside, also in Chrome",
+        "command": "bun run test:real",
         "kind": "acceptance"
       }
     ],
-    "measures": [
-      {
-        "id": "meas-access-open",
-        "name": "Requests without a key that succeed outside the public list",
-        "target": "None",
-        "timeframe": "Before the final report",
-        "dataSource": "The route test with enforcement on"
-      },
-      {
-        "id": "meas-access-rules",
-        "name": "Rules on the model pages with a test",
-        "target": "All",
-        "timeframe": "Before the final report",
-        "dataSource": "The tests of the Access area"
-      },
-      {
-        "id": "meas-access-secrets",
-        "name": "Keys or link codes under `.atelier/` after a full sign-in run",
-        "target": "None",
-        "timeframe": "Before the final report",
-        "dataSource": "An end-to-end test"
-      },
-      {
-        "id": "meas-access-findings",
-        "name": "Open findings of the two final reviews",
-        "target": "None",
-        "timeframe": "Before the final report",
-        "dataSource": "The review steps"
-      }
-    ],
-    "reportInstruction": "Run each check once in the project, the upgrade and `validate --strict` in a temporary copy, submit the build report with how each measure came out, and tell the user how to upgrade and sign in.",
-    "updatedAt": "2027-01-01T03:06:25.568Z"
+    "measures": [],
+    "reportInstruction": "",
+    "updatedAt": "2027-01-01T13:32:02.463Z"
   },
-  "updatedAt": "2027-01-01T03:06:25.636Z",
+  "updatedAt": "2027-01-01T13:32:02.542Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
     "kind": "cli",
-    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0",
-    "says": "claude-code"
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
   }
 }

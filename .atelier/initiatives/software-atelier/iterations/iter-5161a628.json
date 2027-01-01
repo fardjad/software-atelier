@@ -397,11 +397,6 @@
         ]
       }
     ],
-    "assessment": {
-      "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings.",
-      "outcome": "validated",
-      "updatedAt": "2026-12-28T11:29:43.945Z"
-    },
     "measures": [
       "meas-align-core-terms",
       "meas-align-import-rules",

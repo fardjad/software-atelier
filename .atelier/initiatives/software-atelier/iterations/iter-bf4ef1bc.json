@@ -1,0 +1,94 @@
+{
+  "id": "iter-bf4ef1bc",
+  "number": 15,
+  "closedAt": "2027-01-01T13:32:02.715Z",
+  "closedBy": {
+    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+  },
+  "summary": "The UI shows changes in place",
+  "pagesByPhase": {
+    "discuss": [
+      {
+        "slug": "solution-changes-in-place",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "What the browser does when something changes",
+        "summary": "For each kind of change: what is replaced, what stays, and what loads again. Changes are shown in place and light up for a moment.",
+        "body": "Solves [Changes make the screen flash and move](page:problem-changes-make-the-screen-flash).\n\n## Decision\n\nYou accepted it on 1 January 2027: [The UI shows changes in place](/initiatives/software-atelier/views/decisions#record-the-ui-shows-changes-in-place).\n\n## Rules\n\n1. What did not change stays as it is: the same elements, the same place on the screen, and the same scroll position.\n2. What changed is replaced where it is, and lights up for a moment.\n3. A tab loads only what is different.\n4. The page never loads again by itself while you look at it or type, unless nothing else works.\n\n## What happens for each change\n\n| What changes | Before | Now |\n| --- | --- | --- |\n| **Content**: pages, records, comments, signals, the inbox, in the browser, by an agent, or through Git | Everything loads and is drawn again | The tab gets only the parts that changed. Only the changed paragraphs, rows, and badges are replaced, and they light up |\n| **Many changes at once**, as from a working agent | One refresh for each, and they can overtake each other | One refresh at a time, and one more afterwards for all that came in between |\n| **A diagram** | Every diagram disappears and is drawn again | The old drawing stays until the new one is ready. One that did not change is not touched |\n| **Documentation** in `docs/` | Shows up with the next change of something else | The server watches the folder, and the changed paragraphs are replaced |\n| **Agents**: who is there, what they do, questions for you | The bar pushes the page down | The bar is at the bottom, so the page does not move |\n| **Keys, people, and permissions** | The screens ask again after each event of any kind | They ask only after a change that is about them |\n| **Styles**, while somebody works on Atelier | The page loads again | The new styles replace the old ones in place |\n| **Code of an extension**, once you allowed it | The page loads again | Only the parts of the extension are drawn again. Everything else stays |\n| **Code of Atelier for the browser**, while somebody works on it or after an update | The page loads again | The new version gets everything ready in the background, and takes the place of the old one at once. The address, the scroll position, and unsent text stay. It waits while you type or a dialog is open |\n| **Code of the server** | The server restarts. Each tab connects again and loads everything | Each tab connects again and loads only what is different, which is mostly nothing |\n| **The connection is lost** | The last state stays, and everything loads again afterwards | The same, but only what is different |\n| **You open another page** | The scroll position of the page before stays | A new page starts at the top, and **Back** leads to where you were |\n| **You follow a link to a part of a page** | The page often stops in the wrong place, or does not move | The part is at the top of the screen and lights up. It stays there, also if a diagram above it is drawn later |\n| **You sign in or out**, in this tab or another one | The page loads again | The same. What somebody else may see must not stay on the screen |\n| **The data needs an upgrade** | A screen on top says so, and unsent text stays | The same |\n\n## How a change lights up\n\nWhat was added or changed gets a tint that fades within two seconds. It shows only what arrived from the server, and not what you see because you opened another page. It works the same on every screen, also on those of extensions, because Atelier compares what is on the screen before and after. A deleted element is gone without an effect.\n\n## Links to headings\n\nEach heading of a page and of the documentation has a link, which appears next to it when you point at it. Its address ends with the words of the heading, as on GitHub, such as `#what-we-measured`. So it still works after somebody adds a heading above it.\n\nThese were the reasons for the wrong places:\n\n- Every target kept a gap of 80 pixels for a bar that is not above it.\n- Diagrams are drawn later, and then push the target down.\n- Headings in the documentation had no id, so a link to one did nothing.\n- Results of the search led to ids that no element had.\n\n## What is not replaced piece by piece\n\nThe code of Atelier itself. Its parts hold on to each other, such as the connection and who is signed in, and a mix of old and new parts can behave in ways that nobody can explain. So a whole new version takes over. Panels that were open and are not saved close then. This only happens while somebody works on Atelier, or after an update.\n\n## Result\n\nIt is built. I measured the same steps in Chrome before and after, on a page with two diagrams:\n\n| What happens | Elements added and removed, before | Now | Diagrams drawn again, before | Now |\n| --- | --- | --- | --- | --- |\n| You type 10 letters in the comment box | 534 and 514 | none | 2 of 2 | none |\n| An agent saves another record | 110 and 106 | none | 2 of 2 | none |\n| A line above the diagrams changes | 110 and 106 | 2 and 2 | 2 of 2 | none |\n| 10 changes at once | 534 and 514 | none | 2 of 2 | none |\n\n- **Less to load**: after somebody saved a term in this workspace, a tab loaded about 1 MB (compressed). Now it gets about 3 KB.\n- **Links**: from the table of contents, from another page, from the address bar, and below diagrams that are drawn later, the heading is 12 pixels below the top each time. **Back** leads to the same position as before.\n- **New code**: in Chrome, a new version took over without one frame in which the content was missing or moved. The draft of a comment stayed, and it waited until the text box was left.\n\nA test in Chrome keeps checking the last two and that a change replaces only its paragraph.\n\nOne thing breaks: links to a heading that somebody saved before, which end with `-h-` and a number, now open the page at the top."
+      }
+    ],
+    "discover": [
+      {
+        "slug": "problem-changes-make-the-screen-flash",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "Changes make the screen flash and move",
+        "summary": "When something changes, the UI replaces more than what changed, so diagrams disappear and the page moves.",
+        "body": "When something changes, the UI replaces more than what changed. The screen flashes, and what you read or type in moves.\n\n## Example\n\nYou read a page with two diagrams and write a comment about it. Each key that you press removes both diagrams and draws them again. At the same time, an agent saves a term of the glossary. The page does not show it, but the diagrams disappear once more.\n\n## What we measured\n\nIn Chrome, on a page with two diagrams, on 1 January 2027:\n\n| What happens | Diagrams drawn again | Elements removed from the page | Requests |\n| --- | --- | --- | --- |\n| You type 10 keys in a comment | Both, each time | 514 | 0 |\n| A term of the glossary is saved | Both | 106 | 8 |\n| A line is added at the end of the page | Both | 106 | 8 |\n| 10 records are saved at once | Both, several times | 514 | 43 |\n\nIn this initiative, each of these refreshes loads 5 MB, or 1 MB compressed, in each open tab.\n\n## Causes\n\n- The text of a page gets new kinds of components each time it is drawn, so React throws the old elements away.\n- The marks of comments are removed and set again each time.\n- Every event loads everything again, and nothing finds out what is different.\n- New code for the browser loads the whole page again, also if only a color changed.\n- The bar about agents pushes the page down when it appears.\n\n## Continue\n\nWhat should happen for each kind of change is in [What the browser does when something changes](page:solution-changes-in-place)."
+      }
+    ]
+  },
+  "phaseSnapshots": [
+    {
+      "id": "discover",
+      "label": "1. Discover",
+      "order": 10
+    },
+    {
+      "id": "discuss",
+      "label": "2. Discuss",
+      "order": 20,
+      "connectorLabel": "leads to decisions"
+    },
+    {
+      "id": "model",
+      "label": "3. Model",
+      "order": 30,
+      "connectorLabel": "leads to a model"
+    },
+    {
+      "id": "plan",
+      "label": "4. Plan",
+      "order": 40,
+      "connectorLabel": "leads to a plan"
+    }
+  ],
+  "collections": {
+    "decisions": [
+      "the-ui-shows-changes-in-place"
+    ],
+    "diagrams": []
+  },
+  "artifacts": {
+    "executedStepTitles": [
+      "Show changes in the UI in place"
+    ],
+    "chains": [
+      {
+        "problem": "problem-changes-make-the-screen-flash",
+        "pages": [
+          "problem-changes-make-the-screen-flash",
+          "solution-changes-in-place"
+        ],
+        "decisions": [
+          {
+            "id": "the-ui-shows-changes-in-place",
+            "title": "The UI shows changes in place",
+            "verdict": "The UI replaces only what changed, where it is, and lights it up for a moment. A page loads again by itself only when somebody signs in or out, or if nothing else works. New code of Atelier gets ready in the background and takes over at once."
+          }
+        ],
+        "steps": [
+          {
+            "id": "ui-changes-in-place",
+            "title": "Show changes in the UI in place"
+          }
+        ]
+      }
+    ],
+    "reportStatus": "passed",
+    "reportSummary": "The UI shows changes in place. What was measured before and after is in [What the browser does when something changes](page:solution-changes-in-place)."
+  }
+}

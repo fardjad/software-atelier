@@ -3,70 +3,50 @@
   "collection": "report",
   "data": {
     "status": "passed",
-    "summary": "The sign-in plan is built: all 22 steps are done and all six checks pass. It was carried out outside Atelier, as you asked. Measures: (1) Requests without a key that succeed outside the public list: none. `test/gate.test.ts` asks every route and command without a key and with a forged one. (2) Rules on the model pages with a test: each rule was compared with the tests by name, and each one has a test. (3) Keys or link codes under `.atelier/` after a full sign-in run: none, in `test/keys-and-people.test.ts` and in a copy of this workspace after signing in. (4) Open findings of the two final reviews: none.",
+    "summary": "The UI shows changes in place. What was measured before and after is in [What the browser does when something changes](page:solution-changes-in-place).",
     "builtItems": [
-      "Every request needs a key, which one gate checks. Browsers sign in with a link that works once, and the CLI, the listener, and the controller with a code that you type in the browser.",
-      "Keys and people: invite somebody, limit or remove them, and make, limit, and end keys. An admin can do anything.",
-      "Built-in agents get only what the lists of their role allow. What a change in Git adds waits for an admin.",
-      "Work runs only if its sender may send work. External agents belong to somebody and are private unless they are shared.",
-      "Everything that is saved names who did it.",
-      "Extensions run only after an admin allowed their code, and they can add SSO. Core has no code of any provider.",
-      "A public address behind a proxy, a guide for a container, and an export in CI without a key.",
-      "Documentation in all four Diátaxis kinds, with a new tutorial about working with somebody else.",
-      "The data of this workspace is upgraded to Core 10 and Hyperagentic 7."
+      "A tab gets only what is different, and replaces and lights up only that.",
+      "New styles, extensions, and versions of the UI take over without loading the page again.",
+      "Links and Back lead to the exact place.",
+      "Each heading of a page and of the documentation has a link."
     ],
     "checkResults": [
       {
-        "checkId": "chk-access-tests",
+        "checkId": "chk-ui-lint",
         "passed": true,
-        "details": "`bun test --timeout 60000`: 1063 pass, 0 fail, 92 files, 300s."
+        "details": "No findings."
       },
       {
-        "checkId": "chk-access-types",
+        "checkId": "chk-ui-types",
         "passed": true,
-        "details": "`bun run typecheck`: 0 errors."
+        "details": "No errors."
       },
       {
-        "checkId": "chk-access-lint",
+        "checkId": "chk-ui-tests",
         "passed": true,
-        "details": "`bun run check` exited 0."
+        "details": "1160 pass, 0 fail."
       },
       {
-        "checkId": "chk-access-layers",
+        "checkId": "chk-ui-real",
         "passed": true,
-        "details": "`bun test test/architecture.test.ts`: 17 pass, 0 fail."
-      },
-      {
-        "checkId": "chk-access-binary",
-        "passed": true,
-        "details": "`bun run check:binary` exited 0, 11 'Passed' lines."
-      },
-      {
-        "checkId": "chk-access-export",
-        "passed": true,
-        "details": "`scripts/export-pages.ts` exported an upgraded copy of this workspace without a key. `validate --strict` was valid there: 16 pages, 720 records, 0 errors, 0 warnings."
+        "details": "100 pass, 0 fail."
       }
     ],
     "blockers": [],
     "deviations": [
-      "SSO: an identity also has an `issuer`, and its claims are kept for each workspace.",
-      "If SSO gives no answer, the web app answers 503, so that nobody loses a key because of an outage.",
-      "A browser key that lasts less than a year makes no key that lasts longer than it does.",
-      "When 100 access requests wait, the oldest one goes, and the new one is not refused.",
-      "Comments are sent only with the words that the sender saw.",
-      "`ATELIER_KEY` always needs `ATELIER_PUBLIC_KEY`, apart from the web app of the same folder.",
-      "The built-in agent was tried with a simulated model, and SSO with a simulated provider, not with real services."
+      "Older links to headings, which end with `-h-` and a number, open the page at the top."
     ],
     "remainingWork": [],
-    "machineryImprovements": [],
-    "updatedAt": "2027-01-01T01:09:39.701Z"
+    "machineryImprovements": [
+      "Closing an iteration copies the last build report and the assessment, also if they are about an earlier plan."
+    ],
+    "updatedAt": "2027-01-01T13:32:02.012Z"
   },
-  "updatedAt": "2027-01-01T03:06:25.103Z",
+  "updatedAt": "2027-01-01T13:32:02.012Z",
   "updatedBy": {
     "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
     "name": "Fardjad Davari",
     "kind": "cli",
-    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0",
-    "says": "claude-code"
+    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
   }
 }
