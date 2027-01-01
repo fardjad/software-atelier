@@ -9,6 +9,7 @@ import type { Machine } from "../../src/infrastructure/shared/machine.ts";
 import type { PlaybookBundle } from "../../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { MACHINE } from "./allowed-extensions.ts";
+import { PATIENCE_MS } from "./patience.ts";
 
 export interface ProgramOptions {
   readonly env?: Readonly<Record<string, string>>;
@@ -86,7 +87,7 @@ export function startHere(
   };
   const ended = run();
   const waitFor = async (key: "out" | "err", text: string) => {
-    const end = performance.now() + 4000;
+    const end = performance.now() + PATIENCE_MS;
     while (!(key === "out" ? out : err).includes(text)) {
       if (performance.now() > end) throw new Error(`Not said: ${err}`);
       await Bun.sleep(2);

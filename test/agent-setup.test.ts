@@ -32,11 +32,10 @@ import {
   finishCall,
   type ModelRequest,
 } from "./support/model-service.ts";
+import { LIMIT_MS } from "./support/patience.ts";
 import { signInTo } from "./support/signed-in.ts";
 
 afterEach(cleanUpAgents);
-
-const LIMIT = 20_000;
 
 /** As Sam does in the browser. */
 async function trustProject(dir: string): Promise<void> {
@@ -186,7 +185,7 @@ describe("what an instance gets", () => {
         }
       });
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -226,7 +225,7 @@ describe("what an instance gets", () => {
       const files = await readdir(web.project);
       expect(files.filter((name) => name.startsWith("ran-"))).toEqual([]);
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -246,7 +245,7 @@ describe("what an instance gets", () => {
       expect(summary).toContain("search answered");
       expect(summary).not.toContain("delete_page answered");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -296,7 +295,7 @@ describe("what an instance gets", () => {
       );
       expect(script).toContain("and true");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -324,7 +323,7 @@ describe("what an instance gets", () => {
       expect(second?.tools).toContain("mcp__theirs__search");
       expect(web.controller.state().instances).toHaveLength(1);
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -357,7 +356,7 @@ describe("what an instance gets", () => {
       );
       expect(await Bun.file(join(web.home, "ran")).exists()).toBe(false);
     },
-    LIMIT,
+    LIMIT_MS,
   );
 });
 

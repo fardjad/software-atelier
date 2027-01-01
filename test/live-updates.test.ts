@@ -9,6 +9,7 @@ import { keyMessage } from "../src/infrastructure/protocol/hub-codes.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { allowExtensions } from "./support/allowed-extensions.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { PATIENCE_MS } from "./support/patience.ts";
 import { asSam, signInTo } from "./support/signed-in.ts";
 import { testTimers } from "./support/timers.ts";
 import { startWebAppOfSam } from "./support/web-app.ts";
@@ -54,7 +55,7 @@ async function startWorkspace() {
 }
 
 async function until(check: () => boolean) {
-  const end = performance.now() + 4000;
+  const end = performance.now() + PATIENCE_MS;
   while (!check()) {
     if (performance.now() > end) throw new Error("It did not happen.");
     await Bun.sleep(2);

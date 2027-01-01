@@ -460,7 +460,9 @@ test("outputs of a controller that was killed follow their tasks", async () => {
   const web = await playOutputs();
   const shared = await web.keep();
   const noTask = await web.ownedBy();
+  const tab = await web.watch();
   web.crash();
+  await until("the web app notices it", () => !tab.state().connected);
   // Without a task, it belongs to the agent, which counts as running for a short time.
   await web.moveOn(FAST.activeMs ?? 0);
   await web.user.comments.addComment({

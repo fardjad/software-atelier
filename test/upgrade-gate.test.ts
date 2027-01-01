@@ -540,10 +540,13 @@ test("a branch that is not upgraded stops programs that run", async () => {
   events.subscribe((e) => heard.push(e.type));
   await ageGit(dir);
   const { message = "", prompt = "" } = (await gateOf(dir)) ?? {};
+  // They can stop at the first old file, and then the instructions after it are shorter.
+  const [reason = ""] = message.split("\n");
+  expect(reason).toContain("saved by an older version");
   expect(await listener.ended).toBe(1);
-  expect(listener.err()).toContain(message);
+  expect(listener.err()).toContain(reason);
   expect(await controller.exited).toBe(1);
-  expect(await new Response(controller.stderr).text()).toContain(message);
+  expect(await new Response(controller.stderr).text()).toContain(reason);
 
   const git = await contentOf(join(dir, "initiatives"));
   const refused = await fetch(`${url}/initiatives/${a}/pages`, {

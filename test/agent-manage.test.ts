@@ -19,10 +19,9 @@ import {
 } from "./support/agent-harness.ts";
 import { startLoginServer } from "./support/mcp-login-server.ts";
 import { type Answer, finishCall } from "./support/model-service.ts";
+import { LIMIT_MS } from "./support/patience.ts";
 
 afterEach(cleanUpAgents);
-
-const LIMIT = 20_000;
 
 const testServer = {
   command: process.execPath,
@@ -228,9 +227,8 @@ describe("restart", () => {
     await web.change({ min: 0 });
     await until(
       "setting",
-      () => web.tab.state().settings["hyperagentic.editor"]?.min === 0,
+      () => web.setup()?.settings["hyperagentic.editor"]?.settings.min === 0,
     );
-    await aMoment();
     web.tab.act({ type: "shut-down", instanceId: "editor-1" });
     await until("gone", () => !web.status("editor-1"));
     await aMoment();
@@ -502,5 +500,5 @@ test(
     const task = await finished({ id: comment.id, signal });
     expect(task.summary).toContain("signed in as Kim");
   },
-  LIMIT,
+  LIMIT_MS,
 );

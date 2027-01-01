@@ -16,10 +16,10 @@ import {
   finishCall,
   type ModelRequest,
 } from "./support/model-service.ts";
+import { LIMIT_MS } from "./support/patience.ts";
 
 afterEach(cleanUpAgents);
 
-const LIMIT = 20_000;
 const ASK = "atelier_ask_hyperagentic_researcher";
 const QUESTION = "Read test.log. Which test fails?";
 
@@ -142,7 +142,7 @@ test(
     });
     expect(entries.some((e) => e.kind === "tool")).toBe(false);
   },
-  LIMIT,
+  LIMIT_MS,
 );
 
 test(
@@ -153,7 +153,7 @@ test(
       /researcher is turned off.*without/s,
     );
   },
-  LIMIT,
+  LIMIT_MS,
 );
 
 test(
@@ -162,7 +162,7 @@ test(
     const web = await start(grep, { model: "" });
     expect((await web.task()).summary).toMatch(/did not answer.*model/s);
   },
-  LIMIT,
+  LIMIT_MS,
 );
 
 test(
@@ -172,7 +172,7 @@ test(
     expect((await web.task()).summary).toMatch(/did not answer.*access/s);
     await until("failed", () => web.researcherGroup()?.status === "failed");
   },
-  LIMIT,
+  LIMIT_MS,
 );
 
 test(
@@ -184,7 +184,7 @@ test(
     );
     expect((await web.task()).summary).toContain("reached its limit");
   },
-  LIMIT,
+  LIMIT_MS,
 );
 
 test(
@@ -221,7 +221,7 @@ test(
       );
     });
   },
-  LIMIT,
+  LIMIT_MS,
 );
 
 test(
@@ -250,5 +250,5 @@ test(
       "The agent that sent you takes care of the project files.",
     ]);
   },
-  LIMIT,
+  LIMIT_MS,
 );

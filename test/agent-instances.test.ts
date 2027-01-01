@@ -19,11 +19,11 @@ import {
   until,
 } from "./support/agent-harness.ts";
 import { finishCall } from "./support/model-service.ts";
+import { LIMIT_MS } from "./support/patience.ts";
 import { signInTo } from "./support/signed-in.ts";
 
 afterEach(cleanUpAgents);
 
-const LIMIT = 20_000;
 const bash = (command: string) => ({ tool: "bash", input: { command } });
 
 const git = async (cwd: string, ...args: string[]) => {
@@ -120,7 +120,7 @@ describe("instances", () => {
       );
       expect(JSON.stringify(tab.state())).not.toContain("sk-test");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -168,7 +168,7 @@ describe("instances", () => {
         () => tab.state().usage.total.requests === service.requests.length,
       );
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -186,7 +186,7 @@ describe("instances", () => {
       expect(service.requests).toHaveLength(2);
       expect(service.requests[1]?.last).toContain("without a result");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   /** The service refuses, and the task has to say why. */
@@ -210,13 +210,13 @@ describe("instances", () => {
   test(
     "tries again if the service is overloaded, and then fails",
     () => refuses(503, "Overloaded", "did not answer", 4),
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
     "says that the budget is used up",
     () => refuses(402, "Insufficient credits", "budget of the key", 1),
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -228,7 +228,7 @@ describe("instances", () => {
         "refused",
         1,
       ),
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -270,7 +270,7 @@ describe("instances", () => {
       expect(everything).not.toContain("old-key");
       expect(everything).not.toContain("new-key");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -339,7 +339,7 @@ describe("instances", () => {
       });
       expect(await record()).toEqual({ entries });
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -385,7 +385,7 @@ describe("instances", () => {
       expect(existsSync(join(project, "ran.txt"))).toBe(false);
       expect(service.requests.every((r) => r.key === "sk-test")).toBe(true);
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test("knows the variables that Pi takes keys from", () => {
@@ -460,7 +460,7 @@ describe("instances", () => {
         service.requests.findLast((r) => r.last.includes("Break it"))?.last,
       ).toContain("- half.txt");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -523,6 +523,8 @@ describe("instances", () => {
         roles: [{ id: "hyperagentic.implementer" }],
         instances: [next],
       });
+      // Nobody renews the claim any more.
+      await web.moveOn(SLOWER.claimForMs ?? 0);
       const mine = await web.untilLater("the task", () =>
         user.claimTasks.claimNext(undefined, undefined, undefined, {
           agent: "hyperagentic.implementer",
@@ -533,7 +535,7 @@ describe("instances", () => {
       expect(mine.tasks[0]?.id).toBe((await taskOf(sent))?.id);
       expect(mine.tasks[0]?.context).toContain("- half.txt");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -571,6 +573,6 @@ describe("instances", () => {
       await controller.stop();
       expect((await taskOf(sent))?.status).toBe("ready");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 });

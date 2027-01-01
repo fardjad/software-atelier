@@ -1,3 +1,4 @@
+import { dlopen } from "bun:ffi";
 import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
@@ -80,6 +81,19 @@ async function startBus(runtime: string): Promise<void> {
 const has = (...programs: string[]) =>
   process.platform === "linux" && programs.every((p) => Bun.which(p));
 
+/** Without this library, a machine has no password store at all. */
+const hasLibrary = (() => {
+  if (process.platform !== "linux") return false;
+  try {
+    dlopen("libsecret-1.so.0", {
+      secret_service_get_type: { args: [], returns: "u64" },
+    }).close();
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 test.if(process.platform === "linux")(
   "without a message bus, there is no password store",
   async () => {
@@ -88,7 +102,7 @@ test.if(process.platform === "linux")(
   },
 );
 
-test.if(process.platform === "linux")(
+test.if(hasLibrary)(
   "a store that is there but does not open is not a missing one",
   async () => {
     const runtime = await runtimeFolder();
@@ -111,7 +125,7 @@ test.if(has("dbus-daemon"))(
   },
 );
 
-test.if(has("dbus-daemon", "gnome-keyring-daemon"))(
+test.if(hasLibrary && has("dbus-daemon", "gnome-keyring-daemon"))(
   "without a terminal, a variable cannot make the store look missing",
   async () => {
     const runtime = await runtimeFolder();

@@ -17,10 +17,10 @@ import {
   finishCall,
   type ModelRequest,
 } from "./support/model-service.ts";
+import { LIMIT_MS } from "./support/patience.ts";
 
 afterEach(cleanUpAgents);
 
-const LIMIT = 20_000;
 const ENTER = "\r";
 const ALT_ENTER = "\x1b\r";
 const ESC = "\x1b";
@@ -96,7 +96,7 @@ describe("typing to an agent", () => {
       expect(service.requests[3]?.messages).toHaveLength(1);
       expect(console.drawn()).not.toContain("not available");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -147,7 +147,7 @@ describe("typing to an agent", () => {
         { kind: "user", text: "Is the rest fine?" },
       ]);
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -200,7 +200,7 @@ describe("typing to an agent", () => {
         },
       });
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -241,7 +241,7 @@ describe("typing to an agent", () => {
       await message("Write it down");
       expect(await file.text()).toBe("from the editor");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -278,7 +278,7 @@ describe("typing to an agent", () => {
         reloaded.drawn().includes("half a thought"),
       );
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -302,7 +302,7 @@ describe("typing to an agent", () => {
       );
       expect(now?.tasks?.[0]?.status).toBe("closed");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   /** An agent that asks for a price, and then writes it into a page that waits for it. */
@@ -408,7 +408,7 @@ describe("typing to an agent", () => {
         service.requests.filter((r) => r.request.includes("Ten euros")),
       ).toHaveLength(1);
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -448,7 +448,7 @@ describe("typing to an agent", () => {
       expect(summary).toContain("- Price: Ten euros");
       expect(summary).toContain("- Color: Dark blue");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -467,7 +467,7 @@ describe("typing to an agent", () => {
       await type("Thanks");
       expect((await message("Thanks")).status).toBe("done");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -499,7 +499,7 @@ describe("typing to an agent", () => {
       expect(prompt).toContain("The answer you waited for");
       expect(prompt).toContain("option-2");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -517,7 +517,7 @@ describe("typing to an agent", () => {
         (await user.readContent.getRecord("questions", id))?.data.status,
       ).toBe("open");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 });
 
@@ -587,7 +587,7 @@ describe("what agents cost", () => {
       const later = await web.watch();
       expect(later.state().usage.total).toEqual(usage.total);
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -623,7 +623,7 @@ describe("what agents cost", () => {
       expect(web.service.requests).toHaveLength(3);
       expect(web.controller.state().instances[0]?.atLimit).toBeUndefined();
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -664,7 +664,7 @@ describe("what agents cost", () => {
       await until("closed", async () => (await web.taskOf(second))?.finishedAt);
       expect((await web.taskOf(second))?.status).toBe("closed");
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -680,7 +680,7 @@ describe("what agents cost", () => {
       expect(usage.total).toMatchObject({ cost: 0, unknown: 3, input: 3000 });
       expect(web.tab.state().groups[0]?.cost).toBeNull();
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -714,7 +714,7 @@ describe("what agents cost", () => {
       await until("done", async () => (await web.taskOf(second))?.finishedAt);
       await until("shown", () => web.tab.state().usage.allowedToday === 1);
     },
-    LIMIT,
+    LIMIT_MS,
   );
 
   test(
@@ -744,6 +744,6 @@ describe("what agents cost", () => {
         expect(starts[0]).not.toContain(word);
       }
     },
-    LIMIT,
+    LIMIT_MS,
   );
 });

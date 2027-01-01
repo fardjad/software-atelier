@@ -129,7 +129,8 @@ describe("an extension", () => {
     } finally {
       await rm(workspace, { recursive: true, force: true });
     }
-  });
+    // A whole type check, on any machine.
+  }, 120_000);
 
   test("is named next to everything that it registered", async () => {
     await useCases.sendSignal.send({

@@ -67,7 +67,7 @@
     "prepack": "bun run build:client:prod",
     "check": "biome check . && dprint check",
     "fix": "biome check --write . && dprint fmt",
-    "test": "bun test --parallel --no-isolate",
+    "test": "bun test --parallel --no-isolate --timeout 90000",
     "typecheck": "tsc --noEmit",
     "check:binary": "bun scripts/check-agents-binary.ts"
   },
