@@ -239,15 +239,15 @@ A program of yours that calls `createAtelier` works on the files directly and ha
 
 It is called Hyperagentic Software. Core knows it only through the same interface as every other Playbook.
 
-| Part           | What it defines                                                                                                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Phases         | Discover, Discuss, Model, and Plan                                                                                                                                                         |
-| Records        | Decisions, questions, grillings, glossary terms, diagrams, sources, whether a problem needs a model, a plan with its measures and assessment, a build report, and the tests of the project |
-| Page types     | For example a problem brief, a decision log, a domain model, architecture boundaries, and a plan. `atelier hyperagentic template list` lists them                                          |
-| Rules          | When a page is aligned or settled, what an iteration keeps, and what `atelier validate` finds, such as an accepted decision without a page                                                 |
-| Operations     | Apply an accepted decision to pages, grill a page in rounds, list all chains, and import and describe tests                                                                                |
-| Roles          | Architect, researcher, editor, engineer, implementer, and reviewer. The assistant is from Core                                                                                             |
-| Parts of pages | Lists and diagrams that a page can show with a placeholder, such as `[[hyperagentic:diagram:login]]`                                                                                       |
+| Part           | What it defines                                                                                                                                                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phases         | Discover, Discuss, Model, Plan, and Impact                                                                                                                                                                |
+| Records        | Decisions, questions, grillings, glossary terms, diagrams, sources, whether a problem needs a model and an impact page, a plan, a build report, measures with their results, and the tests of the project |
+| Page types     | For example a problem brief, a decision log, a domain model, architecture boundaries, a plan, and an impact page. `atelier hyperagentic template list` lists them                                         |
+| Rules          | When a page is aligned or settled, what an iteration keeps, and what `atelier validate` finds, such as an accepted decision without a page                                                                |
+| Operations     | Apply an accepted decision to pages, grill a page in rounds, list all chains, ask for results of an impact page and save them, and import and describe tests                                              |
+| Roles          | Architect, researcher, editor, engineer, implementer, and reviewer. The assistant is from Core                                                                                                            |
+| Parts of pages | Lists and diagrams that a page can show with a placeholder, such as `[[hyperagentic:diagram:login]]`                                                                                                      |
 
 ### The test pyramid
 
@@ -257,7 +257,7 @@ All tests are in one record, because a run replaces them together. It has no cod
 
 ### The chain of a problem
 
-Each problem has a chain: the problem brief, its discussion, a model if it needs one, and the steps of the plan. The view **Chains** in Discover lists all of them and says what is missing first. The line above the text of a page shows its chain, and **By problem** in the sidebar groups the pages by their problems.
+Each problem has a chain: the problem brief, its discussion, a model if it needs one, the steps of the plan, and an impact page if it needs one. The view **Chains** in Discover lists all of them and says what is missing first. The line above the text of a page shows its chain, and **By problem** in the sidebar groups the pages by their problems.
 
 These links make a chain:
 
@@ -268,16 +268,17 @@ These links make a chain:
 | Decision   | Records in `decisions` that have the slug in `problems`                                                                                |
 | Model      | Pages in Model that have the slug of the discussion in `dependsOn`. If such a page also names problems there, it only counts for those |
 | Plan       | Steps that name a page of the chain in `carriesOut`, and the reviews that depend on these steps                                        |
+| Impact     | Pages of the type Impact that have the slug of the problem in `dependsOn`, with their measures                                         |
 
-For example, customers are charged twice if a payment is retried. The page `charged-twice` describes this. The page `retry-once` has `dependsOn: ["charged-twice"]` and compares two solutions. You accept the decision "One key per payment", which has `problems: ["charged-twice"]`, and say that the problem needs no model. A step of the plan has `carriesOut: ["charged-twice"]`. When it is done, the chain is finished. You archive it, and both pages move into an iteration, together with the decision and the step.
+For example, customers are charged twice if a payment is retried. The page `charged-twice` describes this. The page `retry-once` has `dependsOn: ["charged-twice"]` and compares two solutions. You accept the decision "One key per payment", which has `problems: ["charged-twice"]`, and say that the problem needs neither a model nor an impact page. A step of the plan has `carriesOut: ["charged-twice"]`. When it is done, the chain is finished. You archive it, and both pages move into an iteration, together with the decision and the step.
 
-A chain is finished if the problem is described and discussed, a decision about it is accepted, a needed model exists, all of its steps are done, no question on its pages is open, and none of its pages is drifted. If you decide that the problem needs no work, it needs neither a model nor steps. The decision then has `noWork: true`. An open question, a drifted page, or a step that is already in the plan still keeps the chain open.
+A chain is finished if the problem is described and discussed, a decision about it is accepted, a needed model and a needed impact page exist, all of its steps are done, every goal is met, no question on its pages is open, and none of its pages is drifted. If you decide that the problem needs no work, it needs no model, no steps, and no impact page. The decision then has `noWork: true`. An open question, a drifted page, or a step that is already in the plan still keeps the chain open.
 
 This decides the state of a page:
 
 - A page in a chain is settled when its chain is finished. A page in several chains waits for all of them.
 - A page in no chain is settled when the steps that name it are done. If no step names it, it stays open. You can still archive it without a reason: it is under **Other pages** in the dialog **Archive**, and `atelier page archive <slug>` does the same.
-- The page of the plan is settled when all steps are done and all measures have a result. Hyperagentic matches each plan measure to a record in `measures` by ID. It keeps the summary and optional outcome in `assessment/default`.
+- The page of the plan is settled when all steps are done.
 
 An iteration keeps the decisions and finished steps of its chains as they were, so you can still read them after somebody changed or deleted the records. The steps leave the plan with the last chain that needs them, also if the page of the plan stays. So do steps that are not done, if you archive a chain early. They are then only in the iteration and never count as done. Atelier archives nothing while an agent works on a part of it, or while a step that stays waits for an open one that would go.
 
@@ -285,7 +286,25 @@ If a chain comes back, its plan does not. The steps of the current plan stay as 
 
 If you delete a page instead, what only belongs to it goes too: decisions that it links to, questions that it shows or that were asked about it, its measures, and open steps of the plan. A deleted page means that the idea was bad, and agents would otherwise still follow its decisions. Something that another page or an iteration uses stays as it is. If something else still points to a decision or a question, such as another decision, a finished step, or a comment, it is marked as removed instead. It then no longer applies, but its text and your approval stay there to read. A decision that only the deleted one had replaced applies again. Finished steps stay in the plan, and no longer name the page, so that a new page with the same slug does not get their work. Atelier shows all of this before it deletes anything. If an accepted decision goes, an agent has to say where you decided that, as for an approval.
 
-An open question or a proposed decision that only belongs to archived chains waits for nobody: it is not on the start page, and the sidebar does not count it. The iteration also keeps the assessment and the build report, unless they are older than all steps that go into it. They are then about an earlier plan.
+An open question or a proposed decision that only belongs to archived chains waits for nobody: it is not on the start page, and the sidebar does not count it. The iteration also keeps the build report, unless it is older than all steps that go into it. It is then about an earlier plan.
+
+### Why impact belongs to a chain
+
+A finished step only says that something was built. Whether the problem is smaller now is another question, and somebody has to ask it. So the answer is next to the problem, on a page of its chain, and not on one screen for the whole initiative, where nobody sees which problem a number is about.
+
+An impact page is not always worth it. If you correct a typing error, there is nothing to measure. Somebody says for each problem whether it needs one, and the chain waits for this answer as it does for a model. If a chain has an impact page, its measures always count, also if the record says that it needs none.
+
+#### When a result counts
+
+A measure has a goal and a list of results. Atelier never changes a result, and only adds new ones. The newest one that counts decides whether the goal is met. A result counts if all of these are true:
+
+- **It is from after the work.** It is newer than the last finished step for the problem. What you measured earlier shows how things were, and says nothing about the change. If somebody finishes another step later, the measures need new results. As long as no step is done, the newest result shows how things are now.
+- **It is not from before the day in Not before.** Some effects take a while, such as fewer questions to support.
+- **It is for the goal of now.** Each result keeps the goal that it was for. Atelier can compare the same number with a new limit, but not with a new unit or another text.
+
+Atelier compares numbers itself. For a text, whoever measured says whether the goal is met, and the evidence says why. If an agent finds no result, its reason is shown, and no result is saved.
+
+You can archive a chain whose goals are not met. Then you say why, and the iteration keeps your reason with what was missing. This is how a problem that did not get better stays visible, instead of looking finished.
 
 ### Approvals
 

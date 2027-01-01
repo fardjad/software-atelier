@@ -37,6 +37,16 @@ What you sent and wrote before counts as yours. Work that waited goes on by itse
 
 If you let `atelier` through a sandbox, replace your rules with the [new ones](run-agents.md#let-atelier-through-a-sandbox).
 
+## Look at your impact pages after an upgrade from 0.5.0
+
+Measures used to belong to the plan, and one text summed them up for the whole initiative. Now they are on impact pages, next to their problem. Your agent moves what you recorded, also in old iterations, and makes nothing up:
+
+- An iteration with recorded results gets an impact page that says where they are from. One without says "No impact is defined."
+- A goal becomes a number only if the old text says one with a limit. Everything else stays a text.
+- It lists what it could not place. Read this list first.
+
+Then open **Chains**. For each problem, say whether it needs an impact page, unless the agent found out. Commands and hooks of the old screen are gone. The [changelog](../../../CHANGELOG.md) names what replaces them.
+
 ## Turn on crash recovery
 
 With crash recovery, Atelier finishes a change of several files if a process is killed or the power goes out while it saves. A workspace that an earlier version used on this machine does not have it at once, because a process of that version that still runs could overwrite a half-saved change. Each machine turns it on for itself.

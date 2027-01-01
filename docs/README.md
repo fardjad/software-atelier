@@ -14,6 +14,8 @@ The pages follow [Diátaxis](https://diataxis.fr/): a tutorial to learn, guides 
 | How-to      | [Manage keys and people](user/how-to/manage-keys-and-people.md)                       | Invite others, make keys, and choose what each one may do                       |
 | How-to      | [Recover access](user/how-to/recover-access.md)                                       | Get back in, or keep somebody out who has a key of yours                        |
 | How-to      | [Send work that waits](user/how-to/send-waiting-work.md)                              | Look at work that Atelier holds back, and send or cancel it                     |
+| How-to      | [Measure whether your work helped](user/how-to/measure-impact.md)                     | Write goals and prompts for an impact page, and get results from agents         |
+| How-to      | [Archive, bring back, or delete pages](user/how-to/archive-and-delete.md)             | Put work away, also unfinished work, or get rid of a bad idea                   |
 | How-to      | [Let people sign in with SSO](user/how-to/use-sso.md)                                 | Use the accounts of your company, with an extension                             |
 | How-to      | [Reach Atelier from other machines](user/how-to/reach-atelier-from-other-machines.md) | Use it on another laptop, with other people, or with an agent elsewhere         |
 | How-to      | [Run Atelier in a container or in CI](user/how-to/run-in-a-container.md)              | Export, run commands, or run the server where there is no password store        |

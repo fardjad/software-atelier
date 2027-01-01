@@ -4,7 +4,7 @@ This page says where code belongs and which boundaries to keep. The [glossary](.
 
 ## Ownership comes from the glossary
 
-The glossary has nine areas. The area of a term says who owns it and where its code belongs.
+The glossary has these areas. The area of a term says who owns it and where its code belongs.
 
 | Area              | Owner                                            | What belongs there                                                                                                                     |
 | ----------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -15,10 +15,12 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 | Playbook          | The embedded Playbook                            | Its phases, page templates, record collections, roles, upgrades, and what puts its areas together                                      |
 | Chains            | The embedded Playbook                            | Problems, chains, and sources                                                                                                          |
 | Decisions         | The embedded Playbook                            | Decisions, approvals, topics, one-way doors, and questions                                                                             |
-| Plans             | The embedded Playbook                            | Plans, plan steps, checks, executions, reviews, measures, and build reports                                                            |
+| Plans             | The embedded Playbook                            | Plans, plan steps, checks, executions, reviews, and build reports                                                                      |
+| Impact            | The embedded Playbook                            | Impact pages, measures, goals, results, and updates                                                                                    |
 | Grilling          | The embedded Playbook                            | Grillings, grilling rounds, and fresh checks                                                                                           |
+| Tests             | The embedded Playbook                            | The test pyramid and its layers                                                                                                        |
 
-- Start with the glossary area. A term in Playbook or one of its four areas belongs to `src/playbooks/hyperagentic/`, including its types, rules, stored data, routes, and views. Core may provide a generic mechanism, but it does not name or special-case that concept.
+- Start with the glossary area. A term in one of the areas of the embedded Playbook belongs to `src/playbooks/hyperagentic/`, including its types, rules, stored data, routes, and views. Core may provide a generic mechanism, but it does not name or special-case that concept.
 - A term in a Core area belongs to Core and works with any Playbook. Core does not assume a phase, page type, record collection, rule, operation, or action name from a Playbook. The only role in Core is the general assistant.
 - When a term changes owner, move its type, rule, storage handling, route, and view together, and update the glossary.
 - The glossary areas decide ownership. Code still follows the layer split below.
@@ -28,13 +30,13 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 - The embedded Playbook in `src/playbooks/hyperagentic/` has no privileges. It uses the same public contract as an extension in `.atelier/extensions/<id>/` or a package. Its types, routes, screens, and tests must not need a private Core hook.
 - What a Playbook needs from Core is a generic mechanism, which each Playbook fills with its own terms:
 
-| Core has                                                                                              | Hyperagentic uses it for                                   |
-| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Record collections and rules that settle a phase                                                      | Its records, such as measures and the assessment of a plan |
-| `awaitedRecords`: when a record is settled, what it asks, and how a reply is saved                    | Questions                                                  |
-| `taskOrigins`, `origin`, `originId`: what a task was made for. Core says origin where one says step   | Plan steps                                                 |
-| `resultFields` of a task origin: what else a result says, what the agent is told, and what is refused | Checks, and that a task with a failed check is not done    |
-| `series` and `afterSeries`: tasks that belong together, and the call when all are finished            | Executions                                                 |
+| Core has                                                                                              | Hyperagentic uses it for                                |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Record collections and rules that settle a phase                                                      | Its records, such as plans and measures                 |
+| `awaitedRecords`: when a record is settled, what it asks, and how a reply is saved                    | Questions                                               |
+| `taskOrigins`, `origin`, `originId`: what a task was made for. Core says origin where one says step   | Plan steps                                              |
+| `resultFields` of a task origin: what else a result says, what the agent is told, and what is refused | Checks, and that a task with a failed check is not done |
+| `series` and `afterSeries`: tasks that belong together, and the call when all are finished            | Executions                                              |
 
 - Core does not know whether work achieved something. Hyperagentic has measures for that, and other Playbooks choose their own records and views.
 - Playbooks, extensions, and library callers get the narrow `Atelier` interface, never the use cases or adapters. `PlaybookServerContext` hands it to `registerRoutes` as `atelier`. A use case of a Playbook declares a port with the few methods that it needs, and `Atelier` fits it.
@@ -223,14 +225,15 @@ The server keeps keys and people in the account, and nothing in a released progr
 
 `src/playbooks/hyperagentic/` has its own `model/`, `application/`, and `infrastructure/`, with the same rules between the layers as Core. In `model/` and `application/`, an area may import the areas above it through their `index.ts` files:
 
-| Area         | Model                                             | Application                                                                  |
-| ------------ | ------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `decisions/` | Decisions, approvals, topics, questions           | `incorporate-decision`, `request-decision-task`, `decide`, `answer-question` |
-| `plans/`     | Plans, steps, checks, reviews, measures           | `execute-plan`, `finish-step`, `edit-plan`, `record-measures`                |
-| `grilling/`  | Grillings, rounds, fresh checks                   | `start-grilling`, `save-round`, `continue-grilling`, `stop-grilling`         |
-| `chains/`    | Problems, chains, sources, page states            | `list-chains`, `close-gap`, `archive-chains`, `read-start-page`              |
-| `tests/`     | The test pyramid, its layers, and what to look at | `import-tests`, `describe-tests`, `show-tests`, `request-tests-task`         |
-| `playbook/`  | Puts the areas together                           | Assembles the Playbook; no use cases of its own                              |
+| Area         | Model                                             | Application                                                                                              |
+| ------------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `decisions/` | Decisions, approvals, topics, questions           | `incorporate-decision`, `request-decision-task`, `decide`, `answer-question`                             |
+| `plans/`     | Plans, steps, checks, reviews                     | `execute-plan`, `finish-step`, `edit-plan`                                                               |
+| `impact/`    | Measures, goals, results                          | `update-impact`, `record-result`                                                                         |
+| `grilling/`  | Grillings, rounds, fresh checks                   | `start-grilling`, `save-round`, `continue-grilling`, `stop-grilling`                                     |
+| `chains/`    | Problems, chains, sources, page states            | `list-chains`, `close-gap`, `archive-chains`, `unarchive-chains`, `delete-with-pages`, `read-start-page` |
+| `tests/`     | The test pyramid, its layers, and what to look at | `import-tests`, `describe-tests`, `show-tests`, `request-tests-task`                                     |
+| `playbook/`  | Puts the areas together                           | Assembles the Playbook; no use cases of its own                                                          |
 
 - `playbook/` is for the Playbook what `extending/` is for Core: its templates, schemas, validators, policies, roles, collections, upgrades, and id. A large file of these is divided by area.
 - Use cases declare their own ports, as in Core. A lower area that needs a higher one takes it through a port or as input. For example, answering a question lets grilling resume a round.

@@ -13,7 +13,7 @@ A new `"version"` in `package.json` on `main` starts a release. A workflow then 
 
 ## Cutting a release
 
-1. Update `"version"` in `package.json` (for example `0.3.0`). If the data of Core or of the embedded Playbook changed, check that its data version is higher as well, and that the instructions for the upgrade are complete. They are in `src/application/workspace/check-versions/core-upgrades.ts` and `src/playbooks/hyperagentic/model/playbook/upgrades.ts`.
+1. Update `"version"` in `package.json` (for example `0.3.0`). If the data of Core or of the embedded Playbook changed, check that its data version is higher as well, and that the instructions for the upgrade are complete. They are in `src/application/workspace/check-versions/core-upgrades.ts` and `src/playbooks/hyperagentic/model/playbook/upgrades.ts`. Have somebody who did not write them follow them on a copy of a real workspace, and compare every record with Git afterwards.
 2. Verify locally:
    ```bash
    bun run check
@@ -23,6 +23,8 @@ A new `"version"` in `package.json` on `main` starts a release. A workflow then 
    bun run check:binary
    npm pack --dry-run
    ```
+
+   If something about the archive changed, also run `bun scripts/try-archive.ts`. It archives and unarchives a chain in a copy of Atelier's own workspace, and has to print 0 differences.
 
    `check:binary` needs Chrome or Chromium, because it opens the UI in a real browser without a window. It starts one of its own, and never uses one that is open.
 

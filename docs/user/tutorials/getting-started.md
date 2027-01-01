@@ -152,6 +152,8 @@ The problem and its discussion are now under **Iterations**, together with the d
 ## What next
 
 - Describe the next problem with a new page of the type Problem Brief, and let your agent ask you about it with **Grill**.
+- Let an agent find the results for you, with a prompt of your own: [Measure whether your work helped](../how-to/measure-impact.md).
+- Bring the problem back, or archive one that is not finished: [Archive, bring back, or delete pages](../how-to/archive-and-delete.md).
 - Let a second person in, who brings an agent: [Work with a second person](work-with-somebody.md).
 - Read [How Atelier works](../explanation/architecture.md), or look up a word in the [glossary](../reference/glossary.md).
 - Let Atelier's own agents do the work: [Run built-in agents](../how-to/run-agents.md).

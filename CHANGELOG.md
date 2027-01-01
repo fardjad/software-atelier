@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+The data of Core (version 11) and of the embedded Playbook (version 8) changed, so every workspace has to be upgraded once. Stop everything that uses it, start `atelier serve`, and give the printed prompt to your coding agent. See [Upgrade a workspace](docs/user/how-to/upgrade-a-workspace.md#look-at-your-impact-pages-after-an-upgrade-from-050).
+
+- **Impact is a page next to its problem.** The new phase Impact has pages with measures, and each measure has a goal and its results. The screen Atelier Impact, the assessment, and the measures of a plan are gone. A chain is finished when its steps are done and its goals are met, or when somebody said that it needs no impact page. [Measure whether your work helped](docs/user/how-to/measure-impact.md).
+- **Write prompts that measure.** A measure can say how an agent finds its result. Agents run the prompts after the last step, and whenever you press **Update**. They save each result with its evidence, and earlier results stay.
+- **Archive and unarchive instead of closing an iteration.** You can archive chains that are not finished if you say why, and bring a chain, a page, or a whole iteration back. The plan stays in the iteration, and the pages link to it. [Archive, bring back, or delete pages](docs/user/how-to/archive-and-delete.md).
+- **Deleting a page also deletes what only belongs to it**, such as its decisions and questions. What something else still points to is marked as removed. Atelier shows the list first.
+- **Commands and routes:**
+  - `atelier iteration close` is now `atelier page archive`. Name pages instead of `--add`, and use `--reason` for what is not finished. New are `atelier page unarchive` and `atelier iteration unarchive`.
+  - `atelier impact get` and the address `/impact` are gone. Use `atelier hyperagentic record list measures`.
+  - `atelier hyperagentic update-impact` and `record-result` are new.
+  - `atelier page delete` takes several pages, and has `--preview`, `--chain`, `--basis`, and `--if-revision`.
+- **For Playbooks:** `onCloseIteration` is now `onArchive`, next to `checkRecordSave`. `onUnarchive`, `onDeletePages`, and `archive.groups` are new. `impactView`, `impactBadge`, and `highLeveragePhases` are gone, so a Playbook brings two screens instead of three. Read [Extend Atelier](docs/user/how-to/extend-atelier.md).
 - **The web app is now called the server, and what you see in the browser is the UI.** Stop Atelier, its controllers, and its listeners before you update, because an older version that still runs does not notice the new one. Then change what uses an old name:
   - `atelier drift --without-web-app` is now `atelier drift --without-server`.
   - `GET /api/web-app` is now `GET /api/server`.
@@ -17,7 +29,7 @@
 - **Fixed: links in an exported website** led to the overview if they came from the Playbook, such as those of a chain. They now open what they name.
 - **Fixed: `page patch --section` damaged pages with code blocks.** A line such as `# install` in a code block ended the section, so a part of it stayed behind. Empty lines in code blocks are kept as well.
 - **Fixed: "Restart now" was ignored** for an agent that already had a task but was still starting. It now stops the task and starts again.
-- **Fixed: an iteration could keep the assessment and the build report of an earlier plan.** It now keeps them only if they are about its own steps.
+- **Fixed: an iteration could keep the build report of an earlier plan.** It now keeps one only if it is about its own steps.
 - **The fields of the page editor have names**, so a screen reader can say what each one is.
 - **Saving waits less** when several parts of Atelier save at the same time. Whoever waits goes on as soon as the one before is done.
 

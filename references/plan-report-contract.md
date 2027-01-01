@@ -14,7 +14,6 @@ Say in a plan what it is for, what must hold, and how to check it, before you sa
   - `dependsOn`: the ids of the steps that have to be done first
   - `acceptance`: what has to be true when the step is done, with commands in backticks.
 - `checks`: commands that pass or fail (`invariant`, `fitness-function`, `acceptance`, `property`), including those for the documentation if it changes.
-- `measures`: numbers that show whether the plan achieved what you wanted (`name`, `target`, `timeframe`).
 - `reportInstruction`: tells the agents to update the documentation, run all checks, and submit a build report.
 
 ### Executing the plan

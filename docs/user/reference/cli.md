@@ -271,14 +271,29 @@ atelier page archive old-export --reason old-export="Nobody uses it any more" --
 atelier page unarchive old-export --basis '{"kind": "quote", "quote": "We need the export again"}'
 ```
 
-Hyperagentic stores each result as a separate record. Use the same ID as the measure in the plan. A nonempty `observed` value counts as a result. The status can be `met`, `at-risk`, `missed`, or `pending`.
+### Measures and results
+
+A measure is a record in `measures`. It belongs to an impact page:
+
+| Field       | What it says                                                                                                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`      | The slug of the impact page                                                                                                                                                       |
+| `name`      | What somebody can find out                                                                                                                                                        |
+| `goal`      | A number: `{"kind": "number", "compare": "at-most", "value": 10, "unit": "KB"}`, with `at-most` or `at-least`. Or a text: `{"kind": "text", "text": "Nobody asks how to export"}` |
+| `prompt`    | How an agent finds it. Optional                                                                                                                                                   |
+| `agent`     | Who measures it. Without it, Atelier chooses                                                                                                                                      |
+| `notBefore` | A day such as `2027-02-01`. Earlier results do not count                                                                                                                          |
+| `results`   | What was found so far. Only `record-result` adds to it, so leave it out if you change something else                                                                              |
 
 ```sh
-atelier hyperagentic record upsert measures --id complaints --json '{"id":"complaints","name":"Complaints per week","target":"0","observed":"1","status":"at-risk"}'
-atelier hyperagentic record list measures
+atelier hyperagentic record upsert measures --id complaints --json '{"page": "fewer-complaints", "name": "Complaints", "goal": {"kind": "number", "compare": "at-most", "value": 0, "unit": "a week"}}'
+atelier hyperagentic update-impact --json '{"page": "fewer-complaints"}'
+atelier hyperagentic record-result --json '{"measure": "complaints", "value": 1, "unit": "a week", "evidence": "Ticket 4711, from Monday"}'
 ```
 
-The `default` record in `assessment` holds the summary, update time and optional outcome. Without an explicit outcome, Hyperagentic calculates one from the results.
+`update-impact` sends one task for each measure with a `prompt`. `"measures": ["complaints"]` limits it to these, and `agent` names who gets them. `record-result` adds a result. For a goal with a text, it also needs `"met": true` or `"met": false`. If nobody could find it out, pass `reason` instead of `value`.
+
+[Measure whether your work helped](../how-to/measure-impact.md) shows how to use them.
 
 ### Agents
 
@@ -341,7 +356,7 @@ The command fails if the initiative uses another Playbook, and names the right o
 
 Its id is `hyperagentic`, so its commands start with `atelier hyperagentic`.
 
-Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `measures`, `assessment`, `plan`, `report`, and `tests`. `assessment`, `plan`, `report`, and `tests` have only one record, so you can leave out its id: `atelier hyperagentic record get plan`.
+Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `plan`, `measures`, `report`, and `tests`. `plan`, `report`, and `tests` have only one record, so you can leave out its id: `atelier hyperagentic record get plan`.
 
 | Operation               | What it does                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -380,4 +395,4 @@ A page counts as long as the work that wrote it was stopped, it is still drifted
 
 If a decision no longer applies, save it with the status `replaced` and `"replacement": {"by": ["<decision-id>"], "approval": {...}}`, or with a `reason` instead of `by`.
 
-`validate` warns about an accepted decision that no page links to. Link it with `incorporate-decision`, or save it with `"affectsNoPage": true` and give the reason in its rationale. A decision that only belongs to a closed iteration causes no warning.
+`validate` warns about an accepted decision that no page links to. Link it with `incorporate-decision`, or save it with `"affectsNoPage": true` and give the reason in its rationale. A decision that only belongs to an iteration causes no warning.
