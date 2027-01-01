@@ -72,6 +72,35 @@ test("a layer names the files that take half of its time", () => {
   expect(section).toContain("1 test · 70 ms · 70%");
 });
 
+test("the pyramid has the shape that the tests have", () => {
+  const file = (layer: string, tests: number) => ({
+    file: `${layer}.test.ts`,
+    layer,
+    tests: Array.from({ length: tests }, (_, i) => ({ name: `${i}`, ms: 1 })),
+  });
+  const html = show("", {
+    groups: [
+      file("e2e", 50),
+      file("component", 150),
+      file("contract", 50),
+      file("unit", 100),
+    ],
+  });
+  const bars = [
+    ...html.matchAll(/<rect x="([^"]+)" y="[^"]+" width="([^"]+)"/g),
+  ].map(([, x, width]) => ({ x: Number(x), width: Number(width) }));
+  const [e2e, component, contract, unit] = bars;
+  if (!e2e || !component || !contract || !unit) throw new Error("No bars");
+  expect(bars).toHaveLength(4);
+  // Two layers of one height share a row, and every row has the same middle.
+  expect(contract.x).toBe(component.x + component.width);
+  const middleOf = (x: number, width: number) => x + width / 2;
+  const row = component.width + contract.width;
+  expect(e2e.width / row).toBeCloseTo(50 / 200);
+  expect(unit.width / row).toBeCloseTo(100 / 200);
+  expect(middleOf(unit.x, unit.width)).toBeCloseTo(middleOf(component.x, row));
+});
+
 test("an address that leads nowhere shows the pyramid, and no tests say how to start", () => {
   for (const hash of ["#file-gone.ts", "#layer-toString", "#piece-%"]) {
     expect(show(hash, TESTS)).toContain("What each layer costs");

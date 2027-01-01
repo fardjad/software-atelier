@@ -1,5 +1,6 @@
 import { InitiativeLink } from "../../../../../client.ts";
 import {
+  heightOf,
   LAYER_INFO,
   LAYERS_BESIDE,
   type PyramidLayer,
@@ -8,106 +9,112 @@ import {
 import { count, time } from "./numbers.ts";
 import { layerPath } from "./places.ts";
 
-const WIDTH = 600;
-const TOP = 8;
-/** The lower edge of each row, from the highest. The top one is taller, so that its name fits. */
-const EDGES = [TOP, 104, 180, 260, 340, 424];
-const BOTTOM = 424;
-/** Where the layers beside the main ones begin. */
-const SIDE = 0.68;
+const WIDTH = 680;
+const ROW = 60;
+const BAR = 50;
+/** The widest row. The names are on both sides of it. */
+const WIDEST = 310;
+const MIDDLE = WIDTH / 2;
+const GAP = 14;
+/** So that a single test is still visible. */
+const NARROWEST = 3;
 
-const LOOK: Readonly<
-  Record<TestLayerId, { readonly fill: string; readonly text: string }>
-> = {
-  smoke: { fill: "#343a50", text: "#ffffff" },
-  e2e: { fill: "#5c6b94", text: "#ffffff" },
-  acceptance: { fill: "#7c3aed", text: "#ffffff" },
-  "external-contract": { fill: "#4046ad", text: "#ffffff" },
-  component: { fill: "#67e0e6", text: "#10282a" },
-  contract: { fill: "#38b2f6", text: "#07202f" },
-  unit: { fill: "#fbe93a", text: "#2b2700" },
-  "narrow-integration": { fill: "#fdc02f", text: "#2e1f00" },
+const COLORS: Readonly<Record<TestLayerId, string>> = {
+  smoke: "#76809c",
+  e2e: "#5c6b94",
+  acceptance: "#7c3aed",
+  "external-contract": "#4046ad",
+  component: "#67e0e6",
+  contract: "#38b2f6",
+  unit: "#fbe93a",
+  "narrow-integration": "#fdc02f",
 };
-export const colorOf = (layer: TestLayerId): string => LOOK[layer].fill;
+export const colorOf = (layer: TestLayerId): string => COLORS[layer];
 
-const ALONE: ReadonlySet<TestLayerId> = new Set(["smoke", "e2e"]);
-
-function shapeOf(layer: TestLayerId) {
-  const row = EDGES.length - 2 - LAYER_INFO[layer].height;
-  const [top = 0, bottom = 0] = EDGES.slice(row, row + 2);
-  const at = (y: number, part: number) => {
-    const width = ((y - TOP) / (BOTTOM - TOP)) * (WIDTH - 16);
-    return WIDTH / 2 - width / 2 + width * part;
-  };
-  const from = LAYERS_BESIDE.has(layer) ? SIDE : 0;
-  const to = LAYERS_BESIDE.has(layer) || ALONE.has(layer) ? 1 : SIDE;
-  const middle = (top + bottom) / 2 + (row === 0 ? 20 : 0);
-  return {
-    path: `M${at(top, from)} ${top}L${at(top, to)} ${top}L${at(bottom, to)} ${bottom}L${at(bottom, from)} ${bottom}Z`,
-    x: at(middle, (from + to) / 2),
-    y: middle,
-  };
+/** The rows from the highest, with the bar of each layer. Its width is its number of tests. */
+function rowsOf(layers: readonly PyramidLayer[]) {
+  const rows = Object.entries(Object.groupBy(layers, (l) => heightOf(l.layer)))
+    .sort(([a], [b]) => Number(b) - Number(a))
+    .map(([, own = []]) => own);
+  const sizeOf = (row: readonly PyramidLayer[]) =>
+    row.reduce((sum, l) => sum + l.tests, 0);
+  const most = Math.max(1, ...rows.map(sizeOf));
+  return rows.map((row) => {
+    const bars = row.map((own) => ({
+      own,
+      width: own.tests && Math.max(NARROWEST, (own.tests / most) * WIDEST),
+    }));
+    let x = MIDDLE - bars.reduce((sum, b) => sum + b.width, 0) / 2;
+    return bars.map((bar) => {
+      const from = x;
+      x += bar.width;
+      return { ...bar, x: from };
+    });
+  });
 }
 
-/** Each layer leads to its tests. One without tests is only an outline. */
+/** It has the shape that the tests have. Each layer leads to its tests. */
 export function Pyramid({
   layers,
 }: {
   readonly layers: readonly PyramidLayer[];
 }) {
+  const rows = rowsOf(layers);
   return (
-    <svg
-      viewBox={`0 0 ${WIDTH} ${BOTTOM + 4}`}
-      className="mx-auto block w-full max-w-xl"
-      data-atelier-component="test-pyramid"
-    >
-      <title>Test pyramid</title>
-      {layers.map((own) => {
-        const { layer, tests, ms, typicalMs } = own;
-        const { label, shows } = LAYER_INFO[layer];
-        const { path, x, y } = shapeOf(layer);
-        const isEmpty = tests === 0;
-        // The parts beside the main layers are narrow.
-        const lines = LAYERS_BESIDE.has(layer) ? label.split(" ") : [label];
-        const first = y - (lines.length * 15) / 2 + 4;
-        return (
-          <InitiativeLink
-            key={layer}
-            path={layerPath(layer)}
-            className="group outline-none"
-          >
-            <title>{`${label}: ${shows} ${isEmpty ? "No tests." : `${count(tests, "test")}, ${time(ms)} in total, typically ${time(typicalMs)}.`}`}</title>
-            <path
-              d={path}
-              fill={isEmpty ? "var(--bg-subtle)" : LOOK[layer].fill}
-              stroke={isEmpty ? "var(--border-default)" : "var(--bg-surface)"}
-              strokeWidth={isEmpty ? 1 : 2}
-              strokeDasharray={isEmpty ? "4 4" : undefined}
-              className="group-hover:opacity-85 group-focus-visible:[stroke:var(--accent-bg)] group-focus-visible:[stroke-width:4]"
-            />
-            <text
-              textAnchor="middle"
-              fill={isEmpty ? "var(--text-muted)" : LOOK[layer].text}
-              fontSize={LAYERS_BESIDE.has(layer) ? 12 : 14}
-              fontWeight={600}
-            >
-              {lines.map((line, i) => (
-                <tspan key={line} x={x} y={first + i * 15}>
-                  {line}
-                </tspan>
-              ))}
-              <tspan
-                x={x}
-                y={first + lines.length * 15 + 2}
-                fontSize={12}
-                fontWeight={400}
+    <figure className="mx-auto w-full max-w-2xl">
+      <svg
+        viewBox={`0 0 ${WIDTH} ${rows.length * ROW}`}
+        className="block w-full"
+        data-atelier-component="test-pyramid"
+      >
+        <title>Test pyramid</title>
+        {rows.flatMap((row, i) =>
+          row.map(({ own, x, width }) => {
+            const { layer, tests, ms, typicalMs } = own;
+            const { label, shows } = LAYER_INFO[layer];
+            const isBeside = LAYERS_BESIDE.has(layer);
+            const y = i * ROW + (ROW - BAR) / 2;
+            const side = isBeside ? 1 : -1;
+            const textX = MIDDLE + side * (WIDEST / 2 + GAP);
+            return (
+              <InitiativeLink
+                key={layer}
+                path={layerPath(layer)}
+                className="group outline-none"
               >
-                {isEmpty ? "none" : tests.toLocaleString("en-US")}
-              </tspan>
-            </text>
-          </InitiativeLink>
-        );
-      })}
-    </svg>
+                <title>{`${label}: ${shows} ${tests === 0 ? "No tests." : `${count(tests, "test")}, ${time(ms)} in total, typically ${time(typicalMs)}.`}`}</title>
+                {tests > 0 && (
+                  <rect
+                    x={x}
+                    y={y}
+                    width={width}
+                    height={BAR}
+                    fill={colorOf(layer)}
+                    className="group-hover:opacity-85 group-focus-visible:[stroke:var(--accent-bg)] group-focus-visible:[stroke-width:3]"
+                  />
+                )}
+                <text
+                  textAnchor={isBeside ? "start" : "end"}
+                  fill={tests ? "var(--text-default)" : "var(--text-muted)"}
+                  fontSize={13}
+                  className="group-hover:underline group-focus-visible:underline"
+                >
+                  <tspan x={textX} y={y + BAR / 2 - 3} fontWeight={600}>
+                    {label}
+                  </tspan>
+                  <tspan x={textX} y={y + BAR / 2 + 14} fontSize={12}>
+                    {tests === 0 ? "none" : tests.toLocaleString("en-US")}
+                  </tspan>
+                </text>
+              </InitiativeLink>
+            );
+          }),
+        )}
+      </svg>
+      <figcaption className="at-text-muted mt-2 text-center text-xs">
+        The wider a bar, the more tests. Higher rows need more of the real
+        system.
+      </figcaption>
+    </figure>
   );
 }

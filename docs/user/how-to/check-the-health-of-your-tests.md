@@ -16,7 +16,7 @@ If you have many test files, ask for one part of the code at a time. A file that
 
 ## Read the view
 
-1. Open **Tests** in the phase Model. The pyramid shows how many tests each layer has. A layer with a dashed line has none, which can be fine.
+1. Open **Tests** in the phase Model. Each row is a height of the pyramid, and the width of a bar is the number of tests in that layer. So the drawing has the shape that your tests really have. It does not have to be a pyramid: what counts is that each test above the lowest row has a good reason. A layer can also have no tests.
 2. Look at **What to look at**. Each line leads to a list:
 
    | Line                                    | What it means                                                                       |
