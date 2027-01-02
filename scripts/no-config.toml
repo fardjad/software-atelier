@@ -1,0 +1,1 @@
+# Bun reads this file instead of the `bunfig.toml` of the folder. It works on every system, unlike `/dev/null`.

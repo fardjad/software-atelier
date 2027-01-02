@@ -1,5 +1,6 @@
 /** What an instance gets from the project and the machine, and what it does not get. */
 import { afterEach, describe, expect, test } from "bun:test";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { needsTrust } from "../src/infrastructure/adapters/project-trust.ts";
 import {
@@ -237,12 +238,32 @@ describe("the project and the code", () => {
     expect(await isTrusted()).toBeNull();
   });
 
-  test("the controller only starts with options that keep Bun from loading project files", async () => {
+  test("the controller only starts if Bun left out the .env files and read no other settings", async () => {
     const problemWith = (options: readonly string[], work = true) =>
       bunOptionsProblem(options, async () => work);
     expect(await problemWith([])).toContain("--no-env-file");
-    expect(await problemWith(["--no-env-file"])).toBeDefined();
+    expect(await problemWith(["--config=/dev/null"])).toContain(
+      "--no-env-file",
+    );
+    // The command from npm starts like this.
+    expect(await problemWith(["--no-env-file"])).toBeUndefined();
+    for (const name of ["nul", "NUL"]) {
+      const problem = await problemWith(["--no-env-file", `--config=${name}`]);
+      // Only Windows has no file with this name.
+      expect(problem === undefined).toBe(process.platform === "win32");
+    }
     expect(await problemWith([...BUN_OPTIONS])).toBeUndefined();
+    // The scripts of this repository name an empty file. Only that one counts.
+    const empty = join(import.meta.dir, "../scripts/no-config.toml");
+    const inProject = join(tmpdir(), "project/scripts/no-config.toml");
+    for (const [file, isFine] of [
+      [empty, true],
+      [inProject, false],
+    ] as const) {
+      const problem = await problemWith(["--no-env-file", `--config=${file}`]);
+      expect(problem === undefined).toBe(isFine);
+    }
+    expect(Bun.TOML.parse(await Bun.file(empty).text())).toEqual({});
     // An older Bun ignores them without saying so.
     expect(await problemWith([...BUN_OPTIONS], false)).toContain(
       "Install a newer version of Bun",
@@ -250,7 +271,7 @@ describe("the project and the code", () => {
     const [line = ""] = (
       await Bun.file(join(import.meta.dir, "../src/bin.ts")).text()
     ).split("\n");
-    expect(line).toContain("--no-env-file --config=/dev/null");
+    expect(line).toBe("#!/usr/bin/env -S bun --no-env-file");
   });
 
   test("the browser learns that the controller runs older code", async () => {
