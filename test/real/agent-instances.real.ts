@@ -11,6 +11,7 @@ import {
   accessTo,
   cleanUpAgents,
   cleanups,
+  LONG_CLAIMS,
   modelService,
   realInstances,
   SLOWER,
@@ -70,7 +71,7 @@ describe("instances", () => {
       );
       const sent = await comment("Shorten the goals");
       connect(
-        SLOWER,
+        LONG_CLAIMS,
         accessTo(service.address),
         await realInstances({
           OPENROUTER_API_KEY: "terminal-key",
@@ -111,7 +112,7 @@ describe("instances", () => {
         "goals",
         "hyperagentic.implementer",
       );
-      connect(SLOWER, accessTo(service.address), await realInstances());
+      connect(LONG_CLAIMS, accessTo(service.address), await realInstances());
       const pids = [
         await pidIn(project, "background.pid"),
         await pidIn(project, "shell.pid"),
@@ -217,7 +218,7 @@ describe("instances", () => {
       const { project, comment, connect, taskOf } = web;
       const sent = await comment("Count", "goals", "hyperagentic.implementer");
       const { controller } = connect(
-        SLOWER,
+        LONG_CLAIMS,
         accessTo(service.address),
         await realInstances(),
       );
@@ -229,7 +230,7 @@ describe("instances", () => {
       );
       await web.stopWeb();
       // Close to the end of the claim, but not after it.
-      await web.moveOn(2500);
+      await web.moveOn((LONG_CLAIMS.claimForMs ?? 0) - 500);
       // Several of its steps long. A slow machine needs a moment until the signal is there.
       let before = await count();
       await until("it stands still", async () => {
@@ -270,7 +271,7 @@ describe("instances", () => {
       const { project, connect, comment, taskOf } = await setUpAgents();
       const sent = await comment("One", "goals", "hyperagentic.implementer");
       const { controller } = connect(
-        SLOWER,
+        LONG_CLAIMS,
         accessTo(service.address),
         await realInstances({ PI_CODING_AGENT_DIR: piDir }),
       );

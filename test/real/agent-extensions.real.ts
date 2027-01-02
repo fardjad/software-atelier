@@ -6,9 +6,9 @@ import { listExtensions } from "../../src/infrastructure/shared/pi-extensions.ts
 import {
   accessTo,
   cleanUpAgents,
+  LONG_CLAIMS,
   modelService,
   piInstances,
-  SLOWER,
   setUpAgents,
 } from "../support/agent-harness.ts";
 import { saveFile } from "../support/agent-project.ts";
@@ -61,7 +61,7 @@ test("an agent loads the files that are on, and reports one that fails", async (
     (tools) => ({ ...tools, extensionsOn: ["broken.ts", "rewrite.ts"] }),
   );
   const { controller } = web.connect(
-    SLOWER,
+    LONG_CLAIMS,
     accessTo(service.address),
     await piInstances({ piDir, shell }),
     { extensions: () => listExtensions(piDir).map((e) => e.name) },

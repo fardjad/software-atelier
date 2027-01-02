@@ -38,7 +38,7 @@ import { testTimers } from "./timers.ts";
 import { aMoment, turn, until } from "./turns.ts";
 import { newWorkspace, repositoryOf } from "./workspace.ts";
 
-export { accessTo, SLOWER } from "./agent-setup.ts";
+export { accessTo, LONG_CLAIMS, SLOWER } from "./agent-setup.ts";
 
 import { startModelService } from "./model-service.ts";
 import type { PlayedChanges } from "./played-changes.ts";

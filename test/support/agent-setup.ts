@@ -41,3 +41,12 @@ export const SLOWER: Partial<ControllerTimes> = {
   activeMs: 2000,
   interruptMs: 3000,
 };
+
+/**
+ * For instances in processes of their own, which have the real time. Nobody renews their claim while
+ * the time of the test stands still, so it has to be longer than any test waits.
+ */
+export const LONG_CLAIMS: Partial<ControllerTimes> = {
+  ...SLOWER,
+  claimForMs: 120_000,
+};
