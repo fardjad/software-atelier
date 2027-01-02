@@ -3,6 +3,9 @@ import { z } from "zod";
 /** The code with which the server closes a connection that must not be tried again. */
 export const REFUSED = 4409;
 
+/** Another controller was here, and may come back. A later try works if it does not. */
+export const PLACE_KEPT = 4423;
+
 /** The key is missing, or does not work any more. */
 export const KEY_REFUSED = 4401;
 /** The key works, but not for this. */

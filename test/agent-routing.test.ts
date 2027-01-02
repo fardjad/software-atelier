@@ -292,6 +292,26 @@ describe("which agent gets a task", () => {
     );
     expect((await claim())?.ids).toEqual(["for the editor"]);
   });
+
+  test("of a controller that is gone do not replace those of the next one", async () => {
+    const { useCases } = await setup();
+    const { manageInstances, readSnapshot } = useCases;
+    const name = localNameOf((await readSnapshot.getSnapshot()).initiative);
+    const running = (id: string) => ({
+      roles: [{ id: "hyperagentic.editor" }],
+      instances: [id],
+      controllerId: id,
+    });
+    await manageInstances.setActiveAgents(name, running("first"));
+    await Promise.all([
+      manageInstances.leaveActiveAgents(name, "first", true),
+      manageInstances.setActiveAgents(name, running("next")),
+    ]);
+    await manageInstances.leaveActiveAgents(name, "first", false);
+    expect(await manageInstances.getActiveAgentsOf(name)).toMatchObject(
+      running("next"),
+    );
+  });
 });
 
 describe("agents that the user runs", () => {

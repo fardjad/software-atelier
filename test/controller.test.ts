@@ -113,8 +113,10 @@ describe("controller", () => {
     await startWeb();
     // Whoever is first after a restart must not take over.
     const third = connect();
-    expect(await until("refused", third.refused)).toContain("already runs");
     await web.untilLater("back", () => first.app.connected());
+    await web.untilLater("refused", third.refused);
+    expect(third.refused()).toContain("already runs");
+    expect(third.app.connected()).toBe(false);
 
     await first.controller.stop();
     first.app.close();
@@ -138,6 +140,27 @@ describe("controller", () => {
     let missing: string | undefined;
     expect(await until("unknown", () => missing)).toContain("no initiative");
     nowhere.close();
+  });
+
+  test("starts by itself after one that was cut off", async () => {
+    const { connect, stopWeb, startWeb, untilLater, user, initiativeId } =
+      await setUp();
+    const first = connect({ activeMs: 5000 });
+    await until(
+      "known",
+      async () =>
+        (await user.manageInstances.getActiveAgents())[initiativeId]
+          ?.controllerId,
+    );
+    // Nobody said goodbye, as when the machine restarts.
+    await stopWeb();
+    first.app.close();
+    await startWeb();
+    const second = connect();
+    await until("told to wait", () => second.keptOut() > 0);
+    expect(second.app.connected()).toBe(false);
+    await untilLater("connected", () => second.app.connected());
+    expect(second.refused()).toBeUndefined();
   });
 
   test("keeps working while the server restarts", async () => {

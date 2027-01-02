@@ -49,7 +49,7 @@ import type {
   UsageEntry,
 } from "../protocol/controller.ts";
 import type { ExtensionAllowedCall } from "../protocol/extensions.ts";
-import { NOT_THERE, REFUSED } from "../protocol/hub-codes.ts";
+import { NOT_THERE, PLACE_KEPT, REFUSED } from "../protocol/hub-codes.ts";
 import type { UseCases } from "../shared/atelier.ts";
 import { sourceFolder } from "../shared/code-version.ts";
 import { getErrorMessage } from "../shared/errors.ts";
@@ -1128,11 +1128,16 @@ export function createAgentHub(options: {
       owner?.controllerId !== undefined &&
       owner.controllerId !== controllerId &&
       Date.parse(owner.expiresAt) > Date.now();
-    if (room.controller || other) {
+    if (room.controller) {
       ws.close(
         REFUSED,
         "A controller already runs for this initiative. Stop it first with Ctrl+C in its terminal.",
       );
+      return;
+    }
+    // It may connect again, or its machine was switched off.
+    if (other) {
+      ws.close(PLACE_KEPT);
       return;
     }
     if (owner?.controllerId !== controllerId) {
@@ -1188,22 +1193,15 @@ export function createAgentHub(options: {
     }
     publish();
     await data.saving;
-    const active = await useCases.manageInstances.getActiveAgentsOf(localName);
-    if (active?.controllerId !== data.controllerId) return;
     // It does not come back while its initiative is away.
     const isGone =
       !(await useCases.manageInitiatives.findInitiative(localName));
-    if (isGone) rooms.delete(localName);
-    if (data.done || isGone) {
-      await useCases.manageInstances.setActiveAgents(localName, null);
-      return;
-    }
-    // It may come back, so the external agent gets nothing until then. Another one can take over.
-    const { expiresAt, controllerId: _gone, ...rest } = active;
-    await useCases.manageInstances.setActiveAgents(
+    if (isGone && !room.controller) rooms.delete(localName);
+    // While it may come back, the external agent gets nothing. Another controller can take over.
+    await useCases.manageInstances.leaveActiveAgents(
       localName,
-      rest,
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
+      data.controllerId,
+      !(data.done || isGone),
     );
   };
 

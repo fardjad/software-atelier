@@ -172,6 +172,7 @@ export async function runController(options: {
     const store = opened.value;
     let { url } = opened.connection;
 
+    let saidThatPlaceIsKept = false;
     const app = linkToApp({
       find,
       initiativeId,
@@ -190,6 +191,13 @@ export async function runController(options: {
             : "The Atelier server is away. The agents continue for now, and pause before their tasks could go to others.",
         );
         controller.onConnection(connected);
+      },
+      onPlaceKept: () => {
+        if (saidThatPlaceIsKept) return;
+        saidThatPlaceIsKept = true;
+        say(
+          "Another controller ran for this initiative until now. This one starts when it is clear that the other does not come back, which takes at most a minute.",
+        );
       },
       onRefused: (reason) => {
         refused = reason;
