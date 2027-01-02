@@ -1,6 +1,6 @@
 import { mkdir, realpath, rm } from "node:fs/promises";
 import { devNull } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { buildExtensions } from "./extensions/browser-bundle.ts";
 import { skillRoot } from "./prebuilt-client.ts";
 
@@ -15,7 +15,8 @@ export interface BuildClientOptions {
 
 function toImportSpecifier(fromDir: string, targetPath: string): string {
   const rel = relative(fromDir, targetPath).replaceAll("\\", "/");
-  return rel.startsWith(".") ? rel : `./${rel}`;
+  // On Windows, no relative path leads to another drive.
+  return rel.startsWith(".") || isAbsolute(rel) ? rel : `./${rel}`;
 }
 
 export async function buildClient(
