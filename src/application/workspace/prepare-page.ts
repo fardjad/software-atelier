@@ -4,6 +4,7 @@ import {
   type Page,
   type PageType,
   type PhaseId,
+  withUnixLineEnds,
 } from "../../model/index.ts";
 
 export interface PageInput {
@@ -29,6 +30,9 @@ export function preparePage(
     input.parentSlug === null
       ? undefined
       : (input.parentSlug ?? existing?.parentSlug);
+  const text = (given: string | undefined) =>
+    given === undefined ? undefined : withUnixLineEnds(given);
+  const guidance = text(input.guidance);
   const nextDeps =
     input.dependsOn !== undefined ? input.dependsOn : existing?.dependsOn;
 
@@ -39,16 +43,16 @@ export function preparePage(
     order: input.order ?? existing?.order ?? 100,
     ...(nextParent ? { parentSlug: nextParent } : {}),
     ...(nextDeps && nextDeps.length > 0 ? { dependsOn: nextDeps } : {}),
-    title: input.title,
-    summary: input.summary ?? existing?.summary ?? "",
-    ...(input.guidance !== undefined
-      ? input.guidance
-        ? { guidance: input.guidance }
+    title: withUnixLineEnds(input.title),
+    summary: text(input.summary) ?? existing?.summary ?? "",
+    ...(guidance !== undefined
+      ? guidance
+        ? { guidance }
         : {}
       : existing?.guidance
         ? { guidance: existing.guidance }
         : {}),
-    body: input.body ?? existing?.body ?? "",
+    body: text(input.body) ?? existing?.body ?? "",
     updatedAt: new Date().toISOString(),
     ...authoredBy(actor, existing),
   };
