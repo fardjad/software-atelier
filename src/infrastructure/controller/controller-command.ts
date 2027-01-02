@@ -59,13 +59,11 @@ export const isAway = (error: unknown): boolean =>
   [
     "ConnectionRefused",
     "ConnectionClosed",
-    "ConnectionReset",
-    "ConnectionAborted",
     "ECONNREFUSED",
     "ECONNRESET",
-    "ECONNABORTED",
-    // Bun says this on Windows if nobody listens.
+    // Bun says these on Windows and on macOS if nobody listens.
     "FailedToOpenSocket",
+    "EADDRNOTAVAIL",
   ].includes((error as NodeJS.ErrnoException).code ?? "");
 
 /** Tries it until the server answers. */
