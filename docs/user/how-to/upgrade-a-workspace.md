@@ -66,7 +66,7 @@ A script or a service that installs a new version does the same, in this order:
 3. Run `atelier recovery activate --stop --workspace <folder>` with the new version, from a process that no controller started. If it fails, nothing changed, so leave the processes as they are or try again later.
 4. Start the server, the controllers, and the listeners, and check that an agent can claim a task.
 
-On Windows, the script has to stop the processes itself, and then run the command with `--force`.
+On Windows, a program that somebody else or an administrator started can hide what it does. If it could be Atelier, the command names it and changes nothing. Stop it if it uses the workspace, and then run the command again with `--force`.
 
 ## If other people use the workspace
 

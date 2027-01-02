@@ -16,6 +16,9 @@ import {
 import { WorkspaceLock } from "../persistence/workspace-lock.ts";
 import {
   atelierProcesses,
+  couldBeAtelier,
+  isSame,
+  isStarterOf,
   lineOf,
   PROCESSES,
   type ProcessEntry,
@@ -41,6 +44,8 @@ async function writersOf(
 ): Promise<{
   readonly processes: readonly ProcessEntry[];
   readonly writers: readonly Writer[];
+  /** Those that could be writers, but this program may not look at them. */
+  readonly unread: readonly ProcessEntry[];
   /** Whether a controller started this process, directly or through others. */
   readonly fromController: boolean;
 } | null> {
@@ -51,14 +56,24 @@ async function writersOf(
   return {
     processes,
     writers: all.filter((w) => !own.has(w.pid)),
+    unread: processes.filter((p) => couldBeAtelier(p) && !own.has(p.pid)),
     fromController: all.some(
       (w) => w.command === "controller" && own.has(w.pid),
     ),
   };
 }
 
+/** To the user, a process and the one that only started it are one. */
 const listed = (writers: readonly Writer[]): string =>
-  writers.map((w) => `  ${w.pid}  atelier ${w.command}`).join("\n");
+  writers
+    .filter((w) => !writers.some((other) => isStarterOf(w, other)))
+    .map((w) => `  ${w.pid}  atelier ${w.command}`)
+    .join("\n");
+
+const unreadText = (unread: readonly ProcessEntry[]): string =>
+  `Atelier cannot see whether these processes use the workspace, because they belong to somebody else or run as administrator:\n${unread
+    .map((p) => `  ${p.pid}  ${p.argv[0]}`)
+    .join("\n")}`;
 
 /** Stops the writers and what they started, and waits until they are gone. */
 async function stopAll(
@@ -67,17 +82,16 @@ async function stopAll(
   machine: Processes,
   timers: Timers,
 ): Promise<void> {
-  const targets = withDescendants(
-    processes,
-    writers.map((w) => w.pid),
-  );
   const own = lineOf(processes, machine.own);
+  const targets = withDescendants(processes, writers).filter(
+    (p) => !own.has(p.pid),
+  );
   const running = async () =>
-    ((await machine.list()) ?? [])
-      .map((p) => p.pid)
-      .filter((pid) => targets.has(pid) && !own.has(pid));
+    ((await machine.list()) ?? []).filter((p) =>
+      targets.some((target) => isSame(target, p)),
+    );
   for (const name of ["SIGTERM", "SIGKILL"] as const) {
-    for (const pid of await running()) machine.signal(pid, name);
+    for (const entry of await running()) machine.signal(entry, name);
     const until = Date.now() + STOP_MS;
     while (Date.now() < until) {
       if ((await running()).length === 0) return;
@@ -87,7 +101,7 @@ async function stopAll(
   const left = await running();
   if (left.length > 0) {
     throw new Error(
-      `These processes did not stop: ${left.join(", ")}. Nothing was changed.`,
+      `These processes did not stop: ${left.map((p) => p.pid).join(", ")}. Nothing was changed.`,
     );
   }
 }
@@ -111,7 +125,7 @@ export interface Handoff {
   readonly listSignals: () => Promise<readonly Signal[]>;
   /** Stop the other processes. Without it, any of them refuses the handoff. */
   readonly stop?: boolean;
-  /** The user says that all are stopped. For systems where this cannot be checked. */
+  /** The user says that all are stopped. For processes that this program cannot check. */
   readonly force?: boolean;
   /** How long to wait for built-in agents to finish their tasks. */
   readonly waitMs?: number;
@@ -142,6 +156,11 @@ export async function handOff({
   if (isUnused(workspaceDir, disk)) {
     return "Nothing is saved on this machine yet, so recovery is active with the first change.";
   }
+  if (processes.ofAgent) {
+    throw new Error(
+      "A built-in agent started this command, so it could stop with the agent. Run it in a terminal of your own. Nothing was changed.",
+    );
+  }
   const first = await writersOf(workspaceDir, processes, disk);
   if (!first && !force) {
     throw new Error(
@@ -158,6 +177,13 @@ export async function handOff({
       `These processes use the workspace:\n${listed(first.writers)}\nStop them and run this again, or run it with --stop. Nothing was changed.`,
     );
   }
+  const refuseUnread = (unread: readonly ProcessEntry[] = []) => {
+    if (unread.length === 0 || force) return;
+    throw new Error(
+      `${unreadText(unread)}\nStop them if they do, and run this again with --force. Nothing was changed.`,
+    );
+  };
+  refuseUnread(first?.unread);
 
   const resume = await pauseClaims(workspaceDir, disk);
   try {
@@ -184,6 +210,7 @@ export async function handOff({
     // Waits for the one that writes now, and keeps all others waiting.
     await lock.run(async () => {
       const found = await writersOf(workspaceDir, processes, disk);
+      refuseUnread(found?.unread);
       if (found && found.writers.length > 0) {
         if (!stop) {
           throw new Error(
@@ -235,6 +262,7 @@ export async function activateIfAlone(
   return lock.run(async () => {
     const found = await writersOf(workspaceDir, processes, disk);
     if (!found || found.writers.length > 0) return hint;
+    if (found.unread.length > 0) return `${unreadText(found.unread)}\n${hint}`;
     await activateRecovery(workspaceDir, disk);
     return null;
   });
