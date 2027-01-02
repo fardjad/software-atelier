@@ -7,8 +7,6 @@
  * a server, and never what is needed to renew it.
  */
 import { createHash } from "node:crypto";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
 import {
   McpAuthRequiredError,
   McpClient,
@@ -16,8 +14,6 @@ import {
   McpInitializeRejectedError,
   type McpTransport,
   STATELESS_PROTOCOL_VERSION,
-  StdioTransport,
-  StreamableHttpTransport,
 } from "@earendil-works/pi-mcp";
 import {
   completeMcpSignIn,
@@ -33,6 +29,7 @@ import {
   waitForLoopbackSignIn,
 } from "@earendil-works/pi-mcp/oauth";
 import type { McpServer } from "../../protocol/agents.ts";
+import { holdProcess } from "../../shared/commands.ts";
 import { getErrorMessage } from "../../shared/errors.ts";
 import { readServers } from "../../shared/mcp-servers.ts";
 import { withoutKeyVariables } from "../../shared/model-variables.ts";
@@ -40,6 +37,7 @@ import type { Disk } from "../persistence/disk.ts";
 import type { SecretStore } from "../secret-store.ts";
 import { readConfigValue } from "./config-value.ts";
 import type { McpConnections, McpEvents } from "./connections.ts";
+import { createTransport } from "./transport.ts";
 
 const CLIENT_NAME = "Atelier";
 /** The first start of a server can have to download it. */
@@ -85,9 +83,6 @@ const addressOf = ({ config }: Entry): string => {
     .join(" ")
     .replace(/((?:key|token|secret|password)[=\s]+)\S+/gi, "$1…");
 };
-
-const expandHome = (path: string) =>
-  path === "~" || path.startsWith("~/") ? join(homedir(), path.slice(1)) : path;
 
 const isWebPage = (address: string) =>
   ["https:", "http:"].includes(new URL(address).protocol);
@@ -222,31 +217,14 @@ export function createMcpConnections(
   // --- Checks ---
 
   const transportOf = ({ entry, login }: Server): McpTransport => {
-    const { config, name } = entry;
-    const read = (values: Readonly<Record<string, string>> | undefined) =>
-      Object.fromEntries(
-        Object.entries(values ?? {}).map(([key, value]) => [
-          key,
-          readConfigValue(value, `"${key}" of ${name}`, env),
-        ]),
-      );
-    if ("url" in config) {
-      if (config.auth) {
-        throw new Error("It needs a login of Pi, which agents do not get");
-      }
-      return new StreamableHttpTransport({
-        url: config.url,
-        headers: read(config.headers),
-        ...(login ? { authProvider: login.provider } : {}),
-      });
+    if ("url" in entry.config && entry.config.auth) {
+      throw new Error("It needs a login of Pi, which agents do not get");
     }
-    return new StdioTransport({
-      command: expandHome(config.command),
-      args: (config.args ?? []).map(expandHome),
-      cwd: resolve(cwd, expandHome(config.cwd ?? ".")),
-      env: { ...(env as Record<string, string>), ...read(config.env) },
-      inheritEnv: false,
-      stderr: "pipe",
+    return createTransport(entry, {
+      cwd,
+      env,
+      authProvider: login?.provider,
+      hold: holdProcess,
     });
   };
 

@@ -514,6 +514,7 @@ export async function piInstances(
         extensions,
         skillFolders: [join(home, ".agents", "skills"), join(piDir, "skills")],
       }),
+      system: () => "a test",
       serverEnvironment: {},
     });
     const instance: ReturnType<StartInstance> = {

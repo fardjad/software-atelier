@@ -24,6 +24,7 @@ import {
 import { createStartInstance, piDir } from "./instance-process.ts";
 import { createModelAccesses } from "./model-access.ts";
 import { openProjectKeys, savedKeysOf } from "./project-keys.ts";
+import { createToolSearch } from "./tool-search.ts";
 
 /** `bun run` passes Ctrl+C on, although the terminal already sent it, so it arrives twice. */
 const SAME_PRESS_MS = 300;
@@ -53,6 +54,17 @@ async function versionProblem({
   }
 }
 
+/** Whether no server was there, or it ended meanwhile. */
+export const isAway = (error: unknown): boolean =>
+  [
+    "ConnectionRefused",
+    "ConnectionClosed",
+    "ECONNREFUSED",
+    "ECONNRESET",
+    // Bun says this on Windows if nobody listens.
+    "FailedToOpenSocket",
+  ].includes((error as NodeJS.ErrnoException).code ?? "");
+
 /** Tries it until the server answers. */
 async function openWhenThere<T>(
   find: () => Promise<ControllerConnection | null>,
@@ -68,16 +80,7 @@ async function openWhenThere<T>(
       } catch (error) {
         const problem = await versionProblem(connection);
         if (problem) throw problem;
-        const err = error as NodeJS.ErrnoException;
-        if (
-          ![
-            "ConnectionRefused",
-            "ConnectionClosed",
-            "ECONNREFUSED",
-            "ECONNRESET",
-          ].includes(err.code ?? "")
-        )
-          throw error;
+        if (!isAway(error)) throw error;
       }
     }
     await timers.sleep(250);
@@ -208,6 +211,7 @@ export async function runController(options: {
         listExtensions(piFolder, machine?.disk).map((e) => e.name),
       log: say,
       timers,
+      tools: machine?.tools ?? createToolSearch(),
       get appUrl() {
         return url;
       },

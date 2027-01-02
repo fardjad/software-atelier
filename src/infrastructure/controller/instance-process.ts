@@ -2,13 +2,7 @@
  * Starts the process of an instance. Pi itself is only loaded over there, so the controller starts
  * the file in `instance/` by its path and never imports it.
  */
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,14 +11,14 @@ import {
   getEmbeddedAssets,
   INSTANCE_ARGUMENT,
 } from "../adapters/embedded-assets.ts";
+import { DISK } from "../adapters/persistence/disk.ts";
 import type { FromInstance } from "../protocol/controller.ts";
 import {
-  endCommands,
-  findCommands,
+  commandsOfInstance,
+  type InstanceCommands,
   MARK_VARIABLE,
-  serverMark,
-  signalAll,
 } from "../shared/commands.ts";
+import { getErrorMessage } from "../shared/errors.ts";
 import { withoutKeyVariables } from "../shared/model-variables.ts";
 import { createPeer } from "../shared/peer.ts";
 import { BUN_OPTIONS } from "./bun-options.ts";
@@ -51,7 +45,6 @@ function unpackPi(home: string): Readonly<Record<string, string>> {
 }
 
 const KEPT_ERRORS = 2_000;
-const SWEEP_MS = 250;
 
 /**
  * The folder where the user keeps skills and MCP servers for Pi. Outside of a terminal, an agent
@@ -84,9 +77,10 @@ export function createStartInstance(
   return (setup, events) => {
     const home = mkdtempSync(join(tmpdir(), "atelier-instance-"));
     const mark = crypto.randomUUID();
+    let leaving = false;
     const peer = createPeer({
       send: (message) => {
-        if (child.exitCode === null && !child.killed) child.send(message);
+        if (child.exitCode === null && !leaving) child.send(message);
       },
       answer: async (name, input) =>
         name === "setup"
@@ -122,6 +116,21 @@ export function createStartInstance(
       ipc: (message) => peer.receive(message),
     });
     let problem = "";
+    const end = (signal: "SIGTERM" | "SIGKILL") => {
+      // Windows ends a process at once, whatever the signal is. Without its channel, an instance
+      // stops by itself on every system.
+      if (process.platform === "win32" && signal === "SIGTERM") {
+        leaving = true;
+        child.disconnect();
+      } else child.kill(signal);
+    };
+    let commands: InstanceCommands | undefined;
+    try {
+      commands = commandsOfInstance(mark, child.pid);
+    } catch (error) {
+      problem = `${getErrorMessage(error)}\n`;
+      end("SIGKILL");
+    }
     const errors = (async () => {
       const decoder = new TextDecoder();
       for await (const chunk of child.stderr) {
@@ -138,46 +147,27 @@ export function createStartInstance(
       }
     })();
     const ended = child.exited.then(async () => {
-      clearInterval(sweep);
       peer.close();
       // A command can keep these open, so end the commands first.
-      await Promise.all([
-        endCommands(mark, []),
-        endCommands(serverMark(mark), []),
-      ]);
+      await commands?.end();
       await Promise.race([Promise.all([errors, drawn]), Bun.sleep(500)]);
-      rmSync(home, { recursive: true, force: true });
+      await DISK.removeTree(home).catch((error) => {
+        // The controller has to know that the instance ended, also if this folder stays.
+        problem += `\nIts folder could not be deleted. ${getErrorMessage(error)}`;
+      });
       events.onExit(problem.trim());
     });
-
-    let sweep: ReturnType<typeof setInterval> | undefined;
-    const stopCommands = async (signal: "SIGSTOP" | "SIGCONT") => {
-      const pids = (
-        await Promise.all([
-          findCommands(mark, [child.pid]),
-          findCommands(serverMark(mark), []),
-        ])
-      ).flat();
-      // It can have changed while this was looking.
-      if ((signal === "SIGSTOP") === (sweep !== undefined)) {
-        signalAll(pids, signal);
-      }
-    };
     return {
       tell: (name, data) => peer.tell(name, data),
       freeze: (frozen) => {
         // The instance starts nothing new, and what it started before stands still.
         peer.tell("freeze", { frozen });
-        clearInterval(sweep);
-        sweep = frozen
-          ? setInterval(() => void stopCommands("SIGSTOP"), SWEEP_MS)
-          : undefined;
-        void stopCommands(frozen ? "SIGSTOP" : "SIGCONT");
+        commands?.freeze(frozen);
       },
       quit: async () => {
-        child.kill("SIGTERM");
+        end("SIGTERM");
         await Promise.race([child.exited, Bun.sleep(quitMs)]);
-        if (child.exitCode === null) child.kill("SIGKILL");
+        if (child.exitCode === null) end("SIGKILL");
         await ended;
       },
     };

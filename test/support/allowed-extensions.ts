@@ -43,6 +43,10 @@ async function playedClient(): Promise<string> {
 export const MACHINE: Machine = {
   ...trialMachine(machineFolder, { disk: testDisk }),
   build: canStartPrograms() ? undefined : playedBuild,
+  // What runs on this machine does not matter for a test that starts nothing.
+  tools: canStartPrograms()
+    ? undefined
+    : { missing: async () => [], system: () => "a test" },
   clientDir: canStartPrograms() ? undefined : await playedClient(),
 };
 export const testConfigFolder = MACHINE.configFolder;

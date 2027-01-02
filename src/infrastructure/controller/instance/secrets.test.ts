@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { join, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { memoryDisk } from "../../../../test/support/memory-disk.ts";
 import type { Disk } from "../../adapters/persistence/disk.ts";
 import { protectFiles } from "./secrets.ts";
 
-const folder = "/project";
+const folder = resolve("/project");
 const memory = memoryDisk();
 for (const name of ["config", ".atelier/extensions"]) {
   await memory.makeFolder(join(folder, name));

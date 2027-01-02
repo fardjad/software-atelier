@@ -55,7 +55,7 @@ Give it to the container as `ATELIER_SIGNING_KEY`, and keep it the same. With an
 
 ### Set up the container
 
-1. Install Atelier and Git in the image, and run it as a user with a home folder, such as `/home/app`.
+1. Install Atelier and Git in the image. For built-in agents without shell commands, also install [ripgrep and fd](run-agents.md#install-what-agents-need). Run it as a user with a home folder, such as `/home/app`.
 2. Mount the project, always at the same path. The path is a part of what makes a workspace.
 3. Mount storage that stays at `.config/atelier` in the home folder. It has the people, the keys, and what you allowed. Without it, each new container starts with nobody, and all keys are gone.
 4. Put [a proxy](reach-atelier-from-other-machines.md#use-a-proxy) in front of it. In the container, `localhost` is the container itself, so Atelier also has to listen on the other addresses:
