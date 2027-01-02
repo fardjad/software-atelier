@@ -110,6 +110,7 @@ import { MissingScreen } from "./extending/MissingScreen.tsx";
 import { forgetWaiting, lightUp, updateAndCompare } from "./light-up.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { scrollToElement, stopScrolling } from "./scroll-to.ts";
+import { shortcut } from "./shortcut.ts";
 import { getShownId, getShownInitiative } from "./shown-initiative.ts";
 import { AgentActivityBar } from "./signals/AgentActivityBar.tsx";
 import {
@@ -1144,13 +1145,13 @@ export function App() {
                 setSearchDocPrefix(undefined);
                 setSearchOpen(true);
               }}
-              title="Search this initiative and the documentation (⌘K)"
+              title={`Search this initiative and the documentation (${shortcut("K")})`}
               className="at-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
             >
               <Search className="h-3.5 w-3.5" />
               Search
               <kbd className="at-subtle border px-1 py-0.5 font-mono text-[10px] font-medium">
-                ⌘K
+                {shortcut("K")}
               </kbd>
             </button>
 
@@ -2031,7 +2032,7 @@ export function App() {
                           <button
                             type="button"
                             onClick={() => setRegionCaptureOpen((v) => !v)}
-                            title="Draw a rectangle to comment on an area of the screen (⌘⇧A)"
+                            title={`Draw a rectangle to comment on an area of the screen (${shortcut("Shift", "A")})`}
                             className="at-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold"
                             style={
                               regionCaptureOpen
@@ -2064,7 +2065,7 @@ export function App() {
                         rows={3}
                         value={commentBody}
                         onChange={(e) => setCommentBody(e.target.value)}
-                        placeholder="Write feedback or an instruction. To comment on a part, select its text or press ⌘⇧A."
+                        placeholder={`Write feedback or an instruction. To comment on a part, select its text or press ${shortcut("Shift", "A")}.`}
                         className="at-input mt-2 w-full p-2 text-sm"
                       />
                       <div className="mt-2">

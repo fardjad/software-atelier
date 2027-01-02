@@ -67,6 +67,7 @@ export {
   type WorkspaceClientExtension,
 } from "./infrastructure/web-ui/extending/block-registry.ts";
 export { scrollToAnchor } from "./infrastructure/web-ui/scroll-to.ts";
+export { shortcut } from "./infrastructure/web-ui/shortcut.ts";
 export { AwaitedRecordLink } from "./infrastructure/web-ui/signals/AwaitedRecordLink.tsx";
 export { TaskWaitNotice } from "./infrastructure/web-ui/signals/TaskWaitNotice.tsx";
 export { ArchivedBecause } from "./infrastructure/web-ui/workspace/ArchivedPage.tsx";

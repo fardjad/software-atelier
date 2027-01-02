@@ -10,6 +10,7 @@ import { AgentChoice } from "../agents/AgentChoice.tsx";
 import { type ClientSnapshot, postComment } from "../api.ts";
 import { currentPath } from "../browser-address.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
+import { shortcut } from "../shortcut.ts";
 import { artifactAround, isRangeInSavedContent } from "./comment-places.ts";
 
 interface TextSelectionCommenterProps {
@@ -505,7 +506,7 @@ export function TextSelectionCommenter({
               void submit(false);
             }
           }}
-          placeholder="Write a comment… (⌘↵ to add it to the queue)"
+          placeholder={`Write a comment… (${shortcut("Enter")} to add it to the queue)`}
           className="at-input w-full p-2 text-xs"
         />
         <div className="mt-2">
