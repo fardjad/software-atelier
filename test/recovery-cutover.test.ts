@@ -6,7 +6,10 @@ import {
   activateIfAlone,
   handOff,
 } from "../src/infrastructure/adapters/handoff/cutover.ts";
-import type { Processes } from "../src/infrastructure/adapters/handoff/workspace-writers.ts";
+import {
+  argvOf,
+  type Processes,
+} from "../src/infrastructure/adapters/handoff/workspace-writers.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { openAsSam } from "./support/signed-in.ts";
 import { testTimers } from "./support/timers.ts";
@@ -348,4 +351,16 @@ describe("the handoff", () => {
     ).toBeNull();
     expect(isActive()).toBe(true);
   });
+});
+
+test.each([
+  ["atelier", ["atelier", "serve"]],
+  ["/my programs/atelier", ["/my programs/atelier", "serve", "--port", "1"]],
+  ["bun", ["bun", "/my programs/src/cli.ts", "serve"]],
+  ["atelier", ["atelier", "serve", "--workspace", "/my project/.atelier"]],
+  ["atelier", ["atelier", "serve", "--workspace=/my project/.atelier", "-x"]],
+  ["atelier", ["atelier", "page", "get", "-w", ".atelier", "goals"]],
+  ["atelier", ["atelier", "page", "get", "-w", "/other", "goals"]],
+])("finds the arguments of %s in a line of ps", (program, argv) => {
+  expect(argvOf(argv.join(" "), program)).toEqual(argv);
 });
