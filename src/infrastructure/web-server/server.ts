@@ -1260,7 +1260,7 @@ export async function startServer(
   async function start() {
     const core = captureAtelierCode();
     const { trackCode = trackServerCode } = options;
-    const code = trackCode(registration.workspace, core, {
+    const code = trackCode(options.workspaceDir, core, {
       disk,
       timers: options.timers,
     });
