@@ -6,7 +6,7 @@ import {
   serverStatusSchema,
 } from "../protocol/server.ts";
 import { isSignedBy, newNonce, proofText } from "./server-proof.ts";
-import { shellQuote } from "./shell-quote.ts";
+import { serveCommand } from "./shell-quote.ts";
 
 /** Names one server everywhere: whose it is, and which workspace it serves. */
 export interface ServerIdentity {
@@ -51,7 +51,7 @@ export const serverAddressFile = (workspace: string): string =>
 /** How to reach a server, for those that need one and find none. */
 export function serverHelp(workspaceDir: string): readonly string[] {
   return [
-    `Start it with: atelier serve --workspace ${shellQuote(workspaceDir)}`,
+    `Start it with: ${serveCommand(workspaceDir)}`,
     "An agent asks the user first, because the server runs with the rights of the user.",
     "If a server from an earlier version of Atelier serves this workspace on port 4173, restart it. Never start a second server for a workspace that has one.",
     "If it runs already, a sandbox may block the connection. Add a rule that lets `atelier` through the sandbox, and run each command on its own.",

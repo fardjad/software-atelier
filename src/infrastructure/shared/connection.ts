@@ -7,7 +7,7 @@ import {
   shownAddress,
   UnprovenServerError,
 } from "./server.ts";
-import { shellQuote } from "./shell-quote.ts";
+import { shellNote, shellQuote } from "./shell-quote.ts";
 
 export const KEY_VARIABLE = "ATELIER_KEY";
 export const ADDRESS_VARIABLE = "ATELIER_ADDRESS";
@@ -53,7 +53,7 @@ export class LoginNeededError extends Error {
 }
 
 export const requestCommand = (workspaceDir: string): string =>
-  `atelier auth request --workspace ${shellQuote(workspaceDir)}`;
+  `atelier auth request --workspace ${shellQuote(workspaceDir)}${shellNote(workspaceDir)}`;
 
 /** Asks the server something. Throws if it does not know who asks, or does not allow it. */
 export async function askWith(

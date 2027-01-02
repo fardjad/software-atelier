@@ -36,7 +36,7 @@ export function ConnectAgent({
       : same
         ? `${same.name} is connected already. Two sessions with one name count as one agent.`
         : null;
-  const { publicAddress, workspaceDir = ".atelier" } = snapshot;
+  const { publicAddress, workspaceDir = ".atelier", system } = snapshot;
   const [isElsewhere, setIsElsewhere] = useState(
     publicAddress === window.location.origin,
   );
@@ -48,8 +48,12 @@ export function ConnectAgent({
       title: snapshot.initiative.title,
     },
     ...(publicAddress && isElsewhere
-      ? { url: publicAddress }
-      : { url: window.location.origin, workspaceDir }),
+      ? { url: publicAddress, system: "unknown" }
+      : {
+          url: window.location.origin,
+          workspaceDir,
+          system: system ?? "unknown",
+        }),
     shared,
   });
   return (

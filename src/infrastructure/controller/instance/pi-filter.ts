@@ -184,6 +184,11 @@ export const createPiFilter = (host: FilterHost) => (pi: ExtensionAPI) => {
     const guarded =
       (made: typeof inner): EditorFactory =>
       (tui, theme, keys) => {
+        // Pi has Ctrl+Q for it on Windows, which closes some browsers.
+        keys.setUserBindings({
+          ...keys.getUserBindings(),
+          "app.message.followUp": "alt+enter",
+        });
         const editor =
           made?.(tui, theme, keys) ?? new CustomEditor(tui, theme, keys);
         host.onInterface?.(tui);
