@@ -53,6 +53,12 @@ import type {
   UsageEntry,
 } from "../protocol/controller.ts";
 import { getErrorMessage } from "../shared/errors.ts";
+import {
+  missingToolsText,
+  type NeededTool,
+  type ToolSearch,
+  toolsFor,
+} from "../shared/needed-tools.ts";
 import { DisconnectedError } from "../shared/peer.ts";
 import { TIMERS, type Timers } from "../shared/timers.ts";
 import type { AppLink } from "./app-link.ts";
@@ -122,6 +128,10 @@ export const CONTROLLER_TIMES: ControllerTimes = {
 
 /** The action of a comment that asks for a change to Atelier itself. */
 const SELF_DEV = "self-dev-edit";
+
+/** How often to look for the programs that Pi needs, and how often if one is missing. */
+const LOOK_FOR_TOOLS_MS = 60_000;
+const LOOK_AGAIN_MS = 10_000;
 
 /** After this many failed starts in a row, an agent stops trying. */
 const MAX_FAILED_STARTS = 3;
@@ -228,6 +238,8 @@ export function createController(options: {
   readonly log?: (text: string) => void;
   /** The files of a folder that changed after a time. Git says so by default. */
   readonly filesChanged?: typeof filesChangedSince;
+  /** Without it, all programs that Pi needs count as there. */
+  readonly tools?: ToolSearch;
 }): Controller {
   const { app, startInstance, timers = TIMERS } = options;
   const { filesChanged = filesChangedSince } = options;
@@ -254,6 +266,12 @@ export function createController(options: {
   const failedStarts = new Map<string, number>();
   let saidActive = "";
   let saidActiveAt = 0;
+  /** The programs that Pi needs and that are not there. Undefined until somebody looked. */
+  let missingTools: readonly NeededTool[] | undefined = options.tools
+    ? undefined
+    : [];
+  let lookedAt = Number.NEGATIVE_INFINITY;
+  let saidTools = "";
 
   // --- What others see ---
 
@@ -276,10 +294,57 @@ export function createController(options: {
         settingsProblem(agent, settings, offeredModels(agent.id)) ??
         ((failedStarts.get(agent.id) ?? 0) >= MAX_FAILED_STARTS
           ? `The ${agent.name.toLowerCase()} could not start. The terminal of the controller shows why`
-          : undefined);
+          : undefined) ??
+        toolProblem(settings.settings.shell);
       if (problem) found[agent.id] = problem;
     }
     return found;
+  };
+
+  const toolProblem = (hasShell: boolean): string | undefined => {
+    const missing = toolsFor(hasShell).filter((t) => missingTools?.includes(t));
+    return missing.length > 0 && options.tools
+      ? missingToolsText(missing, options.tools.system())
+      : undefined;
+  };
+
+  /** The system does not say when somebody installs a program. */
+  const lookForTools = (now: number) => {
+    const wait = missingTools?.length === 0 ? LOOK_FOR_TOOLS_MS : LOOK_AGAIN_MS;
+    if (!options.tools || now - lookedAt < wait) return;
+    lookedAt = now;
+    options.tools
+      .missing()
+      .then((found) => {
+        if (stopped || Bun.deepEquals(found, missingTools)) return;
+        missingTools = found;
+        sayTools();
+        publish();
+        schedule();
+      })
+      .catch(report);
+  };
+
+  /** Tells the terminal which roles wait for a program. */
+  const sayTools = () => {
+    if (!missingTools) return;
+    const lines = Map.groupBy(activeRoles(), (role) =>
+      toolProblem(setup?.settings[role.id]?.settings.shell ?? false),
+    );
+    const text = [...lines]
+      .flatMap(([problem, roles]) =>
+        problem
+          ? [`${problem}. Waiting: ${roles.map((r) => r.name).join(", ")}.`]
+          : [],
+      )
+      .join("\n");
+    if (text === saidTools) return;
+    saidTools = text;
+    if (text) log(text);
+    // Otherwise only the roles that need them are turned off.
+    else if (missingTools.length === 0) {
+      log("The agents have all programs that they need now.");
+    }
   };
 
   const offeredModels = (roleId: string) =>
@@ -1294,6 +1359,7 @@ export function createController(options: {
         hold(instance, true).catch(ignoreDisconnect);
       }
     }
+    lookForTools(now);
     fitPool(now);
     if (app.connected() && setup && !saying) {
       sayActive().catch(ignoreDisconnect);
@@ -1643,7 +1709,7 @@ export function createController(options: {
 
   /** Starts what is missing for the minimum, and stops what is idle for too long. */
   const fitPool = (now: number) => {
-    if (!setup || !startInstance || stopped) return;
+    if (!setup || !startInstance || stopped || !missingTools) return;
     const found = roleProblems();
     for (const agent of setup.roles) {
       const settings = setup.settings[agent.id]?.settings;
@@ -1680,7 +1746,7 @@ export function createController(options: {
   const startOne = (roleId: string) => {
     const agent = activeRoles().find((a) => a.id === roleId);
     const max = setup?.settings[roleId]?.settings.max ?? 0;
-    if (!agent || roleProblems()[roleId]) return;
+    if (!agent || !missingTools || roleProblems()[roleId]) return;
     if (instancesOf(roleId).length >= max) return;
     start(agent, newId(roleId));
     publish();
@@ -1691,7 +1757,7 @@ export function createController(options: {
   let again = false;
   const schedule = () => {
     again = true;
-    if (scheduling || stopped) return;
+    if (scheduling || stopped || !missingTools) return;
     scheduling = true;
     void (async () => {
       while (again && !stopped && app.connected() && setup) {
@@ -2047,6 +2113,8 @@ export function createController(options: {
             access.refresh(setup.roles.map((a) => a.id)).catch(report);
           }
           findExtensions();
+          lookForTools(Date.now());
+          sayTools();
           for (const instance of instances.values()) {
             const known = setup.settings[instance.roleId] !== undefined;
             if (

@@ -1,8 +1,18 @@
 # Run built-in agents
 
-Atelier has agents of its own that work on your comments, decisions, and plans. Each one runs a role, such as the editor. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service. If you turn off shell commands for a role, it needs [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd) on your computer to search files.
+Atelier has agents of its own that work on your comments, decisions, and plans. Each one runs a role, such as the editor. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service. Agents also need [some programs](#install-what-agents-need) on your computer.
 
 You can still use your own coding agent, also together with the built-in ones. See [Use your own agents](#use-your-own-agents).
+
+## Install what agents need
+
+| For                                       | Needed                                                                                                    |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A role with shell commands, on Windows    | Git Bash, which comes with [Git for Windows](https://gitforwindows.org/). The Bash of WSL does not count  |
+| A role with shell commands, anywhere else | A shell such as Bash, which your system has                                                               |
+| A role without shell commands             | [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd), to search files |
+
+If one is missing, the tasks of the role wait. **Agents** and the terminal of the controller say what is missing and which system you have. Copy this text and ask an AI how to install it, because there are many ways. Atelier downloads nothing itself. The tasks start within a minute after the program is there, without a restart.
 
 ## Start the agents
 

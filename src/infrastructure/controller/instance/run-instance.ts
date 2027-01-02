@@ -23,6 +23,7 @@ import {
   InteractiveMode,
   type LoadSkillsResult,
   type McpExtensionOptions,
+  type McpTransportFactory,
   ModelRuntime,
   type PromptOptions,
   SessionManager,
@@ -60,6 +61,7 @@ import type { Timers } from "../../shared/timers.ts";
 import { createBrowserTerminal } from "./browser-terminal.ts";
 import { outputLimits } from "./excerpt.ts";
 import { TASK_INSTRUCTIONS } from "./instructions.ts";
+import { explainMissingTools } from "./missing-tools.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createShortOutputs } from "./outputs.ts";
 import { CLEAR_COMMAND, createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
@@ -94,6 +96,10 @@ export interface InstanceHost {
   };
   /** The variables that its MCP servers get. */
   readonly serverEnvironment: Readonly<Record<string, string>>;
+  /** The system of this machine, for a text about a program that is missing. */
+  readonly system: () => string;
+  /** How it connects to them, instead of the way of Pi. */
+  readonly createTransport?: McpTransportFactory;
 }
 
 /** Runs until `stop`, or until its process ends. */
@@ -818,6 +824,9 @@ export async function runInstance(
                   host.serverEnvironment,
                 ),
               credentials: sharedLogins,
+              ...(host.createTransport
+                ? { createTransport: host.createTransport }
+                : {}),
               // What a console changes there would only apply to this instance.
               updateConfig: () => {
                 throw new Error(
@@ -833,6 +842,10 @@ export async function runInstance(
               },
               disk,
             ),
+            {
+              name: "atelier-missing-tools",
+              factory: explainMissingTools(host.system),
+            },
             {
               name: "atelier-work",
               factory: (pi) => {

@@ -2,6 +2,7 @@ import type { BuildForBrowser } from "../adapters/extensions/build-for-browser.t
 import type { OpenFile } from "../adapters/open-browser.ts";
 import type { Disk } from "../adapters/persistence/disk.ts";
 import type { SecretStore } from "../adapters/secret-store.ts";
+import type { ToolSearch } from "./needed-tools.ts";
 
 /**
  * What a program uses instead of the account of the user. Only a program that is built for trying
@@ -18,6 +19,8 @@ export interface Machine {
   readonly clientDir?: string | undefined;
   /** The folder with the skills, MCP servers, and extensions of Pi. */
   readonly piDir: string;
+  /** What finds the programs that Pi needs, if this machine does not. */
+  readonly tools?: ToolSearch | undefined;
   /** What gets a sign-in link instead of your browser, and the folder for the file with it. */
   readonly browser?: { readonly home: string; readonly open: OpenFile };
 }
