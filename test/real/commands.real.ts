@@ -63,7 +63,8 @@ test("a played command prints, ends, and stops as a real one", async () => {
         ({ exitCode }) => exitCode,
         (error) => error.message,
       );
-    return { printed, ended };
+    // A shell that is stopped while it starts a program can complain about it.
+    return typeof ended === "number" ? { printed, ended } : { ended };
   };
   const played = playedShell((command) =>
     command.startsWith("sleep")
