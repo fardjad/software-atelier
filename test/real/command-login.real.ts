@@ -4,7 +4,7 @@ import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { serverWithLogin } from "../support/server.ts";
 
-/** Runs a program as a user whom the system does not know, as in some containers. */
+/** Runs a program as a user whom the system does not know, as in some containers. Only Linux can. */
 const AS_NOBODY = ["unshare", "--user", "--map-user=12345"];
 const canBeNobody =
   process.platform === "linux" &&

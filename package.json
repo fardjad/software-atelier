@@ -57,9 +57,9 @@
     "THIRD_PARTY_LICENSES.md"
   ],
   "scripts": {
-    "atelier": "bun --no-env-file --config=/dev/null src/bin.ts",
-    "dev": "bun --no-env-file --config=/dev/null --watch src/bin.ts serve",
-    "dev:self": "bun --no-env-file --config=/dev/null --watch src/bin.ts serve --self-dev",
+    "atelier": "bun --no-env-file --config=scripts/no-config.toml src/bin.ts",
+    "dev": "bun --no-env-file --config=scripts/no-config.toml --watch src/bin.ts serve",
+    "dev:self": "bun --no-env-file --config=scripts/no-config.toml --watch src/bin.ts serve --self-dev",
     "build:client": "bun scripts/build-client.ts",
     "build:client:prod": "bun scripts/build-client.ts --out dist/client --prod",
     "build:binaries": "bun scripts/build-standalone.ts",
