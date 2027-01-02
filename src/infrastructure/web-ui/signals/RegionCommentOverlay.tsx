@@ -11,7 +11,6 @@ import type {
 import { artifactAt } from "./comment-places.ts";
 
 interface RegionCommentOverlayProps {
-  readonly active: boolean;
   readonly onSelectRegion: (target: CommentTarget) => void;
   readonly onClose: () => void;
 }
@@ -116,8 +115,8 @@ function detectContextUnderRect(rect: DrawnRect): DetectedRegion {
   };
 }
 
+/** Lets somebody draw a rectangle over the screen. It is there only while they do that. */
 export function RegionCommentOverlay({
-  active,
   onSelectRegion,
   onClose,
 }: RegionCommentOverlayProps) {
@@ -126,14 +125,8 @@ export function RegionCommentOverlay({
   );
   const [draftRect, setDraftRect] = useState<DrawnRect | null>(null);
 
-  // Freeze background dismiss/hover events while region capture is active
+  // Freeze background dismiss/hover events
   useEffect(() => {
-    if (!active) {
-      setDragStart(null);
-      setDraftRect(null);
-      return;
-    }
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -169,9 +162,7 @@ export function RegionCommentOverlay({
         window.removeEventListener(type, blockOutside, true);
       }
     };
-  }, [active, onClose]);
-
-  if (!active) return null;
+  }, [onClose]);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("[data-region-popover]")) return;

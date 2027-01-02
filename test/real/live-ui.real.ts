@@ -178,3 +178,18 @@ test("the shortcut opens the search, and the next keys go into its field", async
     await until(`!${field}`);
   }
 });
+
+test("no key gets lost while somebody types fast", async () => {
+  // An earlier test left a draft.
+  await js("sessionStorage.clear()");
+  await view.navigate(new URL("/initiatives/first/pages/other", web.url).href);
+  const field = `document.querySelector("aside textarea")`;
+  await until(`${field} !== null`);
+  await js(`${field}.focus()`);
+  // React gives up after 50 changes of the state in a row, so this has to be longer.
+  const typed = "0123456789".repeat(15);
+  for (const text of typed) {
+    await view.cdp("Input.dispatchKeyEvent", { type: "char", text });
+  }
+  expect(await js<string>(`${field}.value`)).toBe(typed);
+});
