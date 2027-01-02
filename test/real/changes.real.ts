@@ -32,7 +32,7 @@ async function git(cwd: string, ...args: string[]) {
 }
 
 /** A project with a workspace in it, and a plan where b needs a, and c needs b. */
-async function setup({ inGit = true } = {}) {
+async function setup({ inGit = true, below = "" } = {}) {
   const project = await mkdtemp(join(tmpdir(), "atelier-overview-"));
   dirs.push(project);
   const write = (path: string, text: string) =>
@@ -44,8 +44,8 @@ async function setup({ inGit = true } = {}) {
     await git(project, "add", "-A");
     await git(project, "commit", "-q", "-m", "Start");
   }
-  const workspace = join(project, ".atelier");
-  await mkdir(workspace);
+  const workspace = join(project, below, ".atelier");
+  await mkdir(workspace, { recursive: true });
   const repo = new FilesystemRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES);
   const useCases = createTestUseCases(repo, new InMemoryEventBus(), {
     changes: new GitChangeTracker(workspace, repo),
@@ -97,6 +97,22 @@ async function withPlan(useCases: UseCases) {
 }
 
 describe("the work of others", () => {
+  test("a new page is no file of the project, also if the workspace is not at its top", async () => {
+    const { useCases, write, send, claim, step } = await setup({
+      below: "parts/one",
+    });
+    await send("a");
+    const first = await claim();
+    await useCases.savePage.upsertPage({
+      ...{ slug: "new", phase: "discuss", title: "New", summary: "" },
+    });
+    await write("src/new.ts", "new\n");
+    await first.finish(0, "Done");
+    const text = JSON.stringify((await step("a")).result?.changes);
+    expect(text).toContain("src/new.ts");
+    expect(text).not.toContain("new.md");
+  });
+
   test("a change in the second in which the task started is found", async () => {
     const { project, write, send, claim, step } = await setup();
     await send("a");
