@@ -3,6 +3,8 @@
  * Zero I/O or framework imports.
  */
 
+import { withUnixLineEnds } from "./line-ends.ts";
+
 export type MarkdownPatchHunk =
   | {
       readonly find: string;
@@ -55,7 +57,7 @@ function applySectionHunk(
     readonly append?: string;
   },
 ): string {
-  const lines = markdown.split(/\r?\n/);
+  const lines = markdown.split("\n");
   const wanted = normalizeHeading(hunk.section);
   if (!wanted) {
     throw new Error("Section heading cannot be empty.");
@@ -133,13 +135,16 @@ export function applyMarkdownPatches(
   if (hunks.length === 0) {
     throw new Error("At least one patch hunk is required.");
   }
-  let next = markdown;
+  let next = withUnixLineEnds(markdown);
   for (const hunk of hunks) {
-    if ("find" in hunk) {
-      next = applyFindReplaceHunk(next, hunk);
-    } else {
-      next = applySectionHunk(next, hunk);
-    }
+    next = withUnixLineEnds(
+      "find" in hunk
+        ? applyFindReplaceHunk(next, {
+            find: withUnixLineEnds(hunk.find),
+            replace: hunk.replace,
+          })
+        : applySectionHunk(next, hunk),
+    );
   }
   return { body: next, hunksApplied: hunks.length };
 }

@@ -75,6 +75,7 @@ import {
   timeInLocalName,
   validatorsOf,
   withTasks,
+  withUnixLineEnds,
 } from "../../../model/index.ts";
 import type { AtelierRepository } from "../../shared/atelier-adapters.ts";
 import { workspaceActivity } from "../activity-log.ts";
@@ -145,10 +146,12 @@ function parseFrontmatter(text: string): Frontmatter {
 }
 
 function parseMarkdownPage(
-  raw: string,
+  saved: string,
   fallbackSlug: string,
   defaultPhase: PhaseId,
 ): Page {
+  // Some programs on Windows put a mark in front of a text.
+  const raw = withUnixLineEnds(saved).replace(/^\uFEFF/, "");
   const match = raw.match(/^---\n([\s\S]*?)\n---\n*([\s\S]*)$/);
   if (!match) {
     return {
@@ -792,6 +795,7 @@ export class FilesystemRepository implements AtelierRepository {
         `There is an initiative with the id "${id}" already. Choose another id.`,
       );
     }
+    await this.#keepLineEnds();
     const now = await this.#unusedTime();
     const playbooks = await this.listPlaybooks();
     const playbook = resolvePlaybook(
@@ -840,6 +844,15 @@ export class FilesystemRepository implements AtelierRepository {
 
     await this.openInitiative(id, input.actor?.actorId);
     return initiative;
+  }
+
+  /** With the first initiative, tells Git to leave the line ends of the workspace as they are. */
+  async #keepLineEnds(): Promise<void> {
+    const path = join(this.#dir, ".gitattributes");
+    const { usable, refused } = await this.#findInitiatives();
+    if (usable.length > 0 || refused.length > 0) return;
+    if (await this.#files.exists(path)) return;
+    await this.#files.write(path, "* text=auto eol=lf\n");
   }
 
   /** Two initiatives must not have the same one, because it identifies them on this machine. */

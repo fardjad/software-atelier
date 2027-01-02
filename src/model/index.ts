@@ -92,6 +92,7 @@ export * from "./workspace/drift.ts";
 export * from "./workspace/initiative.ts";
 export * from "./workspace/initiative-names.ts";
 export * from "./workspace/iteration-choice.ts";
+export * from "./workspace/line-ends.ts";
 export * from "./workspace/markdown-patch.ts";
 export * from "./workspace/operation-text.ts";
 export {
