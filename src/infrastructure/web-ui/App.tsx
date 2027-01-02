@@ -2392,16 +2392,17 @@ export function App() {
         }}
       />
 
-      <RegionCommentOverlay
-        active={regionCaptureOpen}
-        onClose={() => setRegionCaptureOpen(false)}
-        onSelectRegion={(target) => {
-          setRegionCaptureOpen(false);
-          setCommentTarget(target);
-          openRightTab("comments");
-          requestAnimationFrame(() => commentTextareaRef.current?.focus());
-        }}
-      />
+      {regionCaptureOpen && (
+        <RegionCommentOverlay
+          onClose={() => setRegionCaptureOpen(false)}
+          onSelectRegion={(target) => {
+            setRegionCaptureOpen(false);
+            setCommentTarget(target);
+            openRightTab("comments");
+            requestAnimationFrame(() => commentTextareaRef.current?.focus());
+          }}
+        />
+      )}
 
       <GlobalSearchModal
         open={searchOpen}
