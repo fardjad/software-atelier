@@ -1,0 +1,616 @@
+{
+  "id": "grill-plan-windows-support",
+  "collection": "grillings",
+  "data": {
+    "id": "grill-plan-windows-support",
+    "page": "plan-windows-support",
+    "title": "Plan for Windows support",
+    "phase": "plan",
+    "dependsOn": [
+      "page:plan-windows-support",
+      "record:plan:default"
+    ],
+    "status": "clear",
+    "repeat": true,
+    "maxRounds": 10,
+    "startedAt": "2027-01-02T02:11:34.316Z",
+    "finishedAt": "2027-01-02T02:44:43.979Z",
+    "executedAt": "2027-01-02T03:11:37.184Z",
+    "rounds": [
+      {
+        "by": "interview",
+        "summary": "Compared all twelve steps with the code, and tried the options of Bun on Windows and Linux. Corrected nine points. One choice is for the user.",
+        "found": [
+          "Paths such as `/c/Users/...` were to work after the guard was done, so an agent could have reached the login folder with them. Both are now one step.",
+          "After the first step, the scripts in `package.json` could not both start on Windows and pass the check of the controller. An empty config file works on Windows and Linux, and the check accepts it.",
+          "The prompt under Connect an agent is made in the browser, which can run on another system than the server. The server now says which quotes fit.",
+          "`git-change-tracker.ts` replaces a file without `DISK`, so the new way to save would have missed it.",
+          "The review came before the step that takes away a protection. It now comes after it.",
+          "`publish.yml` has checks of its own, only on Linux. A release would not have waited for Windows and macOS.",
+          "The jobs for Windows and macOS, and the machine with Windows, lack ripgrep, fd, or Chrome. The steps now install them.",
+          "An agent cannot sign in with Edge, type the code, or sign in to Windows after the restart. The last step now asks the user. It also tries the password store of Windows, which no test does.",
+          "The first step did not name the tests about replacing files and crashes among those that may still fail."
+        ],
+        "minor": [
+          "The warning goes into `CHANGELOG.md`.",
+          "The module for Windows is described in the page about the organization of the code."
+        ],
+        "questions": [
+          "q-missing-search-tools"
+        ],
+        "at": "2027-01-02T02:14:08.183Z",
+        "changes": {
+          "items": [
+            {
+              "before": "cc0f65057cc6",
+              "after": "dd108ca941c6",
+              "id": "windows-tests-run"
+            },
+            {
+              "before": "11f12cb0eec2",
+              "after": "1f517ab70bd0",
+              "id": "windows-save"
+            },
+            {
+              "before": "4c4571d02338",
+              "after": "33c6d099b270",
+              "id": "windows-guard"
+            },
+            {
+              "before": "7da39faa451d",
+              "after": "9303c33ab9a2",
+              "id": "windows-console"
+            },
+            {
+              "before": "07bc0f178b48",
+              "after": "b19e30370c5d",
+              "id": "windows-agent-tools"
+            },
+            {
+              "before": "60f2177ca7cf",
+              "after": "fcdbfb68c251",
+              "id": "windows-review"
+            },
+            {
+              "before": "63583ffe9d3c",
+              "after": "b1135117050a",
+              "id": "windows-install"
+            },
+            {
+              "before": "9963d70cbe0b",
+              "after": "503965637133",
+              "id": "windows-ci"
+            },
+            {
+              "before": "9cb08aaf6021",
+              "after": "fe46e4d01a56",
+              "id": "windows-trial"
+            }
+          ],
+          "order": {
+            "before": [
+              "windows-tests-run",
+              "windows-crlf",
+              "windows-save",
+              "windows-commands",
+              "windows-recovery",
+              "windows-guard",
+              "windows-console",
+              "windows-agent-tools",
+              "windows-review",
+              "windows-install",
+              "windows-ci",
+              "windows-trial"
+            ],
+            "after": [
+              "windows-tests-run",
+              "windows-crlf",
+              "windows-save",
+              "windows-commands",
+              "windows-recovery",
+              "windows-guard",
+              "windows-console",
+              "windows-agent-tools",
+              "windows-install",
+              "windows-review",
+              "windows-ci",
+              "windows-trial"
+            ]
+          },
+          "plan": {
+            "before": "705ac8dd7e59",
+            "after": "2080ee06702a"
+          }
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Recorded the answer that tasks wait if ripgrep or fd is missing, and applied it. Compared the steps with the code for waiting tasks, revisions, instances, and recovery. Corrected four points.",
+        "found": [
+          "Waiting for ripgrep and fd also changes Linux and macOS, but the constraint and the impact page named only one exception. Both name it now.",
+          "Nothing would have started the waiting tasks after the installation, because the controller only looks when something changes. The step now says that it has to look by itself, and a condition checks it.",
+          "On Windows, the folder of an instance can still be in use when the controller deletes it. The error would have hidden that the instance ended.",
+          "No condition checked that a page with CRLF keeps its revision. Without that, a checkout on Windows could show every page as changed."
+        ],
+        "minor": [
+          "Bun starts the command from npm through a program named `atelier.exe`, so recovery could list one server twice. A condition of `windows-install` covers it."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:17:56.628Z",
+        "changes": {
+          "items": [
+            {
+              "before": "2f56fd839a6a",
+              "after": "0ed1c50a1f2f",
+              "id": "windows-crlf"
+            },
+            {
+              "before": "b6b8044da6ee",
+              "after": "2aa1328fdc44",
+              "id": "windows-commands"
+            },
+            {
+              "before": "b19e30370c5d",
+              "after": "f25d19782820",
+              "id": "windows-agent-tools"
+            },
+            {
+              "before": "b1135117050a",
+              "after": "11bffb6b54de",
+              "id": "windows-install"
+            }
+          ],
+          "plan": {
+            "before": "2080ee06702a",
+            "after": "f2db5de95dd1"
+          }
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "An agent that did not know the page checked it against the code, and made two small probes on Windows. It found five points and changed nothing.",
+        "found": [
+          "`windows-guard`: Pi already turns `/c/...`, `/mnt/c/...`, and `/cygdrive/c/...` into `C:\\...` (`dist/utils/paths.js:89`), but the guard in `secrets.ts` checks another path. So the way around the guard is there today, and a step that only converts `/c/...` leaves the other two open. The guard has to use the same conversion as Pi, and the tool has to get the path that was checked.",
+          "`windows-recovery`: Windows keeps the id of a parent that ended, and can give it to a new process. `--stop` follows these ids, so it could end programs that do not belong to Atelier, such as Explorer. A parent may only count if it was created before its child. This breaks an invariant of the plan.",
+          "`windows-agent-tools`: a program that runs keeps its old `PATH`, so a controller does not see a tool whose installer added a folder to it. The task would wait until a restart, which contradicts the decision that it starts once the tool is there. On Windows, Atelier has to read `Path` again from the registry, for the search and for new instances.",
+          "`windows-commands`: to spare MCP servers, the step needs the environment of a process, because a server behind a `.cmd` is not a direct child. Only the later step `windows-recovery` adds that. The reading has to move here, with a test of a server behind a `.cmd`.",
+          "No step: if `.atelier` is not at the root of the repository, `git-change-tracker.ts` compares a path with `\\` to paths of Git with `/`. New pages then count as project files that an agent changed."
+        ],
+        "minor": [
+          "`windows-guard` has to say that it refuses two slashes only on Windows, because `//home/...` works on Linux.",
+          "`windows-tests-run`: the check may accept the empty file only if it is the one of this installation, and not one of the project with the same name.",
+          "`windows-recovery`: a server that was started as administrator cannot be read either, so the number of unreadable processes matters there.",
+          "`windows-install`: two pages still show `--config=/dev/null` in commands, which fail on Windows. `CHANGELOG.md` also has to mention the waiting tasks.",
+          "`windows-ci`: `check-agents-binary.ts` also stops the server with `SIGTERM` and expects a clean end, which Windows does not do."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:22:38.995Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the five points and the five smaller ones from the check with fresh eyes, each in the step that it belongs to.",
+        "found": [
+          "`windows-guard`: Pi already turns `/c/...`, `/mnt/c/...`, and `/cygdrive/c/...` into `C:\\...` (`dist/utils/paths.js:89`), but the guard in `secrets.ts` checks another path. So the way around the guard is there today, and a step that only converts `/c/...` leaves the other two open. The guard has to use the same conversion as Pi, and the tool has to get the path that was checked.",
+          "`windows-recovery`: Windows keeps the id of a parent that ended, and can give it to a new process. `--stop` follows these ids, so it could end programs that do not belong to Atelier, such as Explorer. A parent may only count if it was created before its child. This breaks an invariant of the plan.",
+          "`windows-agent-tools`: a program that runs keeps its old `PATH`, so a controller does not see a tool whose installer added a folder to it. The task would wait until a restart, which contradicts the decision that it starts once the tool is there. On Windows, Atelier has to read `Path` again from the registry, for the search and for new instances.",
+          "`windows-commands`: to spare MCP servers, the step needs the environment of a process, because a server behind a `.cmd` is not a direct child. Only the later step `windows-recovery` adds that. The reading has to move here, with a test of a server behind a `.cmd`.",
+          "No step: if `.atelier` is not at the root of the repository, `git-change-tracker.ts` compares a path with `\\` to paths of Git with `/`. New pages then count as project files that an agent changed."
+        ],
+        "minor": [
+          "`windows-guard` has to say that it refuses two slashes only on Windows, because `//home/...` works on Linux.",
+          "`windows-tests-run`: the check may accept the empty file only if it is the one of this installation, and not one of the project with the same name.",
+          "`windows-recovery`: a server that was started as administrator cannot be read either, so the number of unreadable processes matters there.",
+          "`windows-install`: two pages still show `--config=/dev/null` in commands, which fail on Windows. `CHANGELOG.md` also has to mention the waiting tasks.",
+          "`windows-ci`: `check-agents-binary.ts` also stops the server with `SIGTERM` and expects a clean end, which Windows does not do."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:23:11.008Z",
+        "changes": {
+          "items": [
+            {
+              "before": "dd108ca941c6",
+              "after": "e84776b49414",
+              "id": "windows-tests-run"
+            },
+            {
+              "before": "1f517ab70bd0",
+              "after": "f6ce1acaee87",
+              "id": "windows-save"
+            },
+            {
+              "before": "2aa1328fdc44",
+              "after": "1576b8b685cc",
+              "id": "windows-commands"
+            },
+            {
+              "before": "ba1e8286e492",
+              "after": "bb3084576876",
+              "id": "windows-recovery"
+            },
+            {
+              "before": "33c6d099b270",
+              "after": "b8cb59fe736d",
+              "id": "windows-guard"
+            },
+            {
+              "before": "f25d19782820",
+              "after": "c6e3794f8170",
+              "id": "windows-agent-tools"
+            },
+            {
+              "before": "11bffb6b54de",
+              "after": "01def1dc878e",
+              "id": "windows-install"
+            },
+            {
+              "before": "503965637133",
+              "after": "06dec7ce94c4",
+              "id": "windows-ci"
+            }
+          ]
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "Another agent that did not know the page checked it against the code and on Windows. It found three points and changed nothing. Its measurement was repeated, with the same result.",
+        "found": [
+          "`windows-commands`: the mark does not show every process of an MCP server. If one program of Git Bash starts another, Windows shows only 5 variables for the second one, without the mark. The controller would end a part of such a server after the first turn. A job object of its own for each server caught all of its processes in 45 of 45 starts.",
+          "`windows-agent-tools`: its conditions need ripgrep and fd on the machine with Windows, but only the later step `windows-ci` installs them.",
+          "`windows-agent-tools`: with only the `Path` from the registry, new instances would lose folders that are only in the terminal, such as those of a version manager. The missing folders have to be added to the `PATH` of the controller."
+        ],
+        "minor": [
+          "`windows-trial`: nothing is released at that point, so it has to install the packed package, and not the one from npm.",
+          "`windows-trial` uses the account of the test machine on purpose, which the constraint about the real account of the user has to allow.",
+          "`windows-crlf`: `atelier init` also writes `.gitattributes` on Linux and macOS, so it is a third exception.",
+          "`windows-recovery` does not say how to go on if a `bun.exe` that cannot be read has nothing to do with Atelier.",
+          "`windows-console`: for an agent on another machine, the system of the server says nothing about the right quotes."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:29:31.142Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the three points and the five smaller ones from the check. MCP servers on Windows get job objects of their own, which worked in a test.",
+        "found": [
+          "`windows-commands`: the mark does not show every process of an MCP server. If one program of Git Bash starts another, Windows shows only 5 variables for the second one, without the mark. The controller would end a part of such a server after the first turn. A job object of its own for each server caught all of its processes in 45 of 45 starts.",
+          "`windows-agent-tools`: its conditions need ripgrep and fd on the machine with Windows, but only the later step `windows-ci` installs them.",
+          "`windows-agent-tools`: with only the `Path` from the registry, new instances would lose folders that are only in the terminal, such as those of a version manager. The missing folders have to be added to the `PATH` of the controller."
+        ],
+        "minor": [
+          "`windows-trial`: nothing is released at that point, so it has to install the packed package, and not the one from npm.",
+          "`windows-trial` uses the account of the test machine on purpose, which the constraint about the real account of the user has to allow.",
+          "`windows-crlf`: `atelier init` also writes `.gitattributes` on Linux and macOS, so it is a third exception.",
+          "`windows-recovery` does not say how to go on if a `bun.exe` that cannot be read has nothing to do with Atelier.",
+          "`windows-console`: for an agent on another machine, the system of the server says nothing about the right quotes."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:29:59.889Z",
+        "changes": {
+          "items": [
+            {
+              "before": "1576b8b685cc",
+              "after": "32ad3ffbc28d",
+              "id": "windows-commands"
+            },
+            {
+              "before": "bb3084576876",
+              "after": "b931a0381abe",
+              "id": "windows-recovery"
+            },
+            {
+              "before": "9303c33ab9a2",
+              "after": "a9f062cd8be8",
+              "id": "windows-console"
+            },
+            {
+              "before": "c6e3794f8170",
+              "after": "ce7739990b58",
+              "id": "windows-agent-tools"
+            },
+            {
+              "before": "06dec7ce94c4",
+              "after": "3014b1eca94a",
+              "id": "windows-ci"
+            },
+            {
+              "before": "fe46e4d01a56",
+              "after": "74a8fc23a5b3",
+              "id": "windows-trial"
+            }
+          ],
+          "plan": {
+            "before": "f2db5de95dd1",
+            "after": "976575a39daf"
+          }
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A third agent that did not know the page checked it against the code and on Windows. It found three points and changed nothing.",
+        "found": [
+          "`windows-agent-tools`: the search of Pi also takes the `bash.exe` of WSL. Without Git Bash, a task would start inside of WSL, where Atelier cannot end or pause what it starts. Such a `bash.exe` has to count as missing.",
+          "`windows-install`: `atelier serve` and `atelier controller` cannot start over SSH, because the password store of Windows does not open there. In the session of the desktop it does, and a scheduled task can start a program there. Both were tried.",
+          "`windows-recovery` and `windows-commands`: Windows can give the id of a process that ended to another program before Atelier ends or suspends it. The plan only covered that for parents."
+        ],
+        "minor": [
+          "`windows-crlf`: most workspaces start with `atelier serve` and not with `atelier init`, so they would get no `.gitattributes`.",
+          "`windows-console` does not say what happens with a special character in the name of an agent.",
+          "`windows-agent-tools`: the controller must not load Pi, so it needs a search of its own, behind an interface for the tests.",
+          "`windows-agent-tools`: the page about containers only names Atelier and Git."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:36:09.348Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the three points and the four smaller ones from the check.",
+        "found": [
+          "`windows-agent-tools`: the search of Pi also takes the `bash.exe` of WSL. Without Git Bash, a task would start inside of WSL, where Atelier cannot end or pause what it starts. Such a `bash.exe` has to count as missing.",
+          "`windows-install`: `atelier serve` and `atelier controller` cannot start over SSH, because the password store of Windows does not open there. In the session of the desktop it does, and a scheduled task can start a program there. Both were tried.",
+          "`windows-recovery` and `windows-commands`: Windows can give the id of a process that ended to another program before Atelier ends or suspends it. The plan only covered that for parents."
+        ],
+        "minor": [
+          "`windows-crlf`: most workspaces start with `atelier serve` and not with `atelier init`, so they would get no `.gitattributes`.",
+          "`windows-console` does not say what happens with a special character in the name of an agent.",
+          "`windows-agent-tools`: the controller must not load Pi, so it needs a search of its own, behind an interface for the tests.",
+          "`windows-agent-tools`: the page about containers only names Atelier and Git."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:36:26.774Z",
+        "changes": {
+          "items": [
+            {
+              "before": "0ed1c50a1f2f",
+              "after": "69a3bdf8e4c0",
+              "id": "windows-crlf"
+            },
+            {
+              "before": "32ad3ffbc28d",
+              "after": "68dc45a8704b",
+              "id": "windows-commands"
+            },
+            {
+              "before": "b931a0381abe",
+              "after": "053c4c99e554",
+              "id": "windows-recovery"
+            },
+            {
+              "before": "a9f062cd8be8",
+              "after": "816ff2e9b04d",
+              "id": "windows-console"
+            },
+            {
+              "before": "ce7739990b58",
+              "after": "ad784aed1b3a",
+              "id": "windows-agent-tools"
+            },
+            {
+              "before": "01def1dc878e",
+              "after": "2f78f17e72e3",
+              "id": "windows-install"
+            }
+          ],
+          "plan": {
+            "before": "976575a39daf",
+            "after": "e2bc545e3957"
+          }
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "A fourth agent that did not know the page checked it against the code and on Windows. It found two points and changed nothing. The order of the steps and the decisions hold.",
+        "found": [
+          "`windows-save`: the new way to replace a file does not accept a path of more than 260 characters, although `rename` of Bun does. Such a save works today and would fail. The path needs the prefix `\\\\?\\`, which `toNamespacedPath` of `node:path` adds.",
+          "`windows-recovery`: the check whether a controller started the command follows the parents, and in Git Bash this chain can break. An agent could then wait for its own task for up to an hour, or stop its own controller. On Windows, `ATELIER_INSTANCE_MARK` in the own environment of the command also has to count."
+        ],
+        "minor": [
+          "`windows-install`: the check of the options has to accept `--config=NUL`, which the documentation shows.",
+          "`windows-crlf`: a page that is saved with CRLF returns another revision than the next read.",
+          "`windows-commands`: the controller starts MCP servers itself to list their tools, and they need a job object as well."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:41:00.451Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the two points and the three smaller ones from the check.",
+        "found": [
+          "`windows-save`: the new way to replace a file does not accept a path of more than 260 characters, although `rename` of Bun does. Such a save works today and would fail. The path needs the prefix `\\\\?\\`, which `toNamespacedPath` of `node:path` adds.",
+          "`windows-recovery`: the check whether a controller started the command follows the parents, and in Git Bash this chain can break. An agent could then wait for its own task for up to an hour, or stop its own controller. On Windows, `ATELIER_INSTANCE_MARK` in the own environment of the command also has to count."
+        ],
+        "minor": [
+          "`windows-install`: the check of the options has to accept `--config=NUL`, which the documentation shows.",
+          "`windows-crlf`: a page that is saved with CRLF returns another revision than the next read.",
+          "`windows-commands`: the controller starts MCP servers itself to list their tools, and they need a job object as well."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:41:21.528Z",
+        "changes": {
+          "items": [
+            {
+              "before": "69a3bdf8e4c0",
+              "after": "5f060fa29a0d",
+              "id": "windows-crlf"
+            },
+            {
+              "before": "f6ce1acaee87",
+              "after": "93074d5e145b",
+              "id": "windows-save"
+            },
+            {
+              "before": "68dc45a8704b",
+              "after": "2db2cc02e7ba",
+              "id": "windows-commands"
+            },
+            {
+              "before": "053c4c99e554",
+              "after": "8dcd723419da",
+              "id": "windows-recovery"
+            },
+            {
+              "before": "2f78f17e72e3",
+              "after": "55d46429f419",
+              "id": "windows-install"
+            }
+          ]
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "An agent that did not know the page checked the five last corrections, in the code and on Windows. All of them hold. Only four small points are left.",
+        "found": [],
+        "minor": [
+          "`windows-save`: `DISK.rename` also renames folders, which `CreateFileW` only opens with `FILE_FLAG_BACKUP_SEMANTICS`.",
+          "`windows-crlf`: a patch whose `find` has CRLF no longer finds its text, so turn it into LF as well.",
+          "`windows-install`: Git Bash turns `--config=/dev/null` into `--config=nul`, so the case must not matter.",
+          "`windows-recovery`: the mark does not say which workspace it belongs to, so an agent of another workspace is refused too. Read it through the interface for processes, so that tests can set it."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:44:22.716Z",
+        "changes": {
+          "items": []
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the four small points that were left.",
+        "found": [],
+        "minor": [
+          "`windows-save`: `DISK.rename` also renames folders, which `CreateFileW` only opens with `FILE_FLAG_BACKUP_SEMANTICS`.",
+          "`windows-crlf`: a patch whose `find` has CRLF no longer finds its text, so turn it into LF as well.",
+          "`windows-install`: Git Bash turns `--config=/dev/null` into `--config=nul`, so the case must not matter.",
+          "`windows-recovery`: the mark does not say which workspace it belongs to, so an agent of another workspace is refused too. Read it through the interface for processes, so that tests can set it."
+        ],
+        "questions": [],
+        "at": "2027-01-02T02:44:43.979Z",
+        "changes": {
+          "items": [
+            {
+              "before": "5f060fa29a0d",
+              "after": "252cedebe49e",
+              "id": "windows-crlf"
+            },
+            {
+              "before": "93074d5e145b",
+              "after": "98a410cc8a1d",
+              "id": "windows-save"
+            },
+            {
+              "before": "8dcd723419da",
+              "after": "ce602cd857e0",
+              "id": "windows-recovery"
+            },
+            {
+              "before": "55d46429f419",
+              "after": "b8483ec475cd",
+              "id": "windows-install"
+            }
+          ]
+        },
+        "actor": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      }
+    ],
+    "startedBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "user",
+      "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+    }
+  },
+  "updatedAt": "2027-01-02T03:11:37.247Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+  }
+}

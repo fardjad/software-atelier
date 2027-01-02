@@ -1,0 +1,66 @@
+{
+  "id": "q-windows-trial",
+  "collection": "questions",
+  "data": {
+    "id": "q-windows-trial",
+    "phase": "plan",
+    "title": "Start the trial on Windows",
+    "prompt": "Steps 1 to 11 of the plan are done. For the last one, a real agent works in a trial project on the machine with Windows. Only you can sign in, allow keys, and enter your key for OpenRouter there. Everything else is prepared, and I do the rest over SSH afterwards.\n\n**On the desktop of Windows:**\n\n1. Run this in PowerShell. It opens the server, the controller, and a request for a key for me. The codes work for 10 minutes.\n\n   ```powershell\n   powershell -ExecutionPolicy Bypass -File \\\\host.lan\\Data\\start-atelier-trial.ps1\n   ```\n\n2. Edge opens. Enter a name and sign in. Older tabs are from my tests, so use the newest one.\n3. Open `/allow` at the same address, and allow both codes: the one of the controller, and the one of the third window.\n4. Open **Agents > Costs** and set the limit for each day to **2** dollars. Do this before the next two steps.\n5. Open **Agents > Connections** and enter your OpenRouter key with the address for the **EU**.\n6. Open **Agents > Settings > Editor**. Choose **DeepSeek V4.1 Flash**, and set the limit for each task to **0.50** dollars. Give no other role a model, so that no other role works.\n\nLeave all windows open. I need you twice more, for a moment each: to close the window of the controller while an agent works, and to sign in to Windows after a restart. I tell you when.\n\n**Cost:** the trial stays below 5 dollars in total. I compare what OpenRouter counts for the key before and after each run, and stop if more is needed.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "ready",
+        "label": "Done, go on with the trial",
+        "description": "You are signed in, both keys are allowed, the limits are set, and the editor has its model.",
+        "recommended": true
+      },
+      {
+        "id": "without",
+        "label": "Leave the trial out",
+        "description": "The step counts as not done. Work with a real agent on the desktop, and a restart of Windows, stay untested."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "ready"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-02T06:37:01.973Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+      },
+      "prompt": "Steps 1 to 11 of the plan are done. For the last one, a real agent works in a trial project on the machine with Windows. Only you can sign in, allow keys, and enter your key for OpenRouter there. Everything else is prepared, and I do the rest over SSH afterwards.\n\n**On the desktop of Windows:**\n\n1. Run this in PowerShell. It opens the server, the controller, and a request for a key for me. The codes work for 10 minutes.\n\n   ```powershell\n   powershell -ExecutionPolicy Bypass -File \\\\host.lan\\Data\\start-atelier-trial.ps1\n   ```\n\n2. Edge opens. Enter a name and sign in. Older tabs are from my tests, so use the newest one.\n3. Open `/allow` at the same address, and allow both codes: the one of the controller, and the one of the third window.\n4. Open **Agents > Costs** and set the limit for each day to **2** dollars. Do this before the next two steps.\n5. Open **Agents > Connections** and enter your OpenRouter key with the address for the **EU**.\n6. Open **Agents > Settings > Editor**. Choose **DeepSeek V4.1 Flash**, and set the limit for each task to **0.50** dollars. Give no other role a model, so that no other role works.\n\nLeave all windows open. I need you twice more, for a moment each: to close the window of the controller while an agent works, and to sign in to Windows after a restart. I tell you when.\n\n**Cost:** the trial stays below 5 dollars in total. I compare what OpenRouter counts for the key before and after each run, and stop if more is needed.",
+      "selectedLabels": [
+        "Done, go on with the trial"
+      ]
+    },
+    "createdAt": "2027-01-02T04:54:34.802Z",
+    "updatedAt": "2027-01-02T06:37:01.973Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+    }
+  },
+  "updatedAt": "2027-01-02T06:37:02.037Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+  }
+}

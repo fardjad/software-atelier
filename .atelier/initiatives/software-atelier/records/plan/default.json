@@ -2,20 +2,982 @@
   "id": "default",
   "collection": "plan",
   "data": {
-    "title": "Impact pages and an archive that you can undo",
-    "intent": "Each chain gets an impact page that agents update with your prompts, and you archive, unarchive, or delete it, as [Impact as a page of each chain](page:solution-impact-pages) says.",
+    "title": "Full support for Windows",
+    "intent": "Atelier works on Windows as it does on Linux and macOS, as [How to improve Windows support](page:solution-improving-windows-support) says. First, nothing may get lost. Then agents, the installation, and CI follow.",
     "constraints": [
-      "The workspace in `.atelier/` is upgraded only in `impact-this-workspace`. Before that, new code runs only on copies.",
-      "Tests and trials never touch the real account, its keys, or its password store.",
-      "Nothing is pushed or released.",
-      "A step that adds, changes, or removes a command or a route also writes the reference of permissions anew, with `WRITE_NEEDS=1 bun test test/gate.test.ts`."
+      "Linux and macOS behave as before, with two exceptions that the user chose: the command from npm loads the `bunfig.toml` of a project, and a task waits if its role cannot search because ripgrep or fd is missing. A new workspace also gets a `.gitattributes` there, which changes nothing for them. Code for Windows is not loaded there.",
+      "The data format of the workspace stays as it is.",
+      "Tests on Windows never touch the real account of the user. `windows-install` and the trial at the end use the account of the test machine, which is only there for that. No key of a model is printed or saved in the project.",
+      "Nothing is pushed or released without the user.",
+      "Windows on ARM64 and Windows 10 are built for, but not tested.",
+      "The key for models has a high limit that the user cannot lower. The whole plan may cost at most 5 dollars on it. Only `windows-trial` may use it, and all other steps and tests play the model. If more is needed, stop and ask the user."
     ],
     "invariants": [
-      "No recorded result is ever changed or lost by an update, an archive, an unarchive, or the upgrade.",
-      "No agent archives a chain in which something is missing, or deletes an accepted decision, without the user. Whoever said that a chain needs no impact page or no new steps is visible.",
-      "Core names neither impact nor measure."
+      "A page never loses its header, whatever line endings it has.",
+      "A save is complete or changes nothing, also if another program has the file open.",
+      "Atelier ends and suspends only processes that it started itself. The one exception is `recovery activate --stop`, which the user asks for."
     ],
-    "steps": [],
+    "steps": [
+      {
+        "id": "windows-tests-run",
+        "title": "Let the tests and scripts run on Windows",
+        "description": "Add a `.gitattributes` that keeps LF in this repository. Take the null device from `devNull` of `node:os` in `scripts/` and `test/real/`, and let the scripts in `package.json` name an empty file of this repository, such as `--config=scripts/no-config.toml`. Bun ignores `bunfig.toml` then, on Windows and on Linux. `bunOptionsProblem` has to accept that file as well, but only the one of this installation and not one with the same name in a project, or `bun run atelier controller` is refused until `windows-install`. Correct tests that only fail because of how they write paths: `test/architecture.test.ts`, `test/names.test.ts`, `test/extension-interface.test.ts`, `savedFiles` in `test/support/workspace.ts`, `test/support/agent-outputs.ts`, `secrets.test.ts`, and the tests for the approval of extensions. In `test/real/`, a test that needs `sh`, file modes, a signal, or an error code of Bun as on Linux gets a form that fits Windows, or is skipped there with the reason. Git Bash has process ids of its own, so read those of Windows from `/proc/$$/winpid`. `test-real.ts` must not fail with `EBUSY` when it deletes its folder. Keep what each test protects.",
+        "status": "done",
+        "completedAt": "2027-01-02T03:32:57.194Z",
+        "note": "The tests and scripts of this repository run on Windows. In memory, 1285 of 1293 tests pass there, and 86 of 100 with the real outside, with 8 skipped. The scripts name an empty file of the repository instead of /dev/null, and the controller accepts only the one of its own installation. Tests that end a program with Ctrl+C now do this on Windows too, in a terminal. One problem was in Atelier itself: a controller on Windows stopped instead of waiting when no server was there, because Bun has another name for that error there. It waits now.",
+        "role": "hyperagentic.implementer",
+        "dependsOn": [],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "`bun run test` passes on Linux.",
+          "On Windows, `bun run atelier --version` and `bun run test:real` start. On Linux, `bun run atelier controller` and `bun run atelier listen` start as before.",
+          "On Windows, only tests fail that a later step of this plan names as its own: replacing files and recovery after a crash, quotes, Alt+Enter, commands of agents, the handoff to recovery, and ripgrep. The result lists them.",
+          "No assertion was removed without one that protects the same."
+        ],
+        "result": {
+          "next": "Commands that agents leave behind on Windows keep the /tmp of Git Bash at a folder that is gone. Then commands.real.ts can fail in the next run within a minute. windows-commands should end this. Biome does not start on a Windows without the C++ runtime of Microsoft (0xC0000135), which the test machine does not have. test/support/stop-program.ts ends a program with a real Ctrl+C, and test/support/paths.ts and delete-folder.ts help with paths and locked folders.",
+          "changes": {
+            "files": [
+              ".gitattributes",
+              "package.json",
+              "scripts/export-pages.ts",
+              "scripts/measure-tests.ts",
+              "scripts/no-config.toml",
+              "scripts/test-real.ts",
+              "src/infrastructure/controller/bun-options.ts",
+              "src/infrastructure/controller/controller-command.ts",
+              "src/infrastructure/controller/instance/secrets.test.ts",
+              "test/agent-manage.test.ts",
+              "test/agent-setup.test.ts",
+              "test/architecture.test.ts",
+              "test/extension-approval.test.ts",
+              "test/extension-interface.test.ts",
+              "test/names.test.ts",
+              "test/real/agent-instances.real.ts",
+              "test/real/agent-outputs.real.ts",
+              "test/real/commands.real.ts",
+              "test/real/controller.real.ts",
+              "test/real/extension-approval.real.ts",
+              "test/real/network.real.ts",
+              "test/real/recovery-cutover.real.ts",
+              "test/real/remote-access.real.ts",
+              "test/real/server.real.ts",
+              "test/real/unfinished-change.real.ts",
+              "test/support/agent-outputs.ts",
+              "test/support/delete-folder.ts",
+              "test/support/memory-modules.ts",
+              "test/support/paths.ts",
+              "test/support/stop-program.ts"
+            ],
+            "fileCount": 31,
+            "artifacts": [],
+            "size": 42372
+          },
+          "checks": [
+            {
+              "check": "`bun run test` passes on Linux.",
+              "result": "passed",
+              "note": "1293 of 1293"
+            },
+            {
+              "check": "On Windows, `bun run atelier --version` and `bun run test:real` start. On Linux, `bun run atelier controller` and `bun run atelier listen` start as before.",
+              "result": "passed",
+              "note": "the real tests start the controller, and both commands wait for a server as before"
+            },
+            {
+              "check": "On Windows, only tests fail that a later step of this plan names as its own: replacing files and recovery after a crash, quotes, Alt+Enter, commands of agents, the handoff to recovery, and ripgrep. The result lists them.",
+              "result": "passed",
+              "note": "windows-console: 8 tests in memory about quotes and Alt+Enter, and pi-filter.real.ts. windows-commands: 3 in agent-instances.real.ts. windows-recovery: recovery-cutover.real.ts. windows-agent-tools: the searches in agent-outputs.real.ts"
+            },
+            {
+              "check": "No assertion was removed without one that protects the same.",
+              "result": "passed",
+              "note": "on Windows, two things are not checked, with the reason in the test: file modes, and that the server cleans up after Ctrl+C with --watch of Bun"
+            }
+          ],
+          "taskId": "sig-0cca881b.1"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-crlf",
+        "title": "Read pages with CRLF without losing their header",
+        "description": "`parseMarkdownPage` in `src/infrastructure/adapters/persistence/filesystem-repository.ts` accepts CRLF and LF, and gives the page the same content and the same revision for both. Saving a text with CRLF does the same, in `preparePage`, or the revision that it returns is not the one of the next read. Turn CRLF into LF in the `find` of a patch as well, or it no longer finds its text. Look for other places that read a file of the workspace line by line. When the first initiative of a workspace is created, with `atelier init` or in the browser, Atelier writes a `.gitattributes` into `.atelier/` that keeps LF. An existing workspace does not need it. Describe it in the page about sharing a workspace, if there is one, or in `docs/user/reference/cli.md`.",
+        "status": "done",
+        "completedAt": "2027-01-02T03:35:18.468Z",
+        "note": "Pages and records are the same with the line ends of Windows as with those of other systems. This counts for files that Git wrote with CRLF, and for a text or a patch that somebody saves with CRLF. A new workspace gets a .gitattributes with its first initiative, also in the browser, and a file that somebody wrote there stays. docs/user/reference/cli.md describes it.",
+        "role": "hyperagentic.implementer",
+        "dependsOn": [
+          "windows-tests-run"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "A test saves a page that has CRLF, and its title, phase, and links stay.",
+          "The same page or record has the same revision with CRLF and with LF, so `drift` lists nothing new after a checkout with CRLF.",
+          "After a page was saved with CRLF in its text, a change with the returned revision is accepted.",
+          "A new workspace has the `.gitattributes`, also if its first initiative was created in the browser.",
+          "`validate` finds the same in a copy of a workspace with CRLF as in the one with LF.",
+          "`bun run test` passes on Linux."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/application/workspace/prepare-page.ts",
+              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
+              "src/model/index.ts",
+              "src/model/workspace/line-ends.ts",
+              "src/model/workspace/markdown-patch.ts",
+              "test/line-ends.test.ts"
+            ],
+            "fileCount": 7,
+            "artifacts": [],
+            "size": 12261
+          },
+          "checks": [
+            {
+              "check": "A test saves a page that has CRLF, and its title, phase, and links stay.",
+              "result": "passed"
+            },
+            {
+              "check": "The same page or record has the same revision with CRLF and with LF, so `drift` lists nothing new after a checkout with CRLF.",
+              "result": "passed",
+              "note": "also in a copy of our own workspace, where all 767 pages and records have the same state"
+            },
+            {
+              "check": "After a page was saved with CRLF in its text, a change with the returned revision is accepted.",
+              "result": "passed"
+            },
+            {
+              "check": "A new workspace has the `.gitattributes`, also if its first initiative was created in the browser.",
+              "result": "passed"
+            },
+            {
+              "check": "`validate` finds the same in a copy of a workspace with CRLF as in the one with LF.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run test` passes on Linux.",
+              "result": "passed",
+              "note": "1297 of 1297"
+            }
+          ],
+          "taskId": "sig-0cca881b.2"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-save",
+        "title": "Save a file that another program has open",
+        "description": "Add one module for the calls to Windows, in the place that `docs/maintainers/reference/code-organization.md` gives it, which loads nothing on other systems, and describe it there. `rename` of `DISK` uses `FileRenameInfoEx` with POSIX semantics on Windows, and tries again for up to 2 seconds after `EPERM`, `EACCES`, or `EBUSY`. Give the paths to Windows through `toNamespacedPath` of `node:path`, or it refuses those with more than 260 characters, which `rename` of Bun accepts. It also renames folders, which `CreateFileW` only opens with `FILE_FLAG_BACKUP_SEMANTICS`. File systems that do not know it, such as FAT and some network drives, get the normal `rename`. `git-change-tracker.ts` replaces its index with the `rename` of Node.js and not with `DISK`, although several agents read that file at once, so change it too. In the same file, `#captureProject` compares the folder of the workspace, which has `\\` on Windows, with paths of Git, which have `/`. Use `/` there, or new pages count as files of the project if `.atelier` is not at the root of the repository. Look for other places that replace a file without `DISK`. Check whether deleting files and folders needs the same. If a save still fails, the message names the file and says that another program has it open. Add a test in `test/real/` in which three other programs read the file, and print how many saves failed.",
+        "status": "done",
+        "completedAt": "2027-01-02T03:39:59.932Z",
+        "note": "Saving works on Windows while other programs have the files open. In the new test, 0 of 500 saves failed while three programs read the file, and nobody saw half of one. It also works if a program keeps everybody from the file for 700 ms, and for deleting. If a file stays in use for more than 2 seconds, the message names it and says that another program has it open. New pages do not count as files of the project any more if the workspace is below the root of the repository.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "windows-crlf"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "On Windows, no save of the new test fails, also while a program holds the file for 700 ms without sharing it.",
+          "On Windows, a file with a path of more than 260 characters is replaced as before.",
+          "Nobody ever reads a half-written file in that test.",
+          "The tests about a program that crashes pass on Windows.",
+          "On Windows, a new page in a workspace below the root of the repository does not count as a file of the project.",
+          "`bun run test` passes on Linux."
+        ],
+        "result": {
+          "next": "src/infrastructure/shared/windows.ts has the calls to Windows. Add the ones for processes there: test/architecture.test.ts refuses bun:ffi elsewhere. FFIType has no buffer at run time, so use ptr and pass a Buffer. DISK.removeTree waits for folders that are in use.",
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "src/infrastructure/adapters/changes/git-change-tracker.ts",
+              "src/infrastructure/adapters/persistence/disk.ts",
+              "src/infrastructure/adapters/persistence/open-files.ts",
+              "src/infrastructure/shared/windows.ts",
+              "test/architecture.test.ts",
+              "test/real/changes.real.ts",
+              "test/real/saves.real.ts",
+              "test/support/open-file.ts"
+            ],
+            "fileCount": 9,
+            "artifacts": [],
+            "size": 20398
+          },
+          "checks": [
+            {
+              "check": "On Windows, no save of the new test fails, also while a program holds the file for 700 ms without sharing it.",
+              "result": "passed",
+              "note": "0 of 500 failed"
+            },
+            {
+              "check": "On Windows, a file with a path of more than 260 characters is replaced as before.",
+              "result": "passed",
+              "note": "with more than 300 characters"
+            },
+            {
+              "check": "Nobody ever reads a half-written file in that test.",
+              "result": "passed"
+            },
+            {
+              "check": "The tests about a program that crashes pass on Windows.",
+              "result": "passed",
+              "note": "in memory and with real processes"
+            },
+            {
+              "check": "On Windows, a new page in a workspace below the root of the repository does not count as a file of the project.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run test` passes on Linux.",
+              "result": "passed",
+              "note": "1298 of 1298"
+            }
+          ],
+          "taskId": "sig-0cca881b.3"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-commands",
+        "title": "End and pause all commands of an agent",
+        "description": "Follow the section about job objects in [How to improve Windows support](page:solution-improving-windows-support). Change `src/infrastructure/shared/commands.ts`, `instance-process.ts`, and the protocol between controller and instance, and keep the behavior on Linux and macOS. MCP servers and what they start stay until the instance ends. Put each of them into a job object of its own, inside of the job of the instance, right after it starts. The mark `ATELIER_INSTANCE_MARK` is not enough on Windows: if one program of Git Bash starts another, the environment of the second one does not show it. A server behind a `.cmd`, such as `npx`, is not a direct child of the instance either. Pi starts the servers, so find the place where the instance learns the process id. The controller also starts servers itself, in `adapters/mcp/pi-connections.ts`, to list their tools. Give each of these a job object too, and end it after the check. Windows can give the id of a process that ended to another program. So open the process first, check with `IsProcessInJob` that it belongs to the job, and end, suspend, or resume it with that handle. After an instance ended, `instance-process.ts` deletes its folder with `rmSync`. On Windows that fails as long as a process still uses it, and then `onExit` never runs, so wait for the job to be empty and try again. It also has to work in the standalone program. Correct the comment in `commands.ts` and the sentence about Windows in `docs/user/reference/built-in-agents.md`, and name the limit with WMI there.",
+        "status": "done",
+        "completedAt": "2027-01-02T04:14:44.680Z",
+        "note": "On Windows, everything that an agent leaves in the background now ends with its turn, and MCP servers stay until the instance ends. Each instance and each MCP server has a job object. Freezing, stopping, and a killed controller work as on Linux. The tests also showed a race on every system: a controller that disappeared could overwrite the agents of the next one, so a task stayed without an agent. It is fixed, with a test.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "windows-save"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "On Windows, the tests in `test/real/agent-instances.real.ts` pass, also the one that kills the controller.",
+          "A test shows that a program of Git Bash in the background ends after the turn, and that an MCP server stays with all of its processes: one that starts directly, one behind a `.cmd`, and one that Git Bash starts through a script.",
+          "After the controller listed the tools of a server that Git Bash starts through a script, no process of it is left.",
+          "If the folder of an instance cannot be deleted, the controller still learns that the instance ended. A test shows it.",
+          "The standalone program does the same on Windows.",
+          "`bun run test` passes on Linux."
+        ],
+        "result": {
+          "next": "windows-recovery is next. Job objects are in shared/windows.ts (class Job), commands of an instance in shared/commands.ts and windows-commands.ts, MCP transport with a job in adapters/mcp/transport.ts. Also fixed: a controller that is gone could overwrite the active agents of the next one (ManageInstances.leaveActiveAgents). Left for later steps on Windows: 8 unit tests (quotes, Alt+Enter) and pi-filter for windows-console, recovery-cutover for windows-recovery, searches without ripgrep for windows-agent-tools. A full run of the standalone program, with its own controller, belongs to windows-ci.",
+          "changes": {
+            "files": [
+              "docs/user/reference/built-in-agents.md",
+              "src/application/agents/manage-instances/manage-instances.ts",
+              "src/infrastructure/adapters/mcp/pi-connections.ts",
+              "src/infrastructure/adapters/mcp/transport.ts",
+              "src/infrastructure/controller/instance-process.ts",
+              "src/infrastructure/controller/instance/instance.ts",
+              "src/infrastructure/controller/instance/run-instance.ts",
+              "src/infrastructure/shared/commands.ts",
+              "src/infrastructure/shared/windows-commands.ts",
+              "src/infrastructure/shared/windows.ts",
+              "src/infrastructure/web-server/hub.ts",
+              "test/agent-routing.test.ts",
+              "test/real/agent-instances.real.ts",
+              "test/real/commands.real.ts",
+              "test/support/mcp-starts.ts",
+              "test/support/stop-program.ts"
+            ],
+            "fileCount": 16,
+            "artifacts": [],
+            "size": 51310
+          },
+          "checks": [
+            {
+              "check": "On Windows, the tests in `test/real/agent-instances.real.ts` pass, also the one that kills the controller.",
+              "result": "passed",
+              "note": "agent-instances.real.ts passes on Windows, also the test that kills the controller."
+            },
+            {
+              "check": "A test shows that a program of Git Bash in the background ends after the turn, and that an MCP server stays with all of its processes: one that starts directly, one behind a `.cmd`, and one that Git Bash starts through a script.",
+              "result": "passed",
+              "note": "A new test in agent-instances.real.ts covers a background program of Git Bash and MCP servers that start directly, behind a .cmd, and through a script of Git Bash."
+            },
+            {
+              "check": "After the controller listed the tools of a server that Git Bash starts through a script, no process of it is left.",
+              "result": "passed",
+              "note": "A new test in commands.real.ts lists the tools of all three servers, and no process is left."
+            },
+            {
+              "check": "If the folder of an instance cannot be deleted, the controller still learns that the instance ended. A test shows it.",
+              "result": "passed",
+              "note": "A new test holds a file in the folder of an instance open. The controller still hears that it ended, and why the folder stays."
+            },
+            {
+              "check": "The standalone program does the same on Windows.",
+              "result": "passed",
+              "note": "On Windows, instances of the compiled program passed all 6 tests of agent-instances.real.ts in 3 of 3 runs. The controller in these runs came from the source, not from the compiled program."
+            },
+            {
+              "check": "`bun run test` passes on Linux.",
+              "result": "passed",
+              "note": "1299 of 1299 on Linux."
+            }
+          ],
+          "taskId": "sig-0cca881b.4"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-recovery",
+        "title": "List the processes of a workspace",
+        "description": "`PROCESSES` in `src/infrastructure/adapters/handoff/workspace-writers.ts` lists processes on Windows with the module from `windows-save`, as the solution page describes: command line, folder, parent, and `ATELIER_WORKSPACE`. Windows keeps the id of a parent that ended, and can give it to a new process. So a parent only counts if it was created before its child, or `--stop` could end programs that are not of Atelier. The same can happen to a process between two looks of `stopAll` in `cutover.ts`, which only compares ids. Compare the time of creation as well, and end a process only if both are the same. Split the command line as Windows does (`CommandLineToArgvW`). Compare paths without regard to case. A process that cannot be read belongs to somebody else, or was started as administrator. If one of them is `bun.exe` or `atelier.exe`, recovery names it and does not say that nobody uses the workspace. This also counts when `serve` turns recovery on by itself. With `--force`, recovery goes on although a process cannot be read, but never if it found one that uses the workspace. The check whether a controller started the command follows the parents, and this chain can break if a script of Git Bash starts another one. So on Windows, `ATELIER_INSTANCE_MARK` in the environment of the command itself also counts. Read it through the interface `Processes`, so that tests can set it. The mark does not say for which workspace the agent works, so an agent of another one is refused as well, and the message must not claim that its own controller would stop. Update `--force` in the help and in `docs/user/reference/cli.md`, and `docs/user/how-to/upgrade-a-workspace.md`.",
+        "status": "done",
+        "completedAt": "2027-01-02T04:18:18.690Z",
+        "note": "Recovery now works on Windows without --force. It finds the Atelier processes of a workspace, names them, and stops them with --stop. A program that only got the id of one that ended is not touched. If a bun.exe or atelier.exe cannot be read, recovery names it, and --force goes on. A built-in agent that starts the command is refused at once.",
+        "role": "hyperagentic.implementer",
+        "dependsOn": [
+          "windows-commands"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "On Windows, `test/real/recovery-cutover.real.ts` passes without `--force`.",
+          "It finds the standalone program and one in a folder with a space in its name.",
+          "Tests with played processes show that a child whose parent id was used again is not ended, and that an unreadable `atelier.exe` is named.",
+          "A test with played processes shows that `--stop` does not end a program that got the id of a process that ended.",
+          "A test with a broken chain of parents shows that an agent cannot start `recovery activate --stop`, and that it is refused at once.",
+          "`bun run test` passes on Linux."
+        ],
+        "result": {
+          "next": "windows-guard is next. shared/windows.ts can list and read processes now (listProcesses, readProcess, endProcess). Not tried with a real program of another user or of an administrator, only with played processes.",
+          "changes": {
+            "files": [
+              "docs/user/how-to/upgrade-a-workspace.md",
+              "docs/user/reference/cli.md",
+              "src/infrastructure/adapters/handoff/cutover.ts",
+              "src/infrastructure/adapters/handoff/workspace-writers.ts",
+              "src/infrastructure/composition/help.ts",
+              "src/infrastructure/shared/windows.ts",
+              "test/real/recovery-cutover.real.ts",
+              "test/recovery-cutover.test.ts"
+            ],
+            "fileCount": 8,
+            "artifacts": [],
+            "size": 32746
+          },
+          "checks": [
+            {
+              "check": "On Windows, `test/real/recovery-cutover.real.ts` passes without `--force`.",
+              "result": "passed",
+              "note": "recovery-cutover.real.ts passes on Windows, without --force."
+            },
+            {
+              "check": "It finds the standalone program and one in a folder with a space in its name.",
+              "result": "passed",
+              "note": "A new test finds a program named atelier.exe in a folder with a space. The real compiled program in such a folder was also found, and stopped with --stop."
+            },
+            {
+              "check": "Tests with played processes show that a child whose parent id was used again is not ended, and that an unreadable `atelier.exe` is named.",
+              "result": "passed",
+              "note": "Both are in test/recovery-cutover.test.ts."
+            },
+            {
+              "check": "A test with played processes shows that `--stop` does not end a program that got the id of a process that ended.",
+              "result": "passed",
+              "note": "A test gives the id of an ended process to a new one. It gets no signal."
+            },
+            {
+              "check": "A test with a broken chain of parents shows that an agent cannot start `recovery activate --stop`, and that it is refused at once.",
+              "result": "passed",
+              "note": "The test has no parent for the shell in between, and the command is refused before it waits. The same happened on Windows with the mark in the environment."
+            },
+            {
+              "check": "`bun run test` passes on Linux.",
+              "result": "passed",
+              "note": "1302 of 1302 on Linux."
+            }
+          ],
+          "taskId": "sig-0cca881b.5"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-guard",
+        "title": "Guard network paths and the paths of Git Bash",
+        "description": "`problemWith` in `src/infrastructure/controller/instance/secrets.ts` refuses, only on Windows, paths that start with two slashes or backslashes, unless they lead into the project. This includes `\\\\?\\` and `\\\\.\\`. Keep allowing a project that is itself on a network drive.\n\nAgents in Git Bash write paths such as `/c/Users/...`. Pi turns them into `C:\\Users\\...`, and does the same with `/mnt/c/...` and `/cygdrive/c/...` (`normalizeWindowsShellPath` in its `dist/utils/paths.js`). The guard does not, so it checks `C:\\c\\Users\\...` while the tool opens the login folder. Use the same conversion in the guard, for all three forms, and put the path that was checked into the input before it is frozen.",
+        "status": "done",
+        "completedAt": "2027-01-02T04:22:53.006Z",
+        "note": "On Windows, the file tools of agents refuse network paths outside of the project, and check the same path that they open if an agent writes it as in Git Bash. A project on a network drive still works. Nothing changes on Linux and macOS.",
+        "role": "hyperagentic.implementer",
+        "dependsOn": [
+          "windows-tests-run"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "A test on Windows refuses `\\\\localhost\\C$\\...` to the login folder and to the workspace, and the spellings `.env::$DATA`, `ENV~1`, and `.ENV`.",
+          "On Windows, the file tools read `/c/...`, `/mnt/c/...`, and `/cygdrive/c/...` in the project, and refuse all three for the login folder, for a `.env` file, and for writing in the workspace.",
+          "A project on a network path can still be read.",
+          "On Linux, a path such as `//home/...` works as before.",
+          "`bun run test` passes on Linux."
+        ],
+        "result": {
+          "next": "windows-console is next: quotes in shellQuote, the system in the prompt under Connect an agent, and Alt+Enter.",
+          "changes": {
+            "files": [
+              "docs/user/reference/built-in-agents.md",
+              "src/infrastructure/controller/instance/secrets.ts",
+              "test/real/file-guard.real.ts"
+            ],
+            "fileCount": 3,
+            "artifacts": [],
+            "size": 11108
+          },
+          "checks": [
+            {
+              "check": "A test on Windows refuses `\\\\localhost\\C$\\...` to the login folder and to the workspace, and the spellings `.env::$DATA`, `ENV~1`, and `.ENV`.",
+              "result": "passed",
+              "note": "file-guard.real.ts on Windows, with the real tools of Pi. It also refuses \\\\?\\, \\\\.\\, and file URLs to a share."
+            },
+            {
+              "check": "On Windows, the file tools read `/c/...`, `/mnt/c/...`, and `/cygdrive/c/...` in the project, and refuse all three for the login folder, for a `.env` file, and for writing in the workspace.",
+              "result": "passed",
+              "note": "All three forms, for reading, listing, and writing."
+            },
+            {
+              "check": "A project on a network path can still be read.",
+              "result": "passed",
+              "note": "A project at \\\\localhost\\C$ can be read. Its .env file and the folder next to it cannot."
+            },
+            {
+              "check": "On Linux, a path such as `//home/...` works as before.",
+              "result": "passed",
+              "note": "A test on Linux reads //... as before, and refuses it for the login folder."
+            },
+            {
+              "check": "`bun run test` passes on Linux.",
+              "result": "passed",
+              "note": "1302 of 1302 on Linux."
+            }
+          ],
+          "taskId": "sig-0cca881b.6"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-console",
+        "title": "Commands and keys that work in every terminal",
+        "description": "On Windows, `shellQuote` uses double quotes, and handles `$`, a backtick, and `%` so that the command works in PowerShell, `cmd.exe`, and Git Bash, or names the one that it is for. Git Bash makes one backslash out of two at the start of a network path, also in double quotes. The prompt under **Connect an agent** is made in the browser, which can run on another system. So the server says which system the command is for, and the browser does not look at its own. For an agent on another machine, nobody knows the system. The prompt then only quotes the name of the agent, so use double quotes, which work everywhere if the name has no special character. With `$`, a backtick, `\"`, `\\`, `%`, or `!` in it, keep the single quotes of today, or a shell on Linux could run a part of the name. Alt+Enter leaves a message for later on every system. Pi uses Ctrl+Q on Windows, which closes some browsers. A `keybindings.json` in the folder of the instance did not change that, so find out where Pi takes its keys from.",
+        "status": "done",
+        "completedAt": "2027-01-02T04:27:21.971Z",
+        "note": "Commands that Atelier prints on Windows now have quotes that work in PowerShell, cmd.exe, and Git Bash. If a folder has a character that no quote fits for all three, the command says for which shell it is. The prompt under Connect an agent uses the quotes for the system of the server, and for an agent on another machine quotes that are safe everywhere. Alt+Enter leaves a message for later on every system. All 1305 unit tests pass on Windows now.",
+        "role": "hyperagentic.implementer",
+        "dependsOn": [
+          "windows-recovery"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "On Windows, the tests in `test/listener.test.ts`, `test/command-client.test.ts`, `test/agent-chat.test.ts`, and `test/real/pi-filter.real.ts` pass.",
+          "A browser on Linux shows a prompt with the quotes of Windows if the server runs on Windows, and the other way round.",
+          "A name such as `$(id)` is never run by a shell on Linux.",
+          "A printed `atelier serve` command for a folder with a space works in PowerShell and in `cmd.exe`.",
+          "`bun run test` passes on Linux."
+        ],
+        "result": {
+          "next": "windows-agent-tools is next: say which tools are missing. Nothing on the VM has ripgrep or fd yet.",
+          "changes": {
+            "files": [
+              "src/infrastructure/controller/controller-command.ts",
+              "src/infrastructure/controller/instance/pi-filter.ts",
+              "src/infrastructure/shared/connection.ts",
+              "src/infrastructure/shared/server.ts",
+              "src/infrastructure/shared/shell-quote.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/agents/ConnectAgent.tsx",
+              "src/infrastructure/web-ui/agents/connect-prompt.test.ts",
+              "src/infrastructure/web-ui/agents/connect-prompt.ts",
+              "src/infrastructure/web-ui/api.ts",
+              "test/command-client.test.ts",
+              "test/command-login.test.ts",
+              "test/export.test.ts",
+              "test/listener.test.ts",
+              "test/real/commands.real.ts",
+              "test/support/mcp-starts.ts"
+            ],
+            "fileCount": 16,
+            "artifacts": [],
+            "size": 25810
+          },
+          "checks": [
+            {
+              "check": "On Windows, the tests in `test/listener.test.ts`, `test/command-client.test.ts`, `test/agent-chat.test.ts`, and `test/real/pi-filter.real.ts` pass.",
+              "result": "passed",
+              "note": "All of bun run test passes on Windows, 1305 of 1305, and so does pi-filter.real.ts."
+            },
+            {
+              "check": "A browser on Linux shows a prompt with the quotes of Windows if the server runs on Windows, and the other way round.",
+              "result": "passed",
+              "note": "The server sends its system with the snapshot, and tests make the prompt for both systems. Not looked at in a real browser."
+            },
+            {
+              "check": "A name such as `$(id)` is never run by a shell on Linux.",
+              "result": "passed",
+              "note": "A test checks that a name such as $(id) keeps the single quotes of before."
+            },
+            {
+              "check": "A printed `atelier serve` command for a folder with a space works in PowerShell and in `cmd.exe`.",
+              "result": "passed",
+              "note": "A server of the compiled program, in a folder with a space, started with the printed command in both. A test on Windows also tries seven folders in all three shells."
+            },
+            {
+              "check": "`bun run test` passes on Linux.",
+              "result": "passed",
+              "note": "1305 of 1305 on Linux."
+            }
+          ],
+          "taskId": "sig-0cca881b.7"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-agent-tools",
+        "title": "Say which tools an agent is missing, on every system",
+        "description": "Follow the decision `atelier-says-which-tools-are-missing`. Before an instance starts, look for what its role needs: a shell that Pi can use (Git Bash on Windows), or ripgrep and fd if the role has no shell commands. Look in the same places as Pi, so that both agree. The controller must not load Pi, as the page about the organization of the code says, so write the search there, behind an interface that tests can replace. There is one difference: Pi also takes the `bash.exe` of WSL from `System32`, `Sysnative`, or `WindowsApps`. Atelier cannot end or pause what runs there, so count it as missing. If something is missing, show it under Agents and in the terminal of the controller, and do not start a task that needs it. The text says what is missing and what does not work without it, names the system, and says that the user can ask an AI how to install it. It names no package manager and no command. Read the system from the machine and not from a model: name, version, and architecture, and on Linux the distribution from `/etc/os-release`. Look again without a restart once it is installed. Agents get the same text instead of the one of Pi about a download that failed.\n\nThe tasks of the role wait, also if only ripgrep or fd is missing, as the decision `a-task-waits-for-missing-search-tools` says. `roleProblems` in `controller.ts` already makes tasks wait, such as those of a role without a model, and the server shows its reason at the task, so add it there. The controller only looks there when something changes, so it has to look again by itself while a tool is missing. A program on Windows keeps the `PATH` that it started with. So read `Path` of the machine and of the user from the registry for each look, and add the folders that are missing to the `PATH` of the controller, also for new instances. Keep what is there, because a terminal can have folders of its own, such as those of a version manager.\n\nThe machine with Windows has no ripgrep and no fd. Try the texts and the waiting first, and then install both. Atelier itself keeps working without Git: `filesChangedSince` in `changed-files.ts` fails today, because Bun cannot start a program that is not there. Update `docs/user/how-to/run-agents.md`, and name ripgrep and fd in `docs/user/how-to/run-in-a-container.md`.",
+        "status": "done",
+        "completedAt": "2027-01-02T04:35:20.048Z",
+        "note": "Before a task starts, the controller looks for what its role needs: a shell, or ripgrep and fd. If one is missing, the tasks of the role wait, and Agents and the terminal say what is missing and which system this is. It looks again every 10 seconds, and on Windows it adds new folders of the saved Path. Agents get the same facts instead of Pi's text. Without Git, changed-files.ts reports nothing.",
+        "role": "hyperagentic.implementer",
+        "dependsOn": [
+          "windows-console",
+          "windows-guard"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "Tests for Windows, macOS, and Linux show the text with what is missing, the system, and the hint to ask an AI, and without a command to install it.",
+          "Without Git Bash on Windows, Atelier says so before a task starts, and continues once it is there.",
+          "A played test shows that a Windows with only the `bash.exe` of WSL counts as one without Git Bash.",
+          "On each system, a role without shell commands says that ripgrep or fd is missing.",
+          "A task of such a role waits and shows the reason, and it starts within a minute after the tool is there, without a restart. On Windows, this also works if the tool is in a folder that was added to `Path` after the controller started. A folder that is only in the `PATH` of the terminal stays there for agents.",
+          "`changed-files.ts` reports nothing and does not fail if there is no Git.",
+          "On Windows with ripgrep and fd installed, `test/real/agent-outputs.real.ts` passes.",
+          "`bun run test` passes on Linux."
+        ],
+        "result": {
+          "next": "On the machine with Windows, ripgrep and fd are in C:\\Users\\docker\\search-tools\\bin, which is now in Path of the user. Next is the step windows-install.",
+          "changes": {
+            "files": [
+              "docs/user/how-to/run-agents.md",
+              "docs/user/how-to/run-in-a-container.md",
+              "src/infrastructure/adapters/system-name.ts",
+              "src/infrastructure/controller/changed-files.ts",
+              "src/infrastructure/controller/controller-command.ts",
+              "src/infrastructure/controller/controller.ts",
+              "src/infrastructure/controller/instance/instance.ts",
+              "src/infrastructure/controller/instance/missing-tools.ts",
+              "src/infrastructure/controller/instance/run-instance.ts",
+              "src/infrastructure/controller/tool-search.ts",
+              "src/infrastructure/shared/machine.ts",
+              "src/infrastructure/shared/needed-tools.ts",
+              "src/infrastructure/shared/windows.ts",
+              "test/needed-tools.test.ts",
+              "test/real/missing-tools.real.ts",
+              "test/support/agent-harness.ts",
+              "test/support/allowed-extensions.ts"
+            ],
+            "fileCount": 17,
+            "artifacts": [],
+            "size": 39942
+          },
+          "checks": [
+            {
+              "check": "Tests for Windows, macOS, and Linux show the text with what is missing, the system, and the hint to ask an AI, and without a command to install it.",
+              "result": "passed",
+              "note": "test/needed-tools.test.ts has the text for Windows, macOS, and Linux, without a command to install anything."
+            },
+            {
+              "check": "Without Git Bash on Windows, Atelier says so before a task starts, and continues once it is there.",
+              "result": "passed",
+              "note": "Played only. The task waits for a missing shell and starts after it is there, and the search finds Git Bash in its folder or through Git. Git Bash was not removed from the real machine."
+            },
+            {
+              "check": "A played test shows that a Windows with only the `bash.exe` of WSL counts as one without Git Bash.",
+              "result": "passed",
+              "note": "Played with bash.exe in System32 and in WindowsApps, also if another Bash comes after it."
+            },
+            {
+              "check": "On each system, a role without shell commands says that ripgrep or fd is missing.",
+              "result": "passed",
+              "note": "Played for ripgrep and for fd. The unit tests pass on Linux and Windows. Seen for real on Windows with both missing. macOS is only played."
+            },
+            {
+              "check": "A task of such a role waits and shows the reason, and it starts within a minute after the tool is there, without a restart. On Windows, this also works if the tool is in a folder that was added to `Path` after the controller started. A folder that is only in the `PATH` of the terminal stays there for agents.",
+              "result": "passed",
+              "note": "On Windows, a real controller loop and instance with a played model waited, then searched with ripgrep after its folder was added to Path of the user. The folder of the terminal stayed in PATH. The played tests start it after 11 seconds."
+            },
+            {
+              "check": "`changed-files.ts` reports nothing and does not fail if there is no Git.",
+              "result": "passed",
+              "note": "test/real/missing-tools.real.ts runs it without Git, on Linux and Windows."
+            },
+            {
+              "check": "On Windows with ripgrep and fd installed, `test/real/agent-outputs.real.ts` passes.",
+              "result": "passed",
+              "note": "With ripgrep 16.0.0 and fd 10.5.2 installed on Windows, agent-outputs.real.ts passes."
+            },
+            {
+              "check": "`bun run test` passes on Linux.",
+              "result": "passed",
+              "note": "1314 tests pass on Linux, and also on Windows."
+            }
+          ],
+          "taskId": "sig-0cca881b.8"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-install",
+        "title": "Let the command from npm start on Windows, and document the warning",
+        "description": "Follow the decision `npm-command-works-on-windows-with-a-warning`. Take `--config=/dev/null` out of the first line of `src/bin.ts`, and keep `--no-env-file`. `bunOptionsProblem` in `bun-options.ts` refuses to start a controller without `--config`. Let it accept that and every `--config` that turns the settings off, also `--config=NUL` in lower case, which Git Bash makes out of `/dev/null`, but still require `--no-env-file`. Every process that Atelier starts itself, such as an instance, keeps both options. The scripts in `package.json` and the standalone program keep their protection.\n\nWarn in the README, in `docs/user/reference/cli.md`, and in the tutorial: the command from npm loads the `bunfig.toml` of the folder where it starts, and that can run code with the rights of the user, also in the controller, which has the key for the models. Name the standalone program as the safe way for projects that you do not trust. Correct `docs/user/reference/built-in-agents.md`, which says that the installed program turns this off. `built-in-agents.md` and `docs/maintainers/how-to/run-atelier-while-working-on-it.md` show commands with `--config=/dev/null`, so say that it is `NUL` on Windows. `CHANGELOG.md` has the warning, the support for Windows, and that tasks wait for missing search tools, because two of them change something on Linux and macOS.\n\nSay how to install Atelier on Windows with Bun, and what agents need on the computer. For the standalone program, say that Windows can warn about a program without a signature, and that the first start takes a few seconds.\n\nThe password store of Windows does not open over SSH, so `atelier serve` and `atelier controller` cannot start there. Do not change `secret-store.ts` for that. Start them in the session of the desktop with a scheduled task for the user who is logged on (`New-ScheduledTaskPrincipal -LogonType Interactive`), and delete the task afterwards. In a test, a program that started like this could use the password store.",
+        "status": "done",
+        "completedAt": "2027-01-02T04:40:14.404Z",
+        "note": "The command from npm starts on Windows, Linux, and macOS with only --no-env-file, and a controller accepts that. The README, the reference of the commands, the tutorial, and the changelog warn that it loads the bunfig.toml of the folder, and name the standalone program. New in the reference: how to install Atelier on Windows, and how to start it over SSH. recovery lists a server of the npm command once, and --stop ends both of its processes.",
+        "role": "hyperagentic.implementer",
+        "dependsOn": [
+          "windows-agent-tools"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "On Windows, `bun add -g software-atelier` with the packed package installs Atelier, and `atelier --version`, `atelier serve`, and `atelier controller` start in a new terminal.",
+          "On Windows, `recovery activate` lists a server that the command from npm started once, although Bun starts it through a program of its own named `atelier.exe`, and `--stop` ends both.",
+          "The command from npm ignores a `.env` file on Linux and Windows.",
+          "A test shows that an instance still starts with both options, and that a controller without `--no-env-file` is refused.",
+          "The README, the reference of the commands, and the tutorial have the warning and name the standalone program.",
+          "`bun run check` and `bun run test` pass on Linux."
+        ],
+        "result": {
+          "next": "The package on the machine with Windows is the one of this step. Install a new one for windows-trial. The review windows-review is running.",
+          "changes": {
+            "files": [
+              ".github/workflows/ci.yml",
+              ".github/workflows/publish.yml",
+              "CHANGELOG.md",
+              "README.md",
+              "docs/maintainers/how-to/releasing.md",
+              "docs/maintainers/how-to/run-atelier-while-working-on-it.md",
+              "docs/user/reference/built-in-agents.md",
+              "docs/user/reference/cli.md",
+              "docs/user/tutorials/getting-started.md",
+              "scripts/check-agents-binary.ts",
+              "scripts/signed-in-program.ts",
+              "src/bin.ts",
+              "src/infrastructure/adapters/handoff/cutover.ts",
+              "src/infrastructure/adapters/handoff/workspace-writers.ts",
+              "src/infrastructure/controller/bun-options.ts",
+              "test/agent-setup.test.ts",
+              "test/real/command-login.real.ts",
+              "test/real/disk.real.ts",
+              "test/real/secret-store.real.ts",
+              "test/recovery-cutover.test.ts",
+              "test/support/https-proxy.ts"
+            ],
+            "fileCount": 21,
+            "artifacts": [],
+            "size": 28369
+          },
+          "checks": [
+            {
+              "check": "On Windows, `bun add -g software-atelier` with the packed package installs Atelier, and `atelier --version`, `atelier serve`, and `atelier controller` start in a new terminal.",
+              "result": "passed",
+              "note": "Installed the packed package with bun add -g. atelier --version works in PowerShell, the Command Prompt, and Git Bash. atelier serve answered, and atelier controller printed its code. Both ran in the session of the desktop through scheduled tasks, which are deleted again."
+            },
+            {
+              "check": "On Windows, `recovery activate` lists a server that the command from npm started once, although Bun starts it through a program of its own named `atelier.exe`, and `--stop` ends both.",
+              "result": "passed",
+              "note": "It listed one process for the server, and --stop ended atelier.exe and bun.exe. The trial workspace had an empty versions.json, so that recovery was not active yet."
+            },
+            {
+              "check": "The command from npm ignores a `.env` file on Linux and Windows.",
+              "result": "passed",
+              "note": "On both systems, a script in bunfig.toml ran, and did not see the variable of the .env file."
+            },
+            {
+              "check": "A test shows that an instance still starts with both options, and that a controller without `--no-env-file` is refused.",
+              "result": "passed",
+              "note": "The unit test refuses a controller without --no-env-file. The real tests of the instances run in a project with a bunfig.toml, which they ignore."
+            },
+            {
+              "check": "The README, the reference of the commands, and the tutorial have the warning and name the standalone program.",
+              "result": "passed",
+              "note": "README.md, docs/user/reference/cli.md, and docs/user/tutorials/getting-started.md."
+            },
+            {
+              "check": "`bun run check` and `bun run test` pass on Linux.",
+              "result": "passed",
+              "note": "check passes, and 1315 tests pass. They also pass on Windows, with 108 real tests and no failure."
+            }
+          ],
+          "taskId": "sig-0cca881b.9"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-review",
+        "title": "Review the code for Windows",
+        "description": "Look above all at lost data (replacing files, CRLF), at handles that stay open, at processes that Atelier could end or suspend although they are not its own, at paths that get around the guard, at processes that start without both options of Bun, and at anything that changes on Linux or macOS.",
+        "status": "done",
+        "completedAt": "2027-01-02T04:53:10.100Z",
+        "note": "An agent that did not write the code reviewed it, and found two important defects and eight smaller ones. Nine are fixed. Important: (1) shared/windows-commands.ts could pause another instance after its own had ended, because Windows gives out closed handles again. (2) shared/dotenv.ts did not recognise other names that Windows accepts for a file such as prod.env. The review also found that the guard in secrets.ts missed spellings that Pi tries, on all systems.",
+        "role": "hyperagentic.reviewer",
+        "dependsOn": [
+          "windows-save",
+          "windows-commands",
+          "windows-recovery",
+          "windows-guard",
+          "windows-console",
+          "windows-agent-tools",
+          "windows-install"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "Every finding names a file and what goes wrong.",
+          "The code for Windows is not loaded on Linux and macOS."
+        ],
+        "result": {
+          "next": "New tests cover both important defects, the spellings, and the byte order mark. Two trials of the reviewer were blocked by a permission check and were not repeated another way. So one fix is not tested: results of grep for a path that starts with ~ are now checked at the right place.",
+          "changes": {
+            "files": [
+              "scripts/signed-in-program.ts",
+              "scripts/test-real.ts",
+              "src/infrastructure/adapters/build-client.ts",
+              "src/infrastructure/adapters/mcp/transport.ts",
+              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
+              "src/infrastructure/controller/controller.ts",
+              "src/infrastructure/controller/instance-process.ts",
+              "src/infrastructure/controller/instance/secrets.ts",
+              "src/infrastructure/shared/commands.ts",
+              "src/infrastructure/shared/dotenv.ts",
+              "test/dotenv.test.ts",
+              "test/line-ends.test.ts",
+              "test/real/commands.real.ts",
+              "test/real/drift-of-copy.real.ts",
+              "test/real/file-guard.real.ts",
+              "test/support/stop-program.ts"
+            ],
+            "fileCount": 16,
+            "artifacts": [],
+            "size": 18546
+          },
+          "checks": [
+            {
+              "check": "Every finding names a file and what goes wrong.",
+              "result": "passed",
+              "note": "Fixed as well: filesystem-repository.ts lost the header of a page with a byte order mark; instance-process.ts dropped answers after SIGTERM on Linux and macOS; build-client.ts and scripts/test-real.ts started Bun without both options; controller.ts waited 60 seconds after a failed search for tools, and could say that no program is missing; transport.ts kept a job open after an error. Left as it is: in open-files.ts, a file that you may not change fails only after 2 seconds on Windows."
+            },
+            {
+              "check": "The code for Windows is not loaded on Linux and macOS.",
+              "result": "passed",
+              "note": "The reviewer recorded each dlopen on Linux while the CLI, the controller, the search for tools, and the commands ran: no library was opened. For macOS, the reviewer only read the code."
+            }
+          ],
+          "taskId": "sig-0cca881b.10"
+        },
+        "rounds": {
+          "max": 3,
+          "sent": []
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-ci",
+        "title": "Test on Windows and macOS in CI",
+        "description": "Give `.github/workflows/ci.yml` jobs for Windows and macOS that run `typecheck`, `test`, `test:real`, and `check:binary`. Linux keeps everything that it has. Make `scripts/check-agents-binary.ts` work there. It signs in with `scripts/signed-in-program.ts`, which expects a space after the link, but a terminal of Windows sends a control code there, so it finds no link. At the end, the script stops the server with `SIGTERM` and expects that it cleans up. Windows ends it at once, so send Ctrl+C through the terminal there. The jobs need ripgrep and fd, as the one for Linux does, and Chrome for `check:binary` and the tests of the UI. `publish.yml` runs its own checks, only on Linux, so give it jobs for the other systems that `npm` waits for. Describe it in `docs/maintainers/how-to/releasing.md`. The machine with Windows has Edge, but not Chrome. Install it there first. Nothing is pushed without the user, so say in the result that they have to push to see it run.",
+        "status": "done",
+        "completedAt": "2027-01-02T04:53:10.662Z",
+        "note": "ci.yml has jobs for Linux, Windows, and macOS, and publish.yml runs all of them before it publishes. check:binary works on Windows: it finds the sign-in link, and stops the server with Ctrl+C in its terminal. releasing.md describes it. Chrome is installed on the machine with Windows. Nothing is pushed, so nobody has seen the jobs run on GitHub yet, and macOS is not tested at all.",
+        "role": "hyperagentic.implementer",
+        "dependsOn": [
+          "windows-review"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "On the machine with Windows, `bun run typecheck`, `bun run test`, `bun run test:real`, and `bun run check:binary` pass.",
+          "Every test that is skipped on Windows says why.",
+          "`ci.yml` has a job for Linux, Windows, and macOS, and `publish.yml` publishes only after all three passed."
+        ],
+        "result": {
+          "next": "You have to push to see the jobs run, also for macOS. On this Linux machine, check:binary and live-ui.real.ts stop where they need Chrome, which is not installed here. The job for Linux is still named verify, in case a rule of GitHub names it.",
+          "changes": {
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
+          },
+          "checks": [
+            {
+              "check": "On the machine with Windows, `bun run typecheck`, `bun run test`, `bun run test:real`, and `bun run check:binary` pass.",
+              "result": "passed",
+              "note": "typecheck, test (1317), test:real (110 passed, 9 skipped), and check:binary pass on the machine with Windows."
+            },
+            {
+              "check": "Every test that is skipped on Windows says why.",
+              "result": "passed",
+              "note": "The name of each skipped test or a comment above its condition says why. They need Linux, its password store, openssl, or the rights of files that Windows does not have."
+            },
+            {
+              "check": "`ci.yml` has a job for Linux, Windows, and macOS, and `publish.yml` publishes only after all three passed.",
+              "result": "passed",
+              "note": "The job npm needs the job checks, which calls ci.yml with its three jobs. Only the structure of the files was checked, not a run on GitHub."
+            }
+          ],
+          "taskId": "sig-0cca881b.11"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      },
+      {
+        "id": "windows-trial",
+        "title": "Use Atelier on Windows with a real agent",
+        "description": "On the machine with Windows, install the packed package with `bun add -g`, because npm still has an older version, and otherwise follow the documentation. Make a workspace in a folder with a space in its name, in a project that Git wrote with CRLF. Sign in with Edge in the desktop. Only the user can do that, and type the code for the controller, so prepare everything and then ask them. The same goes for closing the window and for signing in to Windows after the restart. Let the password store of Windows keep the keys, because no test does that: it fails over SSH. Let an agent with a real model finish a task that runs commands, changes files, and starts a server in the background. Stop one agent in the middle, pause one by stopping the server, close the terminal window of the controller, and restart Windows once. Correct what goes wrong, or say what is left. A short trial with a prototype worked already, as the solution page says, so look above all at what it left out: the desktop, a restart of Windows, and longer work. The key for the model is from the user, and only works with the address of OpenRouter for the EU: never print it, and ask for it if it is missing. Before the first agent starts, set the limit for each day under **Costs** to 2 dollars and the limit for each task of every role that you turn on to 0.50 dollars. Use a cheap model, such as DeepSeek V4.1 Flash, and leave all other roles off. Ask OpenRouter for the usage of the key (`/api/v1/key` at its EU address) before and after each run, and write both down. Stop the controller when a run is over, so that nothing goes on by itself. Bring the documentation up to date with what you saw.",
+        "status": "done",
+        "completedAt": "2027-01-02T06:50:38.107Z",
+        "note": "A real agent worked on Windows 11, on the desktop, in a folder with a space in its name. It fixed code, and built a command line tool with 58 passing tests and a page with a diagram in Atelier. Stopping a task, stopping the server, closing the window of the controller, and restarting Windows left no process of an agent behind. The trial found four bugs, which are fixed: shortcuts were shown and used only as on a Mac; a controller did not start after a crash, because its place was still taken; Esc did not close the search after a click on an empty spot; and text fields lost about one letter in 50 while somebody typed fast, on every system.",
+        "role": "hyperagentic.engineer",
+        "dependsOn": [
+          "windows-ci"
+        ],
+        "carriesOut": [
+          "problem-improving-windows-support"
+        ],
+        "acceptance": [
+          "A real agent finished a task on Windows.",
+          "After the restart of Windows, the server and the controller start without signing in again.",
+          "No process of an agent is left after each of these ends.",
+          "The workspace opens on Linux afterwards, and `validate` finds nothing new.",
+          "The pages in `docs/` no longer say that something does not work on Windows that works now.",
+          "The result says what the trial cost by the usage of the key at OpenRouter, and it is less than 5 dollars."
+        ],
+        "result": {
+          "next": "The controller on the machine with Windows is stopped. Its server still runs, and the trial files, the tools, and the key for OpenRouter are still there.",
+          "changes": {
+            "files": [
+              "docs/maintainers/how-to/releasing.md",
+              "scripts/check-agents-binary.ts",
+              "scripts/check-in-browser.ts",
+              "test/real/live-ui.real.ts",
+              "test/support/chrome.ts"
+            ],
+            "fileCount": 5,
+            "artifacts": [],
+            "size": 5798
+          },
+          "checks": [
+            {
+              "check": "A real agent finished a task on Windows.",
+              "result": "passed",
+              "note": "two tasks with DeepSeek V4.1 Flash, one with commands and a server in the background, and one longer one"
+            },
+            {
+              "check": "After the restart of Windows, the server and the controller start without signing in again.",
+              "result": "passed",
+              "note": "Windows restarted with an agent at work. Nobody had to sign in to Atelier again, and the agent finished its task"
+            },
+            {
+              "check": "No process of an agent is left after each of these ends.",
+              "result": "passed",
+              "note": "seen in the list of processes after each of them"
+            },
+            {
+              "check": "The workspace opens on Linux afterwards, and `validate` finds nothing new.",
+              "result": "passed",
+              "note": "a copy was validated on Linux with the code of the command, without a server: 0 errors, 0 warnings. It also exports there"
+            },
+            {
+              "check": "The pages in `docs/` no longer say that something does not work on Windows that works now.",
+              "result": "passed",
+              "note": "read all places about Windows in docs/ and README.md"
+            },
+            {
+              "check": "The result says what the trial cost by the usage of the key at OpenRouter, and it is less than 5 dollars.",
+              "result": "passed",
+              "note": "usage at OpenRouter 431.4079 before and 431.4376 after, so 0.03 dollars"
+            }
+          ],
+          "taskId": "sig-0cca881b.12"
+        },
+        "changedBy": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      }
+    ],
     "archivedSteps": [
       {
         "id": "align-glossary",
@@ -3420,50 +4382,62 @@
     ],
     "checks": [
       {
-        "id": "chk-impact-lint",
+        "id": "chk-win-lint",
         "label": "Lint and format",
         "command": "bun run check",
         "kind": "invariant"
       },
       {
-        "id": "chk-impact-types",
+        "id": "chk-win-types",
         "label": "Typecheck",
         "command": "bun run typecheck",
         "kind": "invariant"
       },
       {
-        "id": "chk-impact-tests",
-        "label": "Tests",
+        "id": "chk-win-tests",
+        "label": "Tests on Linux",
         "command": "bun run test",
         "kind": "acceptance"
       },
       {
-        "id": "chk-impact-real",
-        "label": "Tests with the real outside, also in Chrome",
+        "id": "chk-win-real",
+        "label": "Tests with real programs on Linux, also in Chrome",
         "command": "bun run test:real",
         "kind": "acceptance"
       },
       {
-        "id": "chk-impact-binary",
-        "label": "The standalone program works",
+        "id": "chk-win-binary",
+        "label": "The standalone program works on Linux",
         "command": "bun run check:binary",
         "kind": "acceptance"
       },
       {
-        "id": "chk-impact-workspace",
+        "id": "chk-win-workspace",
         "label": "The workspace is valid",
         "command": "bun run src/bin.ts validate --workspace .atelier",
         "kind": "acceptance"
+      },
+      {
+        "id": "chk-win-windows",
+        "label": "All of it on Windows",
+        "description": "On the machine with Windows, in a fresh clone with the default settings of Git: `bun run typecheck`, `bun run test`, `bun run test:real`, and `bun run check:binary`. With Git Bash, ripgrep, fd, and Chrome installed.",
+        "kind": "acceptance"
+      },
+      {
+        "id": "chk-win-macos",
+        "label": "Tests on macOS",
+        "description": "The job for macOS in CI, after the user pushed. Without it, the check did not run.",
+        "kind": "acceptance"
       }
     ],
-    "reportInstruction": "Run each check of the plan once, with a command timeout of at least 600 seconds. Say what was built, what the three reviews found, which iterations got an impact page, and what is still open.",
-    "updatedAt": "2027-01-01T18:10:11.784Z"
+    "reportInstruction": "Update the documentation, and run each check of the plan once, with a command timeout of at least 600 seconds. Say for Linux, Windows, and macOS which tests ran, which were skipped, and why. Say what the review found, what the trial with a real agent showed, and what is still open.",
+    "updatedAt": "2027-01-02T06:50:38.107Z"
   },
-  "updatedAt": "2027-01-01T18:10:11.893Z",
+  "updatedAt": "2027-01-02T06:50:38.177Z",
   "updatedBy": {
-    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
     "name": "Fardjad Davari",
-    "kind": "user",
-    "keyId": "732d43ce-252d-47a2-ab26-be1a00c6bb2e"
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
   }
 }

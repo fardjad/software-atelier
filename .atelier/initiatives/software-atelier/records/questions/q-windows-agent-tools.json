@@ -1,0 +1,66 @@
+{
+  "id": "q-windows-agent-tools",
+  "collection": "questions",
+  "data": {
+    "id": "q-windows-agent-tools",
+    "phase": "discuss",
+    "title": "Where agents on Windows get their tools",
+    "prompt": "The shell of an agent needs Git Bash, and a role without a shell needs ripgrep and fd to search. Most computers with Windows have none of them.\n\n**Example:** on a new computer, an agent gets a task and cannot run a single command.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "download",
+        "label": "Atelier downloads what is missing",
+        "description": "The first time that an agent needs them, Atelier gets fixed versions, compares their checksums, and keeps them in its own folder. Git is about 70 MB. What you have installed comes first. Each release has to keep the versions current.",
+        "recommended": true
+      },
+      {
+        "id": "say",
+        "label": "Atelier says what to install",
+        "description": "Under Agents, you see what is missing and the `winget` command for it. Less to maintain, but nothing works before you did it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "say"
+      ],
+      "freeText": "I think telling the user what to install makes things simpler for us to maintain. This should be the case for all operating systems and it's best not to give specific instructions (e.g., don't give a winget command, because winget is not the only way to install things). Just what the problem is (what's missing) and give a hint that they can ask AI to help and to really help the user we can detect the OS deterministically and include OS information in the error/text",
+      "answeredAt": "2027-01-01T20:09:00.138Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+      },
+      "prompt": "The shell of an agent needs Git Bash, and a role without a shell needs ripgrep and fd to search. Most computers with Windows have none of them.\n\n**Example:** on a new computer, an agent gets a task and cannot run a single command.",
+      "selectedLabels": [
+        "Atelier says what to install"
+      ]
+    },
+    "createdAt": "2027-01-01T19:51:01.680Z",
+    "updatedAt": "2027-01-01T20:09:00.138Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+    }
+  },
+  "updatedAt": "2027-01-01T20:09:00.197Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+  }
+}

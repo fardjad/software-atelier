@@ -1,0 +1,42 @@
+{
+  "id": "windows-failed-tests",
+  "collection": "measures",
+  "data": {
+    "id": "windows-failed-tests",
+    "page": "impact-windows-support",
+    "name": "Failed tests on Windows",
+    "goal": {
+      "kind": "number",
+      "compare": "at-most",
+      "value": 0,
+      "unit": "tests"
+    },
+    "prompt": "Find the newest finished run of the workflow CI on `main` with `gh run list --workflow ci.yml --branch main --limit 5`. Open the log of its job for Windows with `gh run view <id> --log`, and add up the failed tests of `bun run test` and `bun run test:real`. Report that number. In the evidence, name the commit and link to the run, and say how many tests were skipped. If there is no job for Windows, report no result.",
+    "results": [],
+    "askedBy": [
+      {
+        "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+      }
+    ],
+    "lastTry": {
+      "at": "2027-01-02T06:51:10.480Z",
+      "reason": "There is no job for Windows yet. The workflow CI on main only runs on Linux, and the change that adds the job is not pushed. Press Update after a push."
+    }
+  },
+  "updatedAt": "2027-01-02T06:51:10.603Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  }
+}

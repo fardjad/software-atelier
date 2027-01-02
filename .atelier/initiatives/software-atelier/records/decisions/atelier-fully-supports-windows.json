@@ -1,0 +1,53 @@
+{
+  "id": "atelier-fully-supports-windows",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-fully-supports-windows",
+    "title": "Atelier fully supports Windows",
+    "verdict": "Everything that Atelier does on Linux and macOS also works on Windows 11, also built-in agents, and CI tests it on Windows. Windows 10 needs no support. Linux and macOS keep working as they do.",
+    "rationale": "Tests on a real Windows showed that pages can lose their header and that saves can fail, so a note in the documentation is not enough. A machine with Windows for the tests is there now.\n\n**Example:** somebody corrects a word in a page that Git wrote with CRLF, and the page keeps its title and its links.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-improving-windows-support"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "built-in-agents-embed-the-pi-sdk"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-02T07:02:30.743Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "I don't need to support windows 10",
+      "at": "2027-01-02T07:02:30.745Z",
+      "by": {
+        "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+        "name": "Fardjad Davari",
+        "kind": "cli",
+        "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+      }
+    },
+    "proposedBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+    }
+  },
+  "updatedAt": "2027-01-02T07:02:30.743Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  }
+}

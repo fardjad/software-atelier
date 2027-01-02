@@ -1,0 +1,71 @@
+{
+  "id": "q-windows-install",
+  "collection": "questions",
+  "data": {
+    "id": "q-windows-install",
+    "phase": "discuss",
+    "title": "How people install Atelier on Windows",
+    "prompt": "The command from npm does not start on Windows. Its first line tells Bun to ignore the settings of the project (`--config=/dev/null`), because a `bunfig.toml` can run code. Windows needs `NUL` there, Linux needs `/dev/null`, and a package has only one first line for all systems.\n\nThe standalone program does not have this problem. It is built with the settings turned off (`--no-compile-autoload-bunfig` and `--no-compile-autoload-dotenv`). In a test on Windows, a program built like that ignored a `bunfig.toml` and a `.env`, and one built without these options loaded both.\n\n**Example:** today, `bun install -g software-atelier` works, and then `atelier serve` ends with `EINVAL`.\n\nA wrapper script in the npm package would be the best way, but none works on all systems with Bun 1.5.0:\n\n| Wrapper | Linux | Windows |\n| --- | --- | --- |\n| `sh` | Works | Bun does not find `/bin/sh`, also with Git Bash |\n| PowerShell | Needs a first line, and with one, Bun does not use PowerShell on Windows | Takes 1.3 seconds for each command, and broke JSON in an argument |\n| The shell of Bun | Starts, and ignores `bunfig.toml` | The same. But it only passes on nine arguments and drops empty ones, and `atelier finish` can have more |\n\nIf Bun learns to pass on all arguments (`\"$@\"`), or to read `/dev/null` on Windows, the command from npm can work there as well.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "standalone",
+        "label": "The standalone program, with an install script",
+        "description": "It ignores the settings of a project already. One line in PowerShell downloads it, checks it, and adds it to the PATH. The documentation says that the command from npm is for Linux and macOS.",
+        "recommended": true
+      },
+      {
+        "id": "npm",
+        "label": "npm on all systems, without that protection, and with a warning",
+        "description": "The first line leaves the option out. Then the `bunfig.toml` of a project that you open can run code as soon as you type `atelier`, on Linux and macOS as well. The README and the reference of the commands warn about it, and name the standalone program as the safe way for projects that you do not trust. The controller refuses to start without the option today, so that check has to change too. `.env` files stay ignored."
+      },
+      {
+        "id": "both",
+        "label": "A second npm package for Windows",
+        "description": "It contains the standalone program, so it is protected as well. People install it with `bun install -g` under another name, and each release has two packages."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "npm"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-01T20:19:33.214Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+      },
+      "prompt": "The command from npm does not start on Windows. Its first line tells Bun to ignore the settings of the project (`--config=/dev/null`), because a `bunfig.toml` can run code. Windows needs `NUL` there, Linux needs `/dev/null`, and a package has only one first line for all systems.\n\nThe standalone program does not have this problem. It is built with the settings turned off (`--no-compile-autoload-bunfig` and `--no-compile-autoload-dotenv`). In a test on Windows, a program built like that ignored a `bunfig.toml` and a `.env`, and one built without these options loaded both.\n\n**Example:** today, `bun install -g software-atelier` works, and then `atelier serve` ends with `EINVAL`.\n\nA wrapper script in the npm package would be the best way, but none works on all systems with Bun 1.5.0:\n\n| Wrapper | Linux | Windows |\n| --- | --- | --- |\n| `sh` | Works | Bun does not find `/bin/sh`, also with Git Bash |\n| PowerShell | Needs a first line, and with one, Bun does not use PowerShell on Windows | Takes 1.3 seconds for each command, and broke JSON in an argument |\n| The shell of Bun | Starts, and ignores `bunfig.toml` | The same. But it only passes on nine arguments and drops empty ones, and `atelier finish` can have more |\n\nIf Bun learns to pass on all arguments (`\"$@\"`), or to read `/dev/null` on Windows, the command from npm can work there as well.",
+      "selectedLabels": [
+        "npm on all systems, without that protection, and with a warning"
+      ]
+    },
+    "createdAt": "2027-01-01T19:51:01.679Z",
+    "updatedAt": "2027-01-01T20:19:33.214Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+    }
+  },
+  "updatedAt": "2027-01-01T20:19:33.267Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+  }
+}
