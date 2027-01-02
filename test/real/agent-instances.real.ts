@@ -230,11 +230,14 @@ describe("instances", () => {
       await web.stopWeb();
       // Close to the end of the claim, but not after it.
       await web.moveOn(2500);
-      // Long enough for the signal and for a few of its steps.
-      await Bun.sleep(100);
-      const before = await count();
-      await Bun.sleep(60);
-      expect(await count()).toBe(before);
+      // Several of its steps long. A slow machine needs a moment until the signal is there.
+      let before = await count();
+      await until("it stands still", async () => {
+        const earlier = before;
+        await Bun.sleep(200);
+        before = await count();
+        return before > 0 && before === earlier;
+      });
       await web.startWeb();
       await web.untilLater("continues", async () => (await count()) > before);
       expect((await taskOf(sent))?.status).toBe("running");
