@@ -6,7 +6,7 @@ Atelier has agents of its own. Core runs them, and the Playbook of the initiativ
 
 The controller runs the agents of one initiative. It connects to the Atelier server, which has to run on the same machine. Each initiative can have one controller. If the server restarts, the controller connects again. If the server stays away, the agents pause before somebody else could get their tasks. When the controller stops, its unfinished tasks are available again.
 
-Each instance of a role is a process of its own, which runs [Pi](https://github.com/earendil-works/pi). It works in the folder of your project, and its commands run with your rights. Everything that it starts ends with its task, also servers in the background. On Windows, a command that the agent left running in the background is not found and keeps running.
+Each instance of a role is a process of its own, which runs [Pi](https://github.com/earendil-works/pi). It works in the folder of your project, and its commands run with your rights. Everything that it starts ends with its task, also servers in the background. MCP servers stay until the instance ends. On Windows, a program that an agent starts through WMI, such as with `Invoke-CimMethod`, does not belong to the instance and keeps running.
 
 Each role has a minimum and a maximum number of instances in its settings. When a task arrives and all instances are in use, another one starts, up to the maximum. Further tasks wait in line, and the Agents screen says why. An instance above the minimum stops when it was idle for the time in the settings. You can also start one or shut one down. An instance that waits for your answer counts toward the maximum.
 
@@ -73,7 +73,7 @@ What you turn on applies to one role, only for you and on this machine. It is no
 
 The rules of Atelier still apply to the tools and commands of Pi:
 
-- The file tools do not open `.env` files or the logins of Atelier, and change nothing in the workspace folder, also if an extension changes a path.
+- The file tools do not open `.env` files or the logins of Atelier, and change nothing in the workspace folder, also if an extension changes a path. On Windows, they also open no network paths outside of the project.
 - Commands and keys that are off in a console stay off.
 - [Large outputs](#large-outputs) are shortened after the extensions are done with them.
 
@@ -221,7 +221,9 @@ What the agents did is saved in `.local/agents/runs/`, and Git ignores it. The U
 
 ## If you start Atelier from its source
 
-Bun loads the `.env` files and the `bunfig.toml` of the folder where it starts, and a `bunfig.toml` can run code. The installed `atelier` program turns that off. If you start `src/bin.ts` with `bun` yourself, add the options, because the controller refuses to start without them:
+Bun loads the `.env` files and the `bunfig.toml` of the folder where it starts, and a `bunfig.toml` can run code. The standalone program loads neither. The command from npm ignores the `.env` files, but [loads the `bunfig.toml`](cli.md#projects-that-you-do-not-trust). The instances that a controller starts load neither.
+
+If you start `src/bin.ts` with `bun` yourself, add both options. The controller refuses to start without the first one. On Windows, write `--config=NUL` in PowerShell and in the Command Prompt:
 
 ```sh
 bun --no-env-file --config=/dev/null src/bin.ts controller --initiative <id>

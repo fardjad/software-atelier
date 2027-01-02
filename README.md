@@ -14,7 +14,10 @@ mise use -g github:fardjad/software-atelier
 bun add -g software-atelier
 ```
 
-[GitHub Releases](https://github.com/fardjad/software-atelier/releases) also has the programs for macOS, Linux, and Windows (`arm64` and `x64`).
+[GitHub Releases](https://github.com/fardjad/software-atelier/releases) also has the programs for macOS, Linux, and Windows 11 (`arm64` and `x64`). Atelier works the same on all three. [Install what agents need](docs/user/how-to/run-agents.md#install-what-agents-need) says what built-in agents need on your computer.
+
+> [!WARNING]
+> The command from npm loads the `bunfig.toml` of the folder where you start it, and this file can run code with your rights. Use the standalone program for projects that you do not trust. [More about this](docs/user/reference/cli.md#projects-that-you-do-not-trust)
 
 ## Quick start
 

@@ -36,4 +36,5 @@ The pages follow [Diátaxis](https://diataxis.fr/): a tutorial to learn, guides 
 | --------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | How-to    | [Releasing Atelier](maintainers/how-to/releasing.md)                                      | Publish to npm, GitHub Releases, and Pages                                      |
 | How-to    | [Run Atelier while you work on it](maintainers/how-to/run-atelier-while-working-on-it.md) | Run it on its own workspace, also while its data format changes                 |
+| How-to    | [Test on Windows](maintainers/how-to/test-on-windows.md)                                  | Run all tests there, and check by hand what they cannot see                     |
 | Reference | [Code organization](maintainers/reference/code-organization.md)                           | Know where code belongs, who owns a term, and which checks guard the boundaries |

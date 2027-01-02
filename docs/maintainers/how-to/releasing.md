@@ -26,13 +26,13 @@ A new `"version"` in `package.json` on `main` starts a release. A workflow then 
 
    If something about the archive changed, also run `bun scripts/try-archive.ts`. It archives and unarchives a chain in a copy of Atelier's own workspace, and has to print 0 differences.
 
-   `check:binary` needs Chrome or Chromium, because it opens the UI in a real browser without a window. It starts one of its own, and never uses one that is open.
+   `check:binary` needs Chrome or Chromium, because it opens the UI in a real browser without a window. It starts one of its own, and never uses one that is open. It builds the program for the system that it runs on. The commands above work the same on Windows. [Test on Windows](test-on-windows.md) says what to install for them, and what to try on its desktop.
 
    If Pi or what Atelier asks a model service changed, run `bun run check:models` as well. It asks for a key of OpenRouter, does not save it, and costs less than a cent. It saves what the real service answers in `test/real-model-service.json`. Commit that file. If `bun run test` fails afterwards, the real service changed, so change the played one in `test/support/model-service.ts`.
 3. Commit and push to `main`.
 4. `.github/workflows/publish.yml` runs automatically on pushes touching `package.json`:
    - Checks whether tag `v<package.json version>` already exists. If it does (for example, a dependency or script edit), the workflow skips cleanly.
-   - Runs `bun run check`, `bun run typecheck`, `bun run test`, and `bun run test:real`.
+   - Runs the jobs of `.github/workflows/ci.yml` on Linux, macOS, and Windows, there on x64 and on ARM64: `bun run typecheck`, `bun run test`, `bun run test:real`, and `bun run check:binary`. Linux also runs `bun run check` and `bun run export:pages`. Nothing is published before all four passed.
    - Publishes `software-atelier` to npm with `--provenance --access public` (running `prepack` to bundle `dist/client/`).
    - Compiles standalone binaries for `darwin`, `linux`, and `windows` (`arm64` and `x64`), writes `checksums.txt`, and creates the GitHub Release tagged `v<version>` with auto-generated release notes.
 
