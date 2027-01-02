@@ -12,7 +12,25 @@
       "unit": "saves"
     },
     "prompt": "In the log of the newest finished job for Windows of the workflow CI on `main` (`gh run view <id> --log`), find the test that replaces a file while other programs read it. Report how many saves failed. In the evidence, name the commit, how many saves there were, and link to the run.",
-    "results": [],
+    "results": [
+      {
+        "goal": {
+          "kind": "number",
+          "compare": "at-most",
+          "value": 0,
+          "unit": "saves"
+        },
+        "value": 0,
+        "at": "2027-01-02T07:40:42.890Z",
+        "evidence": "Commit 501f880 on `main`. 0 of 500 saves failed while other programs read the file, in both jobs for Windows, on x64 and on ARM64: [the run](https://github.com/fardjad/software-atelier/actions/runs/53267026088).",
+        "by": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      }
+    ],
     "askedBy": [
       {
         "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
@@ -20,13 +38,9 @@
         "kind": "cli",
         "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
       }
-    ],
-    "lastTry": {
-      "at": "2027-01-02T06:51:10.095Z",
-      "reason": "There is no job for Windows yet. The workflow CI on main only runs on Linux, and the change that adds the job is not pushed. Press Update after a push."
-    }
+    ]
   },
-  "updatedAt": "2027-01-02T06:51:10.152Z",
+  "updatedAt": "2027-01-02T07:40:42.890Z",
   "createdBy": {
     "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
     "name": "Fardjad Davari",

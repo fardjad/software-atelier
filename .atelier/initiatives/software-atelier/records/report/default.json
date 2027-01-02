@@ -2,8 +2,8 @@
   "id": "default",
   "collection": "report",
   "data": {
-    "status": "partial",
-    "summary": "Atelier works on Windows 11 as it does on Linux, from the installation to real agents. All checks pass on both. It is partial only because the tests have not run on macOS: this needs a push, and nothing is pushed or released.",
+    "status": "passed",
+    "summary": "Atelier works on Windows 11 as it does on Linux, from the installation to real agents. All checks pass on Linux, macOS, and Windows, on x64 and ARM64. The work is merged into main.",
     "builtItems": [
       "Files: pages with CRLF keep their header, and saving works while another program has the file open. A new workspace gets a `.gitattributes`, so Git leaves its line ends alone.",
       "Agents: all commands of an agent end or pause with it. The guards for `.env` files, logins, and network paths know the spellings of Windows and Git Bash.",
@@ -11,7 +11,8 @@
       "Start and recovery: the command from npm starts on Windows, and `recovery activate` finds the programs that use a workspace.",
       "Keys: shortcuts are shown and work as usual on each system. Ctrl+C stops the server and the controller properly.",
       "Found in the trial and fixed: text fields lost about one letter in 50 while somebody typed fast, on every system. A controller did not start after a crash. Esc did not close the search after a click on an empty spot.",
-      "CI has jobs for Linux, Windows, and macOS, and a release waits for all of them. The documentation is up to date: the reference lists what users need on Windows, and a new page for maintainers, `docs/maintainers/how-to/test-on-windows.md`, says how to test there, also over SSH."
+      "CI has jobs for Linux, Windows, and macOS, and a release waits for all of them. The documentation is up to date: the reference lists what users need on Windows, and a new page for maintainers, `docs/maintainers/how-to/test-on-windows.md`, says how to test there, also over SSH.",
+      "Found by the first runs on GitHub and fixed: behind a link or a short name of a folder, Atelier could not say what an agent changed, and each command said that the server runs older code. On macOS, `recovery activate` missed programs with a space in their path, and a controller ended instead of waiting for the server. On Windows, the UI could not be built for a temporary folder on another drive."
     ],
     "checkResults": [
       {
@@ -27,12 +28,12 @@
       {
         "checkId": "chk-win-tests",
         "passed": true,
-        "details": "1319 pass, 0 fail."
+        "details": "1326 pass, 0 fail."
       },
       {
         "checkId": "chk-win-real",
         "passed": true,
-        "details": "115 pass, 6 skipped, 0 fail. The browser was Microsoft Edge, named with BUN_CHROME_PATH, because Chrome is not installed here."
+        "details": "116 pass, 6 skipped, 0 fail. The browser was Microsoft Edge, named with BUN_CHROME_PATH, because Chrome is not installed here."
       },
       {
         "checkId": "chk-win-binary",
@@ -47,20 +48,18 @@
       {
         "checkId": "chk-win-windows",
         "passed": true,
-        "details": "In a clone with the default settings of Git: typecheck without errors, test 1319 pass, test:real 112 pass and 9 skipped, check:binary passes. The skipped tests need Linux, its password store, openssl, or the rights of files that Windows does not have. Each says why."
+        "details": "In a clone with the default settings of Git: typecheck without errors, test 1319 pass, test:real 112 pass and 9 skipped, check:binary passes. The skipped tests need Linux, its password store, openssl, or the rights of files that Windows does not have. Each says why. On GitHub, both jobs for Windows pass as well, on x64 and on ARM64: test 1326 pass, test:real 114 pass and 8 skipped (https://github.com/fardjad/software-atelier/actions/runs/53267026088)."
       },
       {
         "checkId": "chk-win-macos",
-        "passed": false,
-        "notRun": true,
-        "details": "Needs a push, which only you decide."
+        "passed": true,
+        "details": "test 1326 pass, test:real 110 pass and 12 skipped, check:binary passes (https://github.com/fardjad/software-atelier/actions/runs/53267026088)."
       }
     ],
     "blockers": [],
     "deviations": [
       "Review: an agent that did not write the code found two important defects and eight smaller ones. Nine are fixed. One is left: on Windows, a change to a file that you may not change fails only after 2 seconds.",
       "The fixes from the trial came after the review, so nobody else reviewed them. They have tests, except that the right shortcuts on a real Mac were not seen.",
-      "The clone on Windows was made from a copy of the files, because nothing is committed yet.",
       "The trial ran with the packed package. npm still has the older version.",
       "The trial cost 0.03 dollars at OpenRouter, of at most 5.",
       "After the trial, the key for OpenRouter, the trial server, and all test files were deleted from the machine with Windows. The installed tools stay there.",
@@ -68,16 +67,15 @@
       "After the plan, CI also got a job for Windows 11 on ARM64."
     ],
     "remainingWork": [
-      "Commit and push, and look at the jobs for macOS, Windows on x64, and Windows on ARM64 on GitHub. Nobody has seen them run yet, and a release waits for all of them.",
-      "Not tested until then: macOS, and Windows on ARM64."
+      "Nobody has installed Atelier yet on a Windows without Bun and Git, only with the documentation. The impact page has a goal for this."
     ],
     "machineryImprovements": [
       "Each test run with Chrome tried to sign in to Windows with an empty password, and ten of them locked the account for ten minutes. The tests start Chrome with a prepared profile now, and no failed sign-in was recorded since.",
       "A new test types 150 letters fast into a real browser. Without the fix, it fails."
     ],
-    "updatedAt": "2027-01-02T07:04:38.348Z"
+    "updatedAt": "2027-01-02T07:40:33.725Z"
   },
-  "updatedAt": "2027-01-02T07:04:38.348Z",
+  "updatedAt": "2027-01-02T07:40:33.725Z",
   "updatedBy": {
     "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
     "name": "Fardjad Davari",

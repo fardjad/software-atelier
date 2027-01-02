@@ -12,7 +12,7 @@ dependsOn:
   - built-in-agents-embed-the-pi-sdk
 title: How to improve Windows support
 summary: What has to change for full support of Windows, and what a prototype showed.
-updatedAt: 2027-01-02T07:08:31.670Z
+updatedAt: 2027-01-02T07:40:41.979Z
 updatedBy:
   actorId: fdca9037-b1b6-46aa-93be-09e95d8d143d
   name: Fardjad Davari
@@ -125,8 +125,8 @@ So agents already do their work on Windows. What is missing is that Atelier ends
 
 ## What nobody has tried yet
 
-- Windows on ARM64.
-- macOS with any of these changes. The plan adds it to CI.
+- Installing Atelier only with the documentation, on a Windows without Bun and Git.
+- A real agent on macOS or on ARM64 since these changes. The tests pass on both in CI.
 
 Windows 10 needs no support. Longer work of an agent and a restart of Windows were tried in the last step of the plan.
 
