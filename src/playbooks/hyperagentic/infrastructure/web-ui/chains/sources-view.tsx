@@ -18,6 +18,7 @@ import {
   mayDo,
   type SidebarViewRenderProps,
   type SidebarViewSpec,
+  shortcut,
   upsertRecord,
   useDraft,
   useWarnBeforeLeaving,
@@ -318,7 +319,7 @@ function SourcesView({
                 Attach files or images
               </button>
               <span className="at-text-muted hidden text-[11px] sm:inline">
-                or drop or paste them here. ⌘↵ sends.
+                or drop or paste them here. {shortcut("Enter")} sends.
               </span>
             </div>
 

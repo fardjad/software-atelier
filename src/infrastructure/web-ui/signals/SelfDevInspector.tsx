@@ -16,6 +16,7 @@ import {
 } from "../api.ts";
 import { currentPath } from "../browser-address.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
+import { shortcut } from "../shortcut.ts";
 import { CommentItem } from "./CommentItem.tsx";
 import { CommentThread, threadsOf } from "./CommentThread.tsx";
 import { isFromOthers, OtherComments } from "./OtherComments.tsx";
@@ -501,7 +502,7 @@ export function SelfDevInspector({
             <button
               type="button"
               onClick={onToggleFreeze}
-              title="Keep open menus open while you select something (⌘⇧F)"
+              title={`Keep open menus open while you select something (${shortcut("Shift", "F")})`}
               className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold ${
                 frozen ? "at-btn-primary" : "at-btn-secondary"
               }`}
@@ -512,7 +513,7 @@ export function SelfDevInspector({
             <button
               type="button"
               onClick={() => setPicking((p) => !p)}
-              title="Choose an element on the screen (⌘⇧E, or Esc to stop)"
+              title={`Choose an element on the screen (${shortcut("Shift", "E")}, or Esc to stop)`}
               className={`px-2 py-1 text-[11px] font-semibold ${
                 picking ? "at-btn-primary" : "at-btn-secondary"
               }`}
@@ -525,19 +526,19 @@ export function SelfDevInspector({
         <div className="at-border-subtle at-text-muted flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-[10px]">
           <span className="inline-flex items-center gap-1">
             <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">
-              ⌘⇧E
+              {shortcut("Shift", "E")}
             </kbd>
             <span>Pick element</span>
           </span>
           <span className="inline-flex items-center gap-1">
             <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">
-              ⌘⇧A
+              {shortcut("Shift", "A")}
             </kbd>
             <span>Select area</span>
           </span>
           <span className="inline-flex items-center gap-1">
             <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">
-              ⌘⇧F
+              {shortcut("Shift", "F")}
             </kbd>
             <span>Freeze the screen</span>
           </span>
