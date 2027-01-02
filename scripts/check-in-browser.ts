@@ -3,6 +3,8 @@
  * Only a real browser shows that the built app starts there, and that its styles arrive.
  */
 
+import { openChrome } from "../test/support/chrome.ts";
+
 interface Thrown {
   readonly exceptionDetails: {
     readonly text: string;
@@ -13,11 +15,14 @@ interface Thrown {
 const LIMIT_MS = 30_000;
 
 export async function checkInBrowser({
+  folder,
   link,
   person,
   start,
   screens,
 }: {
+  /** Where the browser keeps its profile. */
+  readonly folder: string;
   /** It works once. */
   readonly link: string;
   /** Whom the link signs in. */
@@ -28,11 +33,7 @@ export async function checkInBrowser({
   readonly screens: Readonly<Record<string, string>>;
 }): Promise<void> {
   const errors: string[] = [];
-  const view = new Bun.WebView({
-    width: 1400,
-    height: 900,
-    // Without `url`, Bun connects to a browser that somebody uses, if it finds one.
-    backend: { type: "chrome", url: false },
+  const view = await openChrome(folder, {
     console: (type, ...args) => {
       if (type === "error") errors.push(args.map(String).join(" "));
     },

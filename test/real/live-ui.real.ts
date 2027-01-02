@@ -7,6 +7,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildClient } from "../../src/infrastructure/adapters/build-client.ts";
+import { openChrome } from "../support/chrome.ts";
 import { serverWithLogin } from "../support/server.ts";
 
 const LIMIT_MS = 10_000;
@@ -57,12 +58,7 @@ beforeAll(async () => {
   web = await serverWithLogin({ clientDir });
   await save("report", report());
   await save("other", text("other", 20));
-  view = new Bun.WebView({
-    width: 1400,
-    height: 900,
-    // Without `url`, Bun connects to a browser that somebody uses, if it finds one.
-    backend: { type: "chrome", url: false },
-  });
+  view = await openChrome();
   await view.navigate(new URL("/robots.txt", web.url).href);
   const html = await (await fetch(web.url)).text();
   const name = `atelier-key:${/data-sign-in="([^"]+)"/.exec(html)?.[1]}`;

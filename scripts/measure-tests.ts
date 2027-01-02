@@ -4,7 +4,7 @@
  * with `describe-tests`. Use: bun scripts/measure-tests.ts <initiative> > tests.json
  */
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import {
   heightOf,
@@ -21,7 +21,7 @@ const RUNS = [
   {
     name: "Those with the real outside",
     command: "bun run test:real",
-    args: ["--config=/dev/null"],
+    args: [`--config=${devNull}`],
   },
 ] as const;
 
@@ -224,7 +224,7 @@ try {
       console.error(`coverage of ${layer}`);
       const dir = join(folder, `${layer}-${isReal}`);
       await bun([
-        ...(isReal ? ["--config=/dev/null"] : []),
+        ...(isReal ? [`--config=${devNull}`] : []),
         "test",
         "--no-isolate",
         "--timeout",

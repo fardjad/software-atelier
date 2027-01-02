@@ -14,6 +14,7 @@ import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { machineFolder } from "./allowed-extensions.ts";
 import { testDisk } from "./memory-disk.ts";
 import { canStartPrograms } from "./no-programs.ts";
+import { withSlashes } from "./paths.ts";
 
 const inMemory = new Set<string>();
 
@@ -60,7 +61,7 @@ export function savedFile(dir: string, ...path: readonly string[]) {
   };
 }
 
-/** The paths of all files of a workspace. */
+/** The paths of all files of a workspace, with `/` on every system. */
 export async function savedFiles(
   dir: string,
   folder = "",
@@ -70,7 +71,7 @@ export async function savedFiles(
     const path = join(folder, name);
     return diskOf(dir).isFolder(join(dir, path))
       ? savedFiles(dir, path)
-      : [path];
+      : [withSlashes(path)];
   });
   return (await Promise.all(found)).flat();
 }

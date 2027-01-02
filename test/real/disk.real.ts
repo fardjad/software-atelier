@@ -256,6 +256,7 @@ test("a link leads to its folder, and is known as a link", async () => {
   );
 });
 
+// Windows has no such rights for a file. There, the folder of the user keeps others out.
 test.skipIf(process.platform === "win32")(
   "a file with secrets is only for its user, also if it replaces another one",
   async () => {

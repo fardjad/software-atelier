@@ -78,7 +78,11 @@ export async function runCalls(
     results.splice(0, results.length, ...done.map((m) => m.text));
     const call = calls[done.length];
     if (call) {
-      const input = JSON.stringify(call.input).replaceAll("$PI_DIR", piDir);
+      const input = JSON.stringify(call.input).replaceAll(
+        "$PI_DIR",
+        // As inside of a text of JSON, because a path of Windows has `\`.
+        () => JSON.stringify(piDir).slice(1, -1),
+      );
       return { tool: call.tool, input: JSON.parse(input) };
     }
     await release.promise;

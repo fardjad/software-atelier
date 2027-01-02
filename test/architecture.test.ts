@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { isBuiltin } from "node:module";
-import { dirname, join, relative, resolve } from "node:path";
+import { posix } from "node:path";
 import { z } from "zod";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { PlaybookServerContext } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
@@ -15,8 +15,12 @@ import {
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "../src/playbooks/index.ts";
 import { createTestUseCases } from "./support/atelier.ts";
+import { withSlashes } from "./support/paths.ts";
 import { appOfSam } from "./support/server.ts";
 import { newWorkspace, repositoryOf } from "./support/workspace.ts";
+
+// All paths here are from the folder of the repository, and with `/` on every system.
+const { dirname, join, relative } = posix;
 
 async function makeTempWorkspace(
   bundles: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
@@ -166,7 +170,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const historicalInstructions =
       "src/application/workspace/check-versions/core-upgrades.ts";
     const violations: string[] = [];
-    for await (const source of new Bun.Glob("**/*.{ts,tsx,css}").scan("src")) {
+    for await (const found of new Bun.Glob("**/*.{ts,tsx,css}").scan("src")) {
+      const source = withSlashes(found);
       if (source.startsWith("playbooks/") || /\.test\.tsx?$/.test(source)) {
         continue;
       }
@@ -208,8 +213,21 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(wrong).toEqual([]);
   });
 
+  test("only two files call the system directly", async () => {
+    const calling: string[] = [];
+    for (const path of await listTsFilesRecursive("src")) {
+      if (/\.test\.tsx?$/.test(path)) continue;
+      const imports = scan(path, await Bun.file(path).text());
+      if (imports.some((i) => i.path === "bun:ffi")) calling.push(path);
+    }
+    expect(calling.sort()).toEqual([
+      "src/infrastructure/adapters/libc.ts",
+      "src/infrastructure/shared/windows.ts",
+    ]);
+  });
+
   test("only the files that ask first import code of a user", async () => {
-    const root = join(import.meta.dir, "../src");
+    const root = "src";
     const importing: string[] = [];
     for (const path of await listTsFilesRecursive(root)) {
       if (/\.test\.tsx?$/.test(path)) continue;
@@ -256,7 +274,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         : importsOf(path, text);
       for (const imp of imports) {
         if (!imp.startsWith(".")) continue;
-        const target = relative(process.cwd(), resolve(dirname(path), imp));
+        const target = join(dirname(path), imp);
         const other = programOf(target);
         if (other && other !== own) wrong.push(`${path} -> ${target}`);
       }
@@ -431,7 +449,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
           continue;
         }
         const target = imp.startsWith(".")
-          ? relative(process.cwd(), resolve(dirname(path), imp))
+          ? join(dirname(path), imp)
           : Object.hasOwn(coreExports, imp)
             ? coreExports[imp]
             : undefined;
@@ -499,9 +517,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         if (isBuiltin(specifier)) {
           violations.push(`${path} -> ${specifier}`);
         } else if (specifier.startsWith(".") && /\.tsx?$/.test(specifier)) {
-          pending.add(
-            relative(process.cwd(), resolve(dirname(path), specifier)),
-          );
+          pending.add(join(dirname(path), specifier));
         }
       }
     }
@@ -542,10 +558,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         const text = await Bun.file(filePath).text();
         for (const imp of importsOf(filePath, text)) {
           if (imp.startsWith(".")) {
-            const target = relative(
-              process.cwd(),
-              resolve(dirname(filePath), imp),
-            );
+            const target = join(dirname(filePath), imp);
             if (layer === "model" && !target.startsWith("src/model/")) {
               violations.push(
                 `${filePath}: model imports outward -> ${target}`,
@@ -589,7 +602,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const area =
       /^(?:playbooks\/[^/]+\/)?(?:model|application)\/[^/]+\/index\.ts$/;
     const wrong: string[] = [];
-    for await (const path of indexes.scan("src")) {
+    for await (const found of indexes.scan("src")) {
+      const path = withSlashes(found);
       if (!area.test(path)) continue;
       const text = await Bun.file(`src/${path}`).text();
       if (/\bexport\b\s*(?:type\s+)?\*/.test(text)) wrong.push(`src/${path}`);
@@ -609,7 +623,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         if (/\.test\.tsx?$/.test(path)) continue;
         for (const imp of importsOf(path, await Bun.file(path).text())) {
           if (!imp.startsWith(".")) continue;
-          const target = relative(root, resolve(dirname(path), imp));
+          const target = relative(root, join(dirname(path), imp));
           const [other = ""] = target.split("/");
           if (other === area) continue;
           const allowed = areas.indexOf(other);
@@ -634,7 +648,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       const rank = areas.indexOf(own);
       for (const imp of importsOf(path, await Bun.file(path).text())) {
         if (!imp.startsWith(".")) continue;
-        const target = relative(process.cwd(), resolve(dirname(path), imp));
+        const target = join(dirname(path), imp);
         const [other = "", ...rest] = relative(root, target).split("/");
         const area = areas.indexOf(other);
         if (area < 0) {

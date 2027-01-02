@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { journalPath } from "../../src/infrastructure/adapters/persistence/unfinished-change.ts";
 import { createTestUseCases } from "../support/atelier.ts";
+import { KILLED } from "../support/stop-program.ts";
 import { newWorkspace, repositoryOf } from "../support/workspace.ts";
 
 const page = (slug: string) => ({
@@ -43,9 +44,9 @@ test("a program can be killed again during the repair, and two programs repair i
       replaced: out.split("\n").filter(Boolean).length,
     };
   };
-  expect((await start("save", "1")).ended).toBe("SIGKILL");
+  expect((await start("save", "1")).ended).toBe(KILLED);
   const { files } = JSON.parse(await readFile(journalPath(dir), "utf8"));
-  expect((await start("repair", "2")).ended).toBe("SIGKILL");
+  expect((await start("repair", "2")).ended).toBe(KILLED);
   expect(existsSync(journalPath(dir))).toBe(true);
 
   const both = await Promise.all([start("repair"), start("repair")]);

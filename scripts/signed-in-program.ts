@@ -17,9 +17,12 @@ import {
   KEY_VARIABLE,
   PUBLIC_KEY_VARIABLE,
 } from "../src/infrastructure/shared/connection.ts";
+import { hearCtrlC, stopProgram } from "../test/support/stop-program.ts";
 
 export interface SignedInProgram {
   readonly process: Bun.Subprocess;
+  /** Lets it clean up, and returns its exit code. */
+  readonly stop: () => Promise<number>;
   /** As your browser does it, with your key. */
   readonly fetch: (path: string, init?: RequestInit) => Promise<Response>;
   readonly browserKey: string;
@@ -44,6 +47,7 @@ export async function serveAndSignIn(options: {
 }): Promise<SignedInProgram> {
   const { command, cwd, env, url, say } = options;
   let said = "";
+  hearCtrlC();
   const child = Bun.spawn([...command], {
     cwd,
     env: { ...env, [SIGNING_KEY_VARIABLE]: options.signingKey },
@@ -86,6 +90,14 @@ export async function serveAndSignIn(options: {
   const controller = await makeKey({ kind: "controller", name: "Controller" });
   return {
     process: child,
+    stop: async () => {
+      // Windows ends a program at once on a signal, so this presses Ctrl+C in its terminal.
+      if (process.platform === "win32") await stopProgram(child);
+      else child.kill("SIGTERM");
+      const code = await Promise.race([child.exited, Bun.sleep(LIMIT_MS)]);
+      if (code === undefined) throw new Error("The server does not stop");
+      return code;
+    },
     browserKey,
     fetch: (path, init = {}) => {
       const headers = new Headers(init.headers);
@@ -109,8 +121,8 @@ async function linkIn(
   child: Bun.Subprocess,
 ): Promise<string> {
   for (const end = Date.now() + LIMIT_MS; Date.now() < end; ) {
-    // The line has to be complete.
-    const code = /#token=([\w-]+)\s/.exec(said())?.[1];
+    // The line has to be complete. A terminal of Windows sends a control code after it.
+    const code = /#token=([\w-]+)[^\w-]/.exec(said())?.[1];
     if (code) return code;
     if (child.exitCode !== null) break;
     await Bun.sleep(50);

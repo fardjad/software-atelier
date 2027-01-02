@@ -257,7 +257,6 @@ try {
     say: (text) => process.stdout.write(text),
     onStart: (child) => running.push(child),
   });
-  const serving = web.process;
   const found = await until(
     "a discoverable server",
     async () => (await findServer(workspace)) ?? undefined,
@@ -340,6 +339,7 @@ try {
   });
   const { link } = (await another.json()) as NewLink;
   await checkInBrowser({
+    folder: work,
     link,
     person: "Check",
     start: "Problem Brief & Current Reality",
@@ -467,9 +467,8 @@ try {
 
   controller.kill("SIGINT");
   await controller.exited;
-  serving.kill("SIGTERM");
   if (
-    (await serving.exited) !== 0 ||
+    (await web.stop()) !== 0 ||
     (await Bun.file(serverAddressFile(workspace)).exists())
   ) {
     throw new Error("The binary did not remove its address when it stopped");

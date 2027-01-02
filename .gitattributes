@@ -1,0 +1,2 @@
+# Every text file has LF, also on Windows, where Git would write CRLF.
+* text=auto eol=lf

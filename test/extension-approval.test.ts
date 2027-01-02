@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { buildExtensions } from "../src/infrastructure/adapters/extensions/browser-bundle.ts";
 import { extensionAt } from "../src/infrastructure/adapters/extensions/discover.ts";
@@ -343,7 +344,7 @@ describe("the code of an extension", () => {
       `/** @jsxImportSource views */
 import { a } from "@/alias.ts";
 import { b } from "helper";
-await import("file://${root}/lib/address.ts");
+await import("${pathToFileURL(join(root, "lib/address.ts"))}");
 export const view = <div>{a}{b}</div>;`,
     );
     const expected = [

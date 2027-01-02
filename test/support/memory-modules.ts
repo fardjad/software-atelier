@@ -2,7 +2,7 @@
  * How Bun finds the file that an import means, for files in memory. It knows what the extensions of
  * the tests use, and `test/real/disk.real.ts` compares it with Bun.
  */
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import type { Disk } from "../../src/infrastructure/adapters/persistence/disk.ts";
 
 const ENDINGS = ["", ".tsx", ".ts", ".jsx", ".js", ".mjs", ".cjs", ".json"];
@@ -46,7 +46,7 @@ export function findInMemory(
       : findInMemory(disk, at, path, how);
   };
   const find = (): string | undefined => {
-    if (/^\.{0,2}[\\/]/.test(specifier)) {
+    if (isAbsolute(specifier) || /^\.{1,2}[\\/]/.test(specifier)) {
       return fileAt(resolve(folder, specifier));
     }
     const [name = "", rest = ""] =

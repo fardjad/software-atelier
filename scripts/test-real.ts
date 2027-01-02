@@ -3,9 +3,10 @@
  * one folder, which is deleted at the end, also what a program left there that a test started.
  * Use: bun run test:real [file...]
  */
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdtemp } from "node:fs/promises";
+import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
+import { deleteFolder } from "../test/support/delete-folder.ts";
 
 const root = join(import.meta.dir, "..");
 const named = process.argv.slice(2);
@@ -20,7 +21,7 @@ try {
   const tests = Bun.spawn(
     [
       // Without the preload of the other tests, which keeps them away from everything real.
-      ...[process.execPath, "--config=/dev/null", "test"],
+      ...[process.execPath, "--no-env-file", `--config=${devNull}`, "test"],
       ...["--parallel", "--no-isolate", "--timeout", "90000"],
       ...files.sort().map((file) => `./${file.replace(/^\.\//, "")}`),
     ],
@@ -32,6 +33,8 @@ try {
   );
   process.exitCode = await tests.exited;
 } finally {
-  // A program that is just ending can still write.
-  await rm(folder, { recursive: true, force: true, maxRetries: 5 });
+  await deleteFolder(folder).catch((error) => {
+    if (process.platform !== "win32" || error.code !== "EBUSY") throw error;
+    console.error(`A program that a test left behind still uses ${folder}`);
+  });
 }
