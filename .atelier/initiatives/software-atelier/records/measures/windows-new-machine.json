@@ -1,0 +1,27 @@
+{
+  "id": "windows-new-machine",
+  "collection": "measures",
+  "data": {
+    "id": "windows-new-machine",
+    "page": "impact-windows-support",
+    "name": "Somebody new to it gets an agent to finish a task on Windows",
+    "goal": {
+      "kind": "text",
+      "text": "On a Windows without Bun and Git, somebody installs Atelier with the documentation, and a built-in agent finishes a task, without help."
+    },
+    "results": []
+  },
+  "updatedAt": "2027-01-01T19:51:02.083Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  }
+}

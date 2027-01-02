@@ -1,0 +1,66 @@
+{
+  "id": "q-missing-search-tools",
+  "collection": "questions",
+  "data": {
+    "id": "q-missing-search-tools",
+    "phase": "discuss",
+    "title": "Whether a task waits if ripgrep or fd is missing",
+    "prompt": "Without Git Bash, an agent on Windows cannot run any command, so its task waits in every case. Ripgrep and fd are different. A role without shell commands needs them only to search, and it can still read and change files that the task names.\n\nThis is the same on all systems, so it also changes something on Linux and macOS. Today such a task starts there.\n\n**Example:** you comment \"Correct the typo in the title\" on a page, and the editor has no shell commands. It needs no search for that. With \"Find out where we describe this\", it cannot do its work. In my trial on Windows, such a task cost a fifth of a cent and failed.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "wait",
+        "label": "The task waits",
+        "description": "Under Agents and in the terminal, you see what is missing. The task starts once it is installed. No money is spent on work that cannot succeed, but simple tasks wait as well.",
+        "recommended": true
+      },
+      {
+        "id": "start",
+        "label": "The task starts, and you see a warning",
+        "description": "Simple tasks get done. If the agent wants to search, it gets the text about what is missing, and the task can fail or have a worse result."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "wait"
+      ],
+      "freeText": "",
+      "answeredAt": "2027-01-02T02:16:26.574Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+      },
+      "prompt": "Without Git Bash, an agent on Windows cannot run any command, so its task waits in every case. Ripgrep and fd are different. A role without shell commands needs them only to search, and it can still read and change files that the task names.\n\nThis is the same on all systems, so it also changes something on Linux and macOS. Today such a task starts there.\n\n**Example:** you comment \"Correct the typo in the title\" on a page, and the editor has no shell commands. It needs no search for that. With \"Find out where we describe this\", it cannot do its work. In my trial on Windows, such a task cost a fifth of a cent and failed.",
+      "selectedLabels": [
+        "The task waits"
+      ]
+    },
+    "createdAt": "2027-01-02T02:14:08.183Z",
+    "updatedAt": "2027-01-02T02:16:26.574Z",
+    "askedIn": "cli",
+    "askedBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+    }
+  },
+  "updatedAt": "2027-01-02T02:16:26.620Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+  }
+}

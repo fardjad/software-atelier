@@ -1,0 +1,55 @@
+{
+  "id": "atelier-says-which-tools-are-missing",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-says-which-tools-are-missing",
+    "title": "Atelier says which tools are missing",
+    "verdict": "If an agent needs a program that is not installed, such as Git Bash, ripgrep, or fd, Atelier says what is missing, names the system that it detected, and says that an AI can help to install it. It downloads nothing and gives no command to install it. This is the same on all systems.",
+    "rationale": "This is less to maintain than downloads, and there are many ways to install a program. With the system in the text, an AI can give the right steps.\n\n**Example:** the text names Windows 11 on x64, and the user pastes it into a chat.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-improving-windows-support"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-fully-supports-windows"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-01T20:09:25.860Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-windows-agent-tools",
+      "quote": "Atelier says what to install. I think telling the user what to install makes things simpler for us to maintain. This should be the case for all operating systems and it's best not to give specific instructions (e.g., don't give a winget command, because winget is not the only way to install things). Just what the problem is (what's missing) and give a hint that they can ask AI to help and to really help the user we can detect the OS deterministically and include OS information in the error/text",
+      "at": "2027-01-01T20:09:00.138Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+      }
+    },
+    "proposedBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+    }
+  },
+  "updatedAt": "2027-01-01T20:09:25.860Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  }
+}

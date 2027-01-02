@@ -1,0 +1,36 @@
+{
+  "id": "cmt-f9158a73",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mydfqzrm",
+    "label": "\"The first line leaves the option out. Then a pro…\"",
+    "artifactId": "record:questions:q-windows-install",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "The first line leaves the option out. Then a project that you open can run code as soon as you type atelier, on Linux and macOS as well.",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "actor": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+  },
+  "body": "And document the warning",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "The first line leaves the option out. Then a project that you open can run code as soon as you type atelier, on Linux and macOS as well."
+  },
+  "createdAt": "2027-01-01T20:18:43.483Z",
+  "signalId": "sig-b92dcf7f",
+  "resolutionNote": "The npm option now includes the warning: the README and the reference of the commands say that a bunfig.toml can run code, and name the standalone program as the safe way for projects that you do not trust. I also added that the controller refuses to start without the protection today, so that check would have to change. The question is still open: select this option if you want it.",
+  "resolvedAt": "2027-01-01T20:19:04.563Z",
+  "handledBy": "claude-code@fdca9037-b1b6-46aa-93be-09e95d8d143d"
+}

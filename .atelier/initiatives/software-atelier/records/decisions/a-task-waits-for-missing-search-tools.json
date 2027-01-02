@@ -1,0 +1,55 @@
+{
+  "id": "a-task-waits-for-missing-search-tools",
+  "collection": "decisions",
+  "data": {
+    "id": "a-task-waits-for-missing-search-tools",
+    "title": "A task waits if its role cannot search",
+    "verdict": "A role without shell commands needs ripgrep and fd to search. If one of them is missing, its tasks wait on every system. Atelier says what is missing, and the tasks start once it is there.",
+    "rationale": "No money is spent on work that cannot succeed.\n\n**Example:** you ask the editor where something is described. Without ripgrep, it would start, find nothing, and fail. A simple task that needs no search waits as well.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-improving-windows-support"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-says-which-tools-are-missing"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2027-01-02T02:17:50.856Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-missing-search-tools",
+      "quote": "The task waits",
+      "at": "2027-01-02T02:16:26.574Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+      }
+    },
+    "proposedBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+    }
+  },
+  "updatedAt": "2027-01-02T02:17:50.856Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  }
+}

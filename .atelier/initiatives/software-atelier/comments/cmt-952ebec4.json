@@ -1,0 +1,37 @@
+{
+  "id": "cmt-952ebec4",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mydfhdtg",
+    "label": "\"he command from npm does not start on Windows. I…\"",
+    "artifactId": "record:questions:q-windows-install",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "he command from npm does not start on Windows. Its first line tells Bun to ignore the settings of the project (--config=/dev/null), because a bunfig.toml can run code. Windows needs NUL there, Linux needs /dev/null, and a package has only one first line for all systems.",
+      "prefix": "T",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "actor": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+  },
+  "body": "Is there a way to make the executable with config/bunfig disabled?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "he command from npm does not start on Windows. Its first line tells Bun to ignore the settings of the project (--config=/dev/null), because a bunfig.toml can run code. Windows needs NUL there, Linux needs /dev/null, and a package has only one first line for all systems."
+  },
+  "createdAt": "2027-01-01T20:11:15.137Z",
+  "signalId": "sig-d675b1bc",
+  "resolutionNote": "Yes, and the standalone program is already built that way, with --no-compile-autoload-bunfig and --no-compile-autoload-dotenv. I tested it on Windows: a program built with these options ignored a bunfig.toml and a .env, and one built without them loaded both. Only the command from npm has the problem, because Bun itself starts it. So the first option keeps the protection, and a second npm package could contain the same program. I added this to the question.",
+  "resolvedAt": "2027-01-01T20:11:58.776Z",
+  "handledBy": "claude-code@fdca9037-b1b6-46aa-93be-09e95d8d143d"
+}

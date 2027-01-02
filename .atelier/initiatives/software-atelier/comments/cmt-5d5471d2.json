@@ -1,0 +1,36 @@
+{
+  "id": "cmt-5d5471d2",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mydflbib",
+    "label": "\"The command from npm does not start on Windows. …\"",
+    "artifactId": "record:questions:q-windows-install",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "The command from npm does not start on Windows. Its first line tells Bun to ignore the settings of the project (--config=/dev/null), because a bunfig.toml can run code. Windows needs NUL there, Linux needs /dev/null, and a package has only one first line for all systems.",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "actor": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "user",
+    "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+  },
+  "body": "Can we have a wrapper script that detects the operating system and passes the right args. Maybe it could be a bin/sh or powershell script?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "The command from npm does not start on Windows. Its first line tells Bun to ignore the settings of the project (--config=/dev/null), because a bunfig.toml can run code. Windows needs NUL there, Linux needs /dev/null, and a package has only one first line for all systems."
+  },
+  "createdAt": "2027-01-01T20:14:18.764Z",
+  "signalId": "sig-846eb1b7",
+  "resolutionNote": "I tried it on Windows and Linux, and no wrapper works on both with Bun 1.5.0. Bun on Windows does not find /bin/sh. It runs a PowerShell script only if that has no first line, which Linux needs, and each command then took 1.3 seconds and JSON in an argument broke. The shell of Bun came closest: it starts on both and ignores bunfig.toml, but it only passes on nine arguments, so longer commands would be cut. I still recommend the standalone program, and added the results to the question.",
+  "resolvedAt": "2027-01-01T20:17:56.111Z",
+  "handledBy": "claude-code@fdca9037-b1b6-46aa-93be-09e95d8d143d"
+}

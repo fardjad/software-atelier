@@ -1,0 +1,55 @@
+{
+  "id": "npm-command-works-on-windows-with-a-warning",
+  "collection": "decisions",
+  "data": {
+    "id": "npm-command-works-on-windows-with-a-warning",
+    "title": "The command from npm works on Windows, with a warning",
+    "verdict": "The command from npm no longer tells Bun to ignore the `bunfig.toml` of a project, so that it starts on Windows, Linux, and macOS. The documentation warns that such a file can run code, and names the standalone program for projects that you do not trust. `.env` files stay ignored.",
+    "rationale": "People install Atelier in the same way on all systems. Bun 1.5.0 has no option that works on all of them, and no wrapper script did either.\n\n**Example:** you open a project of somebody else and type `atelier serve`. If its `bunfig.toml` names a script, that runs first, with your rights.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-improving-windows-support"
+    ],
+    "topic": "Commands and upgrades",
+    "dependsOn": [
+      "atelier-fully-supports-windows"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2027-01-01T20:22:24.831Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-windows-install",
+      "quote": "npm on all systems, without that protection, and with a warning",
+      "at": "2027-01-01T20:19:33.214Z",
+      "answeredIn": "browser",
+      "by": {
+        "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+        "name": "Fardjad Davari",
+        "kind": "user",
+        "keyId": "ef269f5d-4e50-46ca-8c24-3cc9359bfdc6"
+      }
+    },
+    "proposedBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+    }
+  },
+  "updatedAt": "2027-01-01T20:22:24.831Z",
+  "createdBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  },
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  }
+}

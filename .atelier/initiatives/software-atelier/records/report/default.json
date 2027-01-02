@@ -2,75 +2,86 @@
   "id": "default",
   "collection": "report",
   "data": {
-    "status": "passed",
-    "summary": "Impact is a page next to its problem, and you can archive and unarchive. Both goals of the [impact page of this work](page:impact-of-impact-pages) are met. Nothing is pushed or released.",
+    "status": "partial",
+    "summary": "Atelier works on Windows 11 as it does on Linux, from the installation to real agents. All checks pass on both. It is partial only because the tests have not run on macOS: this needs a push, and nothing is pushed or released.",
     "builtItems": [
-      "The phase Impact has pages with measures. Each has a goal, its results, and if you like a prompt with which an agent finds them. Agents run the prompts after the last step, and when you press Update.",
-      "Atelier Impact, the assessment, and the measures of a plan are gone from Core and from the Playbook.",
-      "You can archive chains, also unfinished ones with a reason, and bring back a chain, a page, or a whole iteration. The plan stays in the iteration, and the pages link to it.",
-      "Deleting a page also deletes what only belongs to it. What something else still points to is marked as removed. Atelier shows the list first.",
-      "This workspace is upgraded. Iterations 1, 2, 3, 4, 6, 10, 11, 13, 14, and 15 have an impact page with what was recorded. Iterations 5, 7, 8, 9, and 12 say that none is defined. A copy from before is in `~/atelier-backup-before-impact-pages`.",
-      "Two new guides, a longer tutorial, and the other pages of the documentation."
+      "Files: pages with CRLF keep their header, and saving works while another program has the file open. A new workspace gets a `.gitattributes`, so Git leaves its line ends alone.",
+      "Agents: all commands of an agent end or pause with it. The guards for `.env` files, logins, and network paths know the spellings of Windows and Git Bash.",
+      "Missing tools: Atelier says which tools an agent is missing, on every system. A task waits if its role cannot search.",
+      "Start and recovery: the command from npm starts on Windows, and `recovery activate` finds the programs that use a workspace.",
+      "Keys: shortcuts are shown and work as usual on each system. Ctrl+C stops the server and the controller properly.",
+      "Found in the trial and fixed: text fields lost about one letter in 50 while somebody typed fast, on every system. A controller did not start after a crash. Esc did not close the search after a click on an empty spot.",
+      "CI has jobs for Linux, Windows, and macOS, and a release waits for all of them. The documentation is up to date: the reference lists what users need on Windows, and a new page for maintainers, `docs/maintainers/how-to/test-on-windows.md`, says how to test there, also over SSH."
     ],
     "checkResults": [
       {
-        "checkId": "chk-impact-lint",
+        "checkId": "chk-win-lint",
         "passed": true,
         "details": "No findings."
       },
       {
-        "checkId": "chk-impact-types",
+        "checkId": "chk-win-types",
         "passed": true,
         "details": "No errors."
       },
       {
-        "checkId": "chk-impact-tests",
+        "checkId": "chk-win-tests",
         "passed": true,
-        "details": "1291 pass, 0 fail."
+        "details": "1319 pass, 0 fail."
       },
       {
-        "checkId": "chk-impact-real",
+        "checkId": "chk-win-real",
         "passed": true,
-        "details": "100 pass, 0 fail."
+        "details": "115 pass, 6 skipped, 0 fail. The browser was Microsoft Edge, named with BUN_CHROME_PATH, because Chrome is not installed here."
       },
       {
-        "checkId": "chk-impact-binary",
+        "checkId": "chk-win-binary",
         "passed": true,
-        "details": "The program starts and shows the UI in a real browser."
+        "details": "The program starts and shows the UI in a real browser, also Edge."
       },
       {
-        "checkId": "chk-impact-workspace",
+        "checkId": "chk-win-workspace",
         "passed": true,
         "details": "0 errors, 0 warnings."
+      },
+      {
+        "checkId": "chk-win-windows",
+        "passed": true,
+        "details": "In a clone with the default settings of Git: typecheck without errors, test 1319 pass, test:real 112 pass and 9 skipped, check:binary passes. The skipped tests need Linux, its password store, openssl, or the rights of files that Windows does not have. Each says why."
+      },
+      {
+        "checkId": "chk-win-macos",
+        "passed": false,
+        "notRun": true,
+        "details": "Needs a push, which only you decide."
       }
     ],
     "blockers": [],
     "deviations": [
-      "Review of the code: it found errors in archiving and bringing back, for example with pages that two chains share and with ids that were used again. All that could lose or change data are fixed, with tests.",
-      "Review of the upgrade: nine findings in the instructions. The most serious one led to the wrong plan for iteration 15. All are fixed.",
-      "Review of the data and the documentation: nothing was made up. Iteration 1 lacked three results that were only in Git, one of them missed. They are in its text now.",
-      "Where the built result differs from the model, [the model page](page:model-impact-pages) is corrected. For example, a result keeps its whole goal, and the plan is kept once for each iteration.",
-      "Iteration 4 has six measures instead of the one that was planned, because five more results were recorded.",
-      "The grilling of the plan is drifted, because the measures moved from the plan to the impact page. Only a new grilling settles that, and nothing waits for it."
+      "Review: an agent that did not write the code found two important defects and eight smaller ones. Nine are fixed. One is left: on Windows, a change to a file that you may not change fails only after 2 seconds.",
+      "The fixes from the trial came after the review, so nobody else reviewed them. They have tests, except that the right shortcuts on a real Mac were not seen.",
+      "The clone on Windows was made from a copy of the files, because nothing is committed yet.",
+      "The trial ran with the packed package. npm still has the older version.",
+      "The trial cost 0.03 dollars at OpenRouter, of at most 5.",
+      "After the trial, the key for OpenRouter, the trial server, and all test files were deleted from the machine with Windows. The installed tools stay there.",
+      "After the plan, you decided that Windows 10 needs no support.",
+      "After the plan, CI also got a job for Windows 11 on ARM64."
     ],
     "remainingWork": [
-      "A question waits for you: [May one sentence in the decision about broken links be clearer?](/initiatives/software-atelier/views/questions#record-q-impact-clearer-sentence)",
-      "An agent that may decide can take back a decision and then delete it, without naming where you said so.",
-      "Somebody who may only write can turn a problem into a note, and then archive it without a reason.",
-      "Comments of a deleted page appear on a new page with the same slug.",
-      "The search window shows records such as decisions as raw data. It did so before.",
-      "The button Unarchive everything was not pressed in a real browser. Its command was."
+      "Commit and push, and look at the jobs for macOS, Windows on x64, and Windows on ARM64 on GitHub. Nobody has seen them run yet, and a release waits for all of them.",
+      "Not tested until then: macOS, and Windows on ARM64."
     ],
     "machineryImprovements": [
-      "The test of old names read no files at all, so it always passed. It works again, and fails if it finds none."
+      "Each test run with Chrome tried to sign in to Windows with an empty password, and ten of them locked the account for ten minutes. The tests start Chrome with a prepared profile now, and no failed sign-in was recorded since.",
+      "A new test types 150 letters fast into a real browser. Without the fix, it fails."
     ],
-    "updatedAt": "2027-01-01T17:31:05.024Z"
+    "updatedAt": "2027-01-02T07:04:38.348Z"
   },
-  "updatedAt": "2027-01-01T17:31:05.024Z",
+  "updatedAt": "2027-01-02T07:04:38.348Z",
   "updatedBy": {
-    "actorId": "b8329a93-700f-469e-9f50-03184f081c4f",
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
     "name": "Fardjad Davari",
     "kind": "cli",
-    "keyId": "71625824-6e67-4727-8c80-36fc1c7dc8d0"
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
   }
 }

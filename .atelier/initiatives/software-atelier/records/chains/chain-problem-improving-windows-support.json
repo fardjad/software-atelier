@@ -5,7 +5,20 @@
     "id": "chain-problem-improving-windows-support",
     "problem": "problem-improving-windows-support",
     "needsModel": false,
-    "updatedAt": "2026-12-29T18:38:58.586Z"
+    "needsImpact": true,
+    "updatedAt": "2027-01-01T19:51:01.680Z",
+    "needsImpactBy": {
+      "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+      "name": "Fardjad Davari",
+      "kind": "cli",
+      "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+    }
   },
-  "updatedAt": "2026-12-29T18:38:58.586Z"
+  "updatedAt": "2027-01-01T19:51:01.680Z",
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  }
 }

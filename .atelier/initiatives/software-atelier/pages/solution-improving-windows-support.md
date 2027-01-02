@@ -5,116 +5,133 @@ phase: discuss
 order: 20
 dependsOn:
   - problem-improving-windows-support
+  - atelier-fully-supports-windows
+  - atelier-says-which-tools-are-missing
+  - a-task-waits-for-missing-search-tools
+  - npm-command-works-on-windows-with-a-warning
   - built-in-agents-embed-the-pi-sdk
 title: How to improve Windows support
-summary: Solve the problem now, or say that Windows is not tested.
-updatedAt: 2027-01-01T12:08:39.736Z
+summary: What has to change for full support of Windows, and what a prototype showed.
+updatedAt: 2027-01-02T07:08:31.670Z
 updatedBy:
-  actorId: b8329a93-700f-469e-9f50-03184f081c4f
+  actorId: fdca9037-b1b6-46aa-93be-09e95d8d143d
   name: Fardjad Davari
   kind: cli
-  keyId: 71625824-6e67-4727-8c80-36fc1c7dc8d0
+  keyId: 7bf49b59-06af-4720-9019-f480bfaa6782
 ---
 
 Solves [Improve Windows support](page:problem-improving-windows-support).
 
-[[hyperagentic:question:q-windows-commands]]
-
 ## Decision
 
-[Agents on Windows are not tested](/initiatives/software-atelier/views/decisions#record-agents-on-windows-are-not-tested). Only the sentence in the documentation is left to write.
+[Atelier fully supports Windows](/initiatives/software-atelier/views/decisions#record-atelier-fully-supports-windows). It replaces the earlier decision to say that agents on Windows are not tested.
+
+[Atelier says which tools are missing](/initiatives/software-atelier/views/decisions#record-atelier-says-which-tools-are-missing), and downloads none of them.
+
+[The command from npm works on Windows, with a warning](/initiatives/software-atelier/views/decisions#record-npm-command-works-on-windows-with-a-warning). The protection against the `bunfig.toml` of a project goes away for that command on all systems.
+
+[[hyperagentic:question:q-windows-install]]
+
+[[hyperagentic:question:q-windows-agent-tools]]
 
 ## What is already decided
 
 - [Built-in agents embed the Pi SDK](/initiatives/software-atelier/views/decisions#record-built-in-agents-embed-the-pi-sdk)
 
-## Options
+## What changes
 
-| Option | What it does | Cost |
+### Pages with CRLF
+
+`parseMarkdownPage` in `filesystem-repository.ts` only finds a header that ends its lines with LF. Without one, it takes the whole file as text and saves a new header above it. The reader of the documentation already accepts both. The repository has to do the same, and a new workspace gets a `.gitattributes` that keeps LF.
+
+### Replace a file that somebody has open
+
+`rename` of Bun fails with `EPERM` as soon as another program has the target open, also if that program allows it to be deleted. I compared four ways, with three programs that read the file all the time:
+
+| Way | Saved | Failed | Average |
+| --- | --- | --- | --- |
+| `rename`, as today | 272 | 4637 | 0.30 ms |
+| `rename`, tried again for up to 2 seconds | 15 | 0 | 221 ms |
+| Replace with POSIX semantics (`FileRenameInfoEx`) | 2957 | 2 | 0.35 ms |
+| The same, tried again for up to 2 seconds | 3309 | 0 | 0.33 ms |
+
+The last one is the choice. It also saved while a program held the file for 700 ms without sharing it. If a program holds a file longer than that limit, the save still fails, and the message has to say so.
+
+### End and pause the commands of an agent
+
+The controller puts each instance into a job object of Windows with `bun:ffi`, right after it starts it. The job has all commands that the instance starts, also those of Git Bash. It ends with the controller, even if somebody kills that.
+
+- Each MCP server gets a job object of its own, inside of the one of the instance. In 45 of 45 starts on Windows, it had all processes of the server, also behind a `.cmd` or a script of Git Bash. The mark in the environment, which Linux uses, is missing in programs that Git Bash starts from another one of its programs.
+- At the end of a turn, the controller ends every process of the job except the instance, its MCP servers, and `conhost.exe`. The instance has to ask for it, because it only sees some of the processes when it asks Windows for its own job.
+- A pause uses `NtSuspendProcess` once for each process, and `NtResumeProcess` to continue. Suspensions add up, so the sweep must not repeat them.
+- To stop an instance, the controller closes its channel. `SIGTERM` ends a process on Windows at once, so Pi could not clean up.
+
+A process that an agent starts through WMI is not in the job. That stays a limit, and the documentation says so.
+
+### Find the processes of a workspace
+
+`NtQueryInformationProcess` and `ReadProcessMemory` give the command line, the folder, the parent, and the environment of a process. It read 136 of 153 processes in 6 ms. The others belong to the system or to other users. With it, `recovery activate` works without `--force`.
+
+### Tools that are missing
+
+An agent with shell commands needs Git Bash on Windows, and a role without them needs ripgrep and fd on every system. Before a task starts, Atelier looks for them. If one is missing, [the task waits](/initiatives/software-atelier/views/decisions#record-a-task-waits-for-missing-search-tools) and starts once it is installed. The `bash.exe` of WSL does not count, because Atelier cannot end what runs in there. The text could be:
+
+> This agent needs ripgrep to search files, and it is not installed. Your system is Windows 11 (build 26200, x64). If you do not know how to install it, ask an AI and give it this text.
+
+Atelier reads the system from the machine. It names no command to install something, because there are many ways.
+
+### The command from npm
+
+The first line of `src/bin.ts` keeps `--no-env-file` and loses `--config=/dev/null`. I tried the package of version 0.6.0 with that line on Windows. `atelier --version` starts, and a `.env` file stays ignored. In a folder with a `bunfig.toml`, the code that it names ran first.
+
+The controller refuses to start without the option today, so that check changes as well. Agents still start with both options. The standalone program stays protected, and the documentation names it for projects that you do not trust.
+
+### Smaller changes
+
+- Windows finds a login folder through a network path such as `\\localhost\C$\...`, and the check in `secrets.ts` does not. It should refuse network paths outside the project. The spellings of `.env` that an earlier version of this page listed are all refused with Bun 1.5.0.
+- Commands that Atelier prints have single quotes around a path. `cmd.exe` does not know them. Double quotes work in PowerShell, `cmd.exe`, and Git Bash.
+- Alt+Enter has to do the same on every system. A `keybindings.json` in the folder of the instance did not change it in my test, so the step has to find the right place.
+- `/dev/null` is `NUL` on Windows. No option of Bun works on both, so scripts take `devNull` from `node:os`.
+
+## What I tried
+
+A prototype with the replaced file, the job object, and the list of processes ran in a copy of the project on Windows.
+
+| Tests | Before | With the prototype |
 | --- | --- | --- |
-| Say that it is not tested | The documentation says that built-in agents are not tested on Windows, and what can keep running | Very small |
-| Use a job object | Windows can put an agent and all its commands into one group, and end them together | Medium. It needs native calls and a machine with Windows for the tests |
-| Leave it | Nobody knows until it happens | None |
+| Commands of agents and the handoff to recovery | 4 of 5 fail | all 5 pass |
+| Recovery after a crash, in memory | 5 fail | all pass, once the test compares paths with `/` |
+| `bun run test` | 32 fail | 22 fail |
+| `bun run test:real` | 15 of 100 fail | 11 of 100 fail |
 
-## Research on Windows (29 December 2026)
+On Linux, all 1,293 tests passed with it. Of the 22 that are left, 2 are about Alt+Enter, and 20 are about how the tests write paths or about quotes. The 11 are ripgrep, Alt+Enter, and tests that expect signals, file modes, `sh`, paths, or an error code of Bun as on Linux.
 
-The decision above still stands. The research shows that a job object works, and that the limit is larger than the documentation says.
+Ctrl+C in a real terminal works. The server ended in 0.1 seconds and removed its address file. The tests that say otherwise use `kill("SIGINT")`, which ends a process on Windows without asking it.
 
-I ran small Bun scripts on the `winvm` machine (Windows 11, build 26200, x64, Bun 1.5.0, Git Bash 2.56). They start processes the way Pi and Atelier do. They do not run Pi or Atelier themselves.
+Atelier is fast enough there. Validating this workspace took 181 ms (76 ms on Linux). The first start of the standalone program took 5.7 seconds, and the next ones 0.3 seconds. The virus scanner probably checks the 225 MB once.
 
-### What stays running today
+### With a real model
 
-| When | What stays on Windows |
-| --- | --- |
-| An agent is shut down, or the controller stops or dies | The running command, background commands, and MCP servers behind `cmd.exe` that ignore a closed input. Only direct children end |
-| A command is aborted or times out | Programs that come with Git Bash, such as `sleep` and `cat`. Native programs, such as `bun`, end |
-| A turn ends | Every background command (read from the code) |
-| An agent is paused | Its commands go on. `SIGSTOP` fails with `ERR_UNKNOWN_SIGNAL` |
+On 2 January 2027, agents with DeepSeek V4.1 Flash worked in a small project on Windows, in a folder with a space in its name and with CRLF files. Each row ran once. Git Bash was installed, and ripgrep was not.
 
-`child.kill("SIGTERM")` ends a process on Windows at once. The handlers of the instance for `SIGTERM` and `disconnect` never run, so Pi cannot end anything on the way out. This makes "Pi itself ends the commands that it still knows" in the problem wrong for an agent that is shut down.
-
-The second row comes from Pi, which uses `taskkill /F /T`. That does not reach the programs of Git Bash.
-
-### Finding commands
-
-| Started as | Environment mark | Job object |
+| Task | Version 0.6.0 | With the prototype |
 | --- | --- | --- |
-| `start /b`, `Start-Process`, or a detached child | Found | Ended |
-| A program of Git Bash in the background, such as `sleep` or `sh` | Missed | Ended |
-| An MCP server behind `cmd.exe` | Found | Ended |
-| Through WMI (`Win32_Process.Create`) | Missed | Missed |
+| Run the tests, correct a mistake, run them again | Done, and the file kept CRLF | The same |
+| Start a server in the background | It still ran after the task | It ended with the task, as on Linux |
+| Search as a role without shell commands | Failed, because ripgrep is missing | The same |
+| Somebody kills the controller during a command | The command, its shell, and the server stayed | Nothing stayed |
 
-Windows does show the environment of other processes, although `commands.ts` says it does not. It takes `NtQueryInformationProcess` and `ReadProcessMemory` with fixed offsets, and a scan of 186 processes took 5 ms. The mark alone is still not enough, because the programs of Git Bash do not have it in the environment that Windows sees.
+So agents already do their work on Windows. What is missing is that Atelier ends what they start, and says which tools they need. Pi only says "ripgrep (rg) is not available and could not be downloaded".
 
-A job object with `KILL_ON_JOB_CLOSE` and without breakaway caught everything except the WMI case. The WMI service starts that process, so it is not a child of the agent.
+## What nobody has tried yet
 
-### A small fix without native calls
+- Windows on ARM64.
+- macOS with any of these changes. The plan adds it to CI.
 
-`bun --no-orphans <instance>` makes Bun create such a job itself. In the test, stopping the instance or killing the controller ended its commands, and background commands kept running while the instance lived. It does nothing at the end of a turn or for a pause, and I did not test it with programs of Git Bash.
+Windows 10 needs no support. Longer work of an agent and a restart of Windows were tried in the last step of the plan.
 
-Use the option, not `BUN_FEATURE_FLAG_NO_ORPHANS`. Commands inherit the variable, and then a Bun server that an agent starts in the background ends together with its shell. The standalone program passes no Bun options to its instances, so it needs another way, which I did not test.
+## Test on the machine with Windows
 
-### How I would solve it completely
+It is a virtual machine with Windows 11, and the tests run there over SSH. Bun, Git, ripgrep, fd, and Chrome are installed. Biome needs the Visual C++ runtime, which is missing there. `docs/maintainers/how-to/test-on-windows.md` says how to set up such a machine.
 
-The controller creates one job for each instance with `bun:ffi` and puts the instance in right after the start. All of this worked in a test:
-
-1. List the members of the job to find the commands. Leave out the instance, `conhost.exe`, and at the end of a turn the MCP servers, which the environment mark identifies.
-2. End single commands with `process.kill`, and all of them with `TerminateJobObject`.
-3. Pause with `NtSuspendProcess` and continue with `NtResumeProcess`. Suspensions add up, so each process gets one. The current sweep every 250 ms must not suspend it again.
-
-The instance ends commands after each turn itself today. On Windows it has to ask the controller for this.
-
-`bun:ffi` also worked in a compiled program. Bun says that it works on [Windows ARM64 since 1.4](https://bun.com/blog/bun-v1.4), which I could not test.
-
-### Other things that Windows needs
-
-Agents can open some `.env` files. `prod.env::$DATA` and the short name `ENV~1` of `.env` both opened the file and passed the check in `pi/secrets.ts`. `realpathSync.native` turns both into the real name, so using it there should close this. It is a separate problem from the commands and is worth fixing even if the rest waits.
-
-The `bash` tool needs [Git for Windows](https://git-scm.com/download/win). Without it, Pi reports that it found no shell (read from the code). The documentation does not say this.
-
-### Portable Git for Windows
-
-Yes. Atelier can download a pinned portable Git for Windows and make it available to Pi without installing Git.
-
-Git stays optional. Atelier should still start and work on a machine without Git, with fewer features. The portable copy below is for the `bash` tool, and for Atelier's own Git calls when it is there, not a requirement to start Atelier.
-
-Pi takes `shellPath` from its settings before it searches the usual locations. Atelier creates Pi's settings in memory in `src/infrastructure/agents/pi/instance.ts`, so setting `shellPath` to the downloaded `<folder>\bin\bash.exe` is enough for the `bash` tool. No change to Pi is needed.
-
-The download is the official PortableGit self-extracting archive for the pinned version. Release assets name the architecture: `PortableGit-<version>-64-bit.7z.exe` for x64 and `PortableGit-<version>-arm64.7z.exe` for ARM64. The release checked on 29 December 2026 (2.56.1.2) has no 32-bit PortableGit, only MinGit, which leaves out Bash. The pinned version also chooses which Windows versions are supported. The release notes list a SHA-256 for each asset; Atelier can keep the expected hash with the version and check it before extracting.
-
-Atelier extracts the archive with `-o<folder> -y` into a persistent cache keyed by version and architecture. It cannot use the agent instance's temporary home, which is deleted when the instance ends. The first Windows run downloads about 70 MB; later runs reuse the cache.
-
-Two things matter when an instance starts:
-
-- The shell path must exist before Pi builds a session. Pi throws `Custom shell path not found` for a missing `shellPath`. Atelier should prepare the portable copy before starting an instance, and leave `shellPath` unset when it cannot download it, so Pi can still find an installed Git.
-- Atelier's own Git calls (`changed-files.ts`, `git-baseline.ts`, and the change tracker in `git-change-tracker.ts`) start `git` from `PATH`, not through Pi. They should be optional: when Git is missing, Atelier leaves out what needs them instead of failing. That affects the detected changes and diffs in task results, the list of files changed while the server was away (`changed-files.ts`), and the Git baseline that checks whether a warm context can be reused (`git-baseline.ts`). `git-baseline.ts` already returns `null` when Git fails, and the change tracker already ignores Git errors. `changed-files.ts` does not catch a missing `git` yet and reports an error. When the portable `git.exe` is there, Atelier can use it for these calls, but the app must work without it. Inside the `bash` tool, `<folder>\bin\bash.exe` sets `PATH`, so commands can call `git` and the other tools of Git Bash.
-
-The controller has to run in the desktop session. `Bun.secrets` worked there, but failed with error 1312 in the session of the Herdr pane, which has no desktop.
-
-The options that keep a project's `.env` and `bunfig.toml` out of Bun work on Windows.
-
-CI only runs on Linux. A `windows-latest` job for the process tests would check this without the VM.
-
-### Testing on winvm again
-
-`herdr --machine winvm pane run w1:p1 '<command>'` runs a command. Bun is at `$HOME\.bun\bin\bun.exe` and not on the `PATH`. Git is not installed. I used a portable copy and removed it with my scripts.
+`Bun.secrets` fails with error 1312 in an SSH session. Use a program from `scripts/try-atelier.ts`, which keeps its keys in a file, or the desktop.

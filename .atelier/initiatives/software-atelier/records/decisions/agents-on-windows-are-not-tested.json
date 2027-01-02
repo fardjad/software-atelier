@@ -7,7 +7,7 @@
     "verdict": "The documentation says that built-in agents are not tested on Windows, and that commands in the background can keep running there after an agent stops. Atelier solves this when somebody needs it.",
     "rationale": "A solution needs native calls and a machine with Windows for the tests.\n\n**Example:** a development server that an agent started keeps its port on Windows. The documentation now warns about it.",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "problems": [
       "problem-improving-windows-support"
     ],
@@ -18,14 +18,37 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-29T18:38:58.587Z",
+    "updatedAt": "2027-01-01T19:51:01.681Z",
     "approval": {
       "kind": "question",
       "id": "q-windows-commands",
       "quote": "Say that it is not tested",
       "at": "2026-12-28T06:06:22.758Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "atelier-fully-supports-windows"
+      ],
+      "reason": "The user now wants full support for Windows.",
+      "approval": {
+        "kind": "quote",
+        "quote": "I want that chain to be fully ready all the way to plan to have full windows compatibility while preserving linux/macos compatibility",
+        "at": "2027-01-01T19:51:01.681Z",
+        "by": {
+          "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+          "name": "Fardjad Davari",
+          "kind": "cli",
+          "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+        }
+      }
     }
   },
-  "updatedAt": "2026-12-29T18:38:58.587Z"
+  "updatedAt": "2027-01-01T19:51:01.681Z",
+  "updatedBy": {
+    "actorId": "fdca9037-b1b6-46aa-93be-09e95d8d143d",
+    "name": "Fardjad Davari",
+    "kind": "cli",
+    "keyId": "7bf49b59-06af-4720-9019-f480bfaa6782"
+  }
 }
