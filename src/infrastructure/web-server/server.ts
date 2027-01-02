@@ -59,7 +59,7 @@ import {
 import { captureAtelierCode } from "../shared/code-version.ts";
 import { extensionApprovals } from "../shared/extension-approvals.ts";
 import { parseAddress } from "../shared/navigation.ts";
-import { serveCommand } from "../shared/shell-quote.ts";
+import { ownSystem, serveCommand } from "../shared/shell-quote.ts";
 import { TIMERS, type Timers } from "../shared/timers.ts";
 import { addAccessRoutes } from "./access-routes.ts";
 import { createAnswerWithChanges } from "./changes-since.ts";
@@ -513,6 +513,7 @@ function createCoreApp(
       ...snap,
       selfDev,
       workspaceDir: resolve(workspaceDir),
+      system: ownSystem(),
       ...(options.publicAddress
         ? { publicAddress: options.publicAddress }
         : {}),

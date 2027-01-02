@@ -45,6 +45,7 @@ import {
   type ExtensionsAnswer,
   type WaitingExtension,
 } from "../protocol/extensions.ts";
+import type { CommandSystem } from "../shared/shell-quote.ts";
 import { currentAddress } from "./browser-address.ts";
 import { renameDrafts } from "./drafts.ts";
 import {
@@ -58,6 +59,8 @@ export interface ClientSnapshot extends InitiativeSnapshot {
   readonly selfDev: boolean;
   /** The folder of the workspace on this machine. */
   readonly workspaceDir?: string;
+  /** Of the machine where that folder is. */
+  readonly system?: CommandSystem;
   /** Where other machines reach the server, if they do. */
   readonly publicAddress?: string;
 }

@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { captureAtelierCode } from "../src/infrastructure/shared/code-version.ts";
 import { serverAddressFile } from "../src/infrastructure/shared/server.ts";
+import { shellQuote } from "../src/infrastructure/shared/shell-quote.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { startHere } from "./support/program.ts";
 import { closeServers, serverFor } from "./support/server.ts";
@@ -46,7 +47,9 @@ test("waits without a server, says how to start one, and connects", async () => 
   await send("Do this");
   const listener = listen(dir, id);
   await listener.waitFor("err", `Waiting for the Atelier server for ${dir}.`);
-  expect(listener.err()).toContain(`atelier serve --workspace ${dir}`);
+  expect(listener.err()).toContain(
+    `atelier serve --workspace ${shellQuote(dir)}`,
+  );
   expect(listener.err()).toContain("sandbox");
   expect(listener.err()).toContain("Never start a second server");
   await serverFor(dir);
@@ -118,7 +121,9 @@ test("waits while the server is older, and takes nothing from it", async () => {
   const older = await fakeServer(dir, "0.0.1");
   const listener = listen(dir, id);
   await listener.waitFor("err", "The Atelier server runs older code");
-  expect(listener.err()).toContain(`atelier serve --workspace ${dir}`);
+  expect(listener.err()).toContain(
+    `atelier serve --workspace ${shellQuote(dir)}`,
+  );
   await aMoment();
   expect(older.asked()).toBe(0);
   await older.stop();

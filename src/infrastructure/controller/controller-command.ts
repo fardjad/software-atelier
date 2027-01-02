@@ -140,7 +140,7 @@ export async function runController(options: {
     else if (!saidThatItWaits && isLate) {
       saidThatItWaits = true;
       say(
-        `Waiting for the Atelier server ${options.url ? `at ${options.url}` : `for ${workspaceDir}`}. Start it with: ${serveCommand(workspaceDir)}${options.url ? ` --port ${new URL(options.url).port}` : ""}`,
+        `Waiting for the Atelier server ${options.url ? `at ${options.url}` : `for ${workspaceDir}`}. Start it with: ${serveCommand(workspaceDir, options.url ? ` --port ${new URL(options.url).port}` : "")}`,
       );
     }
     return found;

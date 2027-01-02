@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { dirname, join } from "node:path";
 import { trialMachine } from "../scripts/trial-machine.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { shellQuote } from "../src/infrastructure/shared/shell-quote.ts";
 import { MACHINE } from "./support/allowed-extensions.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { runHere } from "./support/program.ts";
@@ -92,7 +93,7 @@ test("needs the server, and writes nothing without it", async () => {
   const { base, dir } = await workspace();
   const refused = await exporting(dir, join(base, "site"), base);
   expect(refused.code).toBe(1);
-  expect(refused.err).toContain(`atelier serve --workspace ${dir}`);
+  expect(refused.err).toContain(`atelier serve --workspace ${shellQuote(dir)}`);
   expect(testDisk.kind(join(base, "site"))).toBeNull();
 });
 

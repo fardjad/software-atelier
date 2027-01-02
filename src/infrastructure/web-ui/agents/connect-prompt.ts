@@ -1,6 +1,10 @@
 /** What the user gives to an agent of their own, so that it works for one initiative. */
 import { externalAgentIdFrom } from "../../../model/agents/index.ts";
-import { shellQuote } from "../../shared/shell-quote.ts";
+import {
+  type CommandSystem,
+  shellNote,
+  shellQuote,
+} from "../../shared/shell-quote.ts";
 
 export function connectPrompt(input: {
   /** What the user calls the agent. */
@@ -13,6 +17,8 @@ export function connectPrompt(input: {
   readonly initiative: { readonly id: string; readonly title: string };
   /** Its folder on the machine of the server. Missing for an agent on another machine. */
   readonly workspaceDir?: string;
+  /** Of the machine where the agent runs, and not of this browser. */
+  readonly system: CommandSystem;
   /** Where the agent and the user open Atelier. */
   readonly url: string;
   /** Whether other people can send it work. */
@@ -21,24 +27,26 @@ export function connectPrompt(input: {
   const { roles, initiative } = input;
   const name = input.name.trim();
   const id = externalAgentIdFrom(name);
-  const { workspaceDir, url } = input;
+  const { workspaceDir, url, system } = input;
   // Elsewhere, the login belongs to the folder in which the agent runs its commands.
   const workspace =
-    workspaceDir === undefined ? ".atelier" : shellQuote(workspaceDir);
+    workspaceDir === undefined ? ".atelier" : shellQuote(workspaceDir, system);
   const getKey =
     workspaceDir === undefined
       ? `atelier auth request-from ${url} --workspace ${workspace}`
       : `atelier auth request --workspace ${workspace}`;
   const listen = [
     `atelier listen --agent ${id}`,
-    ...(name === id ? [] : [`--name ${shellQuote(name)}`]),
+    ...(name === id ? [] : [`--name ${shellQuote(name, system)}`]),
     ...roles.map((r) => `--role ${r.id}`),
     ...(input.shared ? ["--shared"] : []),
     `--initiative ${initiative.id}`,
     `--workspace ${workspace}`,
     "--once",
   ].join(" ");
+  const shells = shellNote(`${workspaceDir ?? ""}${name}`, system);
   const steps = [
+    ...(shells ? [`Run all commands${shells}.`] : []),
     ...(workspaceDir === undefined
       ? [
           "Run all commands in the folder of the project where you are now. It needs no `.atelier` folder, because Atelier runs on another machine. The commands find it through the login of this folder.",

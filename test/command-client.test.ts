@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { captureAtelierCode } from "../src/infrastructure/shared/code-version.ts";
 import { serverAddressFile } from "../src/infrastructure/shared/server.ts";
+import { shellQuote } from "../src/infrastructure/shared/shell-quote.ts";
 import { allowExtensions } from "./support/allowed-extensions.ts";
 import { testDisk } from "./support/memory-disk.ts";
 import { runHere, startHere } from "./support/program.ts";
@@ -107,7 +108,7 @@ test("the controller says how to start the server, on the port that it was given
     return controller.out().includes("Waiting");
   });
   expect(controller.out()).toContain(
-    `atelier serve --workspace ${dir} --port 1\n`,
+    `atelier serve --workspace ${shellQuote(dir)} --port 1\n`,
   );
 });
 
@@ -118,7 +119,7 @@ describe("without a server", () => {
     for (const args of [...NEEDING_IT, ["init", "--title", "Second"]]) {
       const { out, err, code } = await command(dir, ...args);
       expect([args, code, out]).toEqual([args, 1, ""]);
-      expect(err).toContain(`atelier serve --workspace ${dir}`);
+      expect(err).toContain(`atelier serve --workspace ${shellQuote(dir)}`);
       expect(err).toContain("sandbox");
       expect(err).toContain("port 4173");
       expect(err).toContain("Never start a second server");

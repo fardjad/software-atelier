@@ -5,6 +5,7 @@ import type { IssuedKey } from "../src/application/access/index.ts";
 import { MOST_WAITING } from "../src/application/access/request-access/request-access.ts";
 import type { SecretStore } from "../src/infrastructure/adapters/secret-store.ts";
 import { serverAddressFile } from "../src/infrastructure/shared/server.ts";
+import { shellQuote } from "../src/infrastructure/shared/shell-quote.ts";
 import { connectPrompt } from "../src/infrastructure/web-ui/agents/connect-prompt.ts";
 import type { Limits } from "../src/model/index.ts";
 import { moveTime } from "./support/clock.ts";
@@ -99,7 +100,9 @@ test("an agent signs in with only a code that you type in the browser", async ()
   const before = await run(["page", "list", ...here()]);
   expect(before.code).toBe(1);
   expect(before.output).toContain("Nothing was changed. You have no key");
-  expect(before.output).toContain(`auth request --workspace ${web.dir}`);
+  expect(before.output).toContain(
+    `auth request --workspace ${shellQuote(web.dir)}`,
+  );
 
   const { code, output } = await signIn();
   expect(output).toContain('as Sam, with the key "Agents"');
@@ -356,6 +359,7 @@ test("an agent on another machine works with only what the copied prompt says", 
     name: "Owl",
     roles: [],
     initiative: { id: "first", title: "First" },
+    system: "unknown",
     url: web.url.origin,
     shared: false,
   });
