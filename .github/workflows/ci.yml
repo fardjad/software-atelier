@@ -4,15 +4,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A release runs the same jobs first.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A release that calls this has another name, so that the two do not cancel each other.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Agents without shell commands search with ripgrep and fd. Chrome is on all of these machines.
 jobs:
+  # On Linux. A rule of GitHub can name this job, so keep its name.
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -21,9 +26,41 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run typecheck
-      # Agents without shell commands search with the first two. The others are a password store.
+      # The last two are a password store.
       - run: sudo apt-get update && sudo apt-get install -y ripgrep fd-find libsecret-1-0 gnome-keyring
       - run: bun run test
       - run: bun run test:real
       - run: bun run check:binary
       - run: bun run export:pages
+
+  windows:
+    strategy:
+      # A problem on one of them says nothing about the other.
+      fail-fast: false
+      matrix:
+        # The first is a Windows Server on x64. The second is Windows 11 on ARM64.
+        machine: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@main
+      - uses: oven-sh/setup-bun@main
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: choco install ripgrep fd --yes --no-progress
+      - run: bun run test
+      - run: bun run test:real
+      - run: bun run check:binary
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@main
+      - uses: oven-sh/setup-bun@main
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: brew install ripgrep fd
+      - run: bun run test
+      - run: bun run test:real
+      - run: bun run check:binary

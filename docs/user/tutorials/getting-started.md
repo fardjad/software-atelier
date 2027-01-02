@@ -14,7 +14,9 @@ mise use -g github:fardjad/software-atelier
 bun add -g software-atelier
 ```
 
-The [reference](../reference/cli.md#installation) lists more ways. Check that it works:
+The command from Bun loads the `bunfig.toml` of the folder where you start it, and this file can run code with your rights. Use the standalone program for [projects that you do not trust](../reference/cli.md#projects-that-you-do-not-trust).
+
+The [reference](../reference/cli.md#installation) lists more ways, and what is different [on Windows](../reference/cli.md#windows). Check that it works:
 
 ```bash
 atelier --version

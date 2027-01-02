@@ -13,6 +13,50 @@
 | Bun one-off        | `bunx software-atelier --help`                                                                | Yes (>= 1.5)  | Yes              |
 | Library dependency | `bun add software-atelier`                                                                    | Yes (>= 1.5)  | Yes              |
 
+### Projects that you do not trust
+
+Use the standalone program for them. The command from npm, which Bun and mise (npm) install, runs in Bun. Bun loads the `bunfig.toml` of the folder where you start it, before any code of Atelier runs. This file can name a script, and the script then runs with your rights. This is true for every command, such as `atelier serve`, and also for the controller, which has your key for the models.
+
+The standalone program does not load this file. Both ignore the `.env` files of the project.
+
+### Windows
+
+Atelier supports Windows 11. What you need depends on how you use Atelier:
+
+| To                                             | You need                                                                                                             |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Run the standalone program                     | Nothing else                                                                                                         |
+| Run the command from npm                       | [Bun](https://bun.sh/) 1.5 or newer                                                                                  |
+| See which files a task changed                 | [Git for Windows](https://gitforwindows.org/)                                                                        |
+| Use built-in agents that run shell commands    | Git Bash, which comes with Git for Windows                                                                           |
+| Use built-in agents that run no shell commands | [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd), in a folder in your `Path` |
+
+If a program for agents is missing, their tasks wait, and Atelier says which one it is. [Install what agents need](../how-to/run-agents.md#install-what-agents-need) has more about this.
+
+To use the command from npm, install Atelier with Bun, and open a new terminal:
+
+```powershell
+bun add -g software-atelier
+atelier --version
+```
+
+Or take the archive for Windows from [GitHub Releases](https://github.com/fardjad/software-atelier/releases), and put `atelier.exe` into a folder that is in your `Path`. Windows can warn about it, because the program has no signature. Compare the archive with `checksums.txt` before you allow it. The first start takes a few seconds.
+
+The password store of Windows does not open over SSH, so `atelier serve` and `atelier controller` cannot start there. Start them in the session of the desktop. If you only have SSH, a scheduled task can start them there while you are logged on. Run this in PowerShell, with the folder of your project:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c atelier serve > serve.log 2>&1' -WorkingDirectory 'C:\path\to\project'
+$user = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
+Register-ScheduledTask -TaskName 'Atelier' -Action $action -Principal $user
+Start-ScheduledTask -TaskName 'Atelier'
+```
+
+The first time, `serve.log` has the link that signs you in, so delete the file afterwards. Delete the task when you do not need it any more:
+
+```powershell
+Unregister-ScheduledTask -TaskName 'Atelier' -Confirm:$false
+```
+
 ### Standalone binary targets
 
 Every GitHub Release publishes precompiled archives and `checksums.txt` for:
@@ -190,6 +234,8 @@ A command sends its key, and everything else, only after the server signed a ran
 
 The id of an initiative is the name of its folder. It has lowercase letters, digits, and single hyphens between them, and at most 50 characters. Without `--id`, it is made from the title. If another initiative has that id, the command fails, and you choose one with `--id`. A new title does not change the id.
 
+The first initiative also creates `.atelier/.gitattributes`, so that Git keeps the line ends of the workspace as they are. Commit it with the rest. A workspace from an older version does not need one: Atelier treats the line ends of Windows and those of other systems as the same.
+
 In a workspace without an initiative, you can start the server and a listener, list initiatives and Playbooks, and create an initiative. All other commands fail there, and nothing creates an initiative by itself.
 
 ### Pages
@@ -305,7 +351,7 @@ A new workspace has recovery from the first change. For one that an earlier vers
 
 - `--stop` pauses new work, waits for built-in agents to finish their tasks, waits for the process that is saving, and stops the others.
 - `--wait <minutes>` is how long it waits for built-in agents. The default is 60.
-- `--force` says that you stopped everything yourself. Only Windows and other systems where Atelier cannot list processes need it.
+- `--force` says that you stopped everything yourself. You need it if Atelier cannot list the processes, or if it names a program that it cannot read. On Windows, that is one that belongs to somebody else or runs as administrator. The command still refuses if it finds a process that uses the workspace.
 
 `serve` turns recovery on by itself if no other Atelier process uses the workspace. It does not do this with `--self-dev`, or under `bun --watch`.
 

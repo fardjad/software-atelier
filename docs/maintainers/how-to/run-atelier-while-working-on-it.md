@@ -44,6 +44,8 @@ As soon as the code in your working tree expects the data of the workspace in an
    bun --no-env-file --config=/dev/null ~/atelier-known-good/src/bin.ts outline --workspace <project>/.atelier
    ```
 
+   On Windows, write `--config=NUL` in PowerShell and in the Command Prompt.
+
    Do not use `--self-dev` there, because it builds from the source of the worktree. A command from the working tree stops against this server, because it runs other code.
 
 4. Try the new code only on disposable copies of the workspace. Copy `.atelier/`, without `.env` files and without the address of the running server, into a temporary folder. `scripts/try-atelier.ts` builds a program from the working tree that keeps its keys and people in a folder of its own, and not in your account. Use it for the copy, and delete the folder afterwards:

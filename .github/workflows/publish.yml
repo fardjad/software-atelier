@@ -41,8 +41,16 @@ jobs:
             echo "should_release=true" >> "$GITHUB_OUTPUT"
           fi
 
-  npm:
+  # Nothing is published before Linux, Windows, and macOS passed.
+  checks:
     needs: detect
+    if: needs.detect.outputs.should_release == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  npm:
+    needs: [detect, checks]
     if: needs.detect.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     environment:
@@ -55,12 +63,6 @@ jobs:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
       - run: bun install --frozen-lockfile
-      - run: bun run check
-      - run: bun run typecheck
-      # Agents without shell commands search with the first two. The others are a password store.
-      - run: sudo apt-get update && sudo apt-get install -y ripgrep fd-find libsecret-1-0 gnome-keyring
-      - run: bun run test
-      - run: bun run test:real
       - run: npm publish --provenance --access public
 
   binaries:

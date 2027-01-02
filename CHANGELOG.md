@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Atelier fully supports Windows 11**, with the same commands and built-in agents as on Linux and macOS. [Install it on Windows](docs/user/reference/cli.md#windows).
+- **Warning: the command from npm now loads the `bunfig.toml` of the folder where you start it**, on all systems. This file can run code with your rights, also in the controller, which has your key for the models. Use the standalone program for projects that you do not trust. `.env` files are still ignored. Before, the command turned this off, but could not start on Windows. [More about this](docs/user/reference/cli.md#projects-that-you-do-not-trust).
+- **Tasks wait if a program is missing that their role needs**, on all systems. A role without shell commands needs ripgrep and fd, and a role with them needs a shell, which is Git Bash on Windows. **Agents** and the terminal of the controller say what is missing. Before, such an agent started and its searches failed. [Install what agents need](docs/user/how-to/run-agents.md#install-what-agents-need).
+- **Shortcuts show the keys of your system**, such as `Ctrl+K` on Windows and Linux. Before, they always showed those of a Mac.
+- **A controller starts by itself after a crash or a restart of the computer.** For up to a minute, it waits until it is clear that the earlier one does not come back. Before, it ended with the message that a controller already runs.
+- **Esc closes the search also after a click on an empty spot in it.**
+- **No text field loses letters while you type fast.** Before, about one in 50 went missing, and the cursor could jump, for example with dictation or a text expander.
+
 ## 0.6.0
 
 Version 0.6.0 connects each problem with the impact of its solution, lets you archive chains and bring them back, and shows whether your tests are healthy. Every workspace has to be upgraded once.
