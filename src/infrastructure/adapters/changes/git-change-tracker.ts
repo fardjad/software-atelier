@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, rm, stat, utimes } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import type { CheckVersions } from "../../../application/workspace/index.ts";
 import type {
   AtelierChanges,
@@ -214,8 +214,12 @@ export class GitChangeTracker implements AtelierChanges {
     const project = await this.#findProject();
     if (!project) return null;
     const { root, index } = project;
+    // Git says where the project really is, also if somebody opened it through a link.
+    const folder = await DISK.realPath(dirname(this.#workspaceDir));
     // Git names paths with `/`, also on Windows.
-    const own = relative(root, this.#workspaceDir).split(sep).join("/");
+    const own = relative(root, join(folder, basename(this.#workspaceDir)))
+      .split(sep)
+      .join("/");
     return this.#withIndex(
       join(this.#dir, "project.index"),
       index,

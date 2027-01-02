@@ -9,6 +9,7 @@
 - **A controller starts by itself after a crash or a restart of the computer.** For up to a minute, it waits until it is clear that the earlier one does not come back. Before, it ended with the message that a controller already runs.
 - **Esc closes the search also after a click on an empty spot in it.**
 - **No text field loses letters while you type fast.** Before, about one in 50 went missing, and the cursor could jump, for example with dictation or a text expander.
+- **Atelier shows what an agent changed also if you open the project through a link**, such as a folder below `/tmp` on macOS. Before, the list of changes was missing.
 
 ## 0.6.0
 

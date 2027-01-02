@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rename, rm, utimes } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, symlink, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-change-tracker.ts";
@@ -32,9 +32,15 @@ async function git(cwd: string, ...args: string[]) {
 }
 
 /** A project with a workspace in it, and a plan where b needs a, and c needs b. */
-async function setup({ inGit = true, below = "" } = {}) {
-  const project = await mkdtemp(join(tmpdir(), "atelier-overview-"));
+async function setup({ inGit = true, below = "", linked = false } = {}) {
+  let project = await mkdtemp(join(tmpdir(), "atelier-overview-"));
   dirs.push(project);
+  if (linked) {
+    const link = `${project}-link`;
+    await symlink(project, link, "junction");
+    dirs.unshift(link);
+    project = link;
+  }
   const write = (path: string, text: string) =>
     Bun.write(join(project, path), text);
   await write("src/old.ts", "one\n");
@@ -97,9 +103,10 @@ async function withPlan(useCases: UseCases) {
 }
 
 describe("the work of others", () => {
-  test("a new page is no file of the project, also if the workspace is not at its top", async () => {
+  test("a new page is no file of the project, also if the workspace is not at its top and behind a link", async () => {
     const { useCases, write, send, claim, step } = await setup({
       below: "parts/one",
+      linked: true,
     });
     await send("a");
     const first = await claim();
