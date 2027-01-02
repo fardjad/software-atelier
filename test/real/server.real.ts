@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdtemp } from "node:fs/promises";
+import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
@@ -10,7 +10,9 @@ import { serverAddressFile } from "../../src/infrastructure/shared/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { machineFolder } from "../support/allowed-extensions.ts";
 import { createTestUseCases } from "../support/atelier.ts";
+import { deleteFolder } from "../support/delete-folder.ts";
 import { startServerOfSam } from "../support/server.ts";
+import { canBeStopped, stopProgram } from "../support/stop-program.ts";
 import { until } from "../support/turns.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -20,7 +22,7 @@ afterEach(async () => {
 
 async function temporaryFolder() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-server-"));
-  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  cleanups.push(() => deleteFolder(dir));
   return dir;
 }
 
@@ -69,12 +71,8 @@ test("runCli tracks a supplied Playbook dependency and its entry script", async 
   await Bun.write(dependency, playbook);
   await Bun.write(entry, launch);
   const child = Bun.spawn(
-    [process.execPath, "--no-env-file", "--config=/dev/null", entry],
-    {
-      cwd: dir,
-      stdout: "ignore",
-      stderr: "inherit",
-    },
+    [process.execPath, "--no-env-file", `--config=${devNull}`, entry],
+    { cwd: dir, ...canBeStopped() },
   );
   cleanups.push(async () => {
     child.kill("SIGTERM");
@@ -86,7 +84,7 @@ test("runCli tracks a supplied Playbook dependency and its entry script", async 
   );
   expect(found.code.changed).toBe(false);
   const duplicate = Bun.spawn(
-    [process.execPath, "--no-env-file", "--config=/dev/null", entry],
+    [process.execPath, "--no-env-file", `--config=${devNull}`, entry],
     { cwd: dir, stderr: "pipe", stdout: "ignore" },
   );
   cleanups.push(async () => {
@@ -103,7 +101,7 @@ test("runCli tracks a supplied Playbook dependency and its entry script", async 
   expect((await findServer(dir))?.code.changed).toBe(false);
   await Bun.write(entry, `${launch}\nconsole.log("changed");`);
   expect((await findServer(dir))?.code.changed).toBe(true);
-  child.kill("SIGTERM");
+  await stopProgram(child, "SIGTERM");
   expect(await child.exited).toBe(0);
   expect(await Bun.file(serverAddressFile(dir)).exists()).toBe(false);
 });
@@ -116,7 +114,7 @@ test("with --watch, the first Ctrl+C ends the program", async () => {
     [
       process.execPath,
       "--no-env-file",
-      "--config=/dev/null",
+      `--config=${devNull}`,
       "--watch",
       join(import.meta.dir, "../support/test-program.ts"),
       join(dir, "machine"),
@@ -124,7 +122,7 @@ test("with --watch, the first Ctrl+C ends the program", async () => {
       "--port=0",
       `--workspace=${workspaceDir}`,
     ],
-    { cwd: dir, stdout: "ignore", stderr: "ignore" },
+    { cwd: dir, ...canBeStopped() },
   );
   cleanups.push(async () => {
     program.kill("SIGKILL");
@@ -133,8 +131,15 @@ test("with --watch, the first Ctrl+C ends the program", async () => {
   await until("the server runs", () =>
     Bun.file(serverAddressFile(workspaceDir)).exists(),
   );
-  program.kill("SIGINT");
-  expect(await Promise.race([program.exited, Bun.sleep(10_000)])).toBe(0);
+  await stopProgram(program);
+  const ended = await Promise.race([program.exited, Bun.sleep(10_000)]);
+  // On Windows, the process of Bun that watches ends at once, with 58, and ends the server with it.
+  // So the address stays there, as after a crash. Without `--watch`, the server cleans up.
+  if (process.platform === "win32") {
+    expect([0, 58]).toContain(ended ?? -1);
+    return;
+  }
+  expect(ended).toBe(0);
   expect(await Bun.file(serverAddressFile(workspaceDir)).exists()).toBe(false);
 }, 60_000);
 

@@ -41,6 +41,8 @@ test("what Pi cut and saved itself moves into the workspace, where only the user
   for (const cut of run_.results) {
     const path = run_.fullText(cut);
     expect(path).toStartWith(run_.dir);
+    // Windows has no modes. Files of an account are closed to others through its folder there.
+    if (process.platform === "win32") continue;
     expect(statSync(path).mode & 0o777).toBe(0o600);
     expect(statSync(dirname(path)).mode & 0o777).toBe(0o700);
   }

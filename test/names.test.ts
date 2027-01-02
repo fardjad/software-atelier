@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { OLD_NAMES, oldNamesIn, type Place } from "./support/old-names.ts";
+import { withSlashes } from "./support/paths.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const READ = /\.(tsx?|md|ya?ml|json|html|css)$/;
@@ -12,9 +13,9 @@ const SKIPPED =
 /** The files at the top, and those in the folders with code, tests, and documentation. */
 const PLACES = ["*", "{src,test,docs,scripts,references}/**/*"];
 
-const files = PLACES.flatMap((p) => [...new Bun.Glob(p).scanSync(ROOT)]).filter(
-  (f) => READ.test(f) && !SKIPPED.test(f),
-);
+const files = PLACES.flatMap((p) => [...new Bun.Glob(p).scanSync(ROOT)])
+  .map(withSlashes)
+  .filter((f) => READ.test(f) && !SKIPPED.test(f));
 
 async function findOldNames(): Promise<Place[]> {
   const places = await Promise.all(

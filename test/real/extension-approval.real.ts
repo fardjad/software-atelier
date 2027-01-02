@@ -15,6 +15,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { loadWorkspaceExtensions } from "software-atelier";
 import { buildExtensions } from "../../src/infrastructure/adapters/extensions/browser-bundle.ts";
 import { extensionAt } from "../../src/infrastructure/adapters/extensions/discover.ts";
@@ -24,6 +25,7 @@ import {
   allowExtensions,
   testConfigFolder,
 } from "../support/allowed-extensions.ts";
+import { withSlashes } from "../support/paths.ts";
 import { playedBuild } from "../support/played-build.ts";
 
 const cleanups: (() => unknown)[] = [];
@@ -40,7 +42,10 @@ async function codeWith(files: Readonly<Record<string, string>>) {
     const code = `require("node:fs").appendFileSync(${JSON.stringify(ran)}, "x")`;
     await Bun.write(
       join(root, path),
-      text.replaceAll("RAN", code).replaceAll("ROOT", root),
+      text
+        .replaceAll("RAN", code)
+        .replaceAll("file://ROOT", pathToFileURL(root).href)
+        .replaceAll("ROOT", withSlashes(root)),
     );
   }
   const read = () => {
@@ -214,7 +219,9 @@ describe("server code reaches a file outside only if the user was asked about it
     expect(hasRun()).toBe(true);
     const found = Object.keys(files).filter((f) => files[f]?.includes("RAN"));
     const asked = [...code.files.keys()];
-    expect(found.every((f) => asked.some((a) => a.endsWith(f)))).toBe(true);
+    expect(
+      found.every((f) => asked.some((a) => withSlashes(a).endsWith(f))),
+    ).toBe(true);
   });
 
   test("a package that is missing is not looked up online", async () => {

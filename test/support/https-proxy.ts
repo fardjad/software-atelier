@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:tls";
 
+/** Windows has no `openssl` of its own. That of Git is not in `PATH`. */
 export const canEncrypt = Bun.which("openssl") !== null;
 
 /** It passes on everything as it is, also the `Host` and WebSockets. */

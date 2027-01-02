@@ -9,6 +9,7 @@ import { FilesystemRepository } from "../../src/infrastructure/adapters/persiste
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { createTestUseCases } from "../support/atelier.ts";
 
+/** Only Linux can run a program as a user whom the system does not know. */
 const AS_NOBODY = ["unshare", "--user", "--map-user=12345"];
 const canBeNobody =
   process.platform === "linux" &&

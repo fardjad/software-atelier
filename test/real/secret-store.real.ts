@@ -82,6 +82,7 @@ async function startBus(runtime: string): Promise<void> {
   await child.stdout.getReader().read();
 }
 
+/** Only Linux has these programs. Windows and macOS always have their password store. */
 const has = (...programs: string[]) =>
   process.platform === "linux" && programs.every((p) => Bun.which(p));
 

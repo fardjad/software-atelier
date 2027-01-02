@@ -414,7 +414,7 @@ test("the settings show what was found before and what could not be read", async
     tab.state().loadProblems.length > 1 ? tab.state().loadProblems : undefined,
   );
   expect(problems.join("\n")).toContain('"empty" needs a command');
-  expect(problems.join("\n")).toContain("bad/SKILL.md");
+  expect(problems.join("\n")).toContain(join("bad", "SKILL.md"));
 }, 15_000);
 
 test(

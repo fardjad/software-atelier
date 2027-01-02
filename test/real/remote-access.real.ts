@@ -1,6 +1,7 @@
 /** Atelier behind a proxy with `https`, for browsers and agents on other machines. */
 import { expect, test } from "bun:test";
 import { mkdir } from "node:fs/promises";
+import { devNull } from "node:os";
 import { join } from "node:path";
 import { canEncrypt, httpsProxy } from "../support/https-proxy.ts";
 import { serverWithLogin } from "../support/server.ts";
@@ -80,7 +81,7 @@ test.if(canEncrypt)(
     // In a process of its own, because Bun reads which certificates count when it starts.
     const child = Bun.spawn(
       [
-        ...[process.execPath, "--no-env-file", "--config=/dev/null"],
+        ...[process.execPath, "--no-env-file", `--config=${devNull}`],
         join(import.meta.dir, "../support/login-program.ts"),
         ...["missing", elsewhere, "listen", "--agent", "owl"],
         ...["--initiative", "first", "--once"],

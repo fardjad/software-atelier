@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { operationToolName } from "../src/application/extending/index.ts";
 import { CORE_UPGRADES } from "../src/application/workspace/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -191,7 +191,7 @@ test("the embedded Playbook uses only what every extension can use", async () =>
       /(?:from|import) "(\.[^"]+)"/g,
     )) {
       const target = join(dirname(path), from);
-      if (target.startsWith(`${root}/`)) continue;
+      if (target.startsWith(root + sep)) continue;
       expect(isPublic, `${file} imports ${from}`).toContain(target);
     }
   }

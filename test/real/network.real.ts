@@ -1,5 +1,6 @@
 /** The network of Bun, and the one in memory that all other tests use, do the same. */
 import { afterAll, describe, expect, test } from "bun:test";
+import { isAway } from "../../src/infrastructure/controller/controller-command.ts";
 import { replaceNetwork } from "../support/memory-network.ts";
 
 const real = { fetch: globalThis.fetch, WebSocket: globalThis.WebSocket };
@@ -122,6 +123,12 @@ describe("the network", () => {
     useReal();
     const expected = await use();
     replaceNetwork();
-    expect(await use()).toEqual(expected);
+    const played = await use();
+    for (const { gone, cut } of [expected, played]) {
+      expect([gone, cut].map((code) => isAway({ code }))).toEqual([true, true]);
+    }
+    // Windows has another name for it. The controller waits for the server with both.
+    if (process.platform === "win32") expected.gone = played.gone;
+    expect(played).toEqual(expected);
   });
 });

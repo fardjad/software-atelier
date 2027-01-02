@@ -1,4 +1,5 @@
 import { mkdir, realpath, rm } from "node:fs/promises";
+import { devNull } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { buildExtensions } from "./extensions/browser-bundle.ts";
 import { skillRoot } from "./prebuilt-client.ts";
@@ -98,7 +99,7 @@ export async function buildClient(
   );
   const cssProc = Bun.spawn(
     [
-      process.execPath,
+      ...[process.execPath, "--no-env-file", `--config=${devNull}`],
       tailwindCli,
       "-i",
       cssInputPath,
