@@ -240,9 +240,11 @@ export function GlobalSearchModal({
         }
       }}
     >
+      {/* With `tabIndex`, a click on an empty spot keeps the focus in here, and with it the keys. */}
       <div
         role="document"
-        className="at-surface flex max-h-[75vh] w-full max-w-2xl flex-col border"
+        tabIndex={-1}
+        className="at-surface flex max-h-[75vh] w-full max-w-2xl flex-col border outline-none"
         onClick={(ev) => ev.stopPropagation()}
         onKeyDown={(ev) => {
           if (ev.key === "ArrowDown") {
