@@ -157,3 +157,24 @@ test("new code waits while somebody writes, and then takes over without a gap", 
     `document.querySelector("main").textContent.includes("After the update.")`,
   );
 });
+
+test("the shortcut opens the search, and the next keys go into its field", async () => {
+  const field = `document.querySelector('[role="dialog"] input')`;
+  for (const before of ["nothing", "a click on the page"]) {
+    await view.navigate(
+      new URL("/initiatives/first/pages/other", web.url).href,
+    );
+    await until(
+      `document.querySelector("main")?.textContent.includes("other")`,
+    );
+    if (before !== "nothing") await view.click("main p");
+    await view.press("k", { modifiers: ["Control"] });
+    await until(`document.activeElement === ${field}`);
+    await view.type("report");
+    await until(`${field}.value === "report"`);
+    // The magnifier takes no focus itself.
+    await view.click('[role="dialog"] svg');
+    await view.press("Escape");
+    await until(`!${field}`);
+  }
+});
