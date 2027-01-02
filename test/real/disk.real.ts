@@ -154,18 +154,24 @@ describe.each([
       },
       { deep: true },
     );
-    /** Waits for the system, which tells it some time later. */
-    const hears = async (name: string) => {
+    /** The system tells it some time later. On macOS, Bun misses a few changes, so make it again. */
+    const hears = async (name: string, change: () => Promise<unknown>) => {
       while (!heard.has(name)) {
-        await new Promise<void>((resolve) => {
+        const isHeard = new Promise<void>((resolve) => {
           hear = resolve;
         });
+        await change();
+        if (!heard.has(name)) await Promise.race([isHeard, Bun.sleep(2000)]);
       }
     };
-    await disk.write(join(at, "a", "b", "new.txt"), "new");
-    await hears(join("a", "b", "new.txt"));
-    await disk.removeTree(join(at, "a"));
-    await hears("a");
+    const inside = join(at, "a", "b");
+    await hears(join("a", "b", "new.txt"), () =>
+      disk.write(join(inside, "new.txt"), "new"),
+    );
+    await hears("a", async () => {
+      await disk.makeFolder(inside);
+      await disk.removeTree(join(at, "a"));
+    });
     stop();
   });
 
