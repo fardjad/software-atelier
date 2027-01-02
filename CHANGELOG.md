@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
+
+Version 0.7.0 brings full support for Windows 11, and corrects mistakes that the work on it found on every system. Workspaces need no upgrade.
 
 - **Atelier fully supports Windows 11**, with the same commands and built-in agents as on Linux and macOS. [Install it on Windows](docs/user/reference/cli.md#windows).
 - **Warning: the command from npm now loads the `bunfig.toml` of the folder where you start it**, on all systems. This file can run code with your rights, also in the controller, which has your key for the models. Use the standalone program for projects that you do not trust. `.env` files are still ignored. Before, the command turned this off, but could not start on Windows. [More about this](docs/user/reference/cli.md#projects-that-you-do-not-trust).
@@ -11,6 +13,7 @@
 - **No text field loses letters while you type fast.** Before, about one in 50 went missing, and the cursor could jump, for example with dictation or a text expander.
 - **Atelier shows what an agent changed also if you open the project through a link**, such as a folder below `/tmp` on macOS. Before, the list of changes was missing.
 - **Commands work with a server that was started through a link.** If the workspace had an extension, they said that the server runs older code, and did nothing.
+- **On macOS, a controller waits while the server is away**, and `atelier recovery activate` finds programs with a space in their path. Before, the controller ended.
 
 ## 0.6.0
 
