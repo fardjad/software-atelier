@@ -20,7 +20,6 @@ import {
   readdir,
   readFile,
   realpath,
-  rename,
   rm,
   rmdir,
   stat,
@@ -29,6 +28,7 @@ import {
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { onceFree, replaceOpen } from "./open-files.ts";
 import { tryFileLock } from "./workspace-lock.ts";
 
 /** Like Node.js, each call fails with an error whose `code` says why, such as `ENOENT`. */
@@ -106,8 +106,8 @@ export interface Disk {
 const SETTLED_MS = 2000;
 
 export const DISK: Disk = {
-  read: (path) => readFile(path, "utf8"),
-  readBytes: (path) => readFile(path),
+  read: (path) => onceFree(path, () => readFile(path, "utf8")),
+  readBytes: (path) => onceFree(path, () => readFile(path)),
   readInParts: (path) => createReadStream(path, { encoding: "utf8" }),
   list: (folder) => readdir(folder),
   readNow: (path) => readFileSync(path, "utf8"),
@@ -157,30 +157,34 @@ export const DISK: Disk = {
       await rm(temporary, { force: true });
     }
   },
-  append: (path, content) => appendFile(path, content, { mode: 0o600 }),
+  append: (path, content) =>
+    onceFree(path, () => appendFile(path, content, { mode: 0o600 })),
   async makeFolder(path, mode) {
     await mkdir(path, { recursive: true, ...(mode ? { mode } : {}) });
   },
-  rename,
+  rename: replaceOpen,
   async moveFile(from, to) {
     try {
-      await rename(from, to);
+      await replaceOpen(from, to);
     } catch {
       await copyFile(from, to, constants.COPYFILE_EXCL);
       await unlink(from).catch(() => {});
     }
     await chmod(to, 0o600);
   },
-  unlink,
-  removeFolder: (path) => rmdir(path),
-  removeTree: (path) => rm(path, { recursive: true, force: true }),
+  unlink: (path) => onceFree(path, () => unlink(path)),
+  removeFolder: (path) => onceFree(path, () => rmdir(path)),
+  removeTree: (path) =>
+    onceFree(path, () => rm(path, { recursive: true, force: true })),
   async fsync(path) {
     const isFolder = (await stat(path)).isDirectory();
     // Windows does not let a program open a folder for this. So on Windows, a power cut can still
     // undo a rename, which is an entry in a folder.
     if (isFolder && process.platform === "win32") return;
     // Windows only does this for a file that is open for writing.
-    const handle = await open(path, isFolder ? "r" : "r+");
+    const handle = await onceFree(path, () =>
+      open(path, isFolder ? "r" : "r+"),
+    );
     try {
       await handle.sync();
     } finally {

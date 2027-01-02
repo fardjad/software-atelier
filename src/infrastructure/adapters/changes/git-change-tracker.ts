@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, rename, rm, stat, utimes } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { copyFile, mkdir, rm, stat, utimes } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
 import type { CheckVersions } from "../../../application/workspace/index.ts";
 import type {
   AtelierChanges,
@@ -214,7 +214,8 @@ export class GitChangeTracker implements AtelierChanges {
     const project = await this.#findProject();
     if (!project) return null;
     const { root, index } = project;
-    const own = relative(root, this.#workspaceDir);
+    // Git names paths with `/`, also on Windows.
+    const own = relative(root, this.#workspaceDir).split(sep).join("/");
     return this.#withIndex(
       join(this.#dir, "project.index"),
       index,
@@ -308,7 +309,7 @@ export class GitChangeTracker implements AtelierChanges {
         await utimes(own, atime, mtime);
       }
       const result = await fn({ GIT_INDEX_FILE: own });
-      await rename(own, last);
+      await DISK.rename(own, last);
       return result;
     } finally {
       await rm(own, { force: true });

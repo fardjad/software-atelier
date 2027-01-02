@@ -73,6 +73,8 @@ Code that runs in the browser reaches no module of Node. `scripts/build-client.t
 
 Workspace storage is behind the `store` ports of the use cases, which `FilesystemRepository` in `adapters/persistence/` implements. Together they are the type `AtelierRepository`. Model and application code do not read or write workspace files.
 
+What Bun cannot ask Windows for is in `shared/windows.ts`, and nowhere else. It loads nothing before the first call, so other systems load nothing of it. Replace, delete, and read files of the workspace through `Disk`, and not with the functions of Node: on Windows, another program can keep Atelier from a file for a moment, and `Disk` waits for that. Paths that are saved, compared with those of Git, or sent to the browser have `/` on every system.
+
 ## Commands and the server
 
 [Installation and commands](../../user/reference/cli.md#the-server-has-to-run) says how commands behave. These rules are about the code.
