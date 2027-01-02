@@ -107,8 +107,17 @@ async function listProcesses(): Promise<readonly ProcessEntry[] | null> {
     return found.filter((p) => p !== null);
   }
   if (process.platform === "darwin") {
-    const output = await run(["ps", "-axo", "pid=,ppid=,command="]);
-    return output.split("\n").flatMap((line) => {
+    const [programs, commands] = await Promise.all([
+      run(["ps", "-axwwo", "pid=,comm="]),
+      run(["ps", "-axwwo", "pid=,ppid=,command="]),
+    ]);
+    const programOf = new Map(
+      programs.split("\n").map((line) => {
+        const [, pid, program = ""] = /^\s*(\d+)\s+(.+)$/.exec(line) ?? [];
+        return [pid, program];
+      }),
+    );
+    return commands.split("\n").flatMap((line) => {
       const [, pid, parent, command] =
         /^\s*(\d+)\s+(\d+)\s+(.+)$/.exec(line) ?? [];
       return command
@@ -116,13 +125,45 @@ async function listProcesses(): Promise<readonly ProcessEntry[] | null> {
             {
               pid: Number(pid),
               parent: Number(parent),
-              argv: command.split(" "),
+              argv: argvOf(command, programOf.get(pid) ?? ""),
             },
           ]
         : [];
     });
   }
   return null;
+}
+
+/**
+ * The arguments in a line of `ps`, which puts only a space between them. A space can also be in the
+ * path of the program, of its script, and of the workspace, so this finds where each of them ends.
+ * A workspace with a space in its path is only found if its folder is called `.atelier`.
+ */
+export function argvOf(command: string, program: string): readonly string[] {
+  const isWhole = command === program || command.startsWith(`${program} `);
+  const first = program && isWhole ? program : (command.split(" ")[0] ?? "");
+  const argv = [first];
+  const words = command.slice(first.length).split(" ").filter(Boolean);
+  for (let i = 0; i < words.length; ) {
+    const word = words[i] ?? "";
+    const rest = words.slice(i + 1);
+    const endsAt = (end: RegExp) =>
+      end.test(word) ? 0 : rest.findIndex((w) => end.test(w)) + 1;
+    let more = 0;
+    if (
+      /^(--workspace|-w)$/.test(argv.at(-1) ?? "") ||
+      word.startsWith("--workspace=")
+    ) {
+      more = endsAt(/(^|\/)\.atelier\/?$/);
+      // What comes after a flag is not part of the path.
+      if (rest.slice(0, more).some((w) => w.startsWith("-"))) more = 0;
+    } else if (word.startsWith("/")) {
+      more = endsAt(/\.[jt]s$/);
+    }
+    argv.push([word, ...rest.slice(0, more)].join(" "));
+    i += 1 + more;
+  }
+  return argv;
 }
 
 async function run(command: readonly string[]): Promise<string> {
