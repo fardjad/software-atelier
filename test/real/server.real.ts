@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, symlink } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -8,7 +8,10 @@ import { captureAtelierCode } from "../../src/infrastructure/shared/code-version
 import { findServer } from "../../src/infrastructure/shared/find-server.ts";
 import { serverAddressFile } from "../../src/infrastructure/shared/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
-import { machineFolder } from "../support/allowed-extensions.ts";
+import {
+  allowExtensions,
+  machineFolder,
+} from "../support/allowed-extensions.ts";
 import { createTestUseCases } from "../support/atelier.ts";
 import { deleteFolder } from "../support/delete-folder.ts";
 import { startServerOfSam } from "../support/server.ts";
@@ -104,6 +107,29 @@ test("runCli tracks a supplied Playbook dependency and its entry script", async 
   await stopProgram(child, "SIGTERM");
   expect(await child.exited).toBe(0);
   expect(await Bun.file(serverAddressFile(dir)).exists()).toBe(false);
+});
+
+test("a server that was opened through a link knows its own extensions", async () => {
+  const dir = await temporaryFolder();
+  const workspaceDir = join(dir, "link");
+  const extension = join(dir, "workspace", "extensions", "linked");
+  await Bun.write(
+    join(extension, "node_modules", "helper", "index.js"),
+    'export const value = "helper";',
+  );
+  const entry = join(extension, "server.ts");
+  const code = 'import "helper";\nexport const operations = [];';
+  await Bun.write(entry, code);
+  await symlink(join(dir, "workspace"), workspaceDir, "junction");
+  const { open } = await prepareServer(workspaceDir);
+  await allowExtensions(workspaceDir);
+  await open();
+  const isChanged = async () => (await findServer(workspaceDir))?.code.changed;
+  expect(await isChanged()).toBe(false);
+  await Bun.write(entry, `${code}\nexport const more = 1;`);
+  expect(await isChanged()).toBe(true);
+  await Bun.write(entry, code);
+  expect(await isChanged()).toBe(false);
 });
 
 test("with --watch, the first Ctrl+C ends the program", async () => {

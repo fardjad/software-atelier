@@ -1,4 +1,4 @@
-import { dirname, isAbsolute } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import {
   type DiscoveredWorkspaceExtension,
   discoverWorkspaceExtensions,
@@ -24,6 +24,7 @@ const loadedPackages = new Map<string, string | undefined>();
 
 /** Bun's cache exposes interpreted modules, including dynamic imports from a compiled executable. */
 export function trackServerCode(
+  /** As the extensions of the server were found with it. */
   workspace: string,
   core: AtelierCode,
   /** Where the extensions are, and the timers, if they are not those of this machine. */
@@ -32,6 +33,10 @@ export function trackServerCode(
     timers = TIMERS,
   }: { readonly disk?: Disk; readonly timers?: Timers | undefined } = {},
 ) {
+  // Bun names the real path of a module, also if the workspace was opened through a link.
+  const folders = [resolve(workspace), disk.realPathNow(workspace)];
+  const isInWorkspace = (path: string) =>
+    folders.some((folder) => path.startsWith(folder));
   /** The server modules that the server imported, or tried to. */
   const imported: DiscoveredWorkspaceExtension[] = [];
   /** Whether an extension has gone, or has another file as its server module now. */
@@ -70,7 +75,7 @@ export function trackServerCode(
   function record(path: string) {
     if (!isAbsolute(path) || seen.has(path) || isEnvFile(path)) return;
     seen.add(path);
-    if (isInPackage(path) && !path.startsWith(workspace)) {
+    if (isInPackage(path) && !isInWorkspace(path)) {
       if (!loadedPackages.has(path)) loadedPackages.set(path, hashOf(path));
       const hash = loadedPackages.get(path);
       if (hash !== undefined) packages.set(path, hash);
