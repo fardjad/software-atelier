@@ -56,7 +56,7 @@ Finishing a change after a crash:
     processes use the workspace, because an earlier version could overwrite a half-saved change.
     --stop: pause new work, wait for built-in agents to finish theirs, and stop these processes.
     --wait: how long to wait for them. Without it, 60 minutes.
-    --force: you stopped everything yourself, on a system where Atelier cannot check that.
+    --force: you stopped everything yourself that Atelier cannot list or read.
 
 Built-in agents:
   controller --initiative <id> [--workspace <dir>] [--port <n>]

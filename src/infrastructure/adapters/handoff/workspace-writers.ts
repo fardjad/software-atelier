@@ -4,12 +4,23 @@
  */
 import { readdir, readFile, readlink } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { MARK_VARIABLE } from "../../shared/commands.ts";
+import {
+  endProcess,
+  type ProcessDetails,
+  readProcess,
+  listProcesses as windowsProcesses,
+} from "../../shared/windows.ts";
 import { DISK, type Disk } from "../persistence/disk.ts";
 
 export interface ProcessEntry {
   readonly pid: number;
   readonly parent: number;
+  /** When it was created. Only Windows says it, because there its id can go to another process. */
+  readonly started?: bigint;
   readonly argv: readonly string[];
+  /** Set if this program may not see more of it than its name, which then is all of `argv`. */
+  readonly unread?: true;
 }
 
 export interface Writer extends ProcessEntry {
@@ -21,6 +32,11 @@ export interface Writer extends ProcessEntry {
 export interface Processes {
   /** The id of this one. */
   readonly own: number;
+  /**
+   * Whether a built-in agent started this one, as its environment says. Only set on Windows, where
+   * a script of Git Bash can hide the parents.
+   */
+  readonly ofAgent?: boolean;
   /** Null where this program cannot list the processes and their folders. */
   list(): Promise<readonly ProcessEntry[] | null>;
   /** The folder that a process runs in, or null if nobody can tell. */
@@ -28,10 +44,44 @@ export interface Processes {
   /** What `ATELIER_WORKSPACE` says to a process. */
   workspaceVariableOf(pid: number): Promise<string | undefined>;
   /** One that is gone already is fine. */
-  signal(pid: number, name: NodeJS.Signals): void;
+  signal(entry: ProcessEntry, name: NodeJS.Signals): void;
 }
 
+const isWindows = process.platform === "win32";
+
+/** How often to look again at a program that just starts, and cannot be read yet. */
+const LOOKS = 3;
+const LOOK_AGAIN_MS = 50;
+
+/** Windows says little about a process that belongs to somebody else. */
+async function listOnWindows(): Promise<readonly ProcessEntry[]> {
+  for (let look = 1; ; look++) {
+    const found = windowsProcesses().flatMap(
+      ({ pid, parent, program }): readonly ProcessEntry[] => {
+        const details = readProcess(pid);
+        if (details === undefined) return [];
+        return details
+          ? [
+              {
+                pid,
+                parent,
+                started: details.started,
+                argv: [program, ...details.argv.slice(1)],
+              },
+            ]
+          : [{ pid, parent, argv: [program], unread: true }];
+      },
+    );
+    if (look === LOOKS || !found.some(couldBeAtelier)) return found;
+    await Bun.sleep(LOOK_AGAIN_MS);
+  }
+}
+
+const detailsOf = (pid: number): ProcessDetails | undefined =>
+  readProcess(pid) ?? undefined;
+
 async function listProcesses(): Promise<readonly ProcessEntry[] | null> {
+  if (isWindows) return listOnWindows();
   if (process.platform === "linux") {
     const pids = (await readdir("/proc")).filter((n) => /^\d+$/.test(n));
     const found = await Promise.all(
@@ -81,6 +131,7 @@ async function run(command: readonly string[]): Promise<string> {
 }
 
 async function folderOf(pid: number): Promise<string | null> {
+  if (isWindows) return detailsOf(pid)?.folder || null;
   if (process.platform === "linux") {
     return readlink(`/proc/${pid}/cwd`).catch(() => null);
   }
@@ -98,6 +149,7 @@ async function folderOf(pid: number): Promise<string | null> {
 
 /** What `ATELIER_WORKSPACE` says to that process. Nothing else of its environment is kept. */
 async function workspaceVariableOf(pid: number): Promise<string | undefined> {
+  if (isWindows) return detailsOf(pid)?.variable("ATELIER_WORKSPACE");
   if (process.platform !== "linux") return undefined;
   const environment = await readFile(`/proc/${pid}/environ`, "utf8").catch(
     () => "",
@@ -111,10 +163,15 @@ async function workspaceVariableOf(pid: number): Promise<string | undefined> {
 
 export const PROCESSES: Processes = {
   own: process.pid,
+  ofAgent: isWindows && Boolean(process.env[MARK_VARIABLE]),
   list: listProcesses,
   folderOf,
   workspaceVariableOf,
-  signal: (pid, name) => {
+  signal: ({ pid, started }, name) => {
+    if (isWindows) {
+      if (started !== undefined) endProcess(pid, started);
+      return;
+    }
     try {
       process.kill(pid, name);
     } catch {
@@ -134,6 +191,28 @@ async function isSourceOfAtelier(script: string, disk: Disk): Promise<boolean> {
   }
 }
 
+/** The standalone program, whose name can say for which system it is. */
+const PROGRAM = /^atelier(-(linux|darwin|windows)-\w+)?(\.exe)?$/i;
+const BUN = /^bun(\.exe)?$/i;
+
+/** Whether nobody can tell if this process uses the workspace. */
+export const couldBeAtelier = ({
+  unread,
+  argv: [program = ""],
+}: ProcessEntry) =>
+  Boolean(unread) && (PROGRAM.test(program) || BUN.test(program));
+
+/**
+ * Whether one only started the other. Bun installs the command on Windows as a small `atelier.exe`,
+ * which starts Bun with the same arguments and waits for it.
+ */
+export const isStarterOf = (starter: Writer, writer: Writer): boolean =>
+  starter.pid === writer.parent &&
+  starter.command === writer.command &&
+  PROGRAM.test(basename(starter.argv[0] ?? "")) &&
+  BUN.test(basename(writer.argv[0] ?? "")) &&
+  canHaveStarted(starter, writer);
+
 /** What comes after the program, or null if this process does not run Atelier. */
 async function atelierArgs(
   argv: readonly string[],
@@ -141,11 +220,8 @@ async function atelierArgs(
   disk: Disk,
 ): Promise<readonly string[] | null> {
   const program = basename(argv[0] ?? "");
-  // The standalone program.
-  if (/^atelier(-(linux|darwin|windows)-\w+)?(\.exe)?$/.test(program)) {
-    return argv.slice(1);
-  }
-  if (!/^bun(\.exe)?$/.test(program)) return null;
+  if (PROGRAM.test(program)) return argv.slice(1);
+  if (!BUN.test(program)) return null;
   let at = argv.findIndex((arg, i) => i > 0 && !arg.startsWith("-"));
   if (argv[at] === "run") {
     at = argv.findIndex((arg, i) => i > at && !arg.startsWith("-"));
@@ -169,6 +245,16 @@ function workspaceFlag(args: readonly string[]): string | undefined {
   return undefined;
 }
 
+/** Whether it is the same process, and not another one that got its id. */
+export const isSame = (a: ProcessEntry, b: ProcessEntry): boolean =>
+  a.pid === b.pid && a.started === b.started;
+
+/** False for a process that got the id of the parent after that ended. */
+const canHaveStarted = (parent: ProcessEntry, child: ProcessEntry): boolean =>
+  parent.started === undefined ||
+  child.started === undefined ||
+  parent.started <= child.started;
+
 /** This process and those that started it. */
 export function lineOf(
   processes: readonly ProcessEntry[],
@@ -176,23 +262,31 @@ export function lineOf(
 ): ReadonlySet<number> {
   const byPid = new Map(processes.map((p) => [p.pid, p]));
   const line = new Set<number>();
-  for (let at = pid; at > 1 && !line.has(at); at = byPid.get(at)?.parent ?? 0) {
+  for (let at = pid; at > 1 && !line.has(at); ) {
     line.add(at);
+    const entry = byPid.get(at);
+    const parent = byPid.get(entry?.parent ?? 0);
+    if (!entry || (parent && !canHaveStarted(parent, entry))) break;
+    at = entry.parent;
   }
   return line;
 }
 
-/** The processes and everything that they started. */
+/** The processes and everything that they started, as far as this program may see it. */
 export function withDescendants(
   processes: readonly ProcessEntry[],
-  pids: Iterable<number>,
-): ReadonlySet<number> {
-  const found = new Set(pids);
+  from: readonly ProcessEntry[],
+): readonly ProcessEntry[] {
+  const found = new Map(from.map((p) => [p.pid, p]));
   for (let size = -1; size !== found.size; ) {
     size = found.size;
-    for (const p of processes) if (found.has(p.parent)) found.add(p.pid);
+    for (const p of processes) {
+      const parent = found.get(p.parent);
+      if (found.has(p.pid) || p.unread || !parent) continue;
+      if (canHaveStarted(parent, p)) found.set(p.pid, p);
+    }
   }
-  return found;
+  return [...found.values()];
 }
 
 /** Every Atelier process of this workspace, also the one that asks. */
@@ -203,7 +297,9 @@ export async function atelierProcesses(
   disk: Disk = DISK,
 ): Promise<readonly Writer[]> {
   const real = (path: string) => disk.realPath(path).catch(() => resolve(path));
-  const wanted = await real(workspaceDir);
+  // Windows finds a folder by its name in any case.
+  const sameName = (path: string) => (isWindows ? path.toLowerCase() : path);
+  const wanted = sameName(await real(workspaceDir));
   const found = await Promise.all(
     processes.map(async (entry): Promise<Writer | null> => {
       let folder: Promise<string | null> | undefined;
@@ -220,7 +316,7 @@ export async function atelierProcesses(
         workspaceFlag(args) ??
         (await machine.workspaceVariableOf(entry.pid)) ??
         ".atelier";
-      return (await real(resolve(from, named))) === wanted
+      return sameName(await real(resolve(from, named))) === wanted
         ? { ...entry, command }
         : null;
     }),
