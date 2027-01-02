@@ -252,6 +252,7 @@ export async function setUpAgents(
     };
     const logged: string[] = [];
     let refused: string | undefined;
+    let keptOut = 0;
     let claims = 0;
     const calls: string[] = [];
     let held: Promise<unknown> | undefined;
@@ -266,6 +267,9 @@ export async function setUpAgents(
         if (name === "setup") setup = data as ControllerSetup;
       },
       onConnection: (connected) => controller.onConnection(connected),
+      onPlaceKept: () => {
+        keptOut++;
+      },
       onRefused: (reason) => {
         refused = reason;
       },
@@ -303,6 +307,8 @@ export async function setUpAgents(
       controller,
       app,
       refused: () => refused,
+      /** How often it was told to wait, because another controller may come back. */
+      keptOut: () => keptOut,
       /** What the controller knows, which can be later than what a browser shows. */
       setup: () => setup,
       /** The names of everything that it asked the server. */

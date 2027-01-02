@@ -1,9 +1,12 @@
 /** Controllers with real instances of Pi, and a service that plays the model. */
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { BUN_OPTIONS } from "../../src/infrastructure/controller/bun-options.ts";
+import { createStartInstance } from "../../src/infrastructure/controller/instance-process.ts";
+import type { InstanceSetup } from "../../src/infrastructure/protocol/controller.ts";
 import {
   accessTo,
   cleanUpAgents,
@@ -13,9 +16,11 @@ import {
   SLOWER,
   setUpAgents,
 } from "../support/agent-harness.ts";
+import { mcpStarts, OWN_PID } from "../support/mcp-starts.ts";
 import { finishCall } from "../support/model-service.ts";
 import { LIMIT_MS } from "../support/patience.ts";
 import { signInTo } from "../support/signed-in.ts";
+import { isAlive } from "../support/stop-program.ts";
 import { until } from "../support/turns.ts";
 
 afterEach(cleanUpAgents);
@@ -27,14 +32,11 @@ const git = async (cwd: string, ...args: string[]) => {
   expect(await child.exited).toBe(0);
 };
 
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
+/** Like `OWN_PID`, for the program that started the shell, which is not in the list of Git Bash. */
+const PARENT_PID =
+  process.platform === "win32"
+    ? `powershell -NoProfile -Command "\\$id = $(cat /proc/$$/winpid); while ((\\$p = Get-CimInstance Win32_Process -Filter ProcessId=\\$id).Name -ne 'bun.exe') { \\$id = \\$p.ParentProcessId }; \\$id"`
+    : "echo $PPID";
 
 /** The process id that a command wrote into a file of the project. */
 const pidIn = (project: string, name: string) =>
@@ -94,12 +96,11 @@ describe("instances", () => {
     "ends its commands when you stop a task",
     async () => {
       // In a group of its own, as a server has that goes on in the background. Pi does not end it.
-      const detached =
-        'Bun.spawn(["sh", "-c", "echo $$ > background.pid; sleep 60"], { detached: true }).unref()';
+      const detached = `Bun.spawn(["sh", "-c", "${OWN_PID} > background.pid; sleep 60; :"], { detached: true }).unref()`;
       const service = modelService(({ messages, taskIds }) =>
         messages.at(-1)?.role === "user"
           ? bash(
-              `"${process.execPath}" -e '${detached}' & echo $$ > shell.pid; sleep 60`,
+              `"${process.execPath}" -e '${detached}' & ${OWN_PID} > shell.pid; sleep 60; :`,
             )
           : finishCall(taskIds),
       );
@@ -115,10 +116,10 @@ describe("instances", () => {
         await pidIn(project, "background.pid"),
         await pidIn(project, "shell.pid"),
       ];
-      expect(pids.every(alive)).toBe(true);
+      expect(pids.every(isAlive)).toBe(true);
       tab.act({ type: "interrupt", instanceId: "implementer-1" });
       await until("stopped", async () => (await taskOf(sent))?.finishedAt);
-      expect(pids.some(alive)).toBe(false);
+      expect(pids.some(isAlive)).toBe(false);
       expect(await taskOf(sent)).toMatchObject({
         status: "closed",
         skipped: true,
@@ -133,7 +134,7 @@ describe("instances", () => {
       const service = modelService(({ messages, taskIds, last }) =>
         messages.at(-1)?.role === "user"
           ? bash(
-              "echo half > half.txt; echo $PPID > instance.pid; echo $$ > shell.pid; sleep 60",
+              `echo half > half.txt; ${PARENT_PID} > instance.pid; ${OWN_PID} > shell.pid; sleep 60; :`,
             )
           : finishCall(taskIds, "done", last),
       );
@@ -178,9 +179,9 @@ describe("instances", () => {
         await pidIn(project, "instance.pid"),
         await pidIn(project, "shell.pid"),
       ];
-      expect(pids.every(alive)).toBe(true);
+      expect(pids.every(isAlive)).toBe(true);
       controller.kill("SIGKILL");
-      await until("gone", () => !pids.some(alive));
+      await until("gone", () => !pids.some(isAlive));
       // You chose the implementer, so only a new instance of it gets the task.
       const next = "implementer-9";
       await user.manageInstances.setActiveAgents(localName, {
@@ -208,7 +209,7 @@ describe("instances", () => {
       const service = modelService(({ messages, taskIds }) =>
         messages.at(-1)?.role === "user"
           ? bash(
-              "echo $$ > shell.pid; for i in $(seq 1 400); do echo $i > count.txt; sleep 0.02; done",
+              `${OWN_PID} > shell.pid; for i in $(seq 1 400); do echo $i > count.txt; sleep 0.02; done`,
             )
           : finishCall(taskIds),
       );
@@ -239,6 +240,104 @@ describe("instances", () => {
       expect((await taskOf(sent))?.status).toBe("running");
       await controller.stop();
       expect((await taskOf(sent))?.status).toBe("ready");
+    },
+    LIMIT_MS,
+  );
+
+  test(
+    "ends what runs in the background after a turn, but no MCP server",
+    async () => {
+      const piDir = await mkdtemp(join(tmpdir(), "atelier-pi-"));
+      cleanups.push(() => rm(piDir, { recursive: true, force: true }));
+      const { servers, pids } = await mcpStarts(piDir);
+      await Bun.write(
+        join(piDir, "mcp.json"),
+        JSON.stringify({ mcpServers: servers }),
+      );
+      const ready = pids
+        .map((name) => `[ -s "${join(piDir, name).replaceAll("\\", "/")}" ]`)
+        .join(" && ");
+      const service = modelService(({ messages, taskIds }) =>
+        messages.at(-1)?.role === "user"
+          ? bash(
+              `until ${ready}; do sleep 0.1; done; sh -c '${OWN_PID} > background.pid; sleep 300; :' >/dev/null 2>&1 & until [ -s background.pid ]; do sleep 0.1; done`,
+            )
+          : finishCall(taskIds),
+      );
+      const { project, connect, comment, taskOf } = await setUpAgents();
+      const sent = await comment("One", "goals", "hyperagentic.implementer");
+      const { controller } = connect(
+        SLOWER,
+        accessTo(service.address),
+        await realInstances({ PI_CODING_AGENT_DIR: piDir }),
+      );
+      const ofServers = await Promise.all(pids.map((p) => pidIn(piDir, p)));
+      const inBackground = await pidIn(project, "background.pid");
+      await until("done", async () => (await taskOf(sent))?.finishedAt);
+      await until("the command ended", () => !isAlive(inBackground));
+      // The servers would end in the same moment.
+      await Bun.sleep(300);
+      expect(ofServers.map(isAlive)).toEqual(pids.map(() => true));
+      await controller.stop();
+      await until("the servers ended", () => !ofServers.some(isAlive));
+    },
+    LIMIT_MS,
+  );
+
+  test(
+    "says that it ended, also if its folder cannot be deleted",
+    async () => {
+      const own = await mkdtemp(join(tmpdir(), "atelier-own-tmp-"));
+      const before = { TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP };
+      Object.assign(process.env, { TMPDIR: own, TEMP: own });
+      let said: string | undefined;
+      const instance = (() => {
+        try {
+          return createStartInstance()({ cwd: own } as InstanceSetup, {
+            hear: () => {},
+            // It never gets what it asks for, so it waits.
+            answer: () => new Promise(() => {}),
+            onExit: (problem) => {
+              said = problem;
+            },
+          });
+        } finally {
+          for (const [name, value] of Object.entries(before)) {
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+          }
+        }
+      })();
+      const [name = ""] = (await readdir(own)).filter((n) =>
+        n.startsWith("atelier-instance-"),
+      );
+      const kept = join(own, name, "kept");
+      await mkdir(kept);
+      await Bun.write(join(kept, "file"), "text");
+      // Windows deletes no file that a program has open, and others none in a folder like this.
+      await chmod(kept, 0o555);
+      const holder = Bun.spawn(
+        [
+          process.execPath,
+          ...BUN_OPTIONS,
+          join(import.meta.dir, "../support/open-file.ts"),
+          "hold",
+          join(kept, "file"),
+          "60000",
+        ],
+        { stdin: "ignore", stdout: "pipe", stderr: "ignore" },
+      );
+      cleanups.push(async () => {
+        holder.kill();
+        await holder.exited;
+        await chmod(kept, 0o755);
+        await rm(own, { recursive: true, force: true });
+      });
+      if (process.platform === "win32") {
+        await holder.stdout.getReader().read();
+      }
+      await instance.quit();
+      expect(said).toContain("Its folder could not be deleted.");
     },
     LIMIT_MS,
   );

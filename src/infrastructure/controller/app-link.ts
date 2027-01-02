@@ -1,5 +1,5 @@
 /** The connection of a controller to the server. It connects again after the server restarts. */
-import { keyMessage, REFUSED } from "../protocol/hub-codes.ts";
+import { keyMessage, PLACE_KEPT, REFUSED } from "../protocol/hub-codes.ts";
 import { getErrorMessage } from "../shared/errors.ts";
 import { createPeer, DisconnectedError, type Peer } from "../shared/peer.ts";
 import { TIMERS, type Timers } from "../shared/timers.ts";
@@ -27,6 +27,8 @@ export function linkToApp(options: {
   readonly code?: string;
   readonly hear: (name: string, data: unknown) => void;
   readonly onConnection: (connected: boolean, url: string) => void;
+  /** Another controller was there until now. This one tries again until it is clear that it left. */
+  readonly onPlaceKept?: () => void;
   /** The server does not want this controller, and asking again does not help. */
   readonly onRefused: (reason: string) => void;
   readonly timers?: Timers;
@@ -90,6 +92,7 @@ export function linkToApp(options: {
         options.onRefused(event.reason);
         return;
       }
+      if (event.code === PLACE_KEPT) options.onPlaceKept?.();
       if (before) options.onConnection(false, address);
       later();
     };

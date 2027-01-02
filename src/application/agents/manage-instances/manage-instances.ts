@@ -50,23 +50,53 @@ export class ManageInstances {
     active: Omit<ActiveAgents, "expiresAt"> | null,
     ttlMs: number = ACTIVE_AGENTS_TTL_MS,
   ): Promise<void> {
+    await this.#store.runExclusive(() =>
+      this.#saveActive(localName, active, ttlMs),
+    );
+  }
+
+  /**
+   * The controller that saved the active agents is gone. If it may come back, they count until the
+   * time that it gave is over. Changes nothing if another one has saved its agents since.
+   */
+  async leaveActiveAgents(
+    localName: string,
+    controllerId: string,
+    mayComeBack: boolean,
+  ): Promise<void> {
+    // One step, or it could replace what another controller saves in between.
     await this.#store.runExclusive(async () => {
-      const before = await this.#store.getActiveAgentsOf(localName);
-      const expiresAt = new Date(Date.now() + ttlMs).toISOString();
-      await this.#store.saveActiveAgents(
+      const active = await this.#store.getActiveAgentsOf(localName);
+      if (active?.controllerId !== controllerId) return;
+      const { expiresAt, controllerId: _gone, ...rest } = active;
+      await this.#saveActive(
         localName,
-        active && { ...active, expiresAt },
+        mayComeBack ? rest : null,
+        Math.max(0, Date.parse(expiresAt) - Date.now()),
       );
-      const same =
-        before &&
-        active &&
-        Date.parse(before.expiresAt) > Date.now() &&
-        Bun.deepEquals(
-          [before.roles, before.instances],
-          [active.roles, active.instances],
-        );
-      if (!same && (before || active)) this.#host.notify("signal-updated");
     });
+  }
+
+  async #saveActive(
+    localName: string,
+    active: Omit<ActiveAgents, "expiresAt"> | null,
+    ttlMs: number,
+  ): Promise<void> {
+    const before = await this.#store.getActiveAgentsOf(localName);
+    const expiresAt = new Date(Date.now() + ttlMs).toISOString();
+    await this.#store.saveActiveAgents(
+      localName,
+      active && { ...active, expiresAt },
+    );
+    const same =
+      before &&
+      active &&
+      Date.parse(before.expiresAt) > Date.now() &&
+      Bun.deepEquals(
+        [before.roles, before.instances],
+        [active.roles, active.instances],
+      );
+    if (!same && (before || active)) this.#host.notify("signal-updated");
   }
 
   /** Call this when an instance has stopped working on tasks that no longer run. */
