@@ -317,7 +317,10 @@ try {
     "reviews",
     "--help",
   );
-  const commands = await new Response(help.stdout as ReadableStream).text();
+  const [commands, problems] = await Promise.all([
+    new Response(help.stdout as ReadableStream).text(),
+    new Response(help.stderr as ReadableStream).text(),
+  ]);
   if (
     !shown.page.includes("Reviewer sam") ||
     !shown.page.includes("Status of page:review") ||
@@ -325,7 +328,7 @@ try {
     !commands.includes("approve-review")
   ) {
     throw new Error(
-      `The extension is not complete: ${JSON.stringify(shown)}\n${commands}`,
+      `The extension is not complete: ${JSON.stringify(shown)}\n${commands}\n${problems}`,
     );
   }
   console.log(
