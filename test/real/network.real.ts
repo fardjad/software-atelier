@@ -125,10 +125,10 @@ describe("the network", () => {
     replaceNetwork();
     const played = await use();
     for (const { gone, cut } of [expected, played]) {
-      expect([gone, cut].map((code) => isAway({ code }))).toEqual([true, true]);
+      expect([gone, cut].filter((code) => !isAway({ code }))).toEqual([]);
     }
-    // Windows has another name for it. The controller waits for the server with both.
-    if (process.platform === "win32") expected.gone = played.gone;
+    // Not every system has the same name for it. The controller waits for the server with each.
+    if (process.platform !== "linux") expected.gone = played.gone;
     expect(played).toEqual(expected);
   });
 });
